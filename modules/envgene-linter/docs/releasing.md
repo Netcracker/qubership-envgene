@@ -35,6 +35,11 @@ Poetry joins `PYPI_README.md` and `CHANGELOG.md`, in that order, into the packag
 Users read the installation instructions and full release history directly on PyPI.
 Edit the instructions in `PYPI_README.md` and the history in `CHANGELOG.md`.
 Do not copy the history into the instructions manually.
+The description is those two files. It does not include Python source.
+
+The wheel contains the `envgene_linter` package and the Cloud Passport schema.
+The source archive adds the readme, changelog, and `pyproject.toml`.
+Tests, documentation, scripts, and the rest of the EnvGene repository are excluded.
 
 Both Markdown files are included in the source archive so a wheel rebuilt from it has the same description.
 `scripts/check_dist.py` checks the complete description in the wheel and source archive metadata.

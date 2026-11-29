@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -11,40 +12,25 @@ from .model import EnvModel, PassportFile, RepoIndex
 if TYPE_CHECKING:
     from .connections import Connections
 
-TABLE: frozenset[str] = frozenset(
-    {
-        "CLOUD_API_HOST",
-        "CLOUD_API_PORT",
-        "CLOUD_PRIVATE_HOST",
-        "CLOUD_PUBLIC_HOST",
-        "CLOUD_DASHBOARD_URL",
-        "CLOUD_DEPLOY_TOKEN",
-        "CLOUD_PROTOCOL",
-        "PRODUCTION_MODE",
-        "API_DBAAS_ADDRESS",
-        "DBAAS_AGGREGATOR_ADDRESS",
-        "DBAAS_CLUSTER_DBA_CREDENTIALS_USERNAME",
-        "DBAAS_CLUSTER_DBA_CREDENTIALS_PASSWORD",
-        "DBAAS_AGGREGATOR_USERNAME",
-        "DBAAS_AGGREGATOR_PASSWORD",
-        "DBAAS_ENABLED",
-        "MAAS_INTERNAL_ADDRESS",
-        "MAAS_SERVICE_ADDRESS",
-        "MAAS_EXTERNAL_ROUTE",
-        "MAAS_CREDENTIALS_USERNAME",
-        "MAAS_CREDENTIALS_PASSWORD",
-        "MAAS_ENABLED",
-        "VAULT_ADDR",
-        "VAULT_AUTH_ROLE_ID",
-        "VAULT_TOKEN",
-        "PUBLIC_VAULT_URL",
-        "VAULT_ENABLED",
-        "CONSUL_URL",
-        "CONSUL_PUBLIC_URL",
-        "CONSUL_ENABLED",
-        "CONSUL_ADMIN_TOKEN",
-    }
-)
+SCHEMA_PATH = Path(__file__).with_name("cloud-passport.schema.json")
+
+
+def contract_keys(schema: dict) -> frozenset[str]:
+    """Property names inside schema sections. `version` and section names are not keys."""
+    properties = schema.get("properties")
+    if not isinstance(properties, dict):
+        return frozenset()
+    keys: set[str] = set()
+    for name, section in properties.items():
+        if name == "version" or not isinstance(section, dict):
+            continue
+        fields = section.get("properties")
+        if isinstance(fields, dict):
+            keys.update(str(key) for key in fields)
+    return frozenset(keys)
+
+
+TABLE: frozenset[str] = contract_keys(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
 PASSPORT_FOLDERS = ("cloud-passport", "cloud-passports")
 AUTO_FOLDER = "cloud-passport"
 
@@ -54,6 +40,7 @@ class PassportResolution:
     file: PassportFile | None
     note: str | None = None
     candidates: tuple[PassportFile, ...] = ()
+    match_count: int | None = None
 
 
 @dataclass
@@ -137,6 +124,7 @@ def resolve_passport(index: RepoIndex, env: EnvModel) -> PassportResolution:
                 f"cloudPassport {env.cloud_passport!r} matched {len(matches)} file(s); skipped"
             ),
             candidates=candidates,
+            match_count=len(matches),
         )
     cluster_dir = env.path.parent
     for stem in (env.cluster, "passport"):
@@ -156,6 +144,7 @@ def resolve_passport(index: RepoIndex, env: EnvModel) -> PassportResolution:
                 file=None,
                 note=f"{cluster_dir}: auto passport {stem!r} matched {len(matches)} file(s); skipped",
                 candidates=candidates,
+                match_count=len(matches),
             )
     return PassportResolution(file=None)
 

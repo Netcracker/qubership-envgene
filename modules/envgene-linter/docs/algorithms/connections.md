@@ -10,7 +10,8 @@ cluster/environment directories; see [name3.md](name3.md) for namespace selectio
 An unselected file normally contributes neither findings nor values, locations, categories,
 or passport keys to another file's finding. INT-3 includes hidden definitions reached by a used reference.
 This exception does not change other rules' input sets. Discovery may still index files and emit
-read-error skip notes. The legacy graph skips unresolved references; [INT-2](int2.md) separately diagnoses supported missing/ambiguous targets or unavailable context.
+read-error skip notes. A zero-match explicit Cloud Passport is not also written as an unlabeled resolver skip.
+[INT-2](int2.md) reports that miss, and it reports a ParameterSet binding absent from the completed local lookup.
 
 | Entity | Evidence of use |
 | --- | --- |

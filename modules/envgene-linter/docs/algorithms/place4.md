@@ -22,7 +22,7 @@ Passport file placement belongs to PLACE-3.
 | --- | --- | --- | --- | --- | --- |
 | `index` | Discovery → `check` | Yes | None | `RepoIndex` | Supplies environments, bindings, and discovered files |
 | `connections` | Caller → `check` | No | `None`: `compute_connections(index)` | `Connections` | Selects physical files and records their uses |
-| `TABLE` | `passport.py` | Yes | Built-in catalog | Set of exact contract-key strings | Defines which top-level parameter keys are prohibited |
+| `TABLE` | `cloud-passport.schema.json` via `passport.py` | Yes | Property names inside each schema section | Set of exact contract-key strings | Defines which top-level parameter keys are prohibited |
 
 ## Processing flow
 
@@ -45,6 +45,9 @@ Passport file placement belongs to PLACE-3.
    1. Walk `leaves(parameters)`: recurse through mappings; lists and scalar values are leaves.
       Empty mappings contain no leaves.
    2. Convert each leaf's first path component to a string and match it exactly against `TABLE`.
+      `TABLE` is loaded from `cloud-passport.schema.json`: the property names inside each section.
+      A property name that contains a dot, such as `nrm.kafka.url`, is one key.
+      Section names and `version` are not keys.
       Do not add keys from actual passport files to the catalog.
    3. Keep each matching top key once per file, regardless of the number of nested leaves.
 
@@ -64,6 +67,9 @@ is empty. Scope follows the file's layer: `repository`, `<cluster>`, or `<cluste
 Message: `{key} is a Cloud Passport contract key; do not store it in a ParameterSet.`
 
 Hint: `Move {key} to the cluster cloud-passport, or to this environment's cloud-passport if the value is an override.`
+
+The report lists contract keys from the same ParameterSet in one finding.
+The finding names every key, and the file appears once.
 
 The report catalog uses `Cloud Passport keys do not belong in ParameterSets`.
 Console and HTML place this rule after PLACE-3 and before PLACE-6, including an

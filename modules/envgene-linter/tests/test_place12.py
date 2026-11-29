@@ -212,7 +212,7 @@ def test_incomplete_consumer_on_another_version_blocks_the_group(repo):
     third.unlink()
     index, full, catalogs = _inputs(repo)
     assert place12.check(index, full, catalogs) == []
-    assert any(check.rule == "PLACE-12" for check in index.skipped_checks)
+    assert not any(check.rule == "PLACE-12" for check in index.skipped_checks)
 
 
 def test_application_scopes_must_match(repo):
@@ -465,7 +465,11 @@ def test_incomplete_selected_input_blocks_other_readable_values(repo, kind):
         (directory / "extra.yml").write_text("parameters: [\n")
     index, full, catalogs = _inputs(repo)
     assert place12.check(index, full, catalogs) == []
-    assert any(check.rule == "PLACE-12" for check in index.skipped_checks)
+    skips = [check for check in index.skipped_checks if check.rule == "PLACE-12"]
+    if kind == "missing":
+        assert skips == []
+    else:
+        assert skips
 
 
 @pytest.mark.parametrize("kind", ["missing", "ambiguous", "jinja", "malformed"])
@@ -490,7 +494,14 @@ def test_unknown_selected_passport_does_not_reduce_to_standard_key_table(repo, k
         (directory / "passport.yml").write_text("infra: [\n")
     index, full, catalogs = _inputs(repo)
     assert place12.check(index, full, catalogs) == []
-    assert any(check.rule == "PLACE-12" for check in index.skipped_checks)
+    skips = [
+        check for check in index.skipped_checks
+        if check.rule == "PLACE-12" and "Cloud Passport" in check.reason
+    ]
+    if kind == "missing":
+        assert skips == []
+    else:
+        assert skips
 
 
 @pytest.mark.parametrize(

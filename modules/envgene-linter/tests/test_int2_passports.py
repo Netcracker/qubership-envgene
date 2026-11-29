@@ -11,6 +11,7 @@ from ruamel.yaml import YAML
 from envgene_linter import rule_config
 from envgene_linter.cli import main
 from envgene_linter.discovery import build_index
+from envgene_linter.engine import run_check
 from envgene_linter.model import Action
 from envgene_linter.rules.int2 import check
 
@@ -37,6 +38,15 @@ def definition(repo, reference=REFERENCE, template=None):
 
 def passports(repo):
     return [item for item in check(build_index(repo.root)) if item.key == 'Cloud Passport']
+
+
+def test_missing_explicit_passport_is_only_an_int2_finding(repo):
+    definition(repo)
+    result = run_check(repo.root)
+    int2 = [item for item in result.findings if item.rule == 'INT-2' and item.key == 'Cloud Passport']
+    assert len(int2) == 1 and int2[0].action is Action.FIX and 'missing' in int2[0].message
+    assert not any('matched 0' in note for note in result.skipped)
+    assert not any(check.rule == 'PLACE-12' and 'Cloud Passport' in check.reason for check in result.skipped_checks)
 
 
 @pytest.mark.parametrize('template', [None, {}, {'name': 'remote-template'}, {'artifact': 'template:1'}])

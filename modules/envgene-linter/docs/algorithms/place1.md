@@ -79,6 +79,12 @@ Custom YAML tag semantics and typed mapping-key identity in flattened leaf paths
 
 Each qualifying shared value yields Warning / Fix. The scope is `<cluster> <scope>` or `repository <scope>`. Messages identify the key and number of agreeing environments/clusters; hints identify the shared destination and removal of lower copies. The rule changes no files. No matches returns an empty findings list; the CLI prints `No findings`. Findings do not change the CLI exit code from `0`.
 
+Promotions that share the same source files, scope, and action are reported together.
+The finding names every key, and each file appears once.
+A repository promotion for a key that PLACE-12 also reports stays in the result as Warning / Review.
+Its hint asks whether the value belongs in the template before the repository move.
+Cluster promotions stay Warning / Fix. A repository promotion with no open template candidate stays Warning / Fix.
+
 ## Error handling
 
 Before this rule runs, the engine checks whether selected ParameterSet, Cloud Passport, or environment-definition

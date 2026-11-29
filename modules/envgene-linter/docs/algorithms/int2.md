@@ -64,6 +64,9 @@ lookup blocks fallback and yields unknown.
    scans, unavailable lookup directories, unsafe or unreadable targets, unrendered `.j2` targets, and several
    distinct matches in one directory produce Review.
    The generator returns the first explicit match, so duplicate targets do not prove a generation failure.
+   A zero-match explicit passport is this finding only. The resolver does not also emit an unlabeled
+   `matched 0 file(s)` skip. A ParameterSet binding absent from the completed local lookup is likewise
+   an INT-2 finding and not a PLACE-12 incomplete check.
    Absent, empty, or null explicit fields remain optional even when no automatic passport exists.
 8. Emit findings at the consumer reference. Deduplicate by physical location, environment, reference kind and outcome,
    then sort by path, line, column, environment, kind, and message.

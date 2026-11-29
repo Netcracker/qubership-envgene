@@ -134,6 +134,40 @@ def test_jinja_that_does_not_parse_is_silent(repo):
     assert _place4(repo) == []
 
 
+def test_schema_key_absent_from_the_old_table_is_a_finding(repo):
+    repo.env("cluster-01", "env-01", deploy={"cloud": ["cloud-deploy"]})
+    repo.env_paramset("cluster-01", "env-01", "cloud-deploy", {"GRAYLOG_UI_URL": "https://logs.example"})
+    findings = _place4(repo)
+    assert len(findings) == 1
+    assert findings[0].key == "GRAYLOG_UI_URL"
+    assert findings[0].message == _MESSAGE.format(key="GRAYLOG_UI_URL")
+
+
+def test_dotted_schema_key_is_one_finding(repo):
+    repo.env("cluster-01", "env-01", deploy={"cloud": ["cloud-deploy"]})
+    repo.env_paramset("cluster-01", "env-01", "cloud-deploy", {"nrm.kafka.url": "kafka://kafka.example:9092"})
+    findings = _place4(repo)
+    assert len(findings) == 1
+    assert findings[0].key == "nrm.kafka.url"
+
+
+def test_nested_map_is_not_a_dotted_schema_key(repo):
+    repo.env("cluster-01", "env-01", deploy={"cloud": ["cloud-deploy"]})
+    repo.env_paramset(
+        "cluster-01",
+        "env-01",
+        "cloud-deploy",
+        {"nrm": {"kafka": {"url": "kafka://kafka.example:9092"}}},
+    )
+    assert _place4(repo) == []
+
+
+def test_retired_table_key_is_silent(repo):
+    repo.env("cluster-01", "env-01", deploy={"cloud": ["cloud-deploy"]})
+    repo.env_paramset("cluster-01", "env-01", "cloud-deploy", {"MAAS_EXTERNAL_ROUTE": "https://maas.example"})
+    assert _place4(repo) == []
+
+
 def test_same_stem_in_unrelated_cluster_does_not_establish_connection(repo):
     repo.env("cluster-a", "env-a", deploy={"cloud": ["shared"]})
     repo.env("cluster-b", "env-b")

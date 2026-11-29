@@ -32,6 +32,9 @@ Cloud and Namespace objects are outside its parameter inputs.
 
 One Warning / Fix finding per matching leaf, at the original YAML position. The key is the complete parameter path, including section and list indices. The message describes a literal value under a secret-like name; it never includes that value. The hint recommends storing the secret in a Credential and using `${creds.get("<id>").<field>}`.
 
+The report lists secret-like parameters from the same file in one finding.
+The message names every parameter, and the value stays out of the finding.
+
 SEC-1 follows PLACE-10; SEC-3 follows SEC-1; SEC-4, SEC-5 and INT-2 follow SEC-3 before NAME-1. The console has eighteen rule headings; HTML contains only rules with findings. Findings retain CLI exit code `0`. No automatic edits, network calls, decryption or credential lookup are performed.
 
 ## Error handling

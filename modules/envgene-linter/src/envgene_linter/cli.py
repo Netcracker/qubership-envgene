@@ -9,6 +9,7 @@ from .engine import run_check
 from .html_report import ensure_report_ignored, render_html, report_path
 from .report import JSON_REPORT_FILENAME, render, render_json
 from .rule_config import RuleConfigError
+from .rulemeta import RULES
 
 
 @click.group()
@@ -39,18 +40,27 @@ def main() -> None:
     type=click.Path(exists=True, file_okay=False, path_type=Path),
     help="Compare PLACE-12 candidates with local template sources (repository root or templates directory).",
 )
+@click.option(
+    "-r",
+    "--rule",
+    "rules",
+    multiple=True,
+    metavar="RULE",
+    help="Run only RULE. Repeat the option or separate ids with commas. A named rule runs even when disabled.",
+)
 def check_cmd(
     repo: Path | None,
     instance_repo: Path | None,
     console: bool,
     template_repo: Path | None,
+    rules: tuple[str, ...],
 ) -> None:
     """Check REPO or --instance-repo (the current directory by default) and save HTML and JSON reports."""
     if repo is not None and instance_repo is not None:
         raise click.UsageError("Use either REPO or --instance-repo/-i, not both.")
     repo = (instance_repo or repo or Path(".")).resolve()
     try:
-        result = run_check(repo, template_repo=template_repo)
+        result = run_check(repo, template_repo=template_repo, rules=_selected_rules(rules))
     except (DiscoveryError, RuleConfigError) as exc:
         click.echo(str(exc), err=True)
         raise SystemExit(2) from exc
@@ -95,3 +105,21 @@ def check_cmd(
         click.echo(f"cannot update .gitignore {repo / '.gitignore'}: {exc}", err=True)
     for label, path, _, _ in reports:
         click.echo(f"{label} report saved here: {path}", err=True)
+
+
+def _selected_rules(values: tuple[str, ...]) -> tuple[str, ...] | None:
+    if not values:
+        return None
+    selected: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        for part in value.split(","):
+            rule = part.strip()
+            if not rule:
+                raise click.UsageError("Rule id is empty. Pass -r PLACE-1 or -r PLACE-1,PLACE-2.")
+            if rule not in RULES:
+                raise click.UsageError(f"Unknown rule {rule}.")
+            if rule not in seen:
+                seen.add(rule)
+                selected.append(rule)
+    return tuple(selected)

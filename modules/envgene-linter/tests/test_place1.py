@@ -2,7 +2,8 @@ import pytest
 
 from envgene_linter.discovery import build_index
 from envgene_linter.effective import ALL_LAYERS, LOWER_LAYERS, SITE_LAYERS, compute
-from envgene_linter.model import Category, Layer, Scope
+from envgene_linter.engine import run_check
+from envgene_linter.model import Action, Category, Layer, Scope
 from envgene_linter.passport import build_catalogs
 from envgene_linter.rules.place1 import check
 from envgene_linter.yamlio import load
@@ -182,3 +183,71 @@ def test_string_quote_style_does_not_block_hoisting(repo):
         repo.env('c', env, deploy={'cloud': ['selected']})
         repo.env_paramset('c', env, 'selected', {'KEY': value})
     assert [finding.key for finding in _place1(repo)] == ['KEY']
+
+
+def _shared_clusters(repo, *, artifact="app-templates:1.0.0"):
+    for cluster in ("cluster-01", "cluster-02"):
+        repo.env(cluster, "env-01", deploy={"cloud": ["cloud-params"]}, artifact=artifact)
+        repo.cluster_paramset(cluster, "cloud-params", {"SHARED_URL": "https://shared.example"})
+
+
+def test_repository_promotion_waits_while_the_same_key_is_a_template_candidate(repo):
+    _shared_clusters(repo)
+    result = run_check(repo.root)
+    place1 = [item for item in result.findings if item.rule == "PLACE-1" and item.key == "SHARED_URL"]
+    place12 = [item for item in result.findings if item.rule == "PLACE-12" and "SHARED_URL" in item.key]
+    assert len(place1) == 1 and len(place12) == 1
+    assert place1[0].scope.startswith("repository ")
+    assert place1[0].action is Action.REVIEW
+    assert place1[0].message == "Key SHARED_URL has the same value in 2 clusters."
+    assert place1[0].hint == (
+        "Decide whether SHARED_URL belongs in the template before moving it "
+        "to a repository paramset and removing the cluster copies."
+    )
+
+
+def test_repository_promotion_stays_a_fix_without_a_template_candidate(repo):
+    _shared_clusters(repo, artifact=None)
+    result = run_check(repo.root)
+    place1 = [item for item in result.findings if item.rule == "PLACE-1" and item.key == "SHARED_URL"]
+    assert len(place1) == 1
+    assert place1[0].action is Action.FIX
+    assert not any(item.rule == "PLACE-12" for item in result.findings)
+
+
+def test_same_files_list_their_parameters_together(repo):
+    for cluster in ("cluster-01", "cluster-02"):
+        repo.env(cluster, "env-01", deploy={"cloud": ["cloud-params", "other-params"]})
+        repo.cluster_paramset(
+            cluster,
+            "cloud-params",
+            {"ALPHA": "shared", "BETA": "shared"},
+        )
+        repo.cluster_paramset(cluster, "other-params", {"GAMMA": "shared"})
+    result = run_check(repo.root)
+    place1 = [item for item in result.findings if item.rule == "PLACE-1"]
+    grouped = next(item for item in place1 if "ALPHA" in item.key and "BETA" in item.key)
+    separate = [item for item in place1 if item.key == "GAMMA"]
+    assert len(place1) == 2
+    assert separate
+    assert grouped.message == "Keys ALPHA and BETA have the same value in 2 clusters."
+    assert grouped.hint == (
+        "Move ALPHA and BETA to a repository paramset and remove the cluster copies."
+    )
+    assert len(grouped.file_locations()) == 2
+    assert {loc.path.name for loc in grouped.file_locations()} == {"cloud-params.yml"}
+
+
+def test_cluster_promotion_stays_a_fix_while_a_template_candidate_is_open(repo):
+    for cluster in ("cluster-01", "cluster-02"):
+        for env in ("env-01", "env-02"):
+            repo.env(cluster, env, deploy={"cloud": ["env-params"]}, artifact="app-templates:1.0.0")
+            repo.env_paramset(cluster, env, "env-params", {"SHARED_URL": "https://shared.example"})
+    result = run_check(repo.root)
+    cluster_moves = [
+        item for item in result.findings
+        if item.rule == "PLACE-1" and item.key == "SHARED_URL" and not item.scope.startswith("repository ")
+    ]
+    assert len(cluster_moves) == 2
+    assert all(item.action is Action.FIX for item in cluster_moves)
+    assert any(item.rule == "PLACE-12" and "SHARED_URL" in item.key for item in result.findings)

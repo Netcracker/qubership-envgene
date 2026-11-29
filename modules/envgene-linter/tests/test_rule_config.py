@@ -93,6 +93,20 @@ def test_invalid_flags_fail_before_scanning(monkeypatch, tmp_path, change):
     assert 'Invalid rule configuration' in result.output
 
 
+def test_rule_option_runs_a_disabled_rule(naming_disabled, tmp_path):
+    target = copytree(EXAMPLES / 'name1/not-ok', tmp_path / 'instance')
+    result = CliRunner().invoke(main, ['check', str(target), '--console', '-r', 'NAME-1,NAME-3'])
+    assert result.exit_code == 0, result.output
+    assert result.output.startswith('NAME-1\n')
+    assert 'share the value' in result.output
+    assert 'NAME-3' in result.output
+    assert 'NAME-2' not in result.output
+    assert 'PLACE-1' not in result.output
+    body = (target / 'envgene-linter-report.html').read_text(encoding='utf-8')
+    assert 'NAME-1' in body
+    assert 'NAME-2' not in body
+
+
 def test_cli_html_omits_disabled_defaults(tmp_path, naming_disabled):
     (tmp_path / 'environments').mkdir()
     result = CliRunner().invoke(main, ['check', str(tmp_path)])

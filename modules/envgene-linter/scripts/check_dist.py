@@ -19,10 +19,11 @@ def main() -> None:
         p.relative_to(root / "src").as_posix()
         for p in (root / "src/envgene_linter").rglob("*.py")
     }
+    schema = "envgene_linter/cloud-passport.schema.json"
     metadata = {"METADATA", "WHEEL", "entry_points.txt", "RECORD"}
     with zipfile.ZipFile(root / "dist" / f"{stem}-py3-none-any.whl") as archive:
         names = set(archive.namelist())
-        allowed = sources | {f"{stem}.dist-info/{name}" for name in metadata}
+        allowed = sources | {schema} | {f"{stem}.dist-info/{name}" for name in metadata}
         if names != allowed:
             raise SystemExit(f"Unexpected/missing wheel files: {sorted(names ^ allowed)}")
         body = archive.read(f"{stem}.dist-info/METADATA").decode()
@@ -34,7 +35,7 @@ def main() -> None:
             raise SystemExit("Wheel description must include the readme and full changelog")
     sdist_files = {"PYPI_README.md", "CHANGELOG.md", "pyproject.toml", "PKG-INFO"} | {
         f"src/{name}" for name in sources
-    }
+    } | {f"src/{schema}"}
     with tarfile.open(root / "dist" / f"{stem}.tar.gz") as archive:
         names = set()
         for entry in archive:
