@@ -63,9 +63,9 @@ Template context does not render Jinja, download artifacts, or run a separate te
 
 Without `-r`, every enabled rule runs.
 Pass `-r` or `--rule` to run only the rules you name.
-Repeat the option or separate ids with commas. A repeated id runs once.
+Repeat the option or separate IDs with commas. A repeated ID runs once.
 Use the rule key, such as `INT-2` or `PLACE-1`.
-A key that is not a rule id is rejected, and the command exits with code 2 before it writes a report.
+A key that is not a rule ID is rejected, and the command exits with code 2 before it writes a report.
 
 ```bash
 envgene-linter check -r INT-2

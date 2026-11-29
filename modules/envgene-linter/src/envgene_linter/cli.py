@@ -46,7 +46,7 @@ def main() -> None:
     "rules",
     multiple=True,
     metavar="RULE",
-    help="Run only RULE. Repeat the option or separate ids with commas. A named rule runs even when disabled.",
+    help="Run only RULE. Repeat the option or separate IDs with commas. A named rule runs even when disabled.",
 )
 def check_cmd(
     repo: Path | None,
@@ -116,7 +116,7 @@ def _selected_rules(values: tuple[str, ...]) -> tuple[str, ...] | None:
         for part in value.split(","):
             rule = part.strip()
             if not rule:
-                raise click.UsageError("Rule id is empty. Pass -r PLACE-1 or -r PLACE-1,PLACE-2.")
+                raise click.UsageError("Rule ID is empty. Pass -r PLACE-1 or -r PLACE-1,PLACE-2.")
             if rule not in RULES:
                 raise click.UsageError(f"Unknown rule {rule}.")
             if rule not in seen:

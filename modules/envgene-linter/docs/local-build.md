@@ -110,7 +110,7 @@ envgene-linter check -i /path/to/instance-repository -t /path/to/template-reposi
 ```
 
 The long options are `--instance-repo` and `--template-repo`.
-To run one or more rules, pass `-r` / `--rule`. Repeat the option or separate ids with commas.
+To run one or more rules, pass `-r` / `--rule`. Repeat the option or separate IDs with commas.
 A named rule runs even when its build flag is off. Without `-r`, every enabled rule runs.
 
 ```bash

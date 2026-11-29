@@ -169,7 +169,7 @@ envgene-linter check [OPTIONS] [REPO]
 | `REPO`                     | Optional checked repository root.                                    |
 | `-i, --instance-repo PATH` | Instance repository to check instead of `REPO`.                      |
 | `-t, --template-repo PATH` | Optional local template source for PLACE-12 recommendations.         |
-| `-r, --rule RULE`          | Run only these rules. Repeat the option or separate ids with commas. |
+| `-r, --rule RULE`          | Run only these rules. Repeat the option or separate IDs with commas. |
 | `--console`                | Also print findings in the terminal. Both files are still generated. |
 | `--help`                   | Show command help and exit.                                          |
 
@@ -186,9 +186,9 @@ There are no CLI options for automatic fixes, strict mode, baselines, or custom 
 ## Run selected rules
 
 Pass `-r` or `--rule` to run only the rules you name.
-Repeat the option or separate ids with commas. A repeated id runs once.
+Repeat the option or separate IDs with commas. A repeated ID runs once.
 Use the rule key from the implemented-rules table, such as `PLACE-1`.
-A key that is not in that table, including a lowercase id, is rejected.
+A key that is not in that table, including a lowercase ID, is rejected.
 The command then exits with code 2 and does not write a report.
 
 ```bash

@@ -13,7 +13,7 @@
 
 ## 1.0.0
 
-- Add `-r` / `--rule` to run one or more rules. Repeat the option or separate ids with commas.
+- Add `-r` / `--rule` to run one or more rules. Repeat the option or separate IDs with commas.
   A named rule runs even when its build flag is off. Without `-r`, every enabled rule still runs.
   The report lists only the rules from that command.
 - Group findings that share the same files, scope, and action. The finding names every parameter,
