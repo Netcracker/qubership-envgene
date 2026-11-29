@@ -106,4 +106,4 @@ Exit code `2` means the command or its arguments could not be completed.
 - For template-only repositories, HTML and console output mark unsupported checks as `Not applicable`. JSON omits them.
   TPL-1, TPL-4, and TPL-6 still run unless you pass `-r` or their build flags are off.
 
-This is an alpha release. Findings are for review. The command does not edit the repository.
+Findings are for review. The command does not edit the repository.
