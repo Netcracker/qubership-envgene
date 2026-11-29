@@ -67,8 +67,8 @@ def test_nested_lists_and_application_parameters(repo):
     write(path, {'parameters': {'db': {'instances': [{'password': SECRET}]}},
                  'applications': [{'name': 'app', 'parameters': {'api_key': SECRET}}]})
     result = findings(repo)
-    assert {f.key for f in result} == {'parameters.db.instances.0.password',
-                                     'applications.0.parameters.api_key'}
+    assert {part.strip() for item in result for part in item.key.split(",")} == {
+        'parameters.db.instances.0.password', 'applications.0.parameters.api_key'}
 
 
 @pytest.mark.parametrize('value', [123456, False, 'changeme', 'ENC[synthetic]'])

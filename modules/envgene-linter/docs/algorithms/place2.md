@@ -76,6 +76,8 @@ Findings preserve encounter order. No files are changed, and findings leave the 
 
 Each Fix describes one independent removal against the current configuration.
 The rule does not prove that deleting several findings together preserves the result.
+The report lists keys from the same file, scope, and action in one finding.
+Each named key remains an independent removal.
 The proof covers known local selected bindings. It does not discover remote consumers, evaluate Jinja,
 or resolve a complete template dependency graph.
 

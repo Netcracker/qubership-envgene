@@ -4,6 +4,7 @@ build-backend = "poetry.core.masonry.api"
 
 [tool.poetry]
 packages = [{include = "envgene_linter", from = "src"}]
+include = ["src/envgene_linter/cloud-passport.schema.json"]
 readme = ["PYPI_README.md", "CHANGELOG.md"]
 exclude = [
   "tests",
@@ -14,7 +15,7 @@ exclude = [
 
 [project]
 name = "qubership-envgene-linter"
-version = "0.0.9"
+version = "1.0.0"
 description = "Qubership EnvGene CLI for instance configuration and template checks in instance and template repositories."
 dynamic = ["readme"]
 requires-python = "~=3.12"
@@ -33,7 +34,7 @@ keywords = [
   "quality",
 ]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
   "Intended Audience :: Developers",
   "Intended Audience :: System Administrators",

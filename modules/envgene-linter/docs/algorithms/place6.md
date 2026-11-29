@@ -61,6 +61,9 @@ Message: `{target} is not the Cloud; pipeline ParameterSets must bind under envS
 
 Hint: `Move the envSpecificE2EParamsets.{target} list to cloud.`
 
+The report lists targets from the same environment definition in one finding.
+The finding names every target, and the file appears once.
+
 The catalog description is `Pipeline ParameterSets bind to the Cloud`. Console
 and HTML show the rule after PLACE-4 and before PLACE-7, including an empty block.
 These warnings alone retain exit code 0. Deploy and technical bindings are outside

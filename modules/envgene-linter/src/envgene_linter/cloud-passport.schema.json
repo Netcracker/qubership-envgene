@@ -1,0 +1,761 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Cloud passport configuration",
+  "description": "Configuration for the cloud environment and its associated services",
+  "type": "object",
+  "properties": {
+    "version": {
+      "title": "Version",
+      "type": "number",
+      "description": "The version of the configuration schema"
+    },
+    "cloud": {
+      "title": "Cloud Configuration",
+      "type": "object",
+      "description": "Cloud passport configuration: settings for the cloud platform, including API, hosts, and protocols",
+      "properties": {
+        "CLOUD_API_HOST": {
+          "title": "Cloud Api Host",
+          "type": "string"
+        },
+        "CLOUD_API_PORT": {
+          "title": "Cloud Api Port",
+          "type": "number"
+        },
+        "CLOUD_DEPLOY_TOKEN": {
+          "title": "Cloud Deploy Token",
+          "type": "string"
+        },
+        "CLOUD_PUBLIC_HOST": {
+          "title": "Cloud Public Host",
+          "type": "string"
+        },
+        "CLOUD_PRIVATE_HOST": {
+          "title": "Cloud Private Host",
+          "type": "string"
+        },
+        "CLOUD_DASHBOARD_URL": {
+          "title": "Cloud Dashboard Url",
+          "type": "string"
+        },
+        "CLOUD_PROTOCOL": {
+          "title": "Cloud Protocol",
+          "type": "string"
+        },
+        "PRODUCTION_MODE": {
+          "title": "Production Mode",
+          "type": "boolean"
+        },
+        "GRAYLOG_UI_URL": {
+          "title": "Graylog Ui Url",
+          "type": "string"
+        },
+        "TRACING_UI_URL": {
+          "title": "Tracing Ui Url",
+          "type": "string"
+        },
+        "GRAFANA_UI_URL": {
+          "title": "Grafana Ui Url",
+          "type": "string"
+        },
+        "CMDB_URL": {
+          "title": "Cmdb Url",
+          "type": "string"
+        },
+        "DEFAULT_BUSINESS_TIMEZONE": {
+          "title": "Default Business Timezone",
+          "type": "string"
+        },
+        "PAAS_PLATFORM": {
+          "title": "Paas Platform",
+          "type": "string"
+        },
+        "PAAS_VERSION": {
+          "title": "Paas Version",
+          "type": "string"
+        },
+        "INGRESS_CLASS": {
+          "title": "Ingress Class",
+          "type": "string"
+        },
+        "GATEWAY_SYSTEM_NAME": {
+          "title": "Gateway System Name",
+          "type": "string"
+        },
+        "GATEWAY_SYSTEM_NAMESPACE": {
+          "title": "Gateway System Namespace",
+          "type": "string"
+        },
+        "GATEWAY_SYSTEM_TYPE": {
+          "title": "Gateway System Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "CLOUD_API_HOST",
+        "CLOUD_API_PORT",
+        "CLOUD_PUBLIC_HOST",
+        "GRAYLOG_UI_URL",
+        "CMDB_URL",
+        "PAAS_PLATFORM",
+        "PAAS_VERSION",
+        "INGRESS_CLASS",
+        "GATEWAY_SYSTEM_NAME",
+        "GATEWAY_SYSTEM_NAMESPACE",
+        "GATEWAY_SYSTEM_TYPE"
+      ]
+    },
+    "dbaas": {
+      "title": "DBaaS Configuration",
+      "type": "object",
+      "description": "Settings for the DBaaS platform, including API addresses and credentials",
+      "properties": {
+        "API_DBAAS_ADDRESS": {
+          "title": "Api Dbaas Address",
+          "type": "string"
+        },
+        "DBAAS_AGGREGATOR_ADDRESS": {
+          "title": "Dbaas Aggregator Address",
+          "type": "string"
+        },
+        "DBAAS_CLUSTER_DBA_CREDENTIALS_USERNAME": {
+          "title": "Dbaas Cluster Dba Credentials Username",
+          "type": "string"
+        },
+        "DBAAS_CLUSTER_DBA_CREDENTIALS_PASSWORD": {
+          "title": "Dbaas Cluster Dba Credentials Password",
+          "type": "string"
+        }
+      },
+      "required": [
+        "API_DBAAS_ADDRESS"
+      ]
+    },
+    "maas": {
+      "title": "MAAS Configuration",
+      "type": "object",
+      "description": "Settings for the MAAS platform, including internal service addresses and credentials",
+      "properties": {
+        "MAAS_INTERNAL_ADDRESS": {
+          "title": "Maas Internal Address",
+          "type": "string"
+        },
+        "MAAS_SERVICE_ADDRESS": {
+          "title": "Maas Service Address",
+          "type": "string"
+        },
+        "MAAS_CREDENTIALS_USERNAME": {
+          "title": "Maas Credentials Username",
+          "type": "string"
+        },
+        "MAAS_CREDENTIALS_PASSWORD": {
+          "title": "Maas Credentials Password",
+          "type": "string"
+        }
+      },
+      "required": [
+        "MAAS_INTERNAL_ADDRESS"
+      ]
+    },
+    "consul": {
+      "title": "Consul Configuration",
+      "type": "object",
+      "description": "Settings for the Consul service, including URLs, tokens, and feature flags",
+      "properties": {
+        "CONSUL_URL": {
+          "title": "Consul Url",
+          "type": "string"
+        },
+        "CONSUL_ENABLED": {
+          "title": "Consul Enabled",
+          "type": "boolean"
+        },
+        "CONSUL_PUBLIC_URL": {
+          "title": "Consul Public Url",
+          "type": "string"
+        },
+        "CONSUL_ADMIN_TOKEN": {
+          "title": "Consul Admin Token",
+          "type": "string"
+        },
+        "ZOOKEEPER_URL": {
+          "title": "Zookeeper Url",
+          "type": "string"
+        },
+        "ZOOKEEPER_ADDRESS": {
+          "title": "Zookeeper Address",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ZOOKEEPER_URL"
+      ]
+    },
+    "vault": {
+      "title": "Vault Configuration",
+      "type": "object",
+      "description": "Settings for the Vault service, including authentication details and address",
+      "properties": {
+        "VAULT_ADDR": {
+          "title": "Vault Addr",
+          "type": "string"
+        },
+        "VAULT_AUTH_ROLE_ID": {
+          "title": "Vault Auth Role Id",
+          "type": "string"
+        },
+        "VAULT_AUTH_SECRET_ID": {
+          "title": "Vault Auth Secret Id",
+          "type": "string"
+        },
+        "VAULT_AUTH_PATH": {
+          "title": "Vault Auth Path",
+          "type": "string"
+        },
+        "VAULT_AUTH_NAMESPACE": {
+          "title": "Vault Auth Namespace",
+          "type": "string"
+        }
+      }
+    },
+    "smtp": {
+      "title": "SMTP Configuration",
+      "type": "object",
+      "description": "Settings for the SMTP server, including URL, port, and credentials",
+      "properties": {
+        "SMTP_SERVER_URL": {
+          "title": "Smtp Server Url",
+          "type": "string"
+        },
+        "SMTP_SERVER_PORT": {
+          "title": "Smtp Server Port",
+          "type": "number"
+        },
+        "SMTP_SERVER_USERNAME": {
+          "title": "Smtp Server Username",
+          "type": "string"
+        },
+        "SMTP_SERVER_PASSWORD": {
+          "title": "Smtp Server Password",
+          "type": "string"
+        }
+      }
+    },
+    "storage": {
+      "title": "Storage Configuration",
+      "type": "object",
+      "description": "Settings for the storage system, including provider details, credentials, and CDN configurations",
+      "properties": {
+        "STORAGE_SERVER_URL": {
+          "title": "Storage Server Url",
+          "type": "string"
+        },
+        "STORAGE_USERNAME": {
+          "title": "Storage Username",
+          "type": "string"
+        },
+        "STORAGE_PASSWORD": {
+          "title": "Storage Password",
+          "type": "string"
+        },
+        "CDN_STORAGE_SERVER_URL": {
+          "title": "Cdn Storage Server Url",
+          "type": "string"
+        },
+        "CDN_STORAGE_PROVIDER": {
+          "title": "Cdn Storage Provider",
+          "type": "string"
+        },
+        "CDN_STORAGE_REGION": {
+          "title": "Cdn Storage Region",
+          "type": "string"
+        },
+        "CDN_STORAGE_USERNAME": {
+          "title": "Cdn Storage Username",
+          "type": "string"
+        },
+        "CDN_STORAGE_PASSWORD": {
+          "title": "Cdn Storage Password",
+          "type": "string"
+        },
+        "DOC_STORAGE_SERVER_URL": {
+          "title": "Doc Storage Server Url",
+          "type": "string"
+        },
+        "DOC_STORAGE_USERNAME": {
+          "title": "Doc Storage Username",
+          "type": "string"
+        },
+        "DOC_STORAGE_PASSWORD": {
+          "title": "Doc Storage Password",
+          "type": "string"
+        },
+        "STORAGE_RWO_CLASS": {
+          "title": "Storage Rwo Class",
+          "type": "string"
+        },
+        "STORAGE_RWX_CLASS": {
+          "title": "Storage Rwx Class",
+          "type": "string"
+        }
+      },
+      "required": [
+        "STORAGE_SERVER_URL",
+        "STORAGE_USERNAME",
+        "STORAGE_PASSWORD"
+      ]
+    },
+    "core": {
+      "title": "Core Configuration",
+      "type": "object",
+      "description": "Core configuration settings including tenant details",
+      "properties": {
+        "DEFAULT_TENANT_NAME": {
+          "title": "Default Tenant Name",
+          "type": "string"
+        },
+        "DEFAULT_TENANT_ADMIN_LOGIN": {
+          "title": "Default Tenant Admin Login",
+          "type": "string"
+        },
+        "SERVICE_MESH_TYPE": {
+          "title": "Service Mesh Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "SERVICE_MESH_TYPE"
+      ]
+    },
+    "coreExt": {
+      "title": "Core Extension Configuration",
+      "type": "object",
+      "description": "Core extension configuration settings including Maven repository settings",
+      "properties": {
+        "MAVEN_REPO_URL": {
+          "title": "Maven Repo Url",
+          "type": "string"
+        },
+        "MAVEN_REPO_NAME": {
+          "title": "Maven Repo Name",
+          "type": "string"
+        },
+        "MAVEN_REPO_TYPE": {
+          "title": "Maven Repo Type",
+          "type": "string"
+        },
+        "MAVEN_REPO_LOGIN": {
+          "title": "Maven Repo Login",
+          "type": "string"
+        },
+        "MAVEN_REPO_PASSWORD": {
+          "title": "Maven Repo Password",
+          "type": "string"
+        },
+        "MAVEN_REPO_STAGING_NAME": {
+          "title": "Maven Repo Staging Name",
+          "type": "string"
+        },
+        "MAVEN_REPO_DEV_NAME": {
+          "title": "Maven Repo Dev Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "MAVEN_REPO_TYPE"
+      ]
+    },
+    "global": {
+      "title": "Global Configuration",
+      "type": "object",
+      "description": "Global configuration settings for monitoring and tracing",
+      "properties": {
+        "MONITORING_ENABLED": {
+          "title": "Monitoring Enabled",
+          "type": "boolean"
+        },
+        "TRACING_ENABLED": {
+          "title": "Tracing Enabled",
+          "type": "boolean"
+        },
+        "TRACING_HOST": {
+          "title": "Tracing Host",
+          "type": "string"
+        }
+      }
+    },
+    "bss": {
+      "title": "BSS Configuration",
+      "type": "object",
+      "description": "BSS configuration settings, including document storage bucket names",
+      "properties": {
+        "ZOOKEEPER_ADDRESS": {
+          "title": "Zookeeper Address",
+          "type": "string"
+        },
+        "DOC_STORAGE_TEMPORARY_BUCKET_NAME": {
+          "title": "Doc Storage Temporary Bucket Name",
+          "type": "string"
+        },
+        "DOC_STORAGE_PERSISTENT_BUCKET_NAME": {
+          "title": "Doc Storage Persistent Bucket Name",
+          "type": "string"
+        },
+        "FIREBASE_CLOUD_MSG_SENDER_ID": {
+          "title": "Firebase Cloud Msg Sender Id",
+          "type": "string"
+        },
+        "FIREBASE_CLOUD_MSG_SERVICE_ACCOUNT_KEY": {
+          "title": "Firebase Cloud Msg Service Account Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "DOC_STORAGE_TEMPORARY_BUCKET_NAME",
+        "FIREBASE_CLOUD_MSG_SENDER_ID",
+        "FIREBASE_CLOUD_MSG_SERVICE_ACCOUNT_KEY"
+      ]
+    },
+    "billing": {
+      "title": "Billing Configuration",
+      "type": "object",
+      "description": "Billing system configuration settings for Kafka, Cassandra, and PostgreSQL connections",
+      "properties": {
+        "nrm.kafka.url": {
+          "title": "Nrm.Kafka.Url",
+          "type": "string"
+        },
+        "nrm.cassandra.url": {
+          "title": "Nrm.Cassandra.Url",
+          "type": "string"
+        },
+        "nrm.postgresql.rw.address": {
+          "title": "Nrm.Postgresql.Rw.Address",
+          "type": "string"
+        },
+        "nrm.postgresql.ro.address": {
+          "title": "Nrm.Postgresql.Ro.Address",
+          "type": "string"
+        },
+        "nrm.postgresql.username": {
+          "title": "Nrm.Postgresql.Username",
+          "type": "string"
+        },
+        "nrm.postgresql.password": {
+          "title": "Nrm.Postgresql.Password",
+          "type": "string"
+        },
+        "nrm.kafka.address": {
+          "title": "Nrm.Kafka.Address",
+          "type": "string"
+        },
+        "nrm.kafka.username": {
+          "title": "Nrm.Kafka.Username",
+          "type": "string"
+        },
+        "nrm.kafka.password": {
+          "title": "Nrm.Kafka.Password",
+          "type": "string"
+        }
+      }
+    },
+    "rem": {
+      "title": "REM Configuration",
+      "type": "object",
+      "description": "REM configuration settings for PostgreSQL and Kafka connections",
+      "properties": {
+        "rem.postgresql.rw.address": {
+          "title": "Rem.Postgresql.Rw.Address",
+          "type": "string"
+        },
+        "rem.postgresql.ro.address": {
+          "title": "Rem.Postgresql.Ro.Address",
+          "type": "string"
+        },
+        "rem.postgresql.username": {
+          "title": "Rem.Postgresql.Username",
+          "type": "string"
+        },
+        "rem.postgresql.password": {
+          "title": "Rem.Postgresql.Password",
+          "type": "string"
+        },
+        "rem.kafka.address": {
+          "title": "Rem.Kafka.Address",
+          "type": "string"
+        },
+        "rem.kafka.username": {
+          "title": "Rem.Kafka.Username",
+          "type": "string"
+        },
+        "rem.kafka.password": {
+          "title": "Rem.Kafka.Password",
+          "type": "string"
+        }
+      }
+    },
+    "cm": {
+      "title": "CM Configuration",
+      "type": "object",
+      "description": "CM configuration settings for PostgreSQL and Kafka connections",
+      "properties": {
+        "CM_POSTGRESQL_RW_USERNAME": {
+          "title": "Cm Postgresql Rw Username",
+          "type": "string"
+        },
+        "CM_POSTGRESQL_RW_PASSWORD": {
+          "title": "Cm Postgresql Rw Password",
+          "type": "string"
+        },
+        "CM_POSTGRESQL_RW_SERVER": {
+          "title": "Cm Postgresql Rw Server",
+          "type": "string"
+        },
+        "CM_KAFKA_BOOTSTRAP_SERVERS": {
+          "title": "Cm Kafka Bootstrap Servers",
+          "type": "string"
+        },
+        "CM_KAFKA_CLIENT_PASSWORD": {
+          "title": "Cm Kafka Client Password",
+          "type": "string"
+        },
+        "CM_KAFKA_CLIENT_USERNAME": {
+          "title": "Cm Kafka Client Username",
+          "type": "string"
+        }
+      }
+    },
+    "oss": {
+      "title": "OSS Configuration",
+      "type": "object",
+      "description": "OSS configuration settings for streaming platform, graylog, and repository access",
+      "properties": {
+        "OSS_STREAMING_PLATFORM_PASSWORD": {
+          "title": "Oss Streaming Platform Password",
+          "type": "string"
+        },
+        "OSS_STREAMING_PLATFORM_URL": {
+          "title": "Oss Streaming Platform Url",
+          "type": "string"
+        },
+        "OSS_STREAMING_PLATFORM_USERNAME": {
+          "title": "Oss Streaming Platform Username",
+          "type": "string"
+        },
+        "OSS_GRAYLOG_URL": {
+          "title": "Oss Graylog Url",
+          "type": "string"
+        },
+        "TRAP_LISTENER_NODE_IP": {
+          "title": "Trap Listener Node Ip",
+          "type": "string"
+        },
+        "SYSLOG_LISTENER_NODE_IP": {
+          "title": "Syslog Listener Node Ip",
+          "type": "string"
+        },
+        "PYPI_REPO_URL": {
+          "title": "Pypi Repo Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "OSS_STREAMING_PLATFORM_PASSWORD",
+        "OSS_STREAMING_PLATFORM_URL",
+        "OSS_STREAMING_PLATFORM_USERNAME",
+        "OSS_GRAYLOG_URL",
+        "PYPI_REPO_URL"
+      ]
+    },
+    "cse": {
+      "title": "CSE Configuration",
+      "type": "object",
+      "description": "CSE configuration settings including storage, monitoring, and CMDB credentials",
+      "properties": {
+        "DPC_STORAGE_REGION": {
+          "title": "Dpc Storage Region",
+          "type": "string"
+        },
+        "DPC_STORAGE_BUCKET": {
+          "title": "Dpc Storage Bucket",
+          "type": "string"
+        },
+        "DPC_STORAGE_USERNAME": {
+          "title": "Dpc Storage Username",
+          "type": "string"
+        },
+        "DPC_STORAGE_PASSWORD": {
+          "title": "Dpc Storage Password",
+          "type": "string"
+        },
+        "SSM_CMDB_TOKEN": {
+          "title": "Ssm Cmdb Token",
+          "type": "string"
+        },
+        "SSM_CMDB_USER": {
+          "title": "Ssm Cmdb User",
+          "type": "string"
+        },
+        "CSE_GRAYLOG_USER": {
+          "title": "Cse Graylog User",
+          "type": "string"
+        },
+        "CSE_GRAYLOG_PASSWORD": {
+          "title": "Cse Graylog Password",
+          "type": "string"
+        },
+        "MONITORING_NAMESPACE": {
+          "title": "Monitoring Namespace",
+          "type": "string"
+        },
+        "MONITORING_TYPE": {
+          "title": "Monitoring Type",
+          "type": "string"
+        },
+        "MONITORING_EXT_MONITORING_QUERY_URL": {
+          "title": "Monitoring Ext Monitoring Query Url",
+          "type": "string"
+        },
+        "CSE_EXTERNAL_MONITORING_USER": {
+          "title": "Cse External Monitoring User",
+          "type": "string"
+        },
+        "CSE_EXTERNAL_MONITORING_PASSWORD": {
+          "title": "Cse External Monitoring Password",
+          "type": "string"
+        },
+        "INFRA_IDP_URL": {
+          "title": "Infra Idp Url",
+          "type": "string"
+        },
+        "INFRA_IDP_REALM": {
+          "title": "Infra Idp Realm",
+          "type": "string"
+        },
+        "OPS_IDP_REALM": {
+          "title": "Ops Idp Realm",
+          "type": "string"
+        },
+        "OPS_IDP_URL": {
+          "title": "Ops Idp Url",
+          "type": "string"
+        },
+        "DPT_STREAMING_PLATFORM_USERNAME": {
+          "title": "Dpt Streaming Platform Username",
+          "type": "string"
+        },
+        "DPT_STREAMING_PLATFORM_PASSWORD": {
+          "title": "Dpt Streaming Platform Password",
+          "type": "string"
+        },
+        "RDR_BASIC_AUTH_PASSWORD": {
+          "title": "Rdr Basic Auth Password",
+          "type": "string"
+        },
+        "OPS_IDP_PASSWORD": {
+          "title": "Ops Idp Password",
+          "type": "string"
+        },
+        "OPS_IDP_LOGIN": {
+          "title": "Ops Idp Login",
+          "type": "string"
+        }
+      },
+      "required": [
+        "DPC_STORAGE_USERNAME",
+        "DPC_STORAGE_PASSWORD",
+        "SSM_CMDB_TOKEN",
+        "SSM_CMDB_USER",
+        "CSE_GRAYLOG_USER",
+        "CSE_GRAYLOG_PASSWORD",
+        "MONITORING_NAMESPACE",
+        "MONITORING_TYPE",
+        "INFRA_IDP_URL",
+        "INFRA_IDP_REALM",
+        "DPT_STREAMING_PLATFORM_USERNAME",
+        "DPT_STREAMING_PLATFORM_PASSWORD",
+        "RDR_BASIC_AUTH_PASSWORD",
+        "OPS_IDP_PASSWORD",
+        "OPS_IDP_LOGIN"
+      ]
+    },
+    "cdc": {
+      "title": "CDC Configuration",
+      "type": "object",
+      "description": "CDC configuration settings, including streaming platform credentials and diagnostic mode",
+      "properties": {
+        "CDC_NIFI_NAMESPACE": {
+          "title": "Cdc Nifi Namespace",
+          "type": "string"
+        },
+        "CDC_STREAMING_PLATFORM_USERNAME": {
+          "title": "Cdc Streaming Platform Username",
+          "type": "string"
+        },
+        "CDC_STREAMING_PLATFORM_PASSWORD": {
+          "title": "Cdc Streaming Platform Password",
+          "type": "string"
+        }
+      },
+      "required": [
+        "CDC_STREAMING_PLATFORM_USERNAME",
+        "CDC_STREAMING_PLATFORM_PASSWORD"
+      ]
+    },
+    "nifi": {
+      "title": "Nifi Configuration",
+      "type": "object",
+      "description": "Nifi configuration settings, including sensitive key for Nifi access",
+      "properties": {
+        "NIFI_SENSITIVE_KEY": {
+          "title": "Nifi Sensitive Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "NIFI_SENSITIVE_KEY"
+      ]
+    },
+    "devops": {
+      "title": "Devops Configuration",
+      "type": "object",
+      "description": "DevOps configuration settings for ArgoCD, GitLab, and certificate management",
+      "properties": {
+        "ARGOCD_URL": {
+          "title": "Argocd Url",
+          "type": "string"
+        },
+        "ARGOCD_USER": {
+          "title": "Argocd User",
+          "type": "string"
+        },
+        "ARGOCD_PASSWORD": {
+          "title": "Argocd Password",
+          "type": "string"
+        },
+        "ARGOCD_GITLAB_URL": {
+          "title": "Argocd Gitlab Url",
+          "type": "string"
+        },
+        "ARGOCD_GITLAB_USER": {
+          "title": "Argocd Gitlab User",
+          "type": "string"
+        },
+        "ARGOCD_GITLAB_PASSWORD": {
+          "title": "Argocd Gitlab Password",
+          "type": "string"
+        },
+        "CA_BUNDLE_CERTIFICATE": {
+          "title": "Ca Bundle Certificate",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ARGOCD_USER",
+        "ARGOCD_PASSWORD",
+        "ARGOCD_GITLAB_USER",
+        "CA_BUNDLE_CERTIFICATE"
+      ]
+    }
+  }
+}

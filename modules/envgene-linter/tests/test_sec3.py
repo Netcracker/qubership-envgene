@@ -61,7 +61,8 @@ def test_nested_and_application_parameters(repo):
     path = paramset(repo)
     write(path, {'parameters': {'outer': [{'VALUE': REFERENCE}]},
                  'applications': [{'name': 'app', 'parameters': {'VALUE': {'$type': 'credRef', 'credId': 'id'}}}]})
-    assert {f.key for f in findings(repo)} == {'parameters.outer.0.VALUE', 'applications.0.parameters.VALUE'}
+    assert {part.strip() for item in findings(repo) for part in item.key.split(",")} == {
+        'parameters.outer.0.VALUE', 'applications.0.parameters.VALUE'}
 
 
 def test_one_finding_per_parameter_even_with_two_references(repo):

@@ -50,8 +50,8 @@ RUN apk add --no-cache \
     'libssl3=3.5.9-r1' \
     'openssl=3.5.9-r1' \
     'openssl-dev=3.5.9-r1' \
-    'libffi=3.8.1-r0' \
-    'libffi-dev=3.8.1-r0' \
+    'libffi=3.8.2-r0' \
+    'libffi-dev=3.8.2-r0' \
     'python3-dev=3.12.16-r0' \
     'cargo=1.91.1-r2' \
     'rust=1.91.1-r2' \
@@ -140,7 +140,7 @@ RUN apk add --no-cache \
     'libcrypto3=3.5.9-r1' \
     'libssl3=3.5.9-r1' \
     'openssl=3.5.9-r1' \
-    'libffi=3.8.1-r0' \
+    'libffi=3.8.2-r0' \
     'libgcc=15.2.0-r2'
 
 COPY --from=jre-build /opt/jre /opt/jre
