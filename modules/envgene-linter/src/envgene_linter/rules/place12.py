@@ -185,7 +185,7 @@ def _complete(
             or _tagged(selected.loaded.doc)
         )
     ):
-        reason = "selected Cloud Passport input is missing, ambiguous, unavailable, or unrendered"
+        reason = "selected Cloud Passport input is ambiguous, unavailable, or unrendered"
     if reason:
         skip_check(index, RULE, env.path / "Inventory/env_definition.yml", reason)
     return reason is None and not unresolved

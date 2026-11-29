@@ -52,7 +52,9 @@ Unbound files and generated Cloud, Namespace, and Credential values do not suppl
    of literal string references. Unknown target or list membership blocks the group; absent fields and empty
    mappings or lists remain valid. Resolve the selected Cloud Passport separately.
    Its key catalog alone cannot prove completeness.
-   If any required input is unknown, record an incomplete check and withhold candidates for the whole group.
+   A named passport file that is absent does not block the group. The standard contract-key table is enough,
+   because the review asks whether repeated values can move into a template ParameterSet.
+   If any other required input is unknown, record an incomplete check and withhold candidates for the whole group.
 
 3. **Select participants for each scope.** Include every group environment with a nonempty binding list for
    the scope's target and category. An empty selected parameter bag still participates. For an application scope,

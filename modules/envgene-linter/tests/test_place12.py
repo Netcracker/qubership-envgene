@@ -472,7 +472,7 @@ def test_incomplete_selected_input_blocks_other_readable_values(repo, kind):
         assert skips
 
 
-@pytest.mark.parametrize("kind", ["missing", "ambiguous", "jinja", "malformed"])
+@pytest.mark.parametrize("kind", ["ambiguous", "jinja", "malformed"])
 def test_unknown_selected_passport_does_not_reduce_to_standard_key_table(repo, kind):
     _env(repo, "cluster-01")
     _env(repo, "cluster-02")
