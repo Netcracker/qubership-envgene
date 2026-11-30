@@ -304,7 +304,6 @@ The table lists the 23 rules enabled by default. Each link opens the processing 
 
 | Rule                                                             | Checks                                                                                                                | Severity / action                         |
 |------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|-------------------------------------------|
-| [PLACE-1](/modules/envgene-linter/docs/algorithms/place1.md)     | Matching values across contributing environments or clusters that can move to a more general layer                    | Warning / Fix                             |
 | [PLACE-2](/modules/envgene-linter/docs/algorithms/place2.md)     | A repeated value can be removed while preserving all known local selected consumers                                   | Warning / Fix or Information / Review     |
 | [PLACE-3](/modules/envgene-linter/docs/algorithms/place3.md)     | A selected Cloud Passport is outside the cluster layer                                                                | Warning / Fix                             |
 | [PLACE-4](/modules/envgene-linter/docs/algorithms/place4.md)     | Cloud Passport contract keys occur in selected ParameterSets                                                          | Warning / Fix                             |
@@ -328,10 +327,12 @@ The table lists the 23 rules enabled by default. Each link opens the processing 
 | [TPL-4](/modules/envgene-linter/docs/algorithms/tpl4.md)         | Potentially optional Jinja references without recognized presence protection                                          | Information / Review                      |
 | [TPL-6](/modules/envgene-linter/docs/algorithms/tpl6.md)         | Prohibited Jinja statements and loop sources, with filters and raw blocks allowed                                     | Warning / Fix or Information / Review     |
 
-Three additional rules are implemented but disabled by default:
+Four rules are implemented but disabled by default:
+[PLACE-1](/modules/envgene-linter/docs/algorithms/place1.md),
 [NAME-1](/modules/envgene-linter/docs/algorithms/name1.md),
 [NAME-3](/modules/envgene-linter/docs/algorithms/name3.md), and
 [NAME-4](/modules/envgene-linter/docs/algorithms/name4.md).
+PLACE-1 remains in the package. Its build flag keeps that rule id out of the check and the reports.
 See the [coverage matrix](/modules/envgene-linter/docs/rule-applicability-matrix.md) for the remaining standard rules.
 
 ### PLACE-12 template-default candidates

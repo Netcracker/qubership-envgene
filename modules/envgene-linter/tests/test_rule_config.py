@@ -56,7 +56,17 @@ def test_each_flag_skips_the_rule_function(monkeypatch, rule):
     assert result.disabled_rules == (rule,)
 
 
-@pytest.mark.parametrize('rule', ['NAME-1', 'NAME-3', 'NAME-4'])
+def test_place1_is_off_by_default_and_omitted_from_the_check(tmp_path):
+    assert config().RULE_ENABLED['PLACE-1'] is False
+    target = copytree(EXAMPLES / 'place1/not-ok', tmp_path / 'instance')
+    result = engine.run_check(target)
+    assert 'PLACE-1' in result.disabled_rules
+    assert not any(finding.rule == 'PLACE-1' for finding in result.findings)
+    body = CliRunner().invoke(main, ['check', str(target), '--console']).output
+    assert 'PLACE-1\n' not in body
+
+
+@pytest.mark.parametrize('rule', ['PLACE-1', 'NAME-1', 'NAME-3', 'NAME-4'])
 def test_disabled_default_can_be_enabled(monkeypatch, rule, naming_disabled):
     monkeypatch.setitem(config().RULE_ENABLED, rule, True)
     result = engine.run_check(EXAMPLES / rule.lower().replace('-', '') / 'not-ok')
