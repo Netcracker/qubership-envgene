@@ -3,6 +3,7 @@ from build_env.render_config_env import EnvGenerator
 
 def render_cluster(inventory, cloud_passport):
     gen = EnvGenerator()
+    gen.ctx.cluster_name = "test-cluster"
     gen.ctx.env_definition = {"inventory": inventory, "envTemplate": {"name": "t"}}
     gen.ctx.cloud_passport = cloud_passport
     gen.generate_config()
@@ -28,6 +29,7 @@ OTHER_PASSPORT = {
 }
 
 FROM_CLUSTER_URL = {
+    "name": "test-cluster",
     "cloud_api_protocol": "HTTPS",
     "cloud_api_url": "api.example.com",
     "cloud_api_port": "6443",
@@ -35,6 +37,7 @@ FROM_CLUSTER_URL = {
 }
 
 FROM_PASSPORT = {
+    "name": "test-cluster",
     "cloud_api_protocol": "HTTPS",
     "cloud_api_url": "api.passport-host.cloud",
     "cloud_api_port": "7443",
@@ -42,6 +45,7 @@ FROM_PASSPORT = {
 }
 
 EMPTY = {
+    "name": "test-cluster",
     "cloud_api_protocol": "",
     "cloud_api_url": "",
     "cloud_api_port": "",
