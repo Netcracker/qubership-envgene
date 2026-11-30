@@ -5,7 +5,8 @@ description: >-
   (orchestration, design, propose, plan, implementation, verification, review,
   documentation, finish), the authoring crafts (writing-style, writing-docs,
   writing-gherkin, writing-adrs, reviewing-docs), the BDD and documentation
-  audits, the change-request drafter, and the envgene-reviewer agent.
+  audits, the documentation updater that the docs stage runs on the diff of a
+  change, the change-request drafter, and the envgene-reviewer agent.
 author: "Netcracker"
 
 # Harnesses this repository deploys its own skills and agents to.

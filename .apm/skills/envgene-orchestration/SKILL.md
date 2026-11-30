@@ -70,7 +70,7 @@ the class row is corrected, not re-approved.
 | 5 | debug | `component-debugging` (package slot) | entered on any failure, not a stage in the line; root cause and a regression test that failed first |
 | 6 | verify | `envgene-verification` | `verify` rows at HEAD for every command in AGENTS.md Commands, exit 0 or no new failure against the baseline |
 | 7 | review | `envgene-review` | review row at HEAD: `ready` or `ready with fixes`, every critical and important finding fixed or answered, **the person confirmed the MR** |
-| 8 | docs | `envgene-documentation` | `gate: docs check passes @ <sha>` at HEAD. On a `discrepancy-audit` contradiction the stage stops: **the person says which side moves** (docs, code or specs), the answer is a decision row |
+| 8 | docs | `envgene-documentation`, which always runs `documentation-updater` first | `gate: docs check passes @ <sha>` at HEAD, with every row of the coverage table closed. On a `discrepancy-audit` contradiction the stage stops: **the person says which side moves** (docs, code or specs), the answer is a decision row |
 | 9 | finish | `envgene-finish` | `gate: code approved by <owner> on MR !<n> @ <sha>, checks green` |
 | 10 | archive | `envgene-finish` | `gate: archived as the last commit …`; then merged by a person (read from the MR) |
 
@@ -100,6 +100,7 @@ slot, so `envgene-finish` runs both stages.
 | Docs audit: the docs are wrong | docs; rewrite with `writing-docs`, then the docs gate again |
 | Docs audit: the code is wrong | implement (docs reports it, never fixes code), then verify, then docs |
 | Docs audit: the specs or the proposal are wrong | propose (back to the owner) |
+| Docs coverage: the diff has behaviour that the approved artifacts do not cover | stop and ask: implement removes it, or propose adds it (back to the owner). The answer is a decision row |
 | Docs audit: which side is wrong is unclear | stop and ask; the answer is a decision row, the docs gate stays closed |
 | The pipeline is red at HEAD | debug; no review and no merge on a red pipeline |
 | A commit lands after verify, lint, docs or review | stale rows are listed and re-run (not for a commit that changes only `ledger.md`) |

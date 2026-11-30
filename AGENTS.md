@@ -24,7 +24,7 @@ rules, and the agent to `.claude/agents/`. Paths like `.claude/skills/writing-st
 mean those deployed copies. `.apm/skills/writing-style/` is the same file in the source tree.
 
 Thirteen skills carry the `envgene-` prefix. They are the component flow of EnvGene and the overrides of
-the flow slots. The other eight are the generic authoring and review crafts, and they keep their
+the flow slots. The other nine are the generic authoring and review crafts, and they keep their
 unsuffixed names on purpose: they are reusable in any component and are not slots of this one. Do not
 rename them to add the prefix.
 
