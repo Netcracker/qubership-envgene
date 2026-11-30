@@ -372,8 +372,8 @@ def test_console_and_html_place10_catalog_order_and_warning_fix(repo):
 
     assert result.exit_code == 0
     assert (
-        result.output.index("PLACE-9")
-        < result.output.index("PLACE-10")
+        result.output.index("PLACE-10")
+        < result.output.index("PLACE-9")
         < result.output.index("NAME-1")
     )
     block = result.output[result.output.index("PLACE-10") : result.output.index("NAME-1")]

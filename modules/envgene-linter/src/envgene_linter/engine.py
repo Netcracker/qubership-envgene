@@ -105,16 +105,16 @@ def _run_check(
     lower = {env.full_name: compute(index, env, LOWER_LAYERS) for env in index.environments}
     site = {env.full_name: compute(index, env, SITE_LAYERS) for env in index.environments}
     checks = [
+        ("PLACE-4", check_place4, (index, connections)),
+        ("PLACE-12", check_place12, (index, full, catalogs, template_repo)),
+        ("PLACE-6", check_place6, (index, connections)),
+        ("PLACE-8", check_place8, (index, connections)),
+        ("PLACE-10", check_place10, (index, connections)),
         ("PLACE-1", check_place1, (index, full, lower, site, catalogs)),
         ("PLACE-2", check_place2, (index, full, lower, site)),
         ("PLACE-3", check_place3, (index, full, lower, site, catalogs, connections)),
-        ("PLACE-4", check_place4, (index, connections)),
-        ("PLACE-6", check_place6, (index, connections)),
         ("PLACE-7", check_place7, (index, connections)),
-        ("PLACE-8", check_place8, (index, connections)),
         ("PLACE-9", check_place9, (index, connections)),
-        ("PLACE-10", check_place10, (index, connections)),
-        ("PLACE-12", check_place12, (index, full, catalogs, template_repo)),
         ("SEC-1", check_sec1, (index, connections)),
         ("SEC-3", check_sec3, (index, connections)),
         ("SEC-4", check_sec4, (index, connections)),

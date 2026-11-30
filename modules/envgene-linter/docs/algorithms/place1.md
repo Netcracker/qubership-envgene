@@ -12,7 +12,7 @@
 
 ## Description
 
-PLACE-1 identifies equal parameter values authored independently by at least two participating environments or clusters and recommends moving them to the shared layer. Equal restatements of an existing lower-layer value are handled by PLACE-2 instead. The rule considers only resolved, connected ParameterSets; there is no template layer.
+PLACE-1 identifies equal parameter values authored independently by at least two participating environments or clusters and recommends moving them to the shared layer. The build flag currently leaves this rule off, so a check does not run it and reports omit its rule id. Turning the flag on restores the check. The implementation stays in the package. Equal restatements of an existing lower-layer value are handled by PLACE-2 instead. The rule considers only resolved, connected ParameterSets; there is no template layer.
 
 ## Value comparison
 

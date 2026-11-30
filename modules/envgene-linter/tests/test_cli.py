@@ -13,7 +13,7 @@ def test_check_reports_place1(repo):
     repo.env_paramset("cluster-01", "env-02", "env-params", {"MONITORING_URL": "https://m.example.com"})
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
-    assert result.output.startswith("PLACE-1\n")
+    assert "PLACE-1\n" in result.output
     assert "warning" in result.output
     assert "MONITORING_URL" in result.output
 
@@ -24,11 +24,10 @@ def test_check_no_findings(repo):
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
     assert result.output.startswith(
+        "PLACE-4\nNo findings\n\nPLACE-12\nNo findings\n\n"
+        "PLACE-6\nNo findings\n\nPLACE-8\nNo findings\n\nPLACE-10\nNo findings\n\n"
         "PLACE-1\nNo findings\n\nPLACE-2\nNo findings\n\n"
-        "PLACE-3\nNo findings\n\nPLACE-4\nNo findings\n\nPLACE-6\nNo findings\n\n"
-        "PLACE-7\nNo findings\n\nPLACE-8\nNo findings\n\nPLACE-9\nNo findings\n\n"
-        "PLACE-10\nNo findings\n\n"
-        "PLACE-12\nNo findings\n\n"
+        "PLACE-3\nNo findings\n\nPLACE-7\nNo findings\n\nPLACE-9\nNo findings\n\n"
         "SEC-1\nNo findings\n\n"
         "SEC-3\nNo findings\n\n"
         "SEC-4\nNo findings\n\n"
@@ -96,7 +95,7 @@ def test_check_reports_name1_after_place3(repo):
     )
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
-    assert result.output.index("PLACE-3") < result.output.index("PLACE-4") < result.output.index("PLACE-6") < result.output.index("PLACE-7") < result.output.index("PLACE-8") < result.output.index("PLACE-9") < result.output.index("NAME-1")
+    assert result.output.index("PLACE-4") < result.output.index("PLACE-6") < result.output.index("PLACE-8") < result.output.index("PLACE-10") < result.output.index("PLACE-3") < result.output.index("PLACE-9") < result.output.index("NAME-1")
     name1 = result.output[result.output.index("NAME-1") :]
     assert "information" in name1
     assert "KAFKA_URL" in name1
@@ -193,7 +192,7 @@ def test_check_reports_place3_after_place2(repo):
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
     assert result.output.index("PLACE-1") < result.output.index("PLACE-2") < result.output.index("PLACE-3")
-    place3 = result.output[result.output.index("PLACE-3") : result.output.index("PLACE-4")]
+    place3 = result.output[result.output.index("PLACE-3") : result.output.index("PLACE-7")]
     assert "Passport passport is not at the cluster layer." in place3
     assert "warning" in place3
 
@@ -208,8 +207,8 @@ def test_check_reports_place4_after_place3(repo):
     )
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
-    assert result.output.index("PLACE-3") < result.output.index("PLACE-4") < result.output.index("PLACE-6") < result.output.index("PLACE-7") < result.output.index("PLACE-8") < result.output.index("PLACE-9") < result.output.index("NAME-1")
-    place4 = result.output[result.output.index("PLACE-4") : result.output.index("PLACE-6")]
+    assert result.output.index("PLACE-4") < result.output.index("PLACE-12") < result.output.index("PLACE-6") < result.output.index("PLACE-8") < result.output.index("PLACE-10") < result.output.index("PLACE-3")
+    place4 = result.output[result.output.index("PLACE-4") : result.output.index("PLACE-12")]
     assert "warning" in place4
     assert "CLOUD_API_HOST" in place4
     assert "Cloud Passport contract key" in place4
@@ -238,8 +237,8 @@ def test_check_reports_place6_after_place4(repo):
     repo.env_paramset("cluster-01", "env-01", "env-1-pipeline", {"E2E": 1})
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
-    assert result.output.index("PLACE-4") < result.output.index("PLACE-6") < result.output.index("PLACE-7") < result.output.index("PLACE-8") < result.output.index("PLACE-9") < result.output.index("NAME-1")
-    place6 = result.output[result.output.index("PLACE-6") : result.output.index("PLACE-7")]
+    assert result.output.index("PLACE-4") < result.output.index("PLACE-12") < result.output.index("PLACE-6") < result.output.index("PLACE-8") < result.output.index("PLACE-10")
+    place6 = result.output[result.output.index("PLACE-6") : result.output.index("PLACE-8")]
     assert "warning" in place6
     assert "bss" in place6
     assert "not the Cloud" in place6
@@ -270,8 +269,8 @@ def test_check_and_html_report_place7_before_name1_without_hiding_name4(repo):
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
 
     assert result.exit_code == 0
-    assert result.output.index("PLACE-6") < result.output.index("PLACE-7") < result.output.index("PLACE-8") < result.output.index("PLACE-9") < result.output.index("NAME-1")
-    place7 = result.output[result.output.index("PLACE-7") : result.output.index("PLACE-8")]
+    assert result.output.index("PLACE-6") < result.output.index("PLACE-8") < result.output.index("PLACE-10") < result.output.index("PLACE-7") < result.output.index("PLACE-9") < result.output.index("NAME-1")
+    place7 = result.output[result.output.index("PLACE-7") : result.output.index("PLACE-9")]
     assert "warning" in place7
     assert "ParameterSet 'shared' is bound to multiple categories: deploy, technical." in place7
     assert place7.count("env_definition.yml:") == 2
@@ -304,7 +303,7 @@ def test_place8_console_and_html_are_informational_and_exit_zero(repo):
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
 
     assert result.exit_code == 0
-    block = result.output[result.output.index("PLACE-8") : result.output.index("PLACE-9")]
+    block = result.output[result.output.index("PLACE-8") : result.output.index("PLACE-10")]
     assert "information" in block
     assert "Credentials file 'empty.yml' is empty but is referenced or used by the generator." in block
     body = (repo.root / REPORT_FILENAME).read_text(encoding="utf-8")
@@ -347,7 +346,7 @@ def test_console_flag_adds_findings_and_keeps_html(repo):
     assert html.exit_code == 0
     assert plain.exit_code == 0
     assert plain.stdout == ""
-    assert html.stdout.startswith("PLACE-1\n")
+    assert html.stdout.startswith("PLACE-4\n")
     path = repo.root / REPORT_FILENAME
     assert path.is_file()
     body = path.read_text(encoding="utf-8")
@@ -386,7 +385,7 @@ def test_check_uses_current_directory(repo, monkeypatch, args):
     assert REPORT_FILENAME in (repo.root / ".gitignore").read_text(encoding="utf-8")
     assert f"HTML report saved here: {repo.root / REPORT_FILENAME}" in result.stderr
     if "--console" in args:
-        assert result.stdout.startswith("PLACE-1\n")
+        assert result.stdout.startswith("PLACE-4\n")
     else:
         assert result.stdout == ""
 
@@ -579,7 +578,7 @@ def test_html_write_failure_exits_2(repo, args):
     result = CliRunner(mix_stderr=False).invoke(main, ["check", str(repo.root), *args])
     assert result.exit_code == 2
     if args:
-        assert result.stdout.startswith("PLACE-1\n")
+        assert result.stdout.startswith("PLACE-4\n")
     else:
         assert result.stdout == ""
     assert "cannot write HTML report" in result.stderr

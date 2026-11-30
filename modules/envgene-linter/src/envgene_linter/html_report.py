@@ -46,6 +46,12 @@ p.rule-summary {
   margin: 0 0 0.75rem;
   color: #444;
 }
+.rule-counts {
+  display: block;
+  margin-top: 0.15rem;
+  font: 400 0.85rem/1.3 system-ui, sans-serif;
+  color: #444;
+}
 .finding {
   margin: 0 0 0.85rem;
   border: 1px solid #e2e2e2;
@@ -105,6 +111,12 @@ def ensure_report_ignored(root: Path, *additional_filenames: str) -> None:
     if text and not text.endswith("\n"):
         text += "\n"
     path.write_text(text + "\n".join(missing) + "\n", encoding="utf-8")
+
+
+def _action_counts(items: list[Finding]) -> str:
+    fix = sum(item.action is Action.FIX for item in items)
+    review = sum(item.action is Action.REVIEW for item in items)
+    return f"{fix} Fix, {review} Review"
 
 
 def _chip(value: str) -> str:
@@ -202,7 +214,11 @@ def render_html(
             meta = RULES.get(rule)
             title = f"{rule}: {meta.description}" if meta is not None else rule
             parts.append('<details class="rule-section">')
-            parts.append(f'<summary class="rule-id">{html.escape(title)}</summary>')
+            counts = html.escape(_action_counts(by_rule[rule]))
+            parts.append(
+                f'<summary class="rule-id">{html.escape(title)}'
+                f'<span class="rule-counts">{counts}</span></summary>'
+            )
             parts.append(f'<p class="rule-summary">{html.escape(_rule_summary(by_rule[rule]))}</p>')
             for item in by_rule[rule]:
                 parts.extend(_card(item, root))

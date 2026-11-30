@@ -84,7 +84,7 @@ def test_json_relative_root_and_absolute_location(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("console", [False, True])
-def test_cli_creates_both_reports_with_grouped_findings(repo, console):
+def test_cli_creates_both_reports_with_grouped_findings(repo, console, all_rules_enabled):
     repo.env("cluster-a", "env-a", deploy={"cloud": ["service-deploy"]})
     repo.env("cluster-a", "env-b", deploy={"cloud": ["service-deploy"]})
     for env in ("env-a", "env-b"):

@@ -9,6 +9,12 @@ from envgene_linter.rules.place1 import check
 from envgene_linter.yamlio import load
 
 
+@pytest.fixture
+def place1_enabled(monkeypatch):
+    from envgene_linter import rule_config
+    monkeypatch.setitem(rule_config.RULE_ENABLED, "PLACE-1", True)
+
+
 def _place1(repo):
     index = build_index(repo.root)
     full = {env.full_name: compute(index, env, ALL_LAYERS) for env in index.environments}
@@ -191,7 +197,7 @@ def _shared_clusters(repo, *, artifact="app-templates:1.0.0"):
         repo.cluster_paramset(cluster, "cloud-params", {"SHARED_URL": "https://shared.example"})
 
 
-def test_repository_promotion_waits_while_the_same_key_is_a_template_candidate(repo):
+def test_repository_promotion_waits_while_the_same_key_is_a_template_candidate(repo, place1_enabled):
     _shared_clusters(repo)
     result = run_check(repo.root)
     place1 = [item for item in result.findings if item.rule == "PLACE-1" and item.key == "SHARED_URL"]
@@ -206,7 +212,7 @@ def test_repository_promotion_waits_while_the_same_key_is_a_template_candidate(r
     )
 
 
-def test_repository_promotion_stays_a_fix_without_a_template_candidate(repo):
+def test_repository_promotion_stays_a_fix_without_a_template_candidate(repo, place1_enabled):
     _shared_clusters(repo, artifact=None)
     result = run_check(repo.root)
     place1 = [item for item in result.findings if item.rule == "PLACE-1" and item.key == "SHARED_URL"]
@@ -215,7 +221,7 @@ def test_repository_promotion_stays_a_fix_without_a_template_candidate(repo):
     assert not any(item.rule == "PLACE-12" for item in result.findings)
 
 
-def test_same_files_list_their_parameters_together(repo):
+def test_same_files_list_their_parameters_together(repo, place1_enabled):
     for cluster in ("cluster-01", "cluster-02"):
         repo.env(cluster, "env-01", deploy={"cloud": ["cloud-params", "other-params"]})
         repo.cluster_paramset(
@@ -238,7 +244,7 @@ def test_same_files_list_their_parameters_together(repo):
     assert {loc.path.name for loc in grouped.file_locations()} == {"cloud-params.yml"}
 
 
-def test_cluster_promotion_stays_a_fix_while_a_template_candidate_is_open(repo):
+def test_cluster_promotion_stays_a_fix_while_a_template_candidate_is_open(repo, place1_enabled):
     for cluster in ("cluster-01", "cluster-02"):
         for env in ("env-01", "env-02"):
             repo.env(cluster, env, deploy={"cloud": ["env-params"]}, artifact="app-templates:1.0.0")
