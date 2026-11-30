@@ -483,6 +483,7 @@ def test_check_help_explains_explicit_repository_options():
     assert result.exit_code == 0
     assert "-i, --instance-repo" in result.output
     assert "-t, --template-repo" in result.output
+    assert "-r, --rule" in result.output
     assert "[REPO]" in result.output
 
 
@@ -601,6 +602,49 @@ def test_sec5_reviews_authored_plaintext_without_disclosing_it(repo):
     for output in (result.output, html):
         assert 'private-identifier' not in output
         assert 'synthetic-private-secret' not in output
+
+
+def _place1_repo(repo):
+    repo.env("cluster-01", "env-01", deploy={"cloud": ["env-params"]})
+    repo.env("cluster-01", "env-02", deploy={"cloud": ["env-params"]})
+    repo.env_paramset("cluster-01", "env-01", "env-params", {"MONITORING_URL": "https://m.example.com"})
+    repo.env_paramset("cluster-01", "env-02", "env-params", {"MONITORING_URL": "https://m.example.com"})
+
+
+def test_one_rule_option_runs_only_that_rule(repo):
+    _place1_repo(repo)
+    result = CliRunner().invoke(main, ["check", str(repo.root), "--console", "-r", "PLACE-1"])
+    assert result.exit_code == 0, result.output
+    assert result.output.startswith("PLACE-1\n")
+    assert "MONITORING_URL" in result.output
+    assert "PLACE-2" not in result.output
+    html = (repo.root / REPORT_FILENAME).read_text(encoding="utf-8")
+    assert "PLACE-1" in html
+    assert "PLACE-2" not in html
+
+
+@pytest.mark.parametrize("args", [
+    ["-r", "PLACE-1,PLACE-2"],
+    ["-r", "PLACE-1", "-r", "PLACE-2"],
+    ["--rule", "PLACE-1, PLACE-2"],
+    ["-r", "PLACE-1,PLACE-1", "--rule", "PLACE-2"],
+])
+def test_several_rules_can_be_listed_or_repeated(repo, args):
+    _place1_repo(repo)
+    result = CliRunner().invoke(main, ["check", str(repo.root), "--console", *args])
+    assert result.exit_code == 0, result.output
+    assert result.output.index("PLACE-1") < result.output.index("PLACE-2")
+    assert "PLACE-3" not in result.output
+    assert result.output.count("PLACE-1\n") == 1
+
+
+@pytest.mark.parametrize("rule", ["PLACE-99", "place-1", ""])
+def test_unknown_or_empty_rule_is_rejected_before_a_report(repo, rule):
+    repo.env("c", "e")
+    result = CliRunner().invoke(main, ["check", str(repo.root), "-r", f"PLACE-1,{rule}"])
+    assert result.exit_code == 2
+    assert not (repo.root / REPORT_FILENAME).exists()
+    assert not (repo.root / JSON_REPORT_FILENAME).exists()
 
 
 pytestmark = pytest.mark.usefixtures("all_rules_enabled")

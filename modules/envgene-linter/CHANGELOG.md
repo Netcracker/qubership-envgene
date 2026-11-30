@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.0.0](#100)
 - [0.0.9](#009)
 - [0.0.8](#008)
 - [0.0.7](#007)
@@ -9,6 +10,18 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.0.0
+
+- Add `-r` / `--rule` to run one or more rules. Repeat the option or separate IDs with commas.
+  A named rule runs even when its build flag is off. Without `-r`, every enabled rule still runs.
+  The report lists only the rules from that command.
+- Group findings that share the same files, scope, and action. The finding names every parameter,
+  and each file appears once. A PLACE-2 finding still treats each named key as its own removal.
+- Keep a PLACE-1 move to a repository ParameterSet as Review while PLACE-12 also names that key.
+  Decide whether the value belongs in the template before the repository move.
+- Read PLACE-4 contract keys from the Cloud Passport schema shipped with the package.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 0.0.9
 

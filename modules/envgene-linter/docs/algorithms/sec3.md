@@ -32,6 +32,9 @@ Cloud and Namespace parameter maps are outside its inputs.
 
 Warning / Fix at the parameter's original YAML position. The key includes its section, nested path and list indices. The message says that the runtime parameter contains a Credential reference. The hint recommends moving the secret to deployment parameters while retaining the reference.
 
+The report lists runtime parameters from the same file in one finding.
+The message names every parameter. The reference text stays out of the finding.
+
 The reference text, Credential ID and secret value are omitted from SEC-3 findings. SEC-3 follows SEC-1; SEC-4, SEC-5 and INT-2 follow it before NAME-1; the console shows eighteen rule headings. HTML includes only sections with findings. CLI exit code remains `0` for findings. No new flags, automatic fixes, decryption or networking.
 
 ## Error handling

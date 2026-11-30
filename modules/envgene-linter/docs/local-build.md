@@ -110,6 +110,15 @@ envgene-linter check -i /path/to/instance-repository -t /path/to/template-reposi
 ```
 
 The long options are `--instance-repo` and `--template-repo`.
+To run one or more rules, pass `-r` / `--rule`. Repeat the option or separate IDs with commas.
+A named rule runs even when its build flag is off. Without `-r`, every enabled rule runs.
+
+```bash
+envgene-linter check /path/to/instance-repository -r PLACE-1
+envgene-linter check /path/to/instance-repository -r PLACE-1,PLACE-2
+envgene-linter check /path/to/instance-repository -r PLACE-1 -r PLACE-2
+```
+
 The template option accepts a repository root or its `templates/` directory.
 Without `-t`, PLACE-12 gives portable ParameterSet YAML and logical attachment instructions.
 With `-t`, resolved recommendations identify exact template files and edits.
