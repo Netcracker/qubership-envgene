@@ -406,6 +406,8 @@ def generate_boms(sd_content: EnvgeneDeployPlan, dd_artifacts: list[ArtifactDown
         app_raw_sbom.serial_number = None
         app_raw_sbom.timestamp = None
         deploy_context_layout = (getattr(app_dd.metadata, "deploy_context_layout", None) if app_dd.metadata else None)
+        logger.debug("Deployment context layout for application %s:%s: %s", 
+                     app_name, app_version, deploy_context_layout or "default")
         app_raw_sbom.metadata = generate_metadata(app_def=app_def, app_version=app_version, repo=repo_value,
                                                   deploy_context_layout=deploy_context_layout)
         if is_dd_valid(app_dd, app_name):

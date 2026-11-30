@@ -1,7 +1,7 @@
 import json
 from enum import Enum
 from pathlib import Path
-from typing import Optional, Dict, Any, Iterable, List
+from typing import Literal, Optional, Dict, Any, Iterable, List
 
 import py_serializable as serializable
 from artifact_searcher.utils.models import Registry, RegistryV2, Application
@@ -130,7 +130,7 @@ class AppChart(BaseSchema):
 
 
 class DeploymentDescriptorMetadata(BaseSchema):
-    deploy_context_layout: Optional[str] = None
+    deploy_context_layout: Optional[Literal["compact", "full"]] = None
 
 
 class DeploymentDescriptor(BaseSchema):
