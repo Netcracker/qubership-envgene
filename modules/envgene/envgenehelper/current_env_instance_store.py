@@ -16,6 +16,7 @@ from envgene_shared.utils.yaml_utils import (
 )
 
 from .business_helper import NamespaceFile
+from .migrations import migrate_empty_parameter_sets
 from .models import SCHEMA_TO_MODEL, YamlBacked, bind_yaml, CredentialMode
 from .yaml_helper import normalize_comments, sortYaml
 
@@ -40,6 +41,7 @@ def _match(parts: tuple, pattern: tuple) -> bool:
 
 
 def _to_model(obj, schema_path, path):
+    migrate_empty_parameter_sets(obj, path)
     name = Path(str(schema_path)).name
     model_cls = SCHEMA_TO_MODEL.get(name)
     if model_cls is None:
