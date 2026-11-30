@@ -217,9 +217,18 @@ Argo CD owns.
 
 The Argo CD public key is set per Cloud in `e2eParameters` as
 [`DCL_CONFIG_SOPS_DCL2ARGO_AGE_PUBLIC_KEY`](/docs/e2e-parameters.md#dcl_config_sops_dcl2argo_age_public_key).
-After it generates the Effective Set, EnvGene reads the key from `effective-set/pipeline/parameters.yaml` and
-adds it to the SOPS recipients for the rest of the run, so the Effective Set is encrypted for both key pairs. If
-the parameter is missing or empty, EnvGene logs a warning and encrypts for `PUBLIC_AGE_KEYS` only, and Argo CD
+After it generates the Effective Set, EnvGene reads the key from `effective-set/pipeline/parameters.yaml` and adds
+it to the SOPS recipients of the credential files under `environments/<cluster>/<env>/` of the running environment,
+including the Effective Set, so those files are encrypted for both key pairs. Argo CD reads credentials from the
+Effective Set only, so the shared credential files of the cluster do not need the key. For every other credential
+file, EnvGene expects the `PUBLIC_AGE_KEYS` recipients only, so the Argo CD key never causes a rewrite of such a
+file. A run can still rewrite it for another reason, for example to add a new `PUBLIC_AGE_KEYS` recipient.
+
+When EnvGene edits an encrypted file in place, it keeps the recipients that the file already has. When the set of
+encrypted keys in an Effective Set credential file changes, EnvGene encrypts the file anew for the currently
+expected recipients only, so an earlier recipient can be removed.
+
+If the parameter is missing or empty, EnvGene logs a warning and encrypts for `PUBLIC_AGE_KEYS` only, and Argo CD
 cannot decrypt the Effective Set. EnvGene skips this when `crypt` is `false`.
 
 The two key pairs have different owners and lifecycles: the EnvGene pair belongs to the instance repository,

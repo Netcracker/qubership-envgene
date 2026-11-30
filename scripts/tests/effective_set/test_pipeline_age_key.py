@@ -15,8 +15,12 @@ EXISTING_KEY = "age1existingkey00000000000000000000000000000000000000000000"
 @pytest.fixture(autouse=True)
 def _restore_sops_global():
     original = sops_handler.PUBLIC_AGE_KEYS
+    sops_handler.REPOSITORY_AGE_KEYS = None
+    sops_handler.PIPELINE_AGE_KEY_SCOPES.clear()
     yield
     sops_handler.PUBLIC_AGE_KEYS = original
+    sops_handler.REPOSITORY_AGE_KEYS = None
+    sops_handler.PIPELINE_AGE_KEY_SCOPES.clear()
 
 
 def write_pipeline_params(es_dir, params: dict):
