@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.1.0](#110)
 - [1.0.1](#101)
 - [1.0.0](#100)
 - [0.0.9](#009)
@@ -11,6 +12,19 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.1.0
+
+- Add PLACE-13, enabled by default. A deploy parameter stays where every reached application accepts it.
+  The check reads solution descriptors and a Helm parameter catalog.
+- When a solution descriptor is present and `--helm-parameter-catalog` is omitted, the linter downloads the named Helm charts and builds the catalog for that run.
+  GitHub Packages uses `GITHUB_TOKEN` or `GH_TOKEN` with `read:packages`. The token is not written into the report.
+  Pass `--helm-parameter-catalog` to use catalogs you already have.
+- An instance with no solution descriptor marks PLACE-13 not applicable. An environment without a descriptor is left out, and the other environments are still checked.
+- If PLACE-13 cannot finish, the report starts with that error and the other rules still run.
+- Run checks and list reports in this order: PLACE-4, PLACE-13, PLACE-12, PLACE-6, PLACE-8, PLACE-10,
+  then the remaining rules in their previous order.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.0.1
 

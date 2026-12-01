@@ -41,6 +41,11 @@ def main() -> None:
     help="Compare PLACE-12 candidates with local template sources (repository root or templates directory).",
 )
 @click.option(
+    "--helm-parameter-catalog",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Directory of ready <application>.yaml Helm parameter catalogs for PLACE-13.",
+)
+@click.option(
     "-r",
     "--rule",
     "rules",
@@ -53,6 +58,7 @@ def check_cmd(
     instance_repo: Path | None,
     console: bool,
     template_repo: Path | None,
+    helm_parameter_catalog: Path | None,
     rules: tuple[str, ...],
 ) -> None:
     """Check REPO or --instance-repo (the current directory by default) and save HTML and JSON reports."""
@@ -60,7 +66,12 @@ def check_cmd(
         raise click.UsageError("Use either REPO or --instance-repo/-i, not both.")
     repo = (instance_repo or repo or Path(".")).resolve()
     try:
-        result = run_check(repo, template_repo=template_repo, rules=_selected_rules(rules))
+        result = run_check(
+            repo,
+            template_repo=template_repo,
+            helm_parameter_catalog=helm_parameter_catalog,
+            rules=_selected_rules(rules),
+        )
     except (DiscoveryError, RuleConfigError) as exc:
         click.echo(str(exc), err=True)
         raise SystemExit(2) from exc
@@ -70,18 +81,26 @@ def check_cmd(
                 result.findings,
                 disabled_rules=result.disabled_rules,
                 not_applicable_rules=result.not_applicable_rules,
+                execution_errors=result.execution_errors,
             ),
             nl=False,
         )
+    for error in result.execution_errors:
+        click.echo(f"{error.rule} did not finish: {error.message}", err=True)
     for note in result.skipped:
         click.echo(note, err=True)
     reports = (
-        ("HTML", report_path(repo), render_html, {"skipped": result.skipped}),
+        (
+            "HTML",
+            report_path(repo),
+            render_html,
+            {"skipped": result.skipped, "execution_errors": result.execution_errors},
+        ),
         (
             "JSON",
             repo / JSON_REPORT_FILENAME,
             render_json,
-            {"skipped_checks": result.skipped_checks},
+            {"skipped_checks": result.skipped_checks, "execution_errors": result.execution_errors},
         ),
     )
     for label, path, renderer, extra in reports:

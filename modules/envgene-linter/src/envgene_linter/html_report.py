@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import html
+import re
 from collections import defaultdict
 from pathlib import Path
 
-from .model import Action, Finding, IssueType
+from .model import Action, ExecutionError, Finding
 from .report import RULE_ORDER, relative_path, rule_sort_key
 from .rulemeta import RULES
 
@@ -40,11 +41,7 @@ details.rule-section + details.rule-section { margin-top: 0.85rem; }
 summary.rule-id {
   font: 600 1.15rem/1.3 Georgia, "Times New Roman", serif;
   cursor: pointer;
-  margin: 0 0 0.35rem;
-}
-p.rule-summary {
   margin: 0 0 0.75rem;
-  color: #444;
 }
 .rule-counts {
   display: block;
@@ -79,6 +76,7 @@ p.rule-summary {
 .source-locations { margin-top: 0.5rem; }
 .source-locations summary { cursor: pointer; }
 .file { font-family: ui-monospace, monospace; font-size: 0.88em; }
+.value em { font-style: italic; font-weight: 400; }
 .chip {
   display: inline-block;
   border-radius: 999px;
@@ -89,6 +87,8 @@ p.rule-summary {
 }
 .chip-fix { background: #e8f0fe; border-color: #9db7e8; }
 .chip-review { background: #eee; border-color: #bbb; }
+.execution-errors { border: 2px solid #9b1c1c; background: #fdecec; padding: 0.8rem; margin-bottom: 1rem; }
+.execution-errors h2 { margin-top: 0; font-size: 1.15rem; }
 .skipped-checks { border: 2px solid #b97800; background: #fff8e8; padding: 0.8rem; margin-bottom: 1rem; }
 .skipped-checks h2 { margin-top: 0; font-size: 1.15rem; }
 """
@@ -138,15 +138,22 @@ def _file_html(item: Finding, root: Path) -> str:
     return positions
 
 
+def _prose(text: str) -> str:
+    escaped = html.escape(text)
+    if "**" not in text:
+        if "\n" in text:
+            return f'<pre class="suggestion">{escaped}</pre>'
+        return escaped
+    marked = re.sub(r"\*\*(.+?)\*\*", r"<em>\1</em>", escaped, flags=re.DOTALL)
+    return marked.replace("\n", "<br>\n")
+
+
 def _card(item: Finding, root: Path) -> list[str]:
-    suggestion = html.escape(item.hint)
-    if "\n" in item.hint:
-        suggestion = f'<pre class="suggestion">{suggestion}</pre>'
     rows = (
         ("FILE", _file_html(item, root)),
-        ("ISSUE", html.escape(item.message)),
+        ("ISSUE", _prose(item.message)),
         ("ACTION", _chip(item.action.value)),
-        ("FIX SUGGESTION", suggestion),
+        ("FIX SUGGESTION", _prose(item.hint)),
     )
     parts = ['<div class="finding">']
     for label, value in rows:
@@ -156,19 +163,23 @@ def _card(item: Finding, root: Path) -> list[str]:
     return parts
 
 
-def _rule_summary(items: list[Finding]) -> str:
-    errors = sum(item.issue_type is IssueType.ERROR for item in items)
-    warnings = sum(item.action is Action.FIX and item.issue_type is not IssueType.ERROR for item in items)
-    reviews = sum(item.action is Action.REVIEW for item in items)
-    parts = [f"Warnings {warnings}", f"Review {reviews}"]
-    if errors:
-        parts.insert(0, f"Errors {errors}")
-    return ", ".join(parts)
+def _execution_section(errors: list[ExecutionError]) -> list[str]:
+    rules = list(dict.fromkeys(error.rule for error in errors))
+    heading = " and ".join(f"{html.escape(rule)} did not finish" for rule in rules)
+    return [
+        '<section class="execution-errors">',
+        f"<h2>{heading}</h2>",
+        "<p>This check stopped because of an error. The other rules in this report were still checked.</p>",
+        "<ul>",
+        *(f"<li>{html.escape(error.message)}</li>" for error in errors),
+        "</ul></section>",
+    ]
 
 
 def render_html(
     findings: list[Finding], root: Path, *, disabled_rules: tuple[str, ...] = (),
     not_applicable_rules: tuple[str, ...] = (), skipped: list[str] | None = None,
+    execution_errors: list[ExecutionError] | None = None,
 ) -> str:
     repository_root = root.resolve()
     repository_name = html.escape(repository_root.name or repository_root.anchor)
@@ -186,8 +197,10 @@ def render_html(
         "</head>",
         "<body>",
         "<h1>Envgene Linter Report</h1>",
-        f'<p class="repository">Repository: <strong>{repository_name}</strong></p>',
     ]
+    if execution_errors:
+        parts.extend(_execution_section(execution_errors))
+    parts.append(f'<p class="repository">Repository: <strong>{repository_name}</strong></p>')
     skipped = [note for note in skipped or ()
                if not any(note.startswith(f'{rule}:') or note.endswith(f'; {rule} skipped')
                           for rule in disabled_rules)]
@@ -208,7 +221,10 @@ def render_html(
         if set(RULE_ORDER).issubset(set(disabled_rules) | set(not_applicable_rules)):
             parts.append("<p>No applicable rules enabled</p>" if visible_not_applicable else "<p>No rules enabled</p>")
         else:
-            parts.append("<p>No findings in the checked sources.</p>" if skipped else "<p>No findings</p>")
+            if execution_errors:
+                parts.append("<p>No findings in the checks that finished.</p>")
+            else:
+                parts.append("<p>No findings in the checked sources.</p>" if skipped else "<p>No findings</p>")
     else:
         for rule in sorted(by_rule, key=rule_sort_key):
             meta = RULES.get(rule)
@@ -219,7 +235,6 @@ def render_html(
                 f'<summary class="rule-id">{html.escape(title)}'
                 f'<span class="rule-counts">{counts}</span></summary>'
             )
-            parts.append(f'<p class="rule-summary">{html.escape(_rule_summary(by_rule[rule]))}</p>')
             for item in by_rule[rule]:
                 parts.extend(_card(item, root))
             parts.append("</details>")

@@ -7,10 +7,11 @@ from . import rule_config
 from .compact import compact_parameter_cards
 from .connections import compute_connections
 from .discovery import build_index
-from .diagnostics import attach_discovery_problems, skip_read
+from .diagnostics import attach_discovery_problems, record_execution_error, skip_read
 from .jinja_analysis import analyze
 from .effective import ALL_LAYERS, LOWER_LAYERS, SITE_LAYERS, compute
-from .model import Finding, SkippedCheck
+from .helm_catalog import catalog_from_instance
+from .model import ExecutionError, Finding, SkippedCheck
 from .passport import build_catalogs
 from .read_errors import ReadProblem, collect_read_errors
 from .source_scope import finding_in_scope
@@ -24,6 +25,7 @@ from .rules.place8 import check as check_place8
 from .rules.place9 import check as check_place9
 from .rules.place10 import check as check_place10
 from .rules.place12 import check as check_place12
+from .rules.place13 import check as check_place13
 from .rules.sec1 import check as check_sec1
 from .rules.sec3 import check as check_sec3
 from .rules.sec4 import check as check_sec4
@@ -49,13 +51,18 @@ class CheckResult:
     disabled_rules: tuple[str, ...] = ()
     not_applicable_rules: tuple[str, ...] = ()
     skipped_checks: list[SkippedCheck] = field(default_factory=list)
+    execution_errors: list[ExecutionError] = field(default_factory=list)
 
 
 def run_check(
-    root: Path, *, template_repo: Path | None = None, rules: tuple[str, ...] | None = None,
+    root: Path,
+    *,
+    template_repo: Path | None = None,
+    helm_parameter_catalog: Path | None = None,
+    rules: tuple[str, ...] | None = None,
 ) -> CheckResult:
     with collect_read_errors() as problems:
-        return _run_check(root, problems, template_repo, rules)
+        return _run_check(root, problems, template_repo, helm_parameter_catalog, rules)
 
 
 def _inactive_rules(selected: tuple[str, ...] | None) -> tuple[str, ...]:
@@ -71,7 +78,10 @@ def _inactive_rules(selected: tuple[str, ...] | None) -> tuple[str, ...]:
 
 
 def _run_check(
-    root: Path, problems: list[ReadProblem], template_repo: Path | None = None,
+    root: Path,
+    problems: list[ReadProblem],
+    template_repo: Path | None = None,
+    helm_parameter_catalog: Path | None = None,
     rules: tuple[str, ...] | None = None,
 ) -> CheckResult:
     disabled = _inactive_rules(rules)
@@ -97,15 +107,19 @@ def _run_check(
         inactive = tuple(rule for rule in rule_config.RULES
                          if rule not in ('TPL-1', 'TPL-4', 'TPL-6') and rule not in disabled)
         return CheckResult(findings=findings, skipped=index.skipped, disabled_rules=disabled,
-                           not_applicable_rules=inactive, skipped_checks=index.skipped_checks)
+                           not_applicable_rules=inactive, skipped_checks=index.skipped_checks,
+                           execution_errors=list(index.execution_errors))
     connections = compute_connections(index)
     incomplete_merge = attach_discovery_problems(index, connections, set(rule_config.RULES) - set(disabled))
     catalogs = build_catalogs(index, connections)
     full = {env.full_name: compute(index, env, ALL_LAYERS) for env in index.environments}
     lower = {env.full_name: compute(index, env, LOWER_LAYERS) for env in index.environments}
     site = {env.full_name: compute(index, env, SITE_LAYERS) for env in index.environments}
+    if helm_parameter_catalog is None and "PLACE-13" not in disabled:
+        helm_parameter_catalog = catalog_from_instance(index)
     checks = [
         ("PLACE-4", check_place4, (index, connections)),
+        ("PLACE-13", check_place13, (index, full, connections, helm_parameter_catalog)),
         ("PLACE-12", check_place12, (index, full, catalogs, template_repo)),
         ("PLACE-6", check_place6, (index, connections)),
         ("PLACE-8", check_place8, (index, connections)),
@@ -132,12 +146,31 @@ def _run_check(
     ]
     findings = []
     for rule, check, args in checks:
-        if rule not in disabled:
-            if rule == 'PLACE-1' and incomplete_merge:
-                continue
+        if rule in disabled:
+            continue
+        if rule == 'PLACE-1' and incomplete_merge:
+            continue
+        if rule == 'PLACE-13' and helm_parameter_catalog is None:
+            continue
+        try:
             findings.extend(run(rule, check, args))
+        except KeyboardInterrupt:
+            raise
+        except (Exception, SystemExit) as exc:
+            if rule != "PLACE-13":
+                raise
+            record_execution_error(index, rule, exc)
+    place13_failed = any(item.rule == "PLACE-13" for item in index.execution_errors)
+    inactive = (
+        ("PLACE-13",)
+        if helm_parameter_catalog is None and not place13_failed and "PLACE-13" not in disabled
+        else ()
+    )
     findings = defer_repository_promotion(findings)
     findings = compact_shared_files(findings)
     findings = compact_parameter_cards(findings)
-    return CheckResult(findings=findings, skipped=index.skipped, disabled_rules=disabled,
-                       skipped_checks=index.skipped_checks)
+    return CheckResult(
+        findings=findings, skipped=index.skipped, disabled_rules=disabled,
+        not_applicable_rules=inactive, skipped_checks=index.skipped_checks,
+        execution_errors=list(index.execution_errors),
+    )

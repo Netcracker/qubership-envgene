@@ -69,7 +69,7 @@ share that selection. INT-4 uses the same enumeration for its separate authored 
 `On` and `Off` describe the build-time defaults in
 [rule_config.py](/modules/envgene-linter/src/envgene_linter/rule_config.py).
 Changing a flag requires rebuilding or reinstalling from the modified source.
-The CLI has no per-run rule-selection flag.
+Use `-r` / `--rule` to run one or more rules for a single command, including a rule whose default is Off.
 Placement, secret, integrity, naming, and VAL-4 checks below use instance inputs.
 The templating section describes the additional file scopes.
 
@@ -87,6 +87,7 @@ The templating section describes the additional file scopes.
 | [PLACE-9][place-9]     | On        | Check used passport roles, ambiguity, cluster ownership, layout, and companions.          |
 | [PLACE-10][place-10]   | On        | Check directories of five connected entity types.                                         |
 | [PLACE-12][place-12]   | On        | Review repeated values using the same template and artifact names, ignoring versions.     |
+| [PLACE-13][place-13]   | On        | Keep a deploy parameter where every reached application accepts it.                       |
 
 PLACE-10 covers ParameterSets, Resource Profile Overrides, Shared Template Variables, shared Credentials,
 and Cloud Passports.
@@ -330,6 +331,7 @@ Use the linked algorithms for detailed behavior and the
 [place-9]: /modules/envgene-linter/docs/algorithms/place9.md
 [place-10]: /modules/envgene-linter/docs/algorithms/place10.md
 [place-12]: /modules/envgene-linter/docs/algorithms/place12.md
+[place-13]: /modules/envgene-linter/docs/algorithms/place13.md
 [sec-1]: /modules/envgene-linter/docs/algorithms/sec1.md
 [sec-3]: /modules/envgene-linter/docs/algorithms/sec3.md
 [sec-4]: /modules/envgene-linter/docs/algorithms/sec4.md

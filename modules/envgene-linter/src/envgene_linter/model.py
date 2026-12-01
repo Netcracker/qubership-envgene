@@ -152,6 +152,12 @@ class EnvModel:
         return self.bindings.get(category, {})
 
 
+@dataclass(frozen=True)
+class ExecutionError:
+    rule: str
+    message: str
+
+
 @dataclass
 class ClusterModel:
     name: str
@@ -175,6 +181,7 @@ class RepoIndex:
     paramset_layouts: dict[Path, ParamsetLayout] = field(default_factory=dict)
     read_problems: list[ReadProblem] = field(default_factory=list)
     source_scope: SourceScope | None = None
+    execution_errors: list[ExecutionError] = field(default_factory=list)
 
     @property
     def environments(self) -> list[EnvModel]:

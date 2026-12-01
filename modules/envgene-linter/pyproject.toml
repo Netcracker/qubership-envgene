@@ -15,7 +15,7 @@ exclude = [
 
 [project]
 name = "qubership-envgene-linter"
-version = "1.0.1"
+version = "1.1.0"
 description = "Qubership EnvGene CLI for instance configuration and template checks in instance and template repositories."
 dynamic = ["readme"]
 requires-python = "~=3.12"
@@ -47,7 +47,9 @@ classifiers = [
 dependencies = [
   "click==8.1.7",
   "Jinja2==3.1.6",
+  "PyYAML==6.0.4",
   "ruamel.yaml==0.18.17",
+  "urllib3==2.8.0",
 ]
 
 [project.optional-dependencies]
