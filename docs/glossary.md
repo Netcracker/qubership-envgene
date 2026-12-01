@@ -108,6 +108,8 @@ Proposed.
   Context](/docs/features/calculator-cli.md#version-20-external-credential-context).
 - **Full SD** - see [Full SD](/docs/features/sd-processing.md#full-sd).
 - **Instance Pipeline** - see [Instance pipeline](/docs/envgene-pipelines.md#instance-pipeline).
+- **Instance Pipeline Report** - see [Metrics Collector
+  events](/docs/features/metrics-collector-events.md).
 - **Instance Repository** - see [Instance Repository Objects](/docs/envgene-objects.md#instance-repository-objects).
 - **`integration.yml`** - see [`integration.yml`](/docs/envgene-configs.md#integrationyml).
 - **Local mode** - see [Mode detection](/docs/features/credential-processing.md#mode-detection).
