@@ -1,6 +1,0 @@
-apiVersion: v2
-name: sample-records
-description: Abstract child chart sample-records
-type: application
-version: "1.0.2"
-appVersion: "1.0.2"
