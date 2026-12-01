@@ -21,7 +21,7 @@ Report rendering uses these records without rereading configuration files.
 HTML groups ordinary findings by rule and shows the repository folder name in the header.
 Each rule section stays collapsed. Its heading shows how many Fix findings and how many Review findings it holds.
 The finding cards stay inside the section.
-Checks run and reports list rules in this order: PLACE-4, PLACE-12, PLACE-6, PLACE-8, PLACE-10, then the remaining rules in their previous catalog order.
+Checks run and reports list rules in this order: PLACE-4, PLACE-13, PLACE-12, PLACE-6, PLACE-8, PLACE-10, then the remaining rules in their previous catalog order.
 JSON serializes each finding with its related locations, preserving the shared rule order.
 HTML preserves multiline recommendations in escaped, wrapping preformatted blocks.
 PLACE-12 groups compatible shared values into one recommendation.

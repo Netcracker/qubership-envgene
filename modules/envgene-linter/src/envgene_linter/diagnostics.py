@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .model import RepoIndex, SkippedCheck
+from .model import ExecutionError, RepoIndex, SkippedCheck
 from .read_errors import ReadProblem
 from .source_scope import is_generated_output
 
@@ -15,6 +15,29 @@ if TYPE_CHECKING:
 _PARAMSET_RULES = {'PLACE-1', 'PLACE-2', 'PLACE-4', 'PLACE-8', 'PLACE-12', 'PLACE-13', 'SEC-1', 'SEC-3', 'SEC-4', 'SEC-5',
                    'NAME-1', 'NAME-2', 'VAL-4'}
 _PASSPORT_RULES = {'PLACE-1', 'PLACE-4', 'PLACE-9', 'PLACE-12', 'NAME-2'}
+
+
+_MESSAGE_LIMIT = 500
+
+
+def format_execution_error(exc: BaseException) -> str:
+    if isinstance(exc, SystemExit) and exc.code is not None and not isinstance(exc.code, int):
+        detail = str(exc.code).strip()
+    else:
+        detail = str(exc).strip()
+    detail = " ".join(detail.split())
+    if len(detail) > _MESSAGE_LIMIT:
+        detail = detail[: _MESSAGE_LIMIT - 3] + "..."
+    name = exc.__class__.__name__
+    if not detail or detail == name:
+        return f"{name} while running the check."
+    return f"{name}: {detail}"
+
+
+def record_execution_error(index: RepoIndex, rule: str, exc: BaseException) -> None:
+    error = ExecutionError(rule, format_execution_error(exc))
+    if error not in index.execution_errors:
+        index.execution_errors.append(error)
 
 
 def skip_check(index: RepoIndex, rule: str, path: Path, reason: str,

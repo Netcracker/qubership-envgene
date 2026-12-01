@@ -59,6 +59,10 @@ envgene-linter check -i /path/to/instance-repository -t /path/to/template-reposi
 The long options are `--instance-repo` and `--template-repo`.
 Template context does not render Jinja, download artifacts, or run a separate template check.
 
+PLACE-13 downloads Helm charts when the instance has a solution descriptor, unless you pass `--helm-parameter-catalog` with catalogs you already have.
+GitHub Packages needs `GITHUB_TOKEN` or `GH_TOKEN` with `read:packages`. The token is not written into the report.
+If PLACE-13 cannot finish, the report names the error first and the other rules still run.
+
 ## Run selected rules
 
 Without `-r`, every enabled rule runs.

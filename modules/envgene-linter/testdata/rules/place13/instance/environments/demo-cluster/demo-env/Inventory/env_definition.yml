@@ -9,5 +9,7 @@ envTemplate:
       - shared-deploy
     records:
       - records-deploy
+      - sample-alpha-deploy
+      - sample-beta-deploy
     notes:
       - gamma-deploy

@@ -6,11 +6,10 @@ from envgene_linter.report import render
 
 def test_render_no_findings():
     assert render([]) == (
-        "PLACE-4\nNo findings\n\nPLACE-12\nNo findings\n\n"
+        "PLACE-4\nNo findings\n\nPLACE-13\nNo findings\n\nPLACE-12\nNo findings\n\n"
         "PLACE-6\nNo findings\n\nPLACE-8\nNo findings\n\nPLACE-10\nNo findings\n\n"
         "PLACE-1\nNo findings\n\nPLACE-2\nNo findings\n\n"
         "PLACE-3\nNo findings\n\nPLACE-7\nNo findings\n\nPLACE-9\nNo findings\n\n"
-        "PLACE-13\nNo findings\n\n"
         "SEC-1\nNo findings\n\n"
         "SEC-3\nNo findings\n\n"
         "SEC-4\nNo findings\n\n"
@@ -36,6 +35,7 @@ def test_render_one_finding():
     )
     assert render([finding]) == (
         "PLACE-4\nNo findings\n\n"
+        "PLACE-13\nNo findings\n\n"
         "PLACE-12\nNo findings\n\n"
         "PLACE-6\nNo findings\n\n"
         "PLACE-8\nNo findings\n\n"
@@ -50,7 +50,6 @@ def test_render_one_finding():
         "PLACE-3\nNo findings\n\n"
         "PLACE-7\nNo findings\n\n"
         "PLACE-9\nNo findings\n\n"
-        "PLACE-13\nNo findings\n\n"
         "SEC-1\n"
         "No findings\n"
         "\n"
@@ -103,11 +102,10 @@ def test_render_place2_after_place1():
         hint="hb",
     )
     assert render([a, b]) == (
-        "PLACE-4\nNo findings\n\nPLACE-12\nNo findings\n\n"
+        "PLACE-4\nNo findings\n\nPLACE-13\nNo findings\n\nPLACE-12\nNo findings\n\n"
         "PLACE-6\nNo findings\n\nPLACE-8\nNo findings\n\nPLACE-10\nNo findings\n\n"
         "PLACE-1\na.yml:1:1\nwarning\nma\nha\n\nPLACE-2\nb.yml:2:1\nwarning\nmb\nhb\n"
         "\nPLACE-3\nNo findings\n\nPLACE-7\nNo findings\n\nPLACE-9\nNo findings\n\n"
-        "PLACE-13\nNo findings\n\n"
         "SEC-1\nNo findings\n\n"
         "SEC-3\nNo findings\n\n"
         "SEC-4\nNo findings\n\n"
@@ -134,13 +132,12 @@ def test_render_place3_after_place2():
     output = render([finding])
     assert output.index("PLACE-1") < output.index("PLACE-2") < output.index("PLACE-3")
     assert output == (
-        "PLACE-4\nNo findings\n\nPLACE-12\nNo findings\n\n"
+        "PLACE-4\nNo findings\n\nPLACE-13\nNo findings\n\nPLACE-12\nNo findings\n\n"
         "PLACE-6\nNo findings\n\nPLACE-8\nNo findings\n\nPLACE-10\nNo findings\n\n"
         "PLACE-1\nNo findings\n\nPLACE-2\nNo findings\n\n"
         "PLACE-3\nc.yml:3:1\nwarning\nmc\nhc\n\n"
         "PLACE-7\nNo findings\n\n"
         "PLACE-9\nNo findings\n\n"
-        "PLACE-13\nNo findings\n\n"
         "SEC-1\nNo findings\n\n"
         "SEC-3\nNo findings\n\n"
         "SEC-4\nNo findings\n\n"
@@ -166,6 +163,7 @@ def test_render_place4_after_place3():
     output = render([finding])
     assert (
         output.index("PLACE-4")
+        < output.index("PLACE-13")
         < output.index("PLACE-12")
         < output.index("PLACE-6")
         < output.index("PLACE-8")
@@ -175,6 +173,7 @@ def test_render_place4_after_place3():
     )
     assert output == (
         "PLACE-4\nd.yml:4:1\nwarning\nmd\nhd\n\n"
+        "PLACE-13\nNo findings\n\n"
         "PLACE-12\nNo findings\n\n"
         "PLACE-6\nNo findings\n\n"
         "PLACE-8\nNo findings\n\n"
@@ -183,7 +182,6 @@ def test_render_place4_after_place3():
         "PLACE-3\nNo findings\n\n"
         "PLACE-7\nNo findings\n\n"
         "PLACE-9\nNo findings\n\n"
-        "PLACE-13\nNo findings\n\n"
         "SEC-1\nNo findings\n\n"
         "SEC-3\nNo findings\n\n"
         "SEC-4\nNo findings\n\n"
@@ -209,20 +207,20 @@ def test_render_place6_after_place4():
     output = render([finding])
     assert (
         output.index("PLACE-4")
+        < output.index("PLACE-13")
         < output.index("PLACE-12")
         < output.index("PLACE-6")
         < output.index("PLACE-8")
         < output.index("NAME-1")
     )
     assert output == (
-        "PLACE-4\nNo findings\n\nPLACE-12\nNo findings\n\n"
+        "PLACE-4\nNo findings\n\nPLACE-13\nNo findings\n\nPLACE-12\nNo findings\n\n"
         "PLACE-6\ne.yml:5:1\nwarning\nme\nhe\n\n"
         "PLACE-8\nNo findings\n\n"
         "PLACE-10\nNo findings\n\n"
         "PLACE-1\nNo findings\n\nPLACE-2\nNo findings\n\n"
         "PLACE-3\nNo findings\n\nPLACE-7\nNo findings\n\n"
         "PLACE-9\nNo findings\n\n"
-        "PLACE-13\nNo findings\n\n"
         "SEC-1\nNo findings\n\n"
         "SEC-3\nNo findings\n\n"
         "SEC-4\nNo findings\n\n"
@@ -281,6 +279,7 @@ def test_render_two_findings_one_header():
     )
     assert render([a, b]) == (
         "PLACE-4\nNo findings\n\n"
+        "PLACE-13\nNo findings\n\n"
         "PLACE-12\nNo findings\n\n"
         "PLACE-6\nNo findings\n\n"
         "PLACE-8\nNo findings\n\n"
@@ -300,7 +299,6 @@ def test_render_two_findings_one_header():
         "PLACE-3\nNo findings\n\n"
         "PLACE-7\nNo findings\n\n"
         "PLACE-9\nNo findings\n\n"
-        "PLACE-13\nNo findings\n\n"
         "SEC-1\n"
         "No findings\n"
         "\n"

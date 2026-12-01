@@ -24,11 +24,10 @@ def test_check_no_findings(repo):
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
     assert result.output.startswith(
-        "PLACE-4\nNo findings\n\nPLACE-12\nNo findings\n\n"
+        "PLACE-4\nNo findings\n\nPLACE-13\nNot applicable\n\nPLACE-12\nNo findings\n\n"
         "PLACE-6\nNo findings\n\nPLACE-8\nNo findings\n\nPLACE-10\nNo findings\n\n"
         "PLACE-1\nNo findings\n\nPLACE-2\nNo findings\n\n"
         "PLACE-3\nNo findings\n\nPLACE-7\nNo findings\n\nPLACE-9\nNo findings\n\n"
-        "PLACE-13\nNot applicable\n\n"
         "SEC-1\nNo findings\n\n"
         "SEC-3\nNo findings\n\n"
         "SEC-4\nNo findings\n\n"
@@ -208,8 +207,8 @@ def test_check_reports_place4_after_place3(repo):
     )
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
-    assert result.output.index("PLACE-4") < result.output.index("PLACE-12") < result.output.index("PLACE-6") < result.output.index("PLACE-8") < result.output.index("PLACE-10") < result.output.index("PLACE-3")
-    place4 = result.output[result.output.index("PLACE-4") : result.output.index("PLACE-12")]
+    assert result.output.index("PLACE-4") < result.output.index("PLACE-13") < result.output.index("PLACE-12") < result.output.index("PLACE-6") < result.output.index("PLACE-8") < result.output.index("PLACE-10") < result.output.index("PLACE-3")
+    place4 = result.output[result.output.index("PLACE-4") : result.output.index("PLACE-13")]
     assert "warning" in place4
     assert "CLOUD_API_HOST" in place4
     assert "Cloud Passport contract key" in place4
@@ -238,7 +237,7 @@ def test_check_reports_place6_after_place4(repo):
     repo.env_paramset("cluster-01", "env-01", "env-1-pipeline", {"E2E": 1})
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
-    assert result.output.index("PLACE-4") < result.output.index("PLACE-12") < result.output.index("PLACE-6") < result.output.index("PLACE-8") < result.output.index("PLACE-10")
+    assert result.output.index("PLACE-4") < result.output.index("PLACE-13") < result.output.index("PLACE-12") < result.output.index("PLACE-6") < result.output.index("PLACE-8") < result.output.index("PLACE-10")
     place6 = result.output[result.output.index("PLACE-6") : result.output.index("PLACE-8")]
     assert "warning" in place6
     assert "bss" in place6

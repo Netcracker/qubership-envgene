@@ -81,18 +81,26 @@ def check_cmd(
                 result.findings,
                 disabled_rules=result.disabled_rules,
                 not_applicable_rules=result.not_applicable_rules,
+                execution_errors=result.execution_errors,
             ),
             nl=False,
         )
+    for error in result.execution_errors:
+        click.echo(f"{error.rule} did not finish: {error.message}", err=True)
     for note in result.skipped:
         click.echo(note, err=True)
     reports = (
-        ("HTML", report_path(repo), render_html, {"skipped": result.skipped}),
+        (
+            "HTML",
+            report_path(repo),
+            render_html,
+            {"skipped": result.skipped, "execution_errors": result.execution_errors},
+        ),
         (
             "JSON",
             repo / JSON_REPORT_FILENAME,
             render_json,
-            {"skipped_checks": result.skipped_checks},
+            {"skipped_checks": result.skipped_checks, "execution_errors": result.execution_errors},
         ),
     )
     for label, path, renderer, extra in reports:

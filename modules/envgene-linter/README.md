@@ -170,10 +170,16 @@ envgene-linter check [OPTIONS] [REPO]
 | `-i, --instance-repo PATH` | Instance repository to check instead of `REPO`.                      |
 | `-t, --template-repo PATH` | Optional local template source for PLACE-12 recommendations.         |
 | `-r, --rule RULE`          | Run only these rules. Repeat the option or separate IDs with commas. |
+| `--helm-parameter-catalog PATH` | Optional directory of ready Helm parameter catalogs for PLACE-13. |
 | `--console`                | Also print findings in the terminal. Both files are still generated. |
 | `--help`                   | Show command help and exit.                                          |
 
 Without `REPO` or `-i`, check the current directory. Supplying both is an error.
+
+PLACE-13 runs when the instance has a solution descriptor. The linter then downloads the Helm charts named there and builds a catalog for that run.
+GitHub Packages needs `GITHUB_TOKEN` or `GH_TOKEN` with `read:packages`. The token is not written into the report.
+Pass `--helm-parameter-catalog` to skip the download and use catalogs you already have.
+An instance with no solution descriptor marks PLACE-13 not applicable. If the check cannot finish, the report names the error first and the other rules still run.
 
 ```bash
 envgene-linter --help
@@ -313,6 +319,7 @@ The table lists the 23 rules enabled by default. Each link opens the processing 
 | [PLACE-9](/modules/envgene-linter/docs/algorithms/place9.md)     | Used passport ambiguity, multiple passports per cluster role, and passport/companion placement                        | Warning / Fix                             |
 | [PLACE-10](/modules/envgene-linter/docs/algorithms/place10.md)   | Connected entities are outside their type's standard directory                                                        | Warning / Fix or Warning / Review         |
 | [PLACE-12](/modules/envgene-linter/docs/algorithms/place12.md)   | Equal selected values across environments using one template identity, as candidates for template defaults            | Information / Review                      |
+| [PLACE-13](/modules/envgene-linter/docs/algorithms/place13.md)   | A deploy parameter stays where every reached application accepts it                                                   | Warning / Fix or Warning / Review         |
 | [SEC-1](/modules/envgene-linter/docs/algorithms/sec1.md)         | Literal values in secret-named parameters of connected ParameterSets and supported Cloud/Namespace objects            | Warning / Fix                             |
 | [SEC-3](/modules/envgene-linter/docs/algorithms/sec3.md)         | Credential references in runtime parameters and ParameterSets selected through technical bindings                     | Warning / Fix                             |
 | [SEC-4](/modules/envgene-linter/docs/algorithms/sec4.md)         | Named user/password pairs reference different Credential IDs                                                          | Information / Review                      |

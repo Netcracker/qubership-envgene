@@ -1,3 +1,4 @@
 name: records-deploy
 parameters:
+  config.message: catalog
   config.path: narrow

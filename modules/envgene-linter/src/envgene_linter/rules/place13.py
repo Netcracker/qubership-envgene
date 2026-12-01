@@ -16,10 +16,12 @@ from ..model import (
     EnvModel,
     Finding,
     IssueType,
+    Location,
     RepoIndex,
     Scope,
     Severity,
 )
+from ..paramset_sources import source_files
 from ..passport import TABLE
 from ..yaml_values import equal
 from ..yamlio import YamlReadError, load
@@ -40,6 +42,7 @@ class AppCatalog:
 class DeployedApp:
     name: str
     postfix: str | None
+    source: Path
 
 
 @dataclass
@@ -135,14 +138,10 @@ def _app_catalog(document: dict) -> AppCatalog:
 
 def _deployed_apps(index: RepoIndex, env: EnvModel) -> list[DeployedApp] | None:
     directory = env.path / _SD_DIR
-    if not directory.is_dir():
-        skip_check(index, RULE, env.path / "Inventory" / "env_definition.yml", "solution descriptor is missing")
-        return None
-    deployed: list[DeployedApp] = []
     paths = sorted(directory.glob("*.yaml")) + sorted(directory.glob("*.yml"))
     if not paths:
-        skip_check(index, RULE, directory, "solution descriptor is missing")
         return None
+    deployed: list[DeployedApp] = []
     for path in paths:
         try:
             loaded = load(path)
@@ -160,7 +159,7 @@ def _deployed_apps(index: RepoIndex, env: EnvModel) -> list[DeployedApp] | None:
                 return None
             name = item["version"].split(":", 1)[0].strip()
             postfix = item.get("deployPostfix")
-            deployed.append(DeployedApp(name, str(postfix) if postfix is not None else None))
+            deployed.append(DeployedApp(name, str(postfix) if postfix is not None else None, path))
     return deployed
 
 
@@ -187,7 +186,7 @@ def _environment_findings(
             if affected is None:
                 continue
             result = _judge(
-                env, effective, scope, level, leaf, affected, deployed or [], catalogs, connections
+                index, env, effective, scope, level, leaf, affected, deployed or [], catalogs, connections
             )
             if isinstance(result, _SharedView):
                 shared.append(result)
@@ -222,6 +221,7 @@ def _affected(scope: Scope, deployed: list[DeployedApp] | None) -> list[str] | N
 
 
 def _judge(
+    index: RepoIndex,
     env: EnvModel,
     effective: EnvEffective,
     scope: Scope,
@@ -238,7 +238,7 @@ def _judge(
     verdicts = [_verdict(catalogs.get(name), key) for name in affected]
     if any(item == "unresolved" for item in verdicts):
         names = [name for name, item in zip(affected, verdicts) if item == "unresolved"]
-        return _unresolved_finding(env, scope, leaf, names, catalogs)
+        return _unresolved_finding(env, leaf, names, catalogs, deployed or [])
     if any(item == "skip" for item in verdicts):
         return None
     consumers = [name for name, item in zip(affected, verdicts) if item == "yes"]
@@ -248,13 +248,18 @@ def _judge(
     if not consumers:
         if shared:
             return _shared_view(env, scope, leaf, key, level, consumers, affected, deployed)
-        return _delete_finding(env, scope, leaf, affected)
+        return _delete_finding(env, leaf)
     if shared:
         return _shared_view(env, scope, leaf, key, level, consumers, affected, deployed)
     conflicts = _priority_conflicts(effective, scope, leaf)
     if conflicts:
         return _priority_finding(env, scope, leaf, consumers, deployed, conflicts)
-    return _move_finding(env, scope, leaf, consumers, affected, deployed)
+    copies = _partial_copies(effective, scope, leaf, deployed, catalogs, consumers)
+    if any((_rank(other) or 0) < (_rank(scope) or 0) for other, _ in copies):
+        return None
+    if copies:
+        return _repeat_finding(index, env, scope, leaf, consumers, deployed, copies)
+    return _move_finding(index, env, leaf, consumers, deployed)
 
 
 def _verdict(catalog: AppCatalog | None, key: str) -> str:
@@ -282,33 +287,6 @@ def _em(value: str) -> str:
     return f"**{value}**"
 
 
-def _app(name: str) -> str:
-    return f"{_em(name)} (application)"
-
-
-def _name_hint(apps: Sequence[str]) -> str:
-    if len(apps) == 1:
-        named = f"The ParameterSet name is this project's prefix plus {_em(f'-{apps[0]}-deploy')}."
-    else:
-        endings = "\n".join(f"{_app(app)}: prefix plus {_em(f'-{app}-deploy')}" for app in apps)
-        named = (
-            "Each ParameterSet name is this project's prefix plus the application name and -deploy:\n"
-            f"{endings}"
-        )
-    return (
-        f"{named}\n"
-        "The linter does not choose the prefix.\n"
-        "If a ParameterSet for that application already ends with -deploy, add the key to that file."
-    )
-
-
-def _source_path(path: Path) -> str:
-    parts = path.parts
-    if "environments" in parts:
-        return "/".join(parts[parts.index("environments"):])
-    return path.name
-
-
 def _priority_conflicts(effective: EnvEffective, scope: Scope, leaf) -> list[tuple[Scope, object]]:
     current = _rank(scope)
     if current is None:
@@ -322,6 +300,34 @@ def _priority_conflicts(effective: EnvEffective, scope: Scope, leaf) -> list[tup
         if nearer is not None and equal(nearer.value, leaf.value) is not True:
             found.append((other_scope, nearer))
     return sorted(found, key=lambda item: (_rank(item[0]) or 0, item[0].target, item[0].application or ""))
+
+
+def _partial_copies(effective: EnvEffective, scope: Scope, leaf, deployed, catalogs, consumers: list[str]):
+    found = []
+    accepted = set(consumers)
+    for other_scope, leaves in effective.scopes.items():
+        if other_scope == scope or other_scope.application in accepted:
+            continue
+        other = leaves.get(leaf.path)
+        if other is None or equal(other.value, leaf.value) is not True:
+            continue
+        if _move_consumers(other_scope, deployed, catalogs, leaf.key) is None:
+            continue
+        found.append((other_scope, other))
+    return found
+
+
+def _move_consumers(scope: Scope, deployed, catalogs, key: str) -> list[str] | None:
+    affected = _affected(scope, deployed)
+    if not affected:
+        return None
+    verdicts = [_verdict(catalogs.get(name), key) for name in affected]
+    if any(item in {"unresolved", "skip"} for item in verdicts):
+        return None
+    consumers = [name for name, item in zip(affected, verdicts) if item == "yes"]
+    if not consumers or len(consumers) == len(affected):
+        return None
+    return consumers
 
 
 def _place(scope: Scope) -> str:
@@ -343,15 +349,6 @@ def _shown(value: object) -> str:
     return "a value too large to quote here"
 
 
-def _value_row(scope: Scope, leaf) -> str:
-    place = _place(scope)
-    return (
-        f"{place[:1].upper()}{place[1:]}:\n"
-        f"{_em(_source_path(leaf.provenance.file.path))}\n"
-        f"Value: {_shown(leaf.value)}"
-    )
-
-
 def _unresolved_services(raw: object) -> tuple[str, ...]:
     if not isinstance(raw, list) or not raw:
         return ()
@@ -364,20 +361,10 @@ def _unresolved_services(raw: object) -> tuple[str, ...]:
     return tuple(names) or ("a service",)
 
 
-def _unresolved_finding(
-    env: EnvModel, scope: Scope, leaf, names: list[str], catalogs: dict[str, AppCatalog]
-) -> Finding:
+def _unresolved_finding(env: EnvModel, leaf, names: list[str], catalogs: dict[str, AppCatalog], deployed) -> Finding:
     marked = _em(leaf.key)
-    reasons = "\n\n".join(_unresolved_reason(name, catalogs.get(name)) for name in names)
-    where = _key_place(scope, marked, env.full_name)
-    issue = (
-        f"{where}\n"
-        "\n"
-        f"{_em(_source_path(leaf.provenance.file.path))}\n"
-        f"Value: {_shown(leaf.value)}\n"
-        "\n"
-        f"{reasons}"
-    )
+    facts = " ".join(_unresolved_sentence(name, catalogs.get(name), deployed) for name in names)
+    issue = f"{marked} is set here. {facts}\n\nValue: {_shown(leaf.value)}"
     services = [
         service
         for name in names
@@ -385,189 +372,213 @@ def _unresolved_finding(
     ]
     if services:
         hint = (
-            f"values.schema.json lists the parameters a service accepts.\n"
-            f"Without it, this check cannot tell whether to keep {marked} or remove it.\n"
-            "\n"
-            f"Add values.schema.json for {_service_list(services)} to the Helm chart, "
-            "rebuild the Helm parameter catalog, and run the check again."
+            f"Add values.schema.json for {_join(_em(service) for service in services)} "
+            "to the Helm chart, rebuild the Helm parameter catalog, and run the check again."
         )
     else:
-        hint = (
-            f"This check cannot tell whether to keep {marked} or remove it.\n"
-            "\n"
-            "Add the missing application to the Helm parameter catalog and run the check again."
-        )
+        hint = "Add the missing application to the Helm parameter catalog and run the check again."
     return _finding(env, leaf, Action.REVIEW, issue, hint)
 
 
-def _key_place(scope: Scope, marked: str, env_name: str) -> str:
-    if scope.application and scope.target == "cloud":
-        return f"{marked} is set for {_app(scope.application)} at cloud level in {_em(env_name)}."
-    if scope.application:
-        return (
-            f"{marked} is set for {_app(scope.application)} "
-            f"in the namespace {_em(scope.target)} of {_em(env_name)}."
-        )
-    return f"{marked} is set for {_place(scope)} in {_em(env_name)}."
-
-
-def _service(name: str) -> str:
-    return f"{_em(name)} (service)"
-
-
-def _service_list(names: Sequence[str]) -> str:
-    labeled = [_service(name) for name in names]
-    if len(labeled) == 1:
-        return labeled[0]
-    if len(labeled) == 2:
-        return f"{labeled[0]} and {labeled[1]}"
-    return ", ".join(labeled[:-1]) + ", and " + labeled[-1]
-
-
-def _unresolved_reason(name: str, catalog: AppCatalog | None) -> str:
+def _unresolved_sentence(name: str, catalog: AppCatalog | None, deployed) -> str:
+    app = _described_apps([name], [deployed])
     if catalog is None:
-        return f"{_app(name)} is not in the Helm parameter catalog."
+        return f"{app} is not in the Helm parameter catalog."
     services = catalog.unresolved or ("a service",)
+    listed = _join(_em(service) for service in services)
     if len(services) == 1:
         return (
-            f"The Helm chart for {_app(name)} includes {_service(services[0])}.\n"
-            "That service has no values.schema.json.\n"
-            "The catalog cannot tell which parameters it accepts."
+            f"The Helm chart for {app} includes {listed}, "
+            "and that service has no values.schema.json."
         )
     return (
-        f"The Helm chart for {_app(name)} includes {_service_list(services)}.\n"
-        "Those services have no values.schema.json.\n"
-        "The catalog cannot tell which parameters they accept."
+        f"The Helm chart for {app} includes {listed}, "
+        "and those services have no values.schema.json."
     )
 
 
-def _who_receives(scope: Scope, marked: str) -> str:
-    if _level(scope) == "ns":
-        return f"Every application in the namespace {_em(scope.target)} receives {marked}."
-    return f"Every application in this environment receives {marked}."
+def _described_apps(names: Sequence[str], deployed_lists: Sequence[Sequence[DeployedApp]]) -> str:
+    groups: dict[tuple[str, ...], list[str]] = {}
+    order: list[tuple[str, ...]] = []
+    for name in names:
+        paths = tuple(_report_path(path) for path in _sd_paths(name, deployed_lists))
+        if paths not in groups:
+            groups[paths] = []
+            order.append(paths)
+        groups[paths].append(name)
+    parts = []
+    for paths in order:
+        apps = _join(_em(name) for name in groups[paths])
+        if not paths:
+            parts.append(apps)
+            continue
+        noun = "the solution descriptor" if len(paths) == 1 else "the solution descriptors"
+        parts.append(f"{apps}, described in {noun} {_join(_em(path) for path in paths)}")
+    return _join(parts)
 
 
-def _names(apps: Sequence[str]) -> str:
-    labeled = [_app(name) for name in apps]
-    if len(labeled) == 1:
-        return labeled[0]
-    if len(labeled) == 2:
-        return f"{labeled[0]} and {labeled[1]}"
-    return ", ".join(labeled[:-1]) + ", and " + labeled[-1]
+def _sd_paths(name: str, deployed_lists: Sequence[Sequence[DeployedApp]]) -> list[Path]:
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for deployed in deployed_lists:
+        for app in deployed:
+            if app.name == name and app.source not in seen:
+                seen.add(app.source)
+                found.append(app.source)
+    return found
 
 
-def _delete_finding(env: EnvModel, scope: Scope, leaf, affected: list[str]) -> Finding:
+def _report_path(path: Path) -> str:
+    parts = path.parts
+    if "environments" in parts:
+        return "/".join(parts[parts.index("environments"):])
+    return path.name
+
+
+def _schema_sentence(marked: str, names: Sequence[str], deployed_lists: Sequence[Sequence[DeployedApp]]) -> str:
+    return f"{marked} is in the schema of {_described_apps(names, deployed_lists)}."
+
+
+def _delete_finding(env: EnvModel, leaf) -> Finding:
     marked = _em(leaf.key)
-    lines = "\n".join(f"{_app(name)} does not accept {marked}." for name in affected)
-    issue = (
-        f"{marked} is set for {_place(scope)} in {_em(env.full_name)}.\n"
-        "\n"
-        f"{_em(_source_path(leaf.provenance.file.path))}\n"
-        f"Value: {_shown(leaf.value)}\n"
-        "\n"
-        f"{_who_receives(scope, marked)}\n"
-        "None of them accept it:\n"
-        f"{lines}"
-    )
-    hint = (
-        f"No application that receives {marked} accepts it.\n"
-        f"It can be removed from {_place(scope)}.\n"
-        "The linter does not delete parameters.\n"
-        "\n"
-        f"Decide whether {marked} should stay before you change the file."
-    )
+    issue = f"No application accepts {marked}.\n\nValue: {_shown(leaf.value)}"
+    hint = f"Remove {marked} from this file, or leave it if it should stay."
     return _finding(env, leaf, Action.REVIEW, issue, hint)
 
 
-def _move_finding(env: EnvModel, scope: Scope, leaf, consumers: list[str], affected: list[str], deployed) -> Finding:
+def _move_finding(index, env, leaf, consumers: list[str], deployed) -> Finding:
     marked = _em(leaf.key)
-    accepted = set(consumers)
-    verdicts = "\n".join(
-        f"{_app(name)} accepts {marked}." if name in accepted else f"{_app(name)} does not accept {marked}."
-        for name in affected
-    )
     issue = (
-        f"{marked} is set for {_place(scope)} in {_em(env.full_name)}.\n"
+        f"{_schema_sentence(marked, consumers, [deployed])}\n"
         "\n"
-        f"{_em(_source_path(leaf.provenance.file.path))}\n"
-        f"Value: {_shown(leaf.value)}\n"
-        "\n"
-        f"{_who_receives(scope, marked)}\n"
-        f"{verdicts}"
+        f"Value: {_shown(leaf.value)}"
     )
-    rejected = [name for name in affected if name not in accepted]
-    if len(consumers) == 1:
-        app = consumers[0]
-        opening = (
-            f"Put {marked} on a ParameterSet for {_app(app)}, "
-            f"in the namespace {_em(_namespace(deployed, app))}.\n"
-            f"{_name_hint(consumers)}"
-        )
-    else:
-        lines = "\n".join(
-            f"{_app(app)}, in the namespace {_em(_namespace(deployed, app))}."
-            for app in consumers
-        )
-        opening = (
-            f"Put {marked} on a separate ParameterSet for each application that accepts it:\n"
-            "\n"
-            f"{lines}\n"
-            "\n"
-            f"{_name_hint(consumers)}"
-        )
-    if not rejected:
-        kept = f"{_names(consumers)} still {'receives' if len(consumers) == 1 else 'receive'} the value."
-    else:
-        verb = "receives" if len(rejected) == 1 else "receive"
-        kept = (
-            f"{_names(consumers)} still {'receives' if len(consumers) == 1 else 'receive'} the value.\n"
-            f"{_names(rejected)} no longer {verb} it."
-        )
-    hint = (
-        f"{opening}\n"
-        "\n"
-        f"Then remove {marked} from {_place(scope)}.\n"
-        f"{kept}"
+    sources = {leaf.provenance.file.path.resolve()}
+    return _finding(env, leaf, Action.FIX, issue, _move_hint(index, env, marked, consumers, deployed, sources))
+
+
+def _move_hint(index, env, marked, consumers, deployed, sources) -> str:
+    names = []
+    for app in consumers:
+        name = _destination_name(index, env, _namespace(deployed, app), app, sources)
+        if name is None:
+            target = _join(f"{_em(item)} in namespace {_em(_namespace(deployed, item))}" for item in consumers)
+            return f"Add {marked} to a ParameterSet for {target}, and remove it from this file."
+        names.append(name)
+    return f"Add {marked} to {_join(_em(name) for name in names)}, and remove it from this file."
+
+
+def _repeat_finding(index, env, scope, leaf, consumers, deployed, copies) -> Finding:
+    marked = _em(leaf.key)
+    places = sorted(
+        [(scope, leaf), *copies],
+        key=lambda item: (_rank(item[0]) or 0, item[1].provenance.file.path.as_posix()),
     )
-    return _finding(env, leaf, Action.FIX, issue, hint)
+    where = "both files" if len(places) == 2 else "these files"
+    shown = _shown(leaf.value)
+    value = f"The same value {shown} is set in {where}." if shown.startswith("**") else f"The same value is set in {where}."
+    issue = f"{_schema_sentence(marked, consumers, [deployed])}\n\n{value}"
+    sources = {item.provenance.file.path.resolve() for _, item in places}
+    hint = _repeat_hint(index, env, marked, consumers, deployed, sources, where)
+    return _finding(
+        env,
+        places[0][1],
+        Action.FIX,
+        issue,
+        hint,
+        locations=tuple(_location(item) for _, item in places),
+    )
+
+
+def _repeat_hint(index, env, marked, consumers, deployed, sources, where) -> str:
+    destinations = []
+    for app in consumers:
+        namespace = _namespace(deployed, app)
+        name = _destination_name(index, env, namespace, app, sources)
+        if name is None:
+            target = _join(f"{_em(app)} in namespace {_em(_namespace(deployed, item))}" for item in consumers)
+            return f"Move {marked} onto a ParameterSet for {target}, and remove it from {where}."
+        destinations.append(f"{_em(name)} for {_em(app)} in namespace {_em(namespace)}")
+    return f"Add {marked} to {_join(destinations)}, and remove it from {where}."
+
+
+def _destination_name(index, env, namespace: str, app: str, sources: set[Path]) -> str | None:
+    if "," in namespace or namespace == "where that application is deployed":
+        return None
+    stems = env.bindings.get(Category.DEPLOY, {}).get(namespace, [])
+    by_stem: dict[str, object] = {}
+    for file in source_files(index, env):
+        if file.stem in stems and file.loaded is not None:
+            by_stem[file.stem] = file
+    found = [
+        by_stem[stem]
+        for stem in stems
+        if stem in by_stem
+        and by_stem[stem].path.resolve() not in sources
+        and any(name == app for _, name, _ in by_stem[stem].applications)
+    ]
+    if len(found) == 1:
+        return found[0].path.name
+    return None
 
 
 def _priority_finding(env: EnvModel, scope: Scope, leaf, consumers: list[str], deployed, conflicts) -> Finding:
     marked = _em(leaf.key)
-    rows = "\n\n".join([_value_row(scope, leaf), *(_value_row(other, nearer) for other, nearer in conflicts)])
+    places = [(scope, leaf), *conflicts]
     issue = (
-        f"{marked} is set in more than one place in {_em(env.full_name)}, and the values are different.\n"
+        f"{_schema_sentence(marked, consumers, [deployed])}\n"
         "\n"
-        f"{rows}"
+        f"It is also set in {_count_word(len(places))} places, with different values:\n"
+        "\n"
+        + "\n".join(_conflict_line(place, item) for place, item in places)
     )
-    specific = conflicts[-1][0]
-    if len(consumers) == 1:
-        app = consumers[0]
-        move = (
-            f"Only {_app(app)} accepts {marked}.\n"
-            f"The value from {_place(scope)} would normally move to a ParameterSet for that application, "
-            f"in the namespace {_em(_namespace(deployed, app))}.\n"
-            f"{_name_hint([app])}"
-        )
-    else:
-        names = "\n".join(
-            f"{_app(app)} in the namespace {_em(_namespace(deployed, app))}" for app in consumers
-        )
-        move = (
-            f"These applications accept {marked}:\n{names}\n"
-            f"The value from {_place(scope)} would normally move onto a ParameterSet for each of them."
-        )
-    hint = (
-        f"{move}\n"
-        "\n"
-        f"Leave that value where it is.\n"
-        f"The application receives the value from {_place(specific)} today, "
-        f"because that place is more specific than {_place(scope)}.\n"
-        f"Moving the value from {_place(scope)} onto the application would replace it.\n"
-        "\n"
-        f"Decide which value the application should receive before you change {marked}."
+    return _finding(
+        env,
+        leaf,
+        Action.REVIEW,
+        issue,
+        _priority_hint(marked, consumers, deployed),
+        locations=tuple(_location(item) for _, item in places),
     )
-    return _finding(env, leaf, Action.REVIEW, issue, hint)
+
+
+def _join(parts) -> str:
+    items = list(parts)
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return ", ".join(items[:-1]) + ", and " + items[-1]
+
+
+def _count_word(count: int) -> str:
+    words = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
+    return words.get(count, str(count))
+
+
+def _short_place(scope: Scope) -> str:
+    level = _level(scope)
+    if level == "cloud":
+        return "Cloud"
+    if level == "ns":
+        return f"Namespace {_em(scope.target)}"
+    if level == "app@cloud":
+        return f"{_em(scope.application)} at cloud level"
+    return f"{_em(scope.application)} in namespace {_em(scope.target)}"
+
+
+def _conflict_line(scope: Scope, leaf) -> str:
+    return f"- {_short_place(scope)}: {_em(leaf.provenance.file.path.name)} = {_shown(leaf.value)}"
+
+
+def _location(leaf) -> Location:
+    line, column = leaf.provenance.position
+    return Location(leaf.provenance.file.path, line, column)
+
+
+def _priority_hint(marked: str, consumers: list[str], deployed) -> str:
+    target = _join(f"{_em(app)} in namespace {_em(_namespace(deployed, app))}" for app in consumers)
+    return f"Move {marked} onto a ParameterSet for {target}, and choose which value to keep."
 
 
 def _postfixes(deployed: Sequence[DeployedApp], app: str) -> list[str]:
@@ -607,51 +618,48 @@ def _one_shared(views: list[_SharedView], connections: Connections) -> Finding:
         seen.add(view.env_name)
         unique.append(view)
     first = unique[0]
-    marked_key = _em(first.key)
+    marked = _em(first.key)
     users = _sharing_environments(connections, first.leaf.provenance.file.path)
-    listed = "\n".join(_em(name) for name in users)
+    envs = _join(_em(name) for name in users)
+    shown = _shown(first.leaf.value)
     same = all(_story(view) == _story(first) for view in unique)
     if same:
-        verdicts = _verdict_lines(first.affected, first.consumers, marked_key)
-        covered = {view.env_name for view in unique}
-        if covered == set(users):
-            lead = f"In each of these environments:\n{verdicts}"
-            audience = "these environments"
-        else:
-            named = "\n".join(_em(view.env_name) for view in unique)
-            lead = f"In:\n{named}\n\n{verdicts}"
-            audience = " and ".join(view.env_name for view in unique)
-        issue = (
-            f"{marked_key} is in {_em(_source_path(first.leaf.provenance.file.path))}.\n"
-            "\n"
-            "Environments that use this ParameterSet:\n"
-            f"{listed}\n"
-            "\n"
-            f"Level: {_em(first.level)}\n"
-            "\n"
-            f"{lead}"
-        )
-        advice = _shared_advice(first, marked_key, listed, audience)
+        issue = _agreed_issue(marked, first.consumers, unique, envs, shown)
+        hint = _agreed_hint(marked, first)
     else:
-        blocks = "\n\n".join(
-            f"{_em(view.env_name)}:\n{_verdict_lines(view.affected, view.consumers, marked_key)}"
-            for view in unique
-        )
-        issue = (
-            f"{marked_key} is in {_em(_source_path(first.leaf.provenance.file.path))}.\n"
-            "\n"
-            "Environments that use this ParameterSet:\n"
-            f"{listed}\n"
-            "\n"
-            f"Level: {_em(first.level)}\n"
-            "\n"
-            f"{blocks}"
-        )
-        advice = _split_advice(unique, marked_key, listed)
+        issue = _split_issue(marked, unique, envs, shown)
+        hint = f"Decide where {marked} should go in each environment before you change this file."
     return _finding(
-        None, first.leaf, Action.REVIEW, issue, advice,
+        None, first.leaf, Action.REVIEW, issue, hint,
         scope=", ".join(view.env_name for view in unique),
     )
+
+
+def _agreed_issue(marked: str, consumers: Sequence[str], views: list[_SharedView], envs: str, shown: str) -> str:
+    if consumers:
+        who = _schema_sentence(marked, consumers, [view.deployed for view in views])
+    else:
+        who = f"No application accepts {marked}."
+    return f"{who} This file is used by {envs}.\n\nValue: {shown}"
+
+
+def _agreed_hint(marked: str, view: _SharedView) -> str:
+    if not view.consumers:
+        return f"Remove {marked} from this file, or leave it if it should stay."
+    target = _join(
+        f"{_em(app)} in namespace {_em(_namespace(view.deployed, app))}" for app in view.consumers
+    )
+    return f"Add {marked} to a ParameterSet for {target} in each environment, and remove it from this file."
+
+
+def _split_issue(marked: str, views: list[_SharedView], envs: str, shown: str) -> str:
+    owners = _join(_env_owners(view) for view in views)
+    return f"{marked} is in the schema of {owners}. This file is used by {envs}.\n\nValue: {shown}"
+
+
+def _env_owners(view: _SharedView) -> str:
+    who = "no application" if not view.consumers else _described_apps(view.consumers, [view.deployed])
+    return f"{who} in {_em(view.env_name)}"
 
 
 def _story(view: _SharedView) -> tuple:
@@ -664,116 +672,19 @@ def _story(view: _SharedView) -> tuple:
     )
 
 
-def _verdict_lines(affected: Sequence[str], consumers: Sequence[str], marked_key: str) -> str:
-    accepted = set(consumers)
-    return "\n".join(
-        f"{_app(name)} accepts {marked_key}." if name in accepted else f"{_app(name)} does not accept {marked_key}."
-        for name in affected
-    )
-
-
-def _shared_advice(view: _SharedView, marked_key: str, listed: str, audience: str) -> str:
-    shared_note = (
-        "These environments use this same file:\n"
-        f"{listed}\n"
-        "\n"
-        f"Removing {marked_key} here removes it in every one of them.\n"
-        "The linter does not create a separate copy of the file for each environment."
-    )
-    consumers = view.consumers
-    if not consumers:
-        move = (
-            f"{_reach(marked_key, view.level, view.scope, audience)}\n"
-            f"None of those applications accept {marked_key}.\n"
-            "\n"
-            "In a file used by one environment, this key would be a candidate for deletion.\n"
-            "The linter does not delete parameters."
-        )
-        closing = f"Decide whether {marked_key} should stay in this file."
-    elif len(consumers) == 1:
-        app = consumers[0]
-        move = (
-            f"{_reach(marked_key, view.level, view.scope, audience)}\n"
-            f"Only {_app(app)} accepts {marked_key}.\n"
-            "\n"
-            f"Keep {marked_key} on a ParameterSet for that application, "
-            f"in the namespace {_em(_namespace(view.deployed, app))}.\n"
-            f"{_name_hint([app])}"
-        )
-        closing = f"Decide which application should keep {marked_key} before you change the file."
-    else:
-        destinations = "\n".join(
-            f"{_app(app)} in the namespace {_em(_namespace(view.deployed, app))}"
-            for app in consumers
-        )
-        move = (
-            f"{_reach(marked_key, view.level, view.scope, audience)}\n"
-            "These applications accept it:\n"
-            f"{destinations}\n"
-            "\n"
-            "Each of them should have the key on its own ParameterSet.\n"
-            f"{_name_hint(consumers)}"
-        )
-        closing = f"Decide where each accepting application should keep {marked_key} before you change the file."
-    return f"{move}\n\n{shared_note}\n\n{closing}"
-
-
-def _split_advice(views: list[_SharedView], marked_key: str, listed: str) -> str:
-    blocks = "\n\n".join(_keep_block(view, marked_key) for view in views)
-    return (
-        f"These environments do not agree on where {marked_key} should go.\n"
-        "\n"
-        f"{blocks}\n"
-        "\n"
-        "These environments use this same file:\n"
-        f"{listed}\n"
-        "\n"
-        f"One edit of this file changes every one of them.\n"
-        "The linter does not create a separate copy of the file for each environment.\n"
-        "\n"
-        f"Decide where {marked_key} should go before you change the file."
-    )
-
-
-def _keep_block(view: _SharedView, marked_key: str) -> str:
-    if not view.consumers:
-        return f"In {_em(view.env_name)}, no reached application accepts {marked_key}."
-    if len(view.consumers) == 1:
-        app = view.consumers[0]
-        return (
-            f"In {_em(view.env_name)}, keep {marked_key} for {_app(app)}, "
-            f"in the namespace {_em(_namespace(view.deployed, app))}.\n"
-            f"{_name_hint([app])}"
-        )
-    lines = "\n".join(
-        f"{_app(app)} in the namespace {_em(_namespace(view.deployed, app))}"
-        for app in view.consumers
-    )
-    return f"In {_em(view.env_name)}, these applications accept {marked_key}:\n{lines}"
-
-
 def _namespace(deployed: Sequence[DeployedApp], app: str) -> str:
     postfixes = _postfixes(deployed, app)
     return ", ".join(postfixes) if postfixes else "where that application is deployed"
 
 
-def _reach(key: str, level: str, scope: Scope, audience: str) -> str:
-    if audience != "these environments":
-        audience = _em(audience)
-    if level == "cloud":
-        return f"{key} is set for the whole cloud, so every application in {audience} receives it."
-    if level == "ns":
-        return (
-            f"{key} is set for the namespace {_em(scope.target)}, "
-            "so every application in that namespace receives it."
-        )
-    if level == "app@cloud":
-        return f"{key} is set for one application at cloud level in {audience}."
-    return f"{key} is set for one application in the namespace {_em(scope.target)}."
-
-
 def _finding(
-    env: EnvModel | None, leaf, action: Action, message: str, hint: str, scope: str | None = None
+    env: EnvModel | None,
+    leaf,
+    action: Action,
+    message: str,
+    hint: str,
+    scope: str | None = None,
+    locations: tuple[Location, ...] = (),
 ) -> Finding:
     line, column = leaf.provenance.position
     return Finding(
@@ -788,4 +699,5 @@ def _finding(
         scope=scope if scope is not None else env.full_name,
         message=message,
         hint=hint,
+        locations=locations,
     )
