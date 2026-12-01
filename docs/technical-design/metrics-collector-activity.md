@@ -36,7 +36,7 @@ self-contained in the `stop` event. The report structure is defined by the
 ## Input parameters
 
 | Parameter                      | Source | Required | Default   | Values / format   | Effect                                     |
-|--------------------------------|--------|----------|-----------|-------------------|--------------------------------------------|
+| ------------------------------ | ------ | -------- | --------- | ----------------- | ------------------------------------------ |
 | `DOBP_METRICS_COLLECTOR_URL`   | CI/CD  | No       | empty     | Base URL          | POST `{url}/api/v1/activity`, or skip      |
 | `METRICS_COLLECTOR_TRACE_ID`   | CI/CD  | No       | generated | UUID v4           | Event field `traceid`                      |
 | `METRICS_COLLECTOR_PARENT_ID`  | CI/CD  | No       | `""`      | Parent event `id` | Event field `parentid`                     |
@@ -50,7 +50,7 @@ The envelope is validated by the collector. EnvGene only populates it. This tabl
 mapping.
 
 | Field              | Required | Source                                                  | Example                                                   |
-|--------------------|----------|---------------------------------------------------------|-----------------------------------------------------------|
+| ------------------ | -------- | ------------------------------------------------------- | --------------------------------------------------------- |
 | `specversion`      | Yes      | `"1.0"`                                                 | `"1.0"`                                                   |
 | `id`               | Yes      | EnvGene (UUID v4)                                       | `"123e4567-e89b-12d3-a456-426614174000"`                  |
 | `source`           | Yes      | `CI_PROJECT_URL`                                        | `"https://gitlab.example.com/platform/env-instance-repo"` |
@@ -80,19 +80,19 @@ The envelope `status` mirrors the pipeline `data.status`. Pipeline status values
 time of the event. The pipeline level holds the run frame, the pipeline parameters, and the list of
 stages.
 
-| Field        | Required | `start` | `running` (in progress) | `running` (finished) | `stop`      | Source                                       |
-|--------------|----------|---------|-------------------------|----------------------|-------------|----------------------------------------------|
-| `kind`       | Yes      | Yes     | Yes                     | Yes                  | Yes         | Constant `EnvGeneInstancePipelineReport`     |
-| `apiVersion` | Yes      | Yes     | Yes                     | Yes                  | Yes         | Constant `v2`                                |
-| `url`        | No       | Yes     | Yes                     | Yes                  | Yes         | `CI_PIPELINE_URL`                            |
-| `status`     | Yes      | Yes     | Yes                     | Yes                  | Yes         | Rollup of stage statuses                     |
-| `startedAt`  | Yes      | Yes     | Yes                     | Yes                  | Yes         | Run start, RFC 3339 UTC                      |
-| `finishedAt` | No       | No      | No                      | No                   | Yes         | Run finish, RFC 3339 UTC                     |
-| `time`       | No       | No      | No                      | No                   | Yes         | Pipeline duration in `H:MM:SS`               |
-| `user`       | No       | Yes     | Yes                     | Yes                  | Yes         | `GITLAB_USER_LOGIN`                          |
-| `email`      | No       | Yes     | Yes                     | Yes                  | Yes         | `GITLAB_USER_EMAIL`                          |
-| `config`     | Yes      | Yes     | Yes                     | Yes                  | Yes         | See [`data.config`](#dataconfig-item-fields) |
-| `stages`     | Yes      | Yes     | Yes                     | Yes                  | Yes         | See [`data.stages`](#datastages-item-fields) |
+| Field        | Required | `start` | `running` (in progress) | `running` (finished) | `stop` | Source                                       |
+| ------------ | -------- | ------- | ----------------------- | -------------------- | ------ | -------------------------------------------- |
+| `kind`       | Yes      | Yes     | Yes                     | Yes                  | Yes    | Constant `EnvGeneInstancePipelineReport`     |
+| `apiVersion` | Yes      | Yes     | Yes                     | Yes                  | Yes    | Constant `v2`                                |
+| `url`        | No       | Yes     | Yes                     | Yes                  | Yes    | `CI_PIPELINE_URL`                            |
+| `status`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | Rollup of stage statuses                     |
+| `startedAt`  | Yes      | Yes     | Yes                     | Yes                  | Yes    | Run start, RFC 3339 UTC                      |
+| `finishedAt` | No       | No      | No                      | No                   | Yes    | Run finish, RFC 3339 UTC                     |
+| `time`       | No       | No      | No                      | No                   | Yes    | Pipeline duration in `H:MM:SS`               |
+| `user`       | No       | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_LOGIN`                          |
+| `email`      | No       | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_EMAIL`                          |
+| `config`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | See [`data.config`](#dataconfig-item-fields) |
+| `stages`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | See [`data.stages`](#datastages-item-fields) |
 
 `status` is the rollup of the stage statuses. It is `IN_PROGRESS` while the run is ongoing. Otherwise it
 is `FAILED` when any stage failed, else `CANCELLED` when any stage was cancelled, else `UNKNOWN` when any
@@ -101,18 +101,18 @@ never reports `SKIPPED`.
 
 ### `data.config` item fields
 
-| Field    | Required | Source                                            |
-|----------|----------|---------------------------------------------------|
-| `name`   | Yes      | Pipeline parameter name                           |
-| `value`  | Yes      | Pipeline parameter value, as a string             |
-| `source` | Yes      | Where the value came from. See the fields below   |
+| Field    | Required | Source                                          |
+| -------- | -------- | ----------------------------------------------- |
+| `name`   | Yes      | Pipeline parameter name                         |
+| `value`  | Yes      | Pipeline parameter value, as a string           |
+| `source` | Yes      | Where the value came from. See the fields below |
 
 `source` names where the parameter value came from:
 
-| Field  | Required | Source                                                                         |
-|--------|----------|--------------------------------------------------------------------------------|
+| Field  | Required | Source                                                                          |
+| ------ | -------- | ------------------------------------------------------------------------------- |
 | `kind` | Yes      | `INPUT_VAR` when the value arrived as a pipeline input, `DEFAULT_VAR` otherwise |
-| `name` | Yes      | Name of the input or default the value came from                               |
+| `name` | Yes      | Name of the input or default the value came from                                |
 
 `config` lists every non-empty pipeline parameter except `CRED_ROTATION_PAYLOAD` and
 `ENV_INVENTORY_CONTENT`.
@@ -121,15 +121,15 @@ never reports `SKIPPED`.
 
 `stages` holds one entry per pipeline job, in run order. Each stage carries its frame and its own report.
 
-| Field        | Required | Source                                                                        |
-|--------------|----------|-------------------------------------------------------------------------------|
-| `name`       | Yes      | Stage name - the job this stage reports, `env-prepare` or `sync`              |
-| `id`         | No       | `CI_JOB_ID` of the stage's job                                                |
-| `url`        | No       | `CI_JOB_URL` of the stage's job                                               |
-| `status`     | Yes      | `CI_JOB_STATUS`, mapped to the stage status enum                              |
-| `startedAt`  | No       | `CI_JOB_STARTED_AT`, RFC 3339 UTC                                             |
-| `finishedAt` | No       | Job finish time, RFC 3339 UTC                                                  |
-| `time`       | No       | Stage duration in `H:MM:SS`                                                    |
+| Field        | Required | Source                                                                             |
+| ------------ | -------- | ---------------------------------------------------------------------------------- |
+| `name`       | Yes      | Stage name - the job this stage reports, `env-prepare` or `sync`                   |
+| `id`         | No       | `CI_JOB_ID` of the stage's job                                                     |
+| `url`        | No       | `CI_JOB_URL` of the stage's job                                                    |
+| `status`     | Yes      | `CI_JOB_STATUS`, mapped to the stage status enum                                   |
+| `startedAt`  | No       | `CI_JOB_STARTED_AT`, RFC 3339 UTC                                                  |
+| `finishedAt` | No       | Job finish time, RFC 3339 UTC                                                      |
+| `time`       | No       | Stage duration in `H:MM:SS`                                                        |
 | `data`       | No       | The stage's own report. See [`stage.data`](#stagedata). Absent before the job runs |
 
 Stage `status` values: `NOT_STARTED`, `IN_PROGRESS`, `SUCCESS`, `FAILED`, `CANCELLED`, `SKIPPED`. A stage
@@ -149,11 +149,11 @@ job is not scheduled, the sync stage is present with a `SKIPPED` or `NOT_STARTED
 
 The env-prepare `EnvPrepareReport` `steps` item fields:
 
-| Field    | Required | Source                                                                             |
-|----------|----------|------------------------------------------------------------------------------------|
-| `name`   | Yes      | Step name                                                                           |
-| `status` | Yes      | `SUCCESS`, `FAILED`, or `SKIPPED`                                                  |
-| `time`   | No       | Step duration in `H:MM:SS`, rounded to seconds. Omitted when the step was skipped   |
+| Field    | Required | Source                                                                            |
+| -------- | -------- | --------------------------------------------------------------------------------- |
+| `name`   | Yes      | Step name                                                                         |
+| `status` | Yes      | `SUCCESS`, `FAILED`, or `SKIPPED`                                                 |
+| `time`   | No       | Step duration in `H:MM:SS`, rounded to seconds. Omitted when the step was skipped |
 
 ## Processing flow
 
