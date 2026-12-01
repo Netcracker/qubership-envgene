@@ -71,7 +71,7 @@ Findings use `PLACE-10`, Warning severity and issue type, the filename stem as k
 Each has one file location at `1:1`. Shared Template Variables use Review with guidance to check generator lookup
 before changing placement. Other types use Fix with a hint naming the expected directory.
 
-Catalog description: `Entities belong in their type directories`. The console always prints eighteen rule headers; PLACE-10 follows PLACE-9 and precedes SEC-1, while SEC-5 follows SEC-4 later in the catalog. A silent block shows `No findings`. HTML retains only sections with findings. Findings preserve CLI exit code `0`; no new flags or automatic edits are introduced.
+Catalog description: `Entities belong in their type directories`. The console prints one heading per enabled rule. PLACE-10 runs with PLACE-4, PLACE-12, PLACE-6, and PLACE-8, before PLACE-9 and SEC-1. SEC-5 follows SEC-4 later in the catalog. A silent block shows `No findings`. HTML retains only sections with findings. Findings preserve CLI exit code `0`; no new flags or automatic edits are introduced.
 
 ## Error handling
 

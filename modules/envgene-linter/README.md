@@ -23,6 +23,7 @@ Checks run locally without network calls.
 - [Quick start](#quick-start)
 - [Choosing the repository to check](#choosing-the-repository-to-check)
 - [Command reference](#command-reference)
+- [Run selected rules](#run-selected-rules)
 - [Reading findings](#reading-findings)
 - [HTML reports](#html-reports)
 - [JSON reports](#json-reports)
@@ -88,6 +89,13 @@ To check another repository, pass its path:
 
 ```bash
 envgene-linter check /path/to/instance-repository
+```
+
+To run one rule, pass its key.
+[Run selected rules](#run-selected-rules) covers several rules and rules that are off in the build.
+
+```bash
+envgene-linter check -r INT-2
 ```
 
 To review ParameterSets with their local template sources, supply both paths:
@@ -161,6 +169,7 @@ envgene-linter check [OPTIONS] [REPO]
 | `REPO`                     | Optional checked repository root.                                    |
 | `-i, --instance-repo PATH` | Instance repository to check instead of `REPO`.                      |
 | `-t, --template-repo PATH` | Optional local template source for PLACE-12 recommendations.         |
+| `-r, --rule RULE`          | Run only these rules. Repeat the option or separate IDs with commas. |
 | `--console`                | Also print findings in the terminal. Both files are still generated. |
 | `--help`                   | Show command help and exit.                                          |
 
@@ -171,13 +180,33 @@ envgene-linter --help
 envgene-linter check --help
 ```
 
-All applicable enabled rules run on each check. HTML and JSON output are automatic and require no format flag.
-There are no CLI options for selecting rules, automatic fixes, strict mode, baselines, or custom report paths.
+Without `-r`, all applicable enabled rules run. HTML and JSON output are automatic and require no format flag.
+There are no CLI options for automatic fixes, strict mode, baselines, or custom report paths.
+
+## Run selected rules
+
+Pass `-r` or `--rule` to run only the rules you name.
+Repeat the option or separate IDs with commas. A repeated ID runs once.
+Use the rule key from the implemented-rules table, such as `PLACE-1`.
+A key that is not in that table, including a lowercase ID, is rejected.
+The command then exits with code 2 and does not write a report.
+
+```bash
+envgene-linter check -r PLACE-1
+envgene-linter check -r PLACE-1,PLACE-2
+envgene-linter check -r PLACE-1 -r PLACE-2
+envgene-linter check -r NAME-1
+```
+
+`NAME-1`, `NAME-3`, and `NAME-4` are off in the current build.
+Naming one of them runs it for that command and does not change the build flags.
+The report lists only the rules from that command.
+Rules that did not run are omitted, including enabled rules you left out.
 
 ## Reading findings
 
-With `--console`, the terminal report groups findings by enabled rule.
-An applicable enabled rule without findings shows `No findings`. Reports omit disabled rules.
+With `--console`, the terminal report groups findings by the rules that ran.
+An applicable rule without findings shows `No findings`. Reports omit rules that did not run.
 For template-only repositories, `Not applicable` marks checks not yet supported in this mode.
 It does not establish that the corresponding standard rules are irrelevant to template objects.
 
@@ -189,6 +218,11 @@ Each finding contains one or more `path:line:column` locations, followed by its 
 | **Review** | Inspect the case before deciding whether a change is appropriate. For example, an empty connected file may be intentional. |
 
 `Fix` describes the recommended action; the tool does not perform it. Several locations in one finding identify the files involved in the same condition. Several rules may report independent issues on the same file.
+
+When several parameters share the same files, scope, and action, they appear in one finding.
+The issue names every parameter, and each file appears once.
+A PLACE-2 finding still names every repeated key, and each key remains a separate removal.
+A PLACE-1 move to a repository ParameterSet stays Review while PLACE-12 also names that key.
 
 Discovery and parsing skip notes always go to **stderr**, even without `--console`.
 With `--console`, findings go to **stdout**. A skipped input may not have been checked fully.
@@ -253,6 +287,9 @@ The following example uses synthetic repository paths:
 ]
 ```
 
+When several parameters share one finding, `issue` and `fix_suggestion` name every parameter,
+and `files` lists each file once.
+
 Structured skipped checks use the same fields, with `action: "Review"` and an issue beginning `Check skipped:`.
 Their locations identify the affected source, and their suggestions ask for a rerun after resolving the source problem.
 No findings or structured skips produces `[]`, including when all rules are disabled.
@@ -267,7 +304,6 @@ The table lists the 23 rules enabled by default. Each link opens the processing 
 
 | Rule                                                             | Checks                                                                                                                | Severity / action                         |
 |------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|-------------------------------------------|
-| [PLACE-1](/modules/envgene-linter/docs/algorithms/place1.md)     | Matching values across contributing environments or clusters that can move to a more general layer                    | Warning / Fix                             |
 | [PLACE-2](/modules/envgene-linter/docs/algorithms/place2.md)     | A repeated value can be removed while preserving all known local selected consumers                                   | Warning / Fix or Information / Review     |
 | [PLACE-3](/modules/envgene-linter/docs/algorithms/place3.md)     | A selected Cloud Passport is outside the cluster layer                                                                | Warning / Fix                             |
 | [PLACE-4](/modules/envgene-linter/docs/algorithms/place4.md)     | Cloud Passport contract keys occur in selected ParameterSets                                                          | Warning / Fix                             |
@@ -291,10 +327,12 @@ The table lists the 23 rules enabled by default. Each link opens the processing 
 | [TPL-4](/modules/envgene-linter/docs/algorithms/tpl4.md)         | Potentially optional Jinja references without recognized presence protection                                          | Information / Review                      |
 | [TPL-6](/modules/envgene-linter/docs/algorithms/tpl6.md)         | Prohibited Jinja statements and loop sources, with filters and raw blocks allowed                                     | Warning / Fix or Information / Review     |
 
-Three additional rules are implemented but disabled by default:
+Four rules are implemented but disabled by default:
+[PLACE-1](/modules/envgene-linter/docs/algorithms/place1.md),
 [NAME-1](/modules/envgene-linter/docs/algorithms/name1.md),
 [NAME-3](/modules/envgene-linter/docs/algorithms/name3.md), and
 [NAME-4](/modules/envgene-linter/docs/algorithms/name4.md).
+PLACE-1 remains in the package. Its build flag keeps that rule id out of the check and the reports.
 See the [coverage matrix](/modules/envgene-linter/docs/rule-applicability-matrix.md) for the remaining standard rules.
 
 ### PLACE-12 template-default candidates
@@ -486,11 +524,12 @@ building the package. Every implemented rule has its own Python boolean:
 `True` runs the rule; `False` skips its check function. The rules in the table
 above are enabled in the current source. Change any flag and rebuild in GitHub
 Actions to distribute your chosen configuration. This is a package setting, not a YAML file in the checked
-repository or a command-line override. Use `True`/`False`, not quoted strings or
-numbers, and keep all rule entries. Invalid entries produce exit code 2.
+repository. `-r` selects rules for one command, including a rule whose flag is off, and does not change these flags.
+Use `True`/`False`, not quoted strings or numbers, and keep all rule entries. Invalid entries produce exit code 2.
 
-All report formats omit disabled rules and their findings.
-If every rule is disabled, repository analysis is skipped. Console and HTML say `No rules enabled`, and JSON contains `[]`.
+All report formats omit rules that did not run. A rule disabled in the build is omitted unless `-r` names it.
+Without `-r`, if every rule is disabled, repository analysis is skipped.
+Console and HTML say `No rules enabled`, and JSON contains `[]`.
 
 Regression tests explicitly enable rules to preserve coverage regardless of the
 release configuration. Separate tests verify switches, validation and reports.
@@ -531,7 +570,7 @@ The report paths and diagnostics go to `lint-diagnostics.txt`. Output files are 
 | An existing report did not change                                     | Check the printed absolute paths and stderr for errors. Each successful check overwrites both reports.                                                         |
 | `cannot write HTML report` or `cannot write JSON report`              | Check write permissions for the checked repository and its existing report files. The command exits with code 2.                                               |
 | `cannot update .gitignore`                                            | Both reports were written, but the ignore file could not be updated. Check permissions or encoding and add the report entries manually if appropriate.         |
-| A directory named `ok` still reports findings                         | Bundled fixtures are specific to one rule; all enabled rules run during a CLI check.                                                                           |
+| A directory named `ok` still reports findings                         | Bundled fixtures are specific to one rule. A check without `-r` runs every enabled rule.                                                                       |
 
 ## Development and further documentation
 

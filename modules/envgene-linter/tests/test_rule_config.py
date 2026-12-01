@@ -56,7 +56,17 @@ def test_each_flag_skips_the_rule_function(monkeypatch, rule):
     assert result.disabled_rules == (rule,)
 
 
-@pytest.mark.parametrize('rule', ['NAME-1', 'NAME-3', 'NAME-4'])
+def test_place1_is_off_by_default_and_omitted_from_the_check(tmp_path):
+    assert config().RULE_ENABLED['PLACE-1'] is False
+    target = copytree(EXAMPLES / 'place1/not-ok', tmp_path / 'instance')
+    result = engine.run_check(target)
+    assert 'PLACE-1' in result.disabled_rules
+    assert not any(finding.rule == 'PLACE-1' for finding in result.findings)
+    body = CliRunner().invoke(main, ['check', str(target), '--console']).output
+    assert 'PLACE-1\n' not in body
+
+
+@pytest.mark.parametrize('rule', ['PLACE-1', 'NAME-1', 'NAME-3', 'NAME-4'])
 def test_disabled_default_can_be_enabled(monkeypatch, rule, naming_disabled):
     monkeypatch.setitem(config().RULE_ENABLED, rule, True)
     result = engine.run_check(EXAMPLES / rule.lower().replace('-', '') / 'not-ok')
@@ -91,6 +101,20 @@ def test_invalid_flags_fail_before_scanning(monkeypatch, tmp_path, change):
     result = CliRunner().invoke(main, ['check', str(tmp_path)])
     assert result.exit_code == 2
     assert 'Invalid rule configuration' in result.output
+
+
+def test_rule_option_runs_a_disabled_rule(naming_disabled, tmp_path):
+    target = copytree(EXAMPLES / 'name1/not-ok', tmp_path / 'instance')
+    result = CliRunner().invoke(main, ['check', str(target), '--console', '-r', 'NAME-1,NAME-3'])
+    assert result.exit_code == 0, result.output
+    assert result.output.startswith('NAME-1\n')
+    assert 'share the value' in result.output
+    assert 'NAME-3' in result.output
+    assert 'NAME-2' not in result.output
+    assert 'PLACE-1' not in result.output
+    body = (target / 'envgene-linter-report.html').read_text(encoding='utf-8')
+    assert 'NAME-1' in body
+    assert 'NAME-2' not in body
 
 
 def test_cli_html_omits_disabled_defaults(tmp_path, naming_disabled):

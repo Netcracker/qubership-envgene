@@ -58,6 +58,7 @@ def test_two_place1_findings_one_rule_heading():
     assert "open=" not in body
     assert "<summary" in body
     assert "PLACE-1: Same value belongs on a higher layer" in body
+    assert "Warnings 2, Review 0" in body
     assert "PLACE-2" not in body
     assert body.count('class="finding"') == 2
     assert "FILE" in body and "ISSUE" in body
@@ -66,6 +67,13 @@ def test_two_place1_findings_one_rule_heading():
     assert "environments/a.yml:4:3" in body
     assert "environments/b.yml:8:5" in body
     assert 'class="rule-section"' in body
+
+
+def test_rule_summary_counts_warnings_and_reviews():
+    warning = _finding(rule="SEC-1")
+    review = _finding(rule="SEC-1", action=Action.REVIEW, issue_type=IssueType.INFORMATION, line=8)
+    body = render_html([warning, review], Path("/repo"))
+    assert "Warnings 1, Review 1" in body
 
 
 def test_file_lists_all_locations():
@@ -80,6 +88,28 @@ def test_file_lists_all_locations():
     body = render_html([finding], Path("/repo"))
     assert "environments/a.yml:4:3" in body
     assert "environments/b.yml:8:5" in body
+
+
+def test_collapsed_summary_counts_fix_and_review_without_the_finding():
+    findings = [
+        _finding(rule="PLACE-4", action=Action.FIX),
+        _finding(rule="PLACE-4", action=Action.FIX, line=8),
+        _finding(
+            rule="PLACE-8",
+            action=Action.REVIEW,
+            issue_type=IssueType.INFORMATION,
+            severity=Severity.INFORMATION,
+        ),
+    ]
+    body = render_html(findings, Path("/repo"))
+    assert "<details open" not in body
+    place4 = body[body.index("PLACE-4"):body.index("</summary>", body.index("PLACE-4"))]
+    place8 = body[body.index("PLACE-8"):body.index("</summary>", body.index("PLACE-8"))]
+    assert "2 Fix, 0 Review" in place4
+    assert "0 Fix, 1 Review" in place8
+    assert "problem text" not in place4
+    assert "problem text" not in place8
+    assert body.index("PLACE-4") < body.index("PLACE-8")
 
 
 def test_rule_order_place1_then_place3():
@@ -212,6 +242,6 @@ def test_place12_only_without_findings_does_not_claim_all_rules_are_disabled():
     assert render([], disabled_rules=disabled) == 'PLACE-12\nNo findings\n'
 
 
-def test_place12_follows_other_placement_rules_in_report_order():
+def test_place12_precedes_later_placement_rules_in_report_order():
     body = render_html([_finding(rule="SEC-1"), _finding(rule="PLACE-12"), _finding(rule="PLACE-10")], Path("/repo"))
-    assert body.index('PLACE-10') < body.index('PLACE-12') < body.index('SEC-1')
+    assert body.index('PLACE-12') < body.index('PLACE-10') < body.index('SEC-1')

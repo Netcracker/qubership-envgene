@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import replace
 
 from ..effective import EffectiveLeaf, EnvEffective
-from ..model import ClusterModel, Finding, Layer, Location, RepoIndex, Scope, Severity
+from ..model import Action, ClusterModel, Finding, Layer, Location, RepoIndex, Scope, Severity
 from ..passport import Catalogs
 from ..rulemeta import RULES
 from ..yaml_values import equal
 
 MIN_AGREEMENT = 2
 Contribution = dict[Scope, dict[tuple, EffectiveLeaf]]
+_REPOSITORY_HINT = "Move {key} to a repository paramset and remove the cluster copies."
+_TEMPLATE_FIRST_HINT = (
+    "Decide whether {key} belongs in the template before moving it "
+    "to a repository paramset and removing the cluster copies."
+)
 
 
 def _locations_from_owners(owners: list[tuple[str, EffectiveLeaf]]) -> tuple[Location, ...]:
@@ -113,14 +119,115 @@ def _hoist_to_repository(
                 key=leaf.key,
                 scope=f"repository {scope}",
                 message=f"Key {leaf.key} has the same value in {len(owners)} clusters.",
-                hint=(
-                    f"Move {leaf.key} to a repository paramset and remove the cluster copies."
-                ),
+                hint=_REPOSITORY_HINT.format(key=leaf.key),
                 related=tuple(f"{name}: {owned.provenance.describe()}" for name, owned in owners),
                 locations=_locations_from_owners(owners),
             )
         )
     return findings
+
+
+def _key_list(keys: list[str]) -> str:
+    if len(keys) == 1:
+        return keys[0]
+    if len(keys) == 2:
+        return f"{keys[0]} and {keys[1]}"
+    return ", ".join(keys[:-1]) + f", and {keys[-1]}"
+
+
+def _merge_place1(items: list[Finding]) -> Finding:
+    ranked = sorted(
+        items,
+        key=lambda item: (min((loc.line, loc.column) for loc in item.file_locations()), item.key),
+    )
+    keys = [item.key for item in ranked]
+    names = _key_list(keys)
+    tail = ranked[0].message.split(" has the same value in ", 1)[1]
+    prefix = "Keys"
+    chosen: dict[Path, Location] = {}
+    for item in ranked:
+        for loc in item.file_locations():
+            current = chosen.get(loc.path.resolve())
+            if current is None or (loc.line, loc.column) < (current.line, current.column):
+                chosen[loc.path.resolve()] = loc
+    locations = tuple(sorted(chosen.values(), key=lambda loc: (loc.path.as_posix(), loc.line, loc.column)))
+    primary = locations[0]
+    sample = ranked[0]
+    if sample.scope.startswith("repository ") and sample.action is Action.REVIEW:
+        hint = (
+            f"Decide whether {names} belong in the template before moving them "
+            "to a repository paramset and removing the cluster copies."
+        )
+    elif sample.scope.startswith("repository "):
+        hint = f"Move {names} to a repository paramset and remove the cluster copies."
+    else:
+        hint = f"Move {names} to {sample.hint.split(' to ', 1)[1]}"
+    return replace(
+        sample,
+        path=primary.path,
+        line=primary.line,
+        column=primary.column,
+        key=", ".join(keys),
+        message=f"{prefix} {names} have the same value in {tail}",
+        hint=hint,
+        related=tuple(note for item in ranked for note in item.related),
+        locations=locations,
+    )
+
+
+def compact_shared_files(findings: list[Finding]) -> list[Finding]:
+    """List parameters from the same PLACE-1 files in one finding."""
+    groups: dict[tuple, list[Finding]] = defaultdict(list)
+    identities: list[tuple | None] = []
+    for item in findings:
+        if item.rule != "PLACE-1":
+            identities.append(None)
+            continue
+        identity = (
+            item.scope,
+            item.action,
+            tuple(sorted(loc.path.resolve() for loc in item.file_locations())),
+        )
+        groups[identity].append(item)
+        identities.append(identity)
+    emitted: set[tuple] = set()
+    compacted: list[Finding] = []
+    for item, identity in zip(findings, identities, strict=True):
+        if identity is None:
+            compacted.append(item)
+            continue
+        if identity in emitted:
+            continue
+        emitted.add(identity)
+        members = groups[identity]
+        compacted.append(members[0] if len(members) == 1 else _merge_place1(members))
+    return compacted
+
+
+def defer_repository_promotion(findings: list[Finding]) -> list[Finding]:
+    """Keep a repository promotion, but review it while a template candidate is open."""
+    template_keys = {
+        key
+        for item in findings
+        if item.rule == "PLACE-12"
+        for key in (part.strip() for part in item.key.split(","))
+        if key
+    }
+    if not template_keys:
+        return findings
+    deferred: list[Finding] = []
+    for item in findings:
+        if item.rule == "PLACE-1" and item.scope.startswith("repository ") and item.key in template_keys:
+            deferred.append(
+                replace(
+                    item,
+                    action=Action.REVIEW,
+                    hint=_TEMPLATE_FIRST_HINT.format(key=item.key),
+                )
+            )
+        else:
+            deferred.append(item)
+    return deferred
 
 
 def _authored_at(

@@ -88,7 +88,7 @@ def test_nested_and_application_values_but_not_metadata(repo):
                  'parameters': {'outer': ['[1]', {'VALUE': '{"a": 1}'}]},
                  'applications': [{'appName': 'app', 'parameters': {'CONFIG': '[2]'}}]})
     result = findings(repo)
-    assert {f.key for f in result} == {
+    assert {part.strip() for item in result for part in item.key.split(",")} == {
         'parameters.outer.0', 'parameters.outer.1.VALUE', 'applications.0.parameters.CONFIG'}
     lines = path.read_text().splitlines()
     for item in result:

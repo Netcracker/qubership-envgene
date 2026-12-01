@@ -37,6 +37,8 @@ A native collection can still contain nested serialized strings that produce the
 
 Findings use Warning / Review. Messages name the format and collection kind without copying encoded or decoded contents.
 Parameter paths and file locations remain visible. The hint recommends native YAML if the consumer accepts structured data.
+Parameters in the same file that share a format and collection kind are listed in one finding.
+A different kind stays in its own finding.
 No conversion or file modification is performed. Findings retain exit code 0.
 
 A candidate string is limited to 65,536 characters and 64 nested collections.

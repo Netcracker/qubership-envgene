@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import rule_config
+from .compact import compact_parameter_cards
 from .connections import compute_connections
 from .discovery import build_index
 from .diagnostics import attach_discovery_problems, skip_read
@@ -13,7 +14,7 @@ from .model import Finding, SkippedCheck
 from .passport import build_catalogs
 from .read_errors import ReadProblem, collect_read_errors
 from .source_scope import finding_in_scope
-from .rules.place1 import check as check_place1
+from .rules.place1 import check as check_place1, compact_shared_files, defer_repository_promotion
 from .rules.place2 import check as check_place2
 from .rules.place3 import check as check_place3
 from .rules.place4 import check as check_place4
@@ -56,9 +57,22 @@ def run_check(
     *,
     template_repo: Path | None = None,
     helm_parameter_catalog: Path | None = None,
+    rules: tuple[str, ...] | None = None,
 ) -> CheckResult:
     with collect_read_errors() as problems:
-        return _run_check(root, problems, template_repo, helm_parameter_catalog)
+        return _run_check(root, problems, template_repo, helm_parameter_catalog, rules)
+
+
+def _inactive_rules(selected: tuple[str, ...] | None) -> tuple[str, ...]:
+    """Rules this run does not execute. A selection overrides the build flags."""
+    configured = rule_config.disabled_rules()
+    if selected is None:
+        return configured
+    unknown = [rule for rule in selected if rule not in rule_config.RULES]
+    if unknown:
+        raise rule_config.RuleConfigError("Unknown rule: " + ", ".join(unknown) + ".")
+    chosen = set(selected)
+    return tuple(rule for rule in rule_config.RULES if rule not in chosen)
 
 
 def _run_check(
@@ -66,8 +80,9 @@ def _run_check(
     problems: list[ReadProblem],
     template_repo: Path | None = None,
     helm_parameter_catalog: Path | None = None,
+    rules: tuple[str, ...] | None = None,
 ) -> CheckResult:
-    disabled = rule_config.disabled_rules()
+    disabled = _inactive_rules(rules)
     if len(disabled) == len(rule_config.RULES):
         return CheckResult(findings=[], skipped=[], disabled_rules=disabled)
     index = build_index(root)
@@ -98,16 +113,16 @@ def _run_check(
     lower = {env.full_name: compute(index, env, LOWER_LAYERS) for env in index.environments}
     site = {env.full_name: compute(index, env, SITE_LAYERS) for env in index.environments}
     checks = [
+        ("PLACE-4", check_place4, (index, connections)),
+        ("PLACE-12", check_place12, (index, full, catalogs, template_repo)),
+        ("PLACE-6", check_place6, (index, connections)),
+        ("PLACE-8", check_place8, (index, connections)),
+        ("PLACE-10", check_place10, (index, connections)),
         ("PLACE-1", check_place1, (index, full, lower, site, catalogs)),
         ("PLACE-2", check_place2, (index, full, lower, site)),
         ("PLACE-3", check_place3, (index, full, lower, site, catalogs, connections)),
-        ("PLACE-4", check_place4, (index, connections)),
-        ("PLACE-6", check_place6, (index, connections)),
         ("PLACE-7", check_place7, (index, connections)),
-        ("PLACE-8", check_place8, (index, connections)),
         ("PLACE-9", check_place9, (index, connections)),
-        ("PLACE-10", check_place10, (index, connections)),
-        ("PLACE-12", check_place12, (index, full, catalogs, template_repo)),
         ("PLACE-13", check_place13, (index, full, connections, helm_parameter_catalog)),
         ("SEC-1", check_sec1, (index, connections)),
         ("SEC-3", check_sec3, (index, connections)),
@@ -133,6 +148,9 @@ def _run_check(
                 continue
             findings.extend(run(rule, check, args))
     inactive = ("PLACE-13",) if helm_parameter_catalog is None and "PLACE-13" not in disabled else ()
+    findings = defer_repository_promotion(findings)
+    findings = compact_shared_files(findings)
+    findings = compact_parameter_cards(findings)
     return CheckResult(
         findings=findings, skipped=index.skipped, disabled_rules=disabled,
         not_applicable_rules=inactive, skipped_checks=index.skipped_checks,
