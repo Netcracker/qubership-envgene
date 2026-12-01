@@ -51,7 +51,7 @@ input the SBOM needs is the application chart named in the DD, for its resource 
   obfuscated branch. The `app_chart_validation` effective-set configuration entry is removed.
 - Pipeline steps: SBOM generation and effective-set generation.
 - Docs: the SBOM generation feature doc and the effective-set calculator doc.
-- Decision record: [ADR-0012](../../../docs/adr/0012-source-application-sbom-from-dd-and-chart.md).
+- Decision record: [ADR-0013](../../../docs/adr/0013-source-application-sbom-from-dd-and-chart.md).
 - Behavior detail: the delta specs under
   [specs/](specs/sbom-application-chart-source/spec.md) and
   [specs/](specs/effective-set-app-chart-requirement/spec.md).

@@ -1,4 +1,4 @@
-# ADR-0009: Download the app chart for SBOM generation instead of the DD ZIP
+# ADR-0010: Download the app chart for SBOM generation instead of the DD ZIP
 
 Status: Proposed
 

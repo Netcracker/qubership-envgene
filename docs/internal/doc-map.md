@@ -170,12 +170,12 @@ Every documentation file of this repository, by folder, with its title.
 - [0006-resource-profile-baseline-override-resolution.md](/docs/adr/0006-resource-profile-baseline-override-resolution.md) - ADR-0006: Resolve resource profile baseline and override by signal-gated side selection
 - [0007-decompose-custom-params-into-per-service-structure.md](/docs/adr/0007-decompose-custom-params-into-per-service-structure.md) - ADR-0007: Decompose custom params into the per-service deployment structure
 - [0008-clean-reused-node-working-tree-at-checkout-start.md](/docs/adr/0008-clean-reused-node-working-tree-at-checkout-start.md) - ADR-0008: Clean the reused node working tree at checkout start
-- [0009-download-app-chart-for-sbom-generation.md](/docs/adr/0009-download-app-chart-for-sbom-generation.md) - ADR-0009: Download the app chart for SBOM generation instead of the DD ZIP
 - [0009-share-one-environment-template-across-local-and-external-instance-repositories.md](/docs/adr/0009-share-one-environment-template-across-local-and-external-instance-repositories.md) - ADR-0009: Share one Environment Template across local and external instance repositories
+- [0010-download-app-chart-for-sbom-generation.md](/docs/adr/0010-download-app-chart-for-sbom-generation.md) - ADR-0010: Download the app chart for SBOM generation instead of the DD ZIP
 - [0011-generate-cleanup-context-only-in-no-cmdb-v1.md](/docs/adr/0011-generate-cleanup-context-only-in-no-cmdb-v1.md) - ADR-0011: Generate the cleanup context only in No-CMDB v1
 - [0012-select-artifact-coordinate-source.md](/docs/adr/0012-select-artifact-coordinate-source.md) - ADR-0012: Select the source of truth for application artifact coordinates
-- [0012-source-application-sbom-from-dd-and-chart.md](/docs/adr/0012-source-application-sbom-from-dd-and-chart.md) - ADR-0012: Source the application SBOM from the DD and the application chart
-- [0012-write-service-map-once-in-compact-deploy-descriptor.md](/docs/adr/0012-write-service-map-once-in-compact-deploy-descriptor.md) - ADR-0012: Write the service map once in a compact deploy descriptor
+- [0013-source-application-sbom-from-dd-and-chart.md](/docs/adr/0013-source-application-sbom-from-dd-and-chart.md) - ADR-0013: Source the application SBOM from the DD and the application chart
+- [0014-write-service-map-once-in-compact-deploy-descriptor.md](/docs/adr/0014-write-service-map-once-in-compact-deploy-descriptor.md) - ADR-0014: Write the service map once in a compact deploy descriptor
 
 ### `docs/analysis/`
 
@@ -278,8 +278,8 @@ Every documentation file of this repository, by folder, with its title.
 
 ### `docs/internal/`
 
-- [README.md](/docs/internal/README.md) - EnvGene: internal documentation
 - [doc-map.md](/docs/internal/doc-map.md) - EnvGene: documentation map
+- [README.md](/docs/internal/README.md) - EnvGene: internal documentation
 
 ### `docs/public/`
 
@@ -326,11 +326,11 @@ Every documentation file of this repository, by folder, with its title.
 - [auto-environment-name.md](/docs/test-cases/auto-environment-name.md) - Automatic Environment Name Derivation Test Cases
 - [cluster-endpoint-topology-context.md](/docs/test-cases/cluster-endpoint-topology-context.md) - Cluster Endpoint Information in Topology Context Test Cases
 - [credential-encryption-pre-hook.md](/docs/test-cases/credential-encryption-pre-hook.md) - Credential Files Encryption Using Git Commit Hook - Test Cases
-- [cred-rotation.md](/docs/test-cases/cred-rotation.md) - empty file, no title
+- [cred-rotation.md](/docs/test-cases/cred-rotation.md) - Credential Rotation Test Cases
 - [cred-store.md](/docs/test-cases/cred-store.md) - Cred store test cases
 - [README.md](/docs/test-cases/README.md) - Testing Approach
 - [sd-processing.md](/docs/test-cases/sd-processing.md) - SD Processing Test Cases
-- [template-macros.md](/docs/test-cases/template-macros.md) - Template Override Test Cases
+- [template-macros.md](/docs/test-cases/template-macros.md) - Template Macros Test Cases
 - [template-override.md](/docs/test-cases/template-override.md) - Template Override Test Cases
 
 ### `docs/tutorials/`

@@ -1,4 +1,4 @@
-# ADR-0012: Source the application SBOM from the DD and the application chart
+# ADR-0013: Source the application SBOM from the DD and the application chart
 
 Status: Proposed
 

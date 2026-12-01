@@ -161,4 +161,4 @@ Effective Set is not generated.
 - [`warmup`](/docs/technical-design/instance-pipeline/steps/warmup.md)
 - [`env_build`](/docs/technical-design/instance-pipeline/steps/env-build.md)
 - [Calculator CLI](/docs/features/calculator-cli.md)
-- [ADR-0012: Write the service map once in a compact deploy descriptor](/docs/adr/0012-write-service-map-once-in-compact-deploy-descriptor.md)
+- [ADR-0014: Write the service map once in a compact deploy descriptor](/docs/adr/0014-write-service-map-once-in-compact-deploy-descriptor.md)
