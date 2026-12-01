@@ -15,7 +15,7 @@ def test_template_only_checks_run_without_environment_bindings(tmp_path):
     write(tmp_path / 'templates/cloud.yml.j2', '{% include "missing.j2" %}')
     result = run_check(tmp_path)
     assert [item.rule for item in result.findings] == ['TPL-6']
-    assert not {'TPL-4', 'TPL-6'} & set(result.not_applicable_rules)
+    assert not {'TPL-4', 'TPL-6', 'TPL-11'} & set(result.not_applicable_rules)
     assert result.skipped == []
 
 

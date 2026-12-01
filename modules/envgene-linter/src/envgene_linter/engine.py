@@ -101,12 +101,13 @@ def _run_check(
     sources = analyze(index, template_rules)
     template_checks = [('TPL-1', check_tpl1, (index,)),
                        ('TPL-4', check_tpl4, (index, sources)),
-                       ('TPL-6', check_tpl6, (index, sources))]
+                       ('TPL-6', check_tpl6, (index, sources)),
+                       ('TPL-11', check_tpl11, (index,))]
     if not (index.root / "environments").is_dir():
         findings = [finding for rule, check, args in template_checks if rule not in disabled
                     for finding in run(rule, check, args)]
         inactive = tuple(rule for rule in rule_config.RULES
-                         if rule not in ('TPL-1', 'TPL-4', 'TPL-6') and rule not in disabled)
+                         if rule not in ('TPL-1', 'TPL-4', 'TPL-6', 'TPL-11') and rule not in disabled)
         return CheckResult(findings=findings, skipped=index.skipped, disabled_rules=disabled,
                            not_applicable_rules=inactive, skipped_checks=index.skipped_checks,
                            execution_errors=list(index.execution_errors))
@@ -144,7 +145,6 @@ def _run_check(
         ("NAME-8", check_name8, (index, connections)),
         ("VAL-4", check_val4, (index, connections)),
         *template_checks,
-        ("TPL-11", check_tpl11, (index,)),
     ]
     findings = []
     for rule, check, args in checks:

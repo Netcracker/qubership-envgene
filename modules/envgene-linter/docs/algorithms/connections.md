@@ -141,8 +141,9 @@ Other entity types and metadata are outside its scope. Serialized collections pr
 [TPL-1](/modules/envgene-linter/docs/algorithms/tpl1.md) operates independently of Connections.
 It scans YAML and template placement under `templates/`, `environments/`, and `configuration/`, including unused files.
 Generator-rendered descriptor fields are exempt. Ambiguous template expressions receive Review.
-Template-only repositories run TPL-1, TPL-4, and TPL-6 without instance discovery.
+Template-only repositories run TPL-1, TPL-4, TPL-6, and TPL-11 without instance discovery.
 TPL-4 and TPL-6 inspect template sources and generator-rendered descriptor fields.
+TPL-11 reads literal environment, cloud, cluster, host, and port parameters in `templates/` and `configuration/`.
 Other enabled rules show Not applicable.
 This scope does not change Connections or the inputs of other rules.
 

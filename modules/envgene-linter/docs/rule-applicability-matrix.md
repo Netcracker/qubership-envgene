@@ -37,11 +37,11 @@ Repository terms follow the [Instance Repository](/docs/envgene-objects.md#insta
 [Environment Template](/docs/envgene-objects.md#environment-template-objects) definitions.
 The directory names below describe how the CLI selects its execution path.
 
-| Root          | Directories                      | Execution                                                                                        |
-|---------------|----------------------------------|--------------------------------------------------------------------------------------------------|
-| Instance-only | `environments/`, no `templates/` | Enabled instance checks, TPL-1, and TPL-6 compatibility checks. TPL-4 has no template sources.   |
-| Template-only | `templates/`, no `environments/` | TPL-1, TPL-4, and TPL-6. Other enabled rules receive the report label `Not applicable`.          |
-| Mixed         | Both directories                 | Enabled instance checks plus the three template checks, each within its documented source scope. |
+| Root          | Directories                      | Execution                                                                                          |
+|---------------|----------------------------------|----------------------------------------------------------------------------------------------------|
+| Instance-only | `environments/`, no `templates/` | Enabled instance checks, TPL-1, and TPL-6. TPL-4 and TPL-11 have no template sources.              |
+| Template-only | `templates/`, no `environments/` | TPL-1, TPL-4, TPL-6, and TPL-11. Other enabled rules receive the report label `Not applicable`.    |
+| Mixed         | Both directories                 | Enabled instance checks plus TPL-1, TPL-4, TPL-6, and TPL-11, each in its documented source scope. |
 
 A template repository without `environments/` is valid. Missing optional directories do not create violations.
 A root containing only `configuration/` does not meet the CLI's repository check.
@@ -53,7 +53,8 @@ Adding an `environments/` directory does not make instance checks inspect every 
 
 Most instance rules inspect **connected sources**: files selected by supported references or generator associations.
 The [connection algorithm](/modules/envgene-linter/docs/algorithms/connections.md) defines selection and precedence.
-INT-4 also catalogs recognized unconnected candidates. TPL-1, TPL-4, and TPL-6 select sources without instance bindings.
+INT-4 also catalogs recognized unconnected candidates.
+TPL-1, TPL-4, TPL-6, and TPL-11 select sources without instance bindings.
 The [object reference](/docs/envgene-objects.md) defines the object types named in the tables.
 
 All checks follow the [authored configuration scope](/modules/envgene-linter/docs/algorithms/source-scope.md).

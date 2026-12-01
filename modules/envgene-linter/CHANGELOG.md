@@ -16,10 +16,10 @@
 
 ## 1.2.0
 
-- Add TPL-11, enabled by default. A literal stays out of a value EnvGene already derives:
+- Add TPL-11, enabled by default. A literal stays out of a template parameter EnvGene already derives:
   the environment, cloud, and cluster names, and a cluster host or port.
   Read that value from the generation context instead.
-- A repository with no environments marks TPL-11 not applicable.
+- TPL-11 runs on a template repository, including one that has no `environments/` directory.
 - No configuration migration is required. The command does not modify configuration files.
 
 ## 1.1.0

@@ -2,7 +2,7 @@
 
 EnvGene Linter checks local **EnvGene instance and template repositories**.
 Instance checks cover placement, naming, secret handling, reference integrity, and structured values.
-Template-only repositories are checked by TPL-1, TPL-4, and TPL-6. The linter saves HTML and JSON reports and prints their absolute paths.
+Template-only repositories are checked by TPL-1, TPL-4, TPL-6, and TPL-11. The linter saves HTML and JSON reports and prints their absolute paths.
 Use `--console` to also print findings in the terminal.
 
 See the [changelog](/modules/envgene-linter/CHANGELOG.md) for release changes and migration instructions.
@@ -110,7 +110,7 @@ See [HTML reports](#html-reports) and [JSON reports](#json-reports) for details.
 ## Choosing the repository to check
 
 The optional argument identifies the **repository root**, which contains `environments/`, `templates/`, or both.
-A template-only repository does not need `environments/`. TPL-1, TPL-4, and TPL-6 run there.
+A template-only repository does not need `environments/`. TPL-1, TPL-4, TPL-6, and TPL-11 run there.
 Other checks are not yet supported in this mode and appear as `Not applicable` in HTML and console reports.
 Use `-i PATH` or `--instance-repo PATH` instead of the positional argument for an explicit instance path.
 Supplying both forms is an error, even if the paths are equal.
@@ -478,7 +478,7 @@ Checks target authored configuration. Generated instance objects, effective sets
 outputs are excluded. Generated Credential catalogs remain available as reference context.
 See the [authored configuration scope](/modules/envgene-linter/docs/algorithms/source-scope.md) for the exact paths and source-directory exceptions.
 
-Except for INT-4, TPL-1, TPL-4, and TPL-6, checks apply only to entities with supported evidence of use:
+Except for INT-4, TPL-1, TPL-4, TPL-6, and TPL-11, checks apply only to entities with supported evidence of use:
 
 - YAML and JSON ParameterSets referenced through local deploy, end-to-end, or technical bindings,
   including files in nested `parameters/` directories.
@@ -489,7 +489,7 @@ Except for INT-4, TPL-1, TPL-4, and TPL-6, checks apply only to entities with su
 - Security sources used by SEC-5 and applicable INT-2 references include selected passport and deployer
    companions, system integration, root Credentials, and active registry Credential references.
 
-Except for INT-4, TPL-1, TPL-4, and TPL-6, unreferenced names do not produce findings.
+Except for INT-4, TPL-1, TPL-4, TPL-6, and TPL-11, unreferenced names do not produce findings.
 TPL-1 independently checks YAML under `templates/`, `environments/`, and `configuration/`.
 It ignores YAML comments and allows `.j2` files regardless of their directory.
 It allows generator-rendered descriptor fields and marks ambiguous Helm or application placeholders for Review.
@@ -497,6 +497,9 @@ See [TPL-1](/modules/envgene-linter/docs/algorithms/tpl1.md) for the field excep
 TPL-4 and TPL-6 inspect `.j2` files under `templates/` and generator-rendered descriptor fields without bindings.
 TPL-4 reviews source protection without proving that an input is absent. TPL-6 does not impose a nesting limit.
 TPL-6 compatibility checks also inspect potential legacy expressions in configuration YAML.
+TPL-11 checks `templates/` and `configuration/` for a literal environment, cloud, or cluster name.
+It also checks a literal cluster host or port.
+A value that already reads the generation context stays silent.
 Root GSF/CI `description_template*.yml` or `.yaml` files are excluded.
 Unknown rendering contexts within the checked configuration receive Review rather than assumed compatibility.
 See [Ansible compatibility](/modules/envgene-linter/docs/algorithms/ansible-compatibility.md) for rendering contracts.

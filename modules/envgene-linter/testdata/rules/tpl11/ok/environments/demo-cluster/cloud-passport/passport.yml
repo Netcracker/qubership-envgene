@@ -1,6 +1,0 @@
-version: 1.5
-cloud:
-  CLOUD_API_HOST: "api.demo.example"
-  CLOUD_API_PORT: 6443
-  CLOUD_PUBLIC_HOST: "public.demo.example"
-  CLOUD_PRIVATE_HOST: "private.demo.example"

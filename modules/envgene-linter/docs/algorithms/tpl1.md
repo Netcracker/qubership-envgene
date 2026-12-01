@@ -9,7 +9,7 @@
 ## Repository and file selection
 
 Accept an EnvGene root with `templates/`, `environments/`, or both.
-Run TPL-1, TPL-4, and TPL-6 on template-only repositories.
+Run TPL-1, TPL-4, TPL-6, and TPL-11 on template-only repositories.
 Mark other enabled rules Not applicable in console and HTML reports.
 For mixed roots, retain the existing instance checks too.
 

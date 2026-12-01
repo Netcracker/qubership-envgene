@@ -1,9 +1,0 @@
-name: "service-deploy"
-parameters:
-  DEPLOYMENT_ENV: "demo-env"
-  CLOUD_NAME: "demo-cloud"
-  CLUSTER_NAME: "demo-cluster"
-  API_HOST: "api.demo.example"
-  API_URL: "https://api.demo.example/health"
-  API_PORT: 6443
-  NOTE: "restart after the change"

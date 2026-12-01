@@ -1,0 +1,6 @@
+DEPLOYMENT_ENV: env-1
+CLOUD_NAME: cluster-01
+CLUSTER_NAME: demo-cluster
+CLOUD_PUBLIC_HOST: public.demo.example
+CLOUD_API_PORT: "6443"
+NOTE: "restart after the change"
