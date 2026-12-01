@@ -1,12 +1,31 @@
+import json
+
 from envgene_linter.discovery import build_index
-from envgene_linter.passport import TABLE, build_catalogs, flattened_keys, resolve_passport
+from envgene_linter.passport import SCHEMA_PATH, TABLE, build_catalogs, contract_keys, flattened_keys, resolve_passport
+
+_RETIRED = {
+    "DBAAS_AGGREGATOR_USERNAME",
+    "DBAAS_AGGREGATOR_PASSWORD",
+    "DBAAS_ENABLED",
+    "MAAS_EXTERNAL_ROUTE",
+    "MAAS_ENABLED",
+    "VAULT_TOKEN",
+    "PUBLIC_VAULT_URL",
+    "VAULT_ENABLED",
+}
 
 
-def test_table_contains_mapped_effective_set_keys():
+def test_table_is_the_cloud_passport_schema():
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    assert TABLE == contract_keys(schema)
     assert "DBAAS_AGGREGATOR_ADDRESS" in TABLE
     assert "MAAS_SERVICE_ADDRESS" in TABLE
-    assert "MAAS_EXTERNAL_ROUTE" in TABLE
     assert "CLOUD_DEPLOY_TOKEN" in TABLE
+    assert "GRAYLOG_UI_URL" in TABLE
+    assert "nrm.kafka.url" in TABLE
+    assert "cloud" not in TABLE
+    assert "version" not in TABLE
+    assert _RETIRED.isdisjoint(TABLE)
 
 
 def test_explicit_cloud_passport_resolves(repo):
@@ -64,13 +83,13 @@ def test_duplicate_explicit_match_does_not_resolve(repo):
 def test_catalogs_exclude_unselected_passport_files(repo):
     repo.env("cluster-01", "env-01", deploy={"cloud": ["env-params"]})
     repo.passport("passport", {"cloud": {"SELECTED_KEY": "selected"}}, cluster="cluster-01")
-    repo.passport("extra", {"storage": {"STORAGE_SERVER_URL": "https://minio.example"}}, cluster="cluster-01")
+    repo.passport("extra", {"storage": {"UNSELECTED_CUSTOM": "https://minio.example"}}, cluster="cluster-01")
     repo.env_paramset("cluster-01", "env-01", "env-params", {"TENANT": "acme"})
     catalogs = build_catalogs(build_index(repo.root))
     assert "SELECTED_KEY" in catalogs.cluster["cluster-01"]
     assert "SELECTED_KEY" in catalogs.repo
-    assert "STORAGE_SERVER_URL" not in catalogs.cluster["cluster-01"]
-    assert "STORAGE_SERVER_URL" not in catalogs.repo
+    assert "UNSELECTED_CUSTOM" not in catalogs.cluster["cluster-01"]
+    assert "UNSELECTED_CUSTOM" not in catalogs.repo
 
 
 def test_flattened_keys_skips_nested_dicts(repo):

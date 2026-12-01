@@ -27,7 +27,7 @@ The tables describe the source checkout assessed on November 13, 2026.
 Installed packages can have different coverage. Check the package version against the
 [changelog](/modules/envgene-linter/CHANGELOG.md).
 
-The standard contains **56 active rules**. The CLI implements **26**, with **23 enabled by default** and three disabled.
+The standard contains **56 active rules**. The CLI implements **26**, with **22 enabled by default** and four disabled.
 The remaining **30 have no implementation**. Retired NAME-5 is excluded from these counts.
 An implemented check covers the inputs listed below. Registration alone does not establish full standard coverage.
 
@@ -77,7 +77,7 @@ The templating section describes the additional file scopes.
 
 | Rule                   | Default   | Implemented check                                                                         |
 |------------------------|-----------|-------------------------------------------------------------------------------------------|
-| [PLACE-1][place-1]     | On        | Compare selected ParameterSet values across environments and clusters.                    |
+| [PLACE-1][place-1]     | Off       | Compare selected ParameterSet values across environments and clusters.                    |
 | [PLACE-2][place-2]     | On        | Confirm that removing a repeated value preserves all known local selected consumers.      |
 | [PLACE-3][place-3]     | On        | Check selected Cloud Passport file placement.                                             |
 | [PLACE-4][place-4]     | On        | Find Cloud Passport contract keys in selected ParameterSets.                              |

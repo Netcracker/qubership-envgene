@@ -261,16 +261,16 @@ located `Check skipped:` entry. PLACE-12 still compares environments whose selec
 Independent rules continue. See the
 [input error algorithm](/modules/envgene-linter/docs/algorithms/input-errors.md).
 
-Within a comparable group, missing, invalid, unavailable, or unrendered selected ParameterSets block the group.
-The located skip names every selected ParameterSet reference that failed that read.
+Within a comparable group, a selected ParameterSet absent from the completed local lookup blocks the group.
+INT-2 reports that miss. Invalid, unavailable, or unrendered selected ParameterSets block the group and
+record a located PLACE-12 skip.
 Supported documents are untagged mappings with optional mapping `parameters` and optional list `applications`.
 Each application must be an untagged mapping with a literal nonempty identity and an untagged parameter mapping.
 Null or absent top-level bags follow the existing empty-bag interpretation.
 
-An explicit passport reference that matches no file does not block the group. PLACE-12 still compares that
-environment and excludes only the standard contract keys.
-An ambiguous explicit passport reference, unreadable selected passport, or selected Jinja passport
-blocks the group. Record a located skip at the affected environment definition.
+A zero-match explicit passport reference blocks the group. INT-2 reports that miss.
+An ambiguous explicit passport reference, an unreadable selected passport, or a selected Jinja passport
+also blocks the group and records a located PLACE-12 skip at the environment definition.
 When no passport is selected and resolution reports no error, the standard passport key table remains sufficient.
 An absent optional passport is not an error.
 

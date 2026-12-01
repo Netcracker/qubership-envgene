@@ -10,7 +10,8 @@ cluster/environment directories; see [name3.md](name3.md) for namespace selectio
 An unselected file normally contributes neither findings nor values, locations, categories,
 or passport keys to another file's finding. INT-3 includes hidden definitions reached by a used reference.
 This exception does not change other rules' input sets. Discovery may still index files and emit
-read-error skip notes. The legacy graph skips unresolved references; [INT-2](int2.md) separately diagnoses supported missing/ambiguous targets or unavailable context.
+read-error skip notes. A zero-match explicit Cloud Passport is not also written as an unlabeled resolver skip.
+[INT-2](int2.md) reports that miss, and it reports a ParameterSet binding absent from the completed local lookup.
 
 | Entity | Evidence of use |
 | --- | --- |
@@ -151,7 +152,8 @@ PLACE-8 keeps Information / Review for known empty selected or used files.
 Unselected, nonempty, unreadable, and unknown-structure files are silent.
 Known fixed-path credentials may be absent without a finding; the generator uses
 a default then. Alias matching and ambiguous first buckets retain PLACE-8's existing
-behavior. PLACE-10 follows PLACE-9; SEC-1 follows PLACE-10; SEC-3 follows SEC-1;
+behavior. PLACE-4, PLACE-12, PLACE-6, PLACE-8, and PLACE-10 run before the remaining rules.
+SEC-1 follows PLACE-9; SEC-3 follows SEC-1;
 SEC-4 follows SEC-3, SEC-5 follows SEC-4, and INT-2 follows SEC-5.
 INT-3 follows INT-2. INT-4 follows INT-3 and precedes NAME-1. NAME-8 follows NAME-4. VAL-4 follows NAME-8.
 TPL-1 follows VAL-4, followed by TPL-4 and TPL-6. The catalog contains 25 rules.

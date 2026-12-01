@@ -25,7 +25,7 @@ from ..model import (
 from ..instance_cleanup import cleanup_hint
 from ..paramset_merge import MergePlanner, selector as _merge_selector
 from ..paramset_relocation import propose_relocation
-from ..paramset_sources import resolve_reference
+from ..paramset_sources import reference_complete, resolve_reference
 from ..passport import Catalogs, resolve_passport
 from ..security_values import is_secret_parameter_name, literal_name
 from ..template_context import TemplateContext
@@ -160,57 +160,35 @@ def _complete(
     )
     if env.full_name not in full or env.full_name not in catalogs.env:
         reason = "effective parameter or passport context is unavailable"
-    unavailable: list[str] = []
+    unresolved = False
     for targets in env.bindings.values():
         for references in targets.values():
             for reference in references:
                 entries = resolve_reference(
                     index, env, reference, include_unavailable=True
                 )
-                if (
-                    reference not in unavailable
-                    and (
-                        not entries
-                        or any(not _available(entry.file) for entry in entries)
-                    )
-                ):
-                    unavailable.append(reference)
-    if unavailable:
-        quoted = ", ".join(f"'{name}'" for name in unavailable)
-        if len(unavailable) == 1:
-            reason = (
-                f"selected ParameterSet input {quoted} is unavailable, invalid, or unrendered"
-            )
-        else:
-            reason = (
-                f"selected ParameterSet inputs {quoted} are unavailable, invalid, or unrendered"
-            )
+                if not entries and isinstance(reference, str) and reference_complete(index, env, reference):
+                    unresolved = True
+                elif not entries or any(not _available(entry.file) for entry in entries):
+                    reason = "selected ParameterSet input is unavailable, invalid, or unrendered"
     passport = resolve_passport(index, env)
     selected = passport.file
-    # A named passport that is simply absent does not block a template-default review.
-    # The standard contract-key table still applies. Ambiguous or unreadable input does.
-    missing_file = (
-        selected is None
-        and passport.note is not None
-        and "matched 0 file(s)" in passport.note
-    )
-    if not missing_file and (
-        passport.note
-        or (
-            selected is not None
-            and (
-                selected.error
-                or selected.is_jinja
-                or selected.loaded is None
-                or not isinstance(selected.loaded.doc, dict)
-                or _tagged(selected.loaded.doc)
-            )
+    if passport.match_count == 0:
+        unresolved = True
+    elif passport.note or (
+        selected is not None
+        and (
+            selected.error
+            or selected.is_jinja
+            or selected.loaded is None
+            or not isinstance(selected.loaded.doc, dict)
+            or _tagged(selected.loaded.doc)
         )
     ):
         reason = "selected Cloud Passport input is ambiguous, unavailable, or unrendered"
     if reason:
         skip_check(index, RULE, env.path / "Inventory/env_definition.yml", reason)
-    return reason is None
+    return reason is None and not unresolved
 
 
 def _agreement_floor(count: int) -> int:

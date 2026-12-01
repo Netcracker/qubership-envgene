@@ -12,7 +12,7 @@
 
 ## Description
 
-PLACE-1 identifies equal parameter values authored independently by at least two participating environments or clusters and recommends moving them to the shared layer. Equal restatements of an existing lower-layer value are handled by PLACE-2 instead. The rule considers only resolved, connected ParameterSets; there is no template layer.
+PLACE-1 identifies equal parameter values authored independently by at least two participating environments or clusters and recommends moving them to the shared layer. The build flag currently leaves this rule off, so a check does not run it and reports omit its rule id. Turning the flag on restores the check. The implementation stays in the package. Equal restatements of an existing lower-layer value are handled by PLACE-2 instead. The rule considers only resolved, connected ParameterSets; there is no template layer.
 
 ## Value comparison
 
@@ -78,6 +78,12 @@ Custom YAML tag semantics and typed mapping-key identity in flattened leaf paths
 ## Result
 
 Each qualifying shared value yields Warning / Fix. The scope is `<cluster> <scope>` or `repository <scope>`. Messages identify the key and number of agreeing environments/clusters; hints identify the shared destination and removal of lower copies. The rule changes no files. No matches returns an empty findings list; the CLI prints `No findings`. Findings do not change the CLI exit code from `0`.
+
+Promotions that share the same source files, scope, and action are reported together.
+The finding names every key, and each file appears once.
+A repository promotion for a key that PLACE-12 also reports stays in the result as Warning / Review.
+Its hint asks whether the value belongs in the template before the repository move.
+Cluster promotions stay Warning / Fix. A repository promotion with no open template candidate stays Warning / Fix.
 
 ## Error handling
 

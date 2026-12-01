@@ -243,7 +243,7 @@ def compute_connections(index: RepoIndex) -> Connections:
                         all_by_environment[env.full_name].add(path)
 
         passport = resolve_passport(index, env)
-        if passport.note and passport.note not in index.skipped:
+        if passport.note and passport.match_count != 0 and passport.note not in index.skipped:
             index.skipped.append(passport.note)
         if passport.file is not None:
             path = passport.file.path.resolve()

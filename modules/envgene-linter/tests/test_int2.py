@@ -2,6 +2,7 @@ import pytest
 from ruamel.yaml import YAML
 
 from envgene_linter.discovery import build_index
+from envgene_linter.engine import run_check
 from envgene_linter.rules.int2 import check
 from envgene_linter.report import render
 from envgene_linter.html_report import render_html
@@ -178,6 +179,17 @@ def test_integration_with_engine_and_reports(repo):
     result = [f for f in run_check(repo.root).findings if f.rule == 'INT-2']
     assert result == findings(repo)
     assert 'INT-2: Every reference resolves' in render_html(result, repo.root)
+
+
+def test_missing_paramset_is_only_an_int2_finding(repo):
+    for cluster in ('c1', 'c2'):
+        repo.env(cluster, 'e', deploy={'cloud': ['missing']}, artifact='templates:1')
+    result = run_check(repo.root)
+    int2 = [item for item in result.findings if item.rule == 'INT-2' and item.key == 'ParameterSet']
+    assert len(int2) == 2
+    assert not any(
+        check.rule == 'PLACE-12' and 'ParameterSet' in check.reason for check in result.skipped_checks
+    )
 
 
 def test_missing_paramset_without_template_source_is_definite(repo):
