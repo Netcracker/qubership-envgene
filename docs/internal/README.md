@@ -33,12 +33,14 @@ The skills and the agent of this repository live under `.apm/skills/` and `.apm/
 `apm install` deploys them. These skills keep the documentation and the code consistent:
 
 - [envgene-documentation](/.apm/skills/envgene-documentation/SKILL.md) - the docs stage of the component flow. It
-  owns the docs gate.
-- [documentation-updater](/.apm/skills/documentation-updater/SKILL.md) - maps a code diff to the documents it
-  affects. The docs stage always starts with this skill. A person can also run it for a branch outside an
-  OpenSpec change. Its [references](/.apm/skills/documentation-updater/references/) hold the map and the rules.
+  maps a code diff to the documents it affects and owns the docs gate. A person can also run it for a branch
+  outside an OpenSpec change. Its [references](/.apm/skills/envgene-documentation/references/) hold the analysis
+  guide and the conventions.
 - [discrepancy-audit](/.apm/skills/discrepancy-audit/SKILL.md) - the doc against code audit, a
   report only, on its explicit trigger.
+
+`envgene-documentation` keeps the [documentation map](/docs/internal/doc-map.md) of this repository: every
+document, the layout of `docs/`, and the documents that describe each code folder.
 
 ## Design records
 
