@@ -3,7 +3,6 @@
 
 - [EnvGene Repository Variables](#envgene-repository-variables)
   - [Instance EnvGene Repository](#instance-envgene-repository)
-    - [`SECRET_KEY`](#secret_key)
     - [`GITLAB_TOKEN`](#gitlab_token)
     - [`ENVGENE_AGE_PRIVATE_KEY`](#envgene_age_private_key)
     - [`ENVGENE_AGE_PUBLIC_KEY`](#envgene_age_public_key)
@@ -20,7 +19,7 @@
     - [`AWS_ACCESS_KEY_ID`](#aws_access_key_id)
     - [`AWS_SECRET_ACCESS_KEY`](#aws_secret_access_key)
     - [`SSL_CERTIFICATES_BUNDLE`](#ssl_certificates_bundle)
-    - [`METRICS_COLLECTOR_URL`](#metrics_collector_url)
+    - [`DOBP_METRICS_COLLECTOR_URL`](#DOBP_METRICS_COLLECTOR_URL)
     - [`METRICS_COLLECTOR_SSL_VERIFY`](#metrics_collector_ssl_verify)
   - [Template EnvGene Repository](#template-envgene-repository)
     - [`DOCKER_REGISTRY` (in template repository)](#docker_registry-in-template-repository)
@@ -36,19 +35,6 @@ The following are parameters that are set in GitLab CI/CD variables or GitHub en
 All parameters are of string data type.
 
 ## Instance EnvGene Repository
-
-### `SECRET_KEY`
-
-**Description**: Fernet key. Used to encrypt/decrypt credentials when
-[`crypt_backend`](/docs/envgene-configs.md#configyml) is set to `Fernet`
-
-Used by EnvGene at runtime, when using pre-commit hooks, the same value must be specified in `.git/secret_key.txt`.
-
-**Default Value**: None
-
-**Mandatory**: Yes, if repository encryption is enabled with `Fernet` crypt backend
-
-**Example**: `key-placeholder-123`
 
 ### `GITLAB_TOKEN`
 
@@ -265,10 +251,10 @@ self-signed certificate authorities. See
 
 **Mandatory**: No
 
-### `METRICS_COLLECTOR_URL`
+### `DOBP_METRICS_COLLECTOR_URL`
 
 **Description**: Base URL of Metrics Collector Service. When this variable is set, the Instance pipeline
-sends CloudEvents activity to `{METRICS_COLLECTOR_URL}/api/v1/activity`. When it is empty or absent,
+sends CloudEvents activity to `{DOBP_METRICS_COLLECTOR_URL}/api/v1/activity`. When it is empty or absent,
 EnvGene skips those requests and the pipeline run continues. See
 [Metrics Collector activity](/docs/technical-design/metrics-collector-activity.md).
 
@@ -288,6 +274,26 @@ EnvGene skips those requests and the pipeline run continues. See
 **Mandatory**: No
 
 **Example**: `false`
+
+### `METRICS_COLLECTOR_TRACE_ID`
+
+**Description**: Correlation ID for Metrics Collector activity events (`traceid`). A parent pipeline can
+pass this value so EnvGene events join the parent deployment session. When it is empty and
+`DOBP_METRICS_COLLECTOR_URL` is set, EnvGene generates a 32-character hexadecimal ID for the run. All events
+in that run share it.
+
+**Default Value**: None
+
+**Mandatory**: No
+
+### `METRICS_COLLECTOR_PARENT_ID`
+
+**Description**: Parent activity event ID (`parentid`). A parent pipeline passes the `id` of its own
+activity event. When the variable is empty, EnvGene sends an empty string.
+
+**Default Value**: None
+
+**Mandatory**: No
 
 ## Template EnvGene Repository
 

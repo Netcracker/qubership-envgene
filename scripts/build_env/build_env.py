@@ -1,8 +1,9 @@
-from envgenehelper import NamespaceFile, NamespaceRole, OperationType, Path, check_dir_exist_and_create, check_dir_exists, copy, copy_path, current_env_instance_store, dump_as_yaml_format, extractNameFromFile, findAllJsonsInDir, findAllYamlsInDir, find_yaml_file, getDirName, getEnvDefinitionPath, getTemplateArtifactName, get_merged_param_value, get_schema_dir, getenv, is_from_template_dir, logger, openJson, openYaml, os, path, pathlib, set_nested_yaml_attribute, split_multi_value_param, store_value_to_yaml, validate_yaml_by_scheme_or_fail, yaml
+from envgenehelper import NamespaceFile, NamespaceRole, OperationType, Path, check_dir_exist_and_create, check_dir_exists, copy, copy_path, current_env_instance_store, dump_as_yaml_format, extractNameFromFile, findAllJsonsInDir, findAllYamlsInDir, find_yaml_file, getDirName, getEnvDefinitionPath, getTemplateArtifactName, get_merged_param_value, getenv, is_from_template_dir, logger, openJson, openYaml, os, pathlib, set_nested_yaml_attribute, split_multi_value_param, store_value_to_yaml, yaml
 
 from cloud_passport.cloud_passport import process_cloud_passport
-from build_env.resource_profiles import collect_resource_profiles, override_by_env_specific_profiles, has_valid_profile_name, \
-    get_profile_baseline, set_object_profile_field
+from build_env.resource_profiles import collect_resource_profiles, drop_profiles_without_object, \
+    override_by_env_specific_profiles, has_valid_profile_name, \
+    get_profile_baseline, set_object_profile_field, RESULTING_PROFILES_DIR_NAME, warn_on_profile_name_collisions
 
 # const
 GENERATED_HEADER = "The contents of this file is generated from template artifact: %s.\nContents will be overwritten by next generation.\nPlease modify this contents only for development purposes or as workaround."
@@ -213,16 +214,17 @@ def convertParameterSetsToParameters(templatePath, paramsTemplate, paramsetsTag,
 
 def convertParameterSetsToApplication(templatePath, paramsetDefinitionComment, applicationsParamSets,
                                       parametersTag, header_text=""):
-    application_schema = f"{get_schema_dir()}/application.schema.json"
+    application_schema = "application.schema.json"
     for appParams in applicationsParamSets:
         appName = appParams["appName"] if "appName" in appParams else appParams["name"]
         applicationParametersFile = os.path.dirname(templatePath) + "/Applications/" + appName + ".yml"
         appDefinition = getApplicationParametersYaml(appName, applicationParametersFile)
+        current_env_instance_store().beautify(applicationParametersFile, application_schema, header_text)
+        appDefinition = current_env_instance_store().get(applicationParametersFile)
         for j in appParams["parameters"]:
             # get value with potential merge of dicts
             val = get_merged_param_value(j, appDefinition[parametersTag], appParams["parameters"])
             store_value_to_yaml(appDefinition[parametersTag], j, val, paramsetDefinitionComment)
-        current_env_instance_store().beautify(applicationParametersFile, application_schema, header_text)
     return
 
 
@@ -288,6 +290,7 @@ def processTemplate(templatePath, templateName, env_definition, schema_path, par
                     resource_profiles_map=None, header_text="", process_env_specific=True):
     logger.info(f"Processing template: {templateName} in {templatePath}")
     env_instance_store = current_env_instance_store()
+    env_instance_store.beautify(templatePath, schema_path, header_text)
     templateContent = env_instance_store.get(templatePath)
     if process_env_specific:
         updateEnvSpecificParamsets(env_definition, templateName, templateContent, paramset_map)
@@ -314,18 +317,13 @@ def processTemplate(templatePath, templateName, env_definition, schema_path, par
     if has_valid_profile_name(templateContent):
         rpName = templateContent["profile"]["name"]
         resource_profiles_map[templateName] = rpName
-    validate_yaml_by_scheme_or_fail(input_yaml_content=templateContent, schema_file_path=schema_path)
-    validate_applications(Path(templatePath).parent / "Applications")
-    env_instance_store.beautify(templatePath, schema_path, header_text)
     return
 
 
 def validate_applications(applications_dir):
     env_instance_store = current_env_instance_store()
-    application_schema = f"{get_schema_dir()}/application.schema.json"
     for application_path in env_instance_store.list(Path(applications_dir) / "*.yml"):
-        validate_yaml_by_scheme_or_fail(input_yaml_content=env_instance_store.get(application_path),
-                                        schema_file_path=application_schema)
+        env_instance_store.bind(application_path, "application.schema.json")
 
 
 def process_additional_template_parameters(inventoryYaml, source_env_dir, all_instances_dir):
@@ -369,7 +367,8 @@ def process_additional_template_parameters(inventoryYaml, source_env_dir, all_in
 
 
 def build_env(env_instances_dir, envDefinitionYaml, parameters_dir, resource_profiles_dir,
-              env_specific_resource_profile_map, all_instances_dir, render_context, templates_dirs=None):
+              env_specific_resource_profile_map, all_instances_dir, render_context, templates_dirs=None,
+              generated_profile_defaults_map=None):
     # Check which role-specific templates were downloaded
     templates_dirs = templates_dirs or {}
     origin_template_exists = NamespaceRole.ORIGIN in templates_dirs
@@ -390,10 +389,10 @@ def build_env(env_instances_dir, envDefinitionYaml, parameters_dir, resource_pro
     logger.info(f"Env dir: {env_dir}")
     logger.info(f"Parameters dir: {parameters_dir}")
     # const
-    tenant_schema = f"{get_schema_dir()}/tenant.schema.json"
-    cloud_schema = f"{get_schema_dir()}/cloud.schema.json"
-    namespace_schema = f"{get_schema_dir()}/namespace.schema.json"
-    profiles_schema = f"{get_schema_dir()}/resource-profile.schema.json"
+    tenant_schema = "tenant.schema.json"
+    cloud_schema = "cloud.schema.json"
+    namespace_schema = "namespace.schema.json"
+    profiles_schema = "resource-profile.schema.json"
 
     logger.info(getEnvDefinitionPath(env_instances_dir))
     templateArtifactName = getTemplateArtifactName(envDefinitionYaml)
@@ -405,8 +404,6 @@ def build_env(env_instances_dir, envDefinitionYaml, parameters_dir, resource_pro
 
     # process tenant
     logger.info(f"Processing tenant: {tenantTemplatePath}")
-    validate_yaml_by_scheme_or_fail(input_yaml_content=env_instance_store.get(tenantTemplatePath),
-                                    schema_file_path=tenant_schema)
     env_instance_store.beautify(tenantTemplatePath, tenant_schema, generated_header_text)
 
     # process cloud
@@ -458,14 +455,17 @@ def build_env(env_instances_dir, envDefinitionYaml, parameters_dir, resource_pro
         set_cleaned_mark(namespaces)
 
     # process resource profiles
-    result_profiles_dir = Path(f"{env_dir}/Profiles")
+    result_profiles_dir = Path(env_dir) / RESULTING_PROFILES_DIR_NAME
     all_profiles = collect_resource_profiles(resource_profiles_dir, profiles_schema,
                                              needed_resource_profiles_map, render_context)
     object_paths = {"cloud": cloudTemlatePath} | {ns.postfix: ns.definition_path for ns in namespaces}
+    drop_profiles_without_object(object_paths, all_profiles, env_specific_resource_profile_map,
+                                 generated_profile_defaults_map)
     object_baselines = {key: get_profile_baseline(env_instance_store.get(path).get("profile") or {})
                         for key, path in object_paths.items()}
     override_profile_map = override_by_env_specific_profiles(all_profiles, env_specific_resource_profile_map,
-                                                             render_context, object_baselines)
+                                                             render_context, object_baselines,
+                                                             generated_profile_defaults_map)
 
     for profile_key, profile_file_path in override_profile_map.items():
         all_profiles[profile_key] = profile_file_path
@@ -490,6 +490,7 @@ def build_env(env_instances_dir, envDefinitionYaml, parameters_dir, resource_pro
             logger.info(f"'{profile_key}' has no baseline: neither resource profile '{profile_file_path}' "
                         f"nor the object sets it")
 
+    warn_on_profile_name_collisions(all_profiles)
     for profile_file_path in dict.fromkeys(all_profiles.values()):
         logger.info(f"Copying profile '{profile_file_path}' to resulting directory '{result_profiles_dir}'")
         resulting_profile_path = result_profiles_dir / Path(profile_file_path).name
