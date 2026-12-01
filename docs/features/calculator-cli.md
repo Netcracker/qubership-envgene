@@ -61,7 +61,6 @@
         - [\[Version 2.0\]\[Topology Context\] `bg_domain` Example](#version-20topology-context-bg_domain-example)
       - [\[Version 2.0\] Runtime Parameter Context](#version-20-runtime-parameter-context)
         - [\[Version 2.0\]\[Runtime Parameter Context\] `parameters.yaml`](#version-20runtime-parameter-context-parametersyaml)
-        - [\[Version 2.0\]\[Runtime Parameter Context\] `credentials.yaml`](#version-20runtime-parameter-context-credentialsyaml)
         - [\[Version 2.0\]\[Runtime Parameter Context\] `mapping.yaml`](#version-20runtime-parameter-context-mappingyaml)
       - [\[Version 2.0\] Cleanup Context](#version-20-cleanup-context)
         - [\[Version 2.0\]\[Cleanup Context\] `parameters.yaml`](#version-20cleanup-context-parametersyaml)
@@ -407,18 +406,19 @@ Sensitive parameters specified via the `creds.get` macro and local Credentials a
 3. `effective-set/pipeline/<consumer-name>-credentials.yaml`
 4. `effective-set/deployment/<namespace-folder>/<application-name>/values/credentials.yaml`
 5. `effective-set/deployment/<namespace-folder>/<application-name>/values/collision-credentials.yaml`
-6. `effective-set/runtime/<namespace-folder>/<application-name>/credentials.yaml`
-7. `effective-set/deployment/<namespace-folder>/<application-name>/values/custom-params.yaml`
+6. `effective-set/deployment/<namespace-folder>/<application-name>/values/custom-params.yaml`
 
 For a local-category Environment Instance these files hold literal secret values and are encrypted whole.
+
+The runtime context has no `credentials.yaml`. See [Runtime Parameter Context](#version-20-runtime-parameter-context).
 
 ##### [Version 2.0] Sensitive parameters via external Credentials
 
 Sensitive parameters specified via a `credRef` Credential Reference and external Credentials are written as
 references (VALS URIs or ESO descriptors), at the same parameter paths, to the per-context `credentials.yaml`
 files. The targets are the deployment, pipeline, per-consumer pipeline, and topology files from the
-[Local Sensitive parameters](#version-20-local-sensitive-parameters) list. The runtime `credentials.yaml` and
-`custom-params.yaml` never carry external references.
+[Local Sensitive parameters](#version-20-local-sensitive-parameters) list. The `custom-params.yaml` file never
+carries external references.
 
 An Environment Instance is single-category, so a given `credentials.yaml` holds local secrets or references,
 never both. A `credentials.yaml` that holds only references stays plaintext, because references are not
@@ -1514,30 +1514,20 @@ This file's parameters define a **distinct** context for managing application be
 
 This context is formed as a result of merging parameters defined in the `technicalConfigurationParameters` sections of the `Tenant`, `Cloud`, `Namespace`, `Application` Environment Instance objects.
 
+Runtime parameters are applied through Consul, which stores them in plaintext. The context therefore holds no
+sensitive values and has no `credentials.yaml`. Effective Set generation fails when a credential macro
+(`creds.get`) or a [Credential Reference](/docs/features/external-creds.md#credential-reference) (`credRef`)
+resolves into `technicalConfigurationParameters`. The error names the namespace, the application, and the parameter
+keys, never the values.
+
+The same applies to the `runtime` section of [Custom Params](/docs/instance-pipeline-parameters.md#custom_params)
+(`--custom-params`). Do not pass sensitive values or credentials there.
+
 For each namespace (identified by its folder name), the context contains two files:
 
 ##### \[Version 2.0][Runtime Parameter Context] `parameters.yaml`
 
 This file contains runtime non-sensitive parameters defined in the `technicalConfigurationParameters` section.
-The structure of this file is as follows:
-
-```yaml
-<key-1>: <value-1>
-<key-N>: <value-N>
-```
-
-The `<value>` can be complex, such as a map or a list, whose elements can also be complex.
-
-##### \[Version 2.0][Runtime Parameter Context] `credentials.yaml`
-
-This file contains:
-
-1. **Local** sensitive parameters defined in the `technicalConfigurationParameters` section. For more information, refer to [Sensitive parameter processing](#version-20-sensitive-parameter-processing)
-
-2. Parameters from the `runtime` section of the object passed to `--custom-params`
-
-Parameters from `--custom-params` have higher priority.
-
 The structure of this file is as follows:
 
 ```yaml

@@ -44,6 +44,9 @@ parameters:
   PARTNER_API_TOKEN: "${creds.get('partner-api-token').secret}"
 ```
 
+- Set sensitive parameters only in `deployParameters` or `e2eParameters`. A credential macro in
+  `technicalConfigurationParameters` fails Effective Set generation, because runtime parameters are applied through
+  Consul in plaintext.
 - Choose the credential ID yourself. It must be unique in the environment. Several parameters can use one ID.
 - The field after the ID sets the type of the credential:
 

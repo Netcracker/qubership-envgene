@@ -618,6 +618,10 @@ namespaces:
 > Passing both a top-level `deployment`/`runtime` key and a `namespaces` key in the same payload causes a validation
 > error. The Calculator will fail before writing any Effective Set output.
 
+Do not pass sensitive values or credentials in the `runtime` section. Runtime parameters are applied through Consul in
+plaintext. For details, see [Runtime Parameter
+Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
+
 **Default Value**: None
 
 **Mandatory**: No

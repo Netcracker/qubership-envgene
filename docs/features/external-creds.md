@@ -164,8 +164,8 @@ The Credential Reference (`$type: credRef`) points a parameter in an EnvGene obj
 This reference is used **only** for `external` Credentials type.
 
 Credential References (`$type: credRef`) are honored in `deployParameters` (deployment context) and
-`e2eParameters` (pipeline context). Occurrences in `technicalConfigurationParameters` are not supported:
-the runtime context does not accept sensitive parameters via external Credentials.
+`e2eParameters` (pipeline context). Occurrences in `technicalConfigurationParameters` are rejected: the runtime
+context does not accept sensitive parameters, because runtime parameters are applied through Consul in plaintext.
 
 For backward compatibility, `creds.get()` is still fully supported for working with local Credentials.
 
@@ -1339,6 +1339,11 @@ Example:
    A reference that reads one value matches a Credential without `properties`. A reference that reads
    multiple named fields matches a Credential whose `properties` lists every required name. Per-reference
    fields are documented in the [Built-in credential references](#built-in-credential-references) section.
+
+7. **No sensitive values in runtime context.** No credential macro (`creds.get`), Credential Reference
+   (`$type: credRef`), or other sensitive value resolves into `technicalConfigurationParameters`. The check
+   applies in local mode and in external mode. The error names the namespace, the application, and the parameter
+   keys, never the values.
 
 #### During credential provisioning
 
