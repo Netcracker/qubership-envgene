@@ -306,7 +306,7 @@ files.
 
 ## Implemented rules
 
-The table lists the 23 rules enabled by default. Each link opens the processing algorithm and its coverage limits.
+The table lists the 24 rules enabled by default. Each link opens the processing algorithm and its coverage limits.
 
 | Rule                                                             | Checks                                                                                                                | Severity / action                         |
 |------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|-------------------------------------------|
@@ -333,6 +333,7 @@ The table lists the 23 rules enabled by default. Each link opens the processing 
 | [TPL-1](/modules/envgene-linter/docs/algorithms/tpl1.md)         | Jinja in active YAML outside supported descriptor fields, or ambiguous template syntax                                | Warning / Fix or Information / Review     |
 | [TPL-4](/modules/envgene-linter/docs/algorithms/tpl4.md)         | Potentially optional Jinja references without recognized presence protection                                          | Information / Review                      |
 | [TPL-6](/modules/envgene-linter/docs/algorithms/tpl6.md)         | Prohibited Jinja statements and loop sources, with filters and raw blocks allowed                                     | Warning / Fix or Information / Review     |
+| [TPL-11](/modules/envgene-linter/docs/algorithms/tpl11.md)       | A literal repeats an environment, cloud, or cluster name, or a cluster host or port                                   | Warning / Fix                             |
 
 Four rules are implemented but disabled by default:
 [PLACE-1](/modules/envgene-linter/docs/algorithms/place1.md),

@@ -32,6 +32,7 @@ RULE_ENABLED: dict[str, bool] = {
     "TPL-1": True,
     "TPL-4": True,
     "TPL-6": True,
+    "TPL-11": True,
 }
 
 

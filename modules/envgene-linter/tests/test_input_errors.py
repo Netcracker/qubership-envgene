@@ -290,7 +290,10 @@ def test_shadowed_and_unbound_failures_do_not_gain_connected_skip_entries(tmp_pa
     result = CliRunner().invoke(main, ['check', str(tmp_path)])
     assert result.exit_code == 0, result.output
     skips = [item for item in exported(tmp_path) if item['issue'].startswith('Check skipped:')]
-    assert all(item['rule_id'] == 'INT-4' for item in skips)
+    assert {item['rule_id'] for item in skips} == {'INT-4', 'TPL-11'}
+    assert [item['files'] for item in skips if item['rule_id'] == 'TPL-11'] == [
+        ['environments/parameters/bad.yml:1:1']
+    ]
 
 
 def test_read_problem_collection_is_isolated_between_runs(tmp_path):

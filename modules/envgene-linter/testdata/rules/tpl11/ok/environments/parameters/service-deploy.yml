@@ -1,0 +1,8 @@
+name: "service-deploy"
+parameters:
+  DEPLOYMENT_ENV: "{{ current_env.name }}"
+  CLOUD_NAME: "{{ current_env.cloud }}"
+  CLUSTER_NAME: "{{ current_env.cluster.name }}"
+  API_HOST: "{{ current_env.cloud_passport.cloud.CLOUD_PUBLIC_HOST }}"
+  API_PORT: "{{ current_env.cluster.cloud_api_port }}"
+  NOTE: "restart after the change"

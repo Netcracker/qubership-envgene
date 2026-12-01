@@ -42,6 +42,7 @@ from .rules.val4 import check as check_val4
 from .rules.tpl1 import check as check_tpl1
 from .rules.tpl4 import check as check_tpl4
 from .rules.tpl6 import check as check_tpl6
+from .rules.tpl11 import check as check_tpl11
 
 
 @dataclass
@@ -143,6 +144,7 @@ def _run_check(
         ("NAME-8", check_name8, (index, connections)),
         ("VAL-4", check_val4, (index, connections)),
         *template_checks,
+        ("TPL-11", check_tpl11, (index,)),
     ]
     findings = []
     for rule, check, args in checks:

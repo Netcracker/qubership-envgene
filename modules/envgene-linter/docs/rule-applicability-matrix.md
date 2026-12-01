@@ -163,11 +163,12 @@ while incomplete or uncertain passport lookups receive Review.
 
 ### Templating
 
-| Rule           | Default | Implemented check                                                                             |
-|----------------|---------|-----------------------------------------------------------------------------------------------|
-| [TPL-1][tpl-1] | On      | Check Jinja in YAML under templates/, environments/, and configuration/.                      |
-| [TPL-4][tpl-4] | On      | Review potentially optional Jinja references without recognized presence protection.          |
-| [TPL-6][tpl-6] | On      | Check Jinja statements, loop sources, and compatibility with the applicable EnvGene renderer. |
+| Rule             | Default | Implemented check                                                                             |
+|------------------|---------|-----------------------------------------------------------------------------------------------|
+| [TPL-1][tpl-1]   | On      | Check Jinja in YAML under templates/, environments/, and configuration/.                      |
+| [TPL-4][tpl-4]   | On      | Review potentially optional Jinja references without recognized presence protection.          |
+| [TPL-6][tpl-6]   | On      | Check Jinja statements, loop sources, and compatibility with the applicable EnvGene renderer. |
+| [TPL-11][tpl-11] | On      | Reject a literal environment, cloud, or cluster name, and a literal cluster host or port.     |
 
 TPL-1 ignores YAML comments and accepts `.j2` files regardless of their directory.
 Ordinary YAML environment template descriptors under `templates/env_templates/` select inputs for generation.
@@ -287,7 +288,6 @@ Future support depends on the object's role and available inputs, rather than re
 | TPL-8    | Require protection for Helm passthrough.                                           |
 | TPL-9    | Check YAML validity across template branches and explicit render scenarios.        |
 | TPL-10   | Detect secret candidates in template literals and comments.                        |
-| TPL-11   | Detect hardcoded values already derivable from generation context.                 |
 | TPL-12   | Check current-namespace references against supported macros.                       |
 | TPL-13   | Check that application presence controls the relevant branches.                    |
 | TPL-14   | Check namespace resolution by deploy-postfix and supported lookup mechanisms.      |
@@ -348,3 +348,4 @@ Use the linked algorithms for detailed behavior and the
 [tpl-1]: /modules/envgene-linter/docs/algorithms/tpl1.md
 [tpl-4]: /modules/envgene-linter/docs/algorithms/tpl4.md
 [tpl-6]: /modules/envgene-linter/docs/algorithms/tpl6.md
+[tpl-11]: /modules/envgene-linter/docs/algorithms/tpl11.md

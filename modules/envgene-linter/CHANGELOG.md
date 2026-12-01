@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.2.0](#120)
 - [1.1.0](#110)
 - [1.0.1](#101)
 - [1.0.0](#100)
@@ -12,6 +13,14 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.0
+
+- Add TPL-11, enabled by default. A literal stays out of a value EnvGene already derives:
+  the environment, cloud, and cluster names, and a cluster host or port.
+  Read that value from the generation context instead.
+- A repository with no environments marks TPL-11 not applicable.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.1.0
 
