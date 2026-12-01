@@ -164,15 +164,15 @@ Reference checks, content rules, and Effective Set merging use the same selected
 envgene-linter check [OPTIONS] [REPO]
 ```
 
-| Argument or option         | Meaning                                                              |
-|----------------------------|----------------------------------------------------------------------|
-| `REPO`                     | Optional checked repository root.                                    |
-| `-i, --instance-repo PATH` | Instance repository to check instead of `REPO`.                      |
-| `-t, --template-repo PATH` | Optional local template source for PLACE-12 recommendations.         |
-| `-r, --rule RULE`          | Run only these rules. Repeat the option or separate IDs with commas. |
-| `--helm-parameter-catalog PATH` | Optional directory of ready Helm parameter catalogs for PLACE-13. |
-| `--console`                | Also print findings in the terminal. Both files are still generated. |
-| `--help`                   | Show command help and exit.                                          |
+| Argument or option              | Meaning                                                              |
+|---------------------------------|----------------------------------------------------------------------|
+| `REPO`                          | Optional checked repository root.                                    |
+| `-i, --instance-repo PATH`      | Instance repository to check instead of `REPO`.                      |
+| `-t, --template-repo PATH`      | Optional local template source for PLACE-12 recommendations.         |
+| `-r, --rule RULE`               | Run only these rules. Repeat the option or separate IDs with commas. |
+| `--helm-parameter-catalog PATH` | Optional directory of ready Helm parameter catalogs for PLACE-13.    |
+| `--console`                     | Also print findings in the terminal. Both files are still generated. |
+| `--help`                        | Show command help and exit.                                          |
 
 Without `REPO` or `-i`, check the current directory. Supplying both is an error.
 
