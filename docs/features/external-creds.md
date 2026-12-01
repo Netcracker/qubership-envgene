@@ -164,8 +164,8 @@ The Credential Reference (`$type: credRef`) points a parameter in an EnvGene obj
 This reference is used **only** for `external` Credentials type.
 
 Credential References (`$type: credRef`) are honored in `deployParameters` (deployment context) and
-`e2eParameters` (pipeline context). Occurrences in `technicalConfigurationParameters` are rejected: the runtime
-context does not accept sensitive parameters, because runtime parameters are applied through Consul in plaintext.
+`e2eParameters` (pipeline context). Occurrences in `technicalConfigurationParameters` are rejected. See
+[Runtime Parameter Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
 
 For backward compatibility, `creds.get()` is still fully supported for working with local Credentials.
 
@@ -1304,9 +1304,8 @@ Example:
    [Built-in credential reference](#built-in-credential-references). Violation surfaces a warning and does not
    fail Environment Instance generation.
 
-4. **No external credentials in runtime context.** No [Credential Reference](#credential-reference)
-   (`$type: credRef`) appears in `technicalConfigurationParameters`. The runtime context does not support
-   sensitive parameters via external Credentials.
+4. **No credentials in runtime context.** No [Credential Reference](#credential-reference) (`$type: credRef`) and
+   no credential macro (`creds.get`) appears in `technicalConfigurationParameters`.
 
 5. **External-mode credential restrictions.** `vaultAppRole` is not externalizable; a sensitive parameter
    value referencing an external Credential must be a whole-value reference; and the deprecated key-form
@@ -1340,10 +1339,11 @@ Example:
    multiple named fields matches a Credential whose `properties` lists every required name. Per-reference
    fields are documented in the [Built-in credential references](#built-in-credential-references) section.
 
-7. **No sensitive values in runtime context.** No credential macro (`creds.get`), Credential Reference
-   (`$type: credRef`), or other sensitive value resolves into `technicalConfigurationParameters`. The check
-   applies in local mode and in external mode. The error names the namespace, the application, and the parameter
-   keys, never the values.
+7. **No credentials in runtime context.** No value resolved through a credential macro (`creds.get`) or a
+   Credential Reference (`$type: credRef`) is in `technicalConfigurationParameters`, including the `runtime`
+   section of [Custom Params](/docs/instance-pipeline-parameters.md#custom_params). The check applies in local
+   mode and in external mode. The error names the namespace, the application, and the parameter keys, never the
+   values.
 
 #### During credential provisioning
 

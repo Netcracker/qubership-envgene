@@ -115,7 +115,7 @@ Below is a **complete** list of attributes
 | `--pipeline-consumer-specific-schema-path`/`-pcssp` | string  | no        | Path to a JSON schema defining a consumer-specific pipeline context component. Multiple attributes of this type can be provided                                                                                                                                                                               | N/A     |                                                                           |
 | `--extra_params`/`-ex`                              | string  | no        | Additional parameters used by the Calculator for effective set generation. Multiple instances of this attribute can be provided                                                                                                                                                                               | N/A     | `DEPLOYMENT_SESSION_ID=550e8400-e29b-41d4-a716-446655440000`              |
 | `--enable-traceability`/`-etr`                      | boolean | no        | Determines whether [traceability](#version-20-traceability-comments) will be enabled. If `true`, traceability comments will be added. If `false`, they will be omitted.                                                                                                                                       | `false` | `true`                                                                    |
-| `--custom-params`/`-cp`                             | string  | no        | Custom Params to inject into the Effective Set with highest priority. Applied to the deployment and runtime contexts. Treated as sensitive. JSON-in-string format; value structure described in [CUSTOM_PARAMS](/docs/instance-pipeline-parameters.md#custom_params)                                          | N/A     | `"{\"deployment\":{\"KEY\":\"val\"}}"`                                    |
+| `--custom-params`/`-cp`                             | string  | no        | Custom Params to inject into the Effective Set with highest priority. Applied to the deployment and runtime contexts. No credentials in `runtime`. JSON-in-string format; value structure described in [CUSTOM_PARAMS](/docs/instance-pipeline-parameters.md#custom_params)                                   | N/A     | `"{\"deployment\":{\"KEY\":\"val\"}}"`                                    |
 | `--generate-cleanup-context`/`-gcc`                 | boolean | no        | Determines whether the cleanup context is generated for every namespace of the environment. If `true`, it is produced for all namespaces. If `false`, no cleanup context is produced                                                                                                                          | `false` | `true`                                                                    |
 | `--creds-output`                                    | string  | no        | File to write the credential files of the Effective Set to, as one JSON object of file path to content. If the attribute is not provided, the JSON goes to standard output                                                                                                                                    | N/A     | `/dev/fd/3`                                                               |
 
@@ -1517,17 +1517,28 @@ This context is formed as a result of merging parameters defined in the `technic
 Runtime parameters are applied through Consul, which stores them in plaintext. The context therefore holds no
 sensitive values and has no `credentials.yaml`. Effective Set generation fails when a credential macro
 (`creds.get`) or a [Credential Reference](/docs/features/external-creds.md#credential-reference) (`credRef`)
-resolves into `technicalConfigurationParameters`. The error names the namespace, the application, and the parameter
-keys, never the values.
+resolves into `technicalConfigurationParameters`. The same check applies to the `runtime` section of
+[Custom Params](/docs/instance-pipeline-parameters.md#custom_params) (`--custom-params`).
 
-The same applies to the `runtime` section of [Custom Params](/docs/instance-pipeline-parameters.md#custom_params)
-(`--custom-params`). Do not pass sensitive values or credentials there.
+The error names the namespace, the application, and the parameter keys, never the values. One run reports every
+offending application. The check detects only a credential macro or a Credential Reference. It does not detect a
+secret written as plain text, so do not put one in this context.
+
+Environment Instance generation applies the same rule, see
+[During Environment Instance generation](/docs/features/external-creds.md#during-environment-instance-generation).
 
 For each namespace (identified by its folder name), the context contains two files:
 
 ##### \[Version 2.0][Runtime Parameter Context] `parameters.yaml`
 
-This file contains runtime non-sensitive parameters defined in the `technicalConfigurationParameters` section.
+This file contains:
+
+1. Runtime parameters defined in the `technicalConfigurationParameters` section
+
+2. Parameters from the `runtime` section of the object passed to `--custom-params`
+
+Parameters from `--custom-params` have higher priority.
+
 The structure of this file is as follows:
 
 ```yaml
