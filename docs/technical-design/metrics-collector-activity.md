@@ -30,7 +30,7 @@ EnvGene reports pipeline activity for an Instance pipeline run:
 
 | Parameter                      | Source | Required | Default   | Values / format   | Effect                                     |
 |--------------------------------|--------|----------|-----------|-------------------|--------------------------------------------|
-| `DOBP_METRICS_COLLECTOR_URL`        | CI/CD  | No       | empty     | Base URL          | POST `{url}/api/v1/activity`, or skip      |
+| `DOBP_METRICS_COLLECTOR_URL`   | CI/CD  | No       | empty     | Base URL          | POST `{url}/api/v1/activity`, or skip      |
 | `METRICS_COLLECTOR_TRACE_ID`   | CI/CD  | No       | generated | UUID v4           | Event field `traceid`                      |
 | `METRICS_COLLECTOR_PARENT_ID`  | CI/CD  | No       | `""`      | Parent event `id` | Event field `parentid`                     |
 | `METRICS_COLLECTOR_SSL_VERIFY` | CI/CD  | No       | `true`    | `true` or `false` | `false` skips TLS certificate verification |
