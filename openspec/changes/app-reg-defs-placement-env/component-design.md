@@ -115,8 +115,8 @@ The design stage rows are in `ledger.md`. The gate row carries the commit sha on
 Single component. The documentation half is committed at a19c8c58 on this branch and describes the behavior this
 design adds, so the implementation commit must ride in the same merge request: the documentation is not to be merged
 to `main` alone, or `main` briefly documents an `env` mode that does not exist. The BDD fixture pins and the placement
-feature file depend on the resolver and the write side landing first, and the sibling test ticket is a sibling of the
-implementation ticket, not a follow-up, because the plan stage is test-first.
+feature file depend on the resolver and the write side landing first, and the sibling test ticket #2008 is a sibling of
+the implementation ticket #2007, not a follow-up, because the plan stage is test-first.
 
 ## Constraints
 
