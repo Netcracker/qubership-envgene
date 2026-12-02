@@ -178,8 +178,8 @@ class TestStepGating:
         ctx = _ctx(PIPELINE_TYPE=GITLAB_DEPLOY, OPERATION_TYPE="CLEAN",
                    ENV_BUILDER=force_steps, GENERATE_EFFECTIVE_SET=force_steps)
 
-        for step in (AppregdefRenderStep(), RegdefV2AdapterStep(), ProcessDeploymentPlanStep(),
-                     EnvBuildStep(), GenerateEffectiveSetStep()):
+        for step in (AppregdefRenderStep(), RegdefV2AdapterStep(), DeployPostfixNamespaceMapStep(),
+                     ProcessDeploymentPlanStep(), EnvBuildStep(), GenerateEffectiveSetStep()):
             assert not step.should_run(ctx), step.name
         assert CleanupStep().should_run(ctx)
 
