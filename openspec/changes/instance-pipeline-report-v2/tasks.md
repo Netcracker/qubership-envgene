@@ -6,7 +6,7 @@
   URL, status, start and finish time, duration) and the env-prepare steps nested under the env-prepare
   stage. Verify: the `Report groups steps under per-job stages` scenario - a run with env-prepare and
   deploy emits a report with both stages and the step list under env-prepare.
-- [ ] 1.2 Add the pipeline-level and stage-level timings (start time, finish time, duration). Verify: the
+- [x] 1.2 Add the pipeline-level and stage-level timings (start time, finish time, duration). Verify: the
   `Report carries pipeline and stage timings` scenario on a completed run.
 
 ## 2. Parameter provenance

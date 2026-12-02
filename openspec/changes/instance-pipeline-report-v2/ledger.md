@@ -21,3 +21,5 @@
 | 2026-12-02 19:07 | implement | - | - | decision: validate with jsonschema (the schemas are draft-07, jschon supports only 2019-09 and 2020-12); optional in sync (miyamuraga, chat) |
 | 2026-12-02 19:08 | implement | `pytest scripts/tests/pipeline/test_instance_pipeline_report.py` | 2 | red: module pipeline.instance_pipeline_report missing (task 1.1) |
 | 2026-12-02 19:08 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 137 passed, 1 failed as in baseline (task 1.1) @ 86a8f50c + uncommitted |
+| 2026-12-02 19:15 | implement | `pytest scripts/tests/pipeline/` | 1 | red: no now(), format_duration(), finish_report() (task 1.2) |
+| 2026-12-02 19:15 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 142 passed in 11.24s - the one failure is the baseline test_single_env_adds_local_paths (task 1.2) @ 4348db72 + task 1.2 |

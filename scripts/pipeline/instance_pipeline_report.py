@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,33 @@ from pipeline.metrics_collector_activity import completion_root
 REPORT_KIND = "EnvGeneInstancePipelineReport"
 REPORT_API_VERSION = "v2"
 REPORT_FILE_NAME = "instance-pipeline-report.json"
+
+
+def now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def format_duration(seconds: int) -> str:
+    hours, remainder = divmod(int(seconds), 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours}:{minutes:02}:{seconds:02}"
+
+
+def _duration(started_at: str | None, finished_at: str) -> str | None:
+    try:
+        start = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+        finish = datetime.fromisoformat(finished_at.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return None
+    return format_duration(max(0, round((finish - start).total_seconds())))
+
+
+def _set_finish(target: dict[str, Any]) -> None:
+    # GitLab exposes no finish time inside a job: this is the time job-end runs in after_script.
+    target["finishedAt"] = now()
+    duration = _duration(target.get("startedAt"), target["finishedAt"])
+    if duration is not None:
+        target["time"] = duration
 
 
 def report_path() -> Path:
@@ -72,11 +100,14 @@ def _stage(report: dict[str, Any], name: str) -> dict[str, Any]:
 def start_stage(report: dict[str, Any], name: str) -> None:
     stage = _stage(report, name)
     stage.update({"id": os.getenv("CI_JOB_ID", ""), "url": os.getenv("CI_JOB_URL", ""), "status": "IN_PROGRESS"})
+    if os.getenv("CI_JOB_STARTED_AT"):
+        stage["startedAt"] = os.environ["CI_JOB_STARTED_AT"]
 
 
 def finish_stage(report: dict[str, Any], name: str, status: str, data: dict[str, Any] | None = None) -> None:
     stage = _stage(report, name)
     stage["status"] = status
+    _set_finish(stage)
     if data is not None:
         stage["data"] = data
 
@@ -84,3 +115,7 @@ def finish_stage(report: dict[str, Any], name: str, status: str, data: dict[str,
 def add_stage(report: dict[str, Any], name: str, status: str) -> None:
     """A stage whose job never ran, such as a sync that is not scheduled."""
     _stage(report, name)["status"] = status
+
+
+def finish_report(report: dict[str, Any]) -> None:
+    _set_finish(report)

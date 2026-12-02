@@ -102,3 +102,35 @@ def test_report_validates_against_schema():
     assert report["stages"][0]["id"] == "5550001"
     assert report["stages"][0]["url"] == "https://gitlab.example.com/group/repo/-/jobs/5550001"
     assert "data" not in report["stages"][2]
+
+
+@pytest.mark.unit
+def test_stage_timings_from_ci_job_started_at(monkeypatch):
+    monkeypatch.setattr(report_module, "now", lambda: "2026-06-12T14:05:10Z")
+    report = report_module.new_report([])
+    report_module.start_stage(report, "env-prepare")
+
+    report_module.finish_stage(report, "env-prepare", "SUCCESS")
+
+    stage = report["stages"][0]
+    assert stage["startedAt"] == "2026-06-12T14:00:05Z"
+    assert stage["finishedAt"] == "2026-06-12T14:05:10Z"
+    assert stage["time"] == "0:05:05"
+
+
+@pytest.mark.unit
+def test_report_timings_from_pipeline_created_at(monkeypatch):
+    monkeypatch.setattr(report_module, "now", lambda: "2026-06-12T15:30:00Z")
+    report = report_module.new_report([])
+
+    report_module.finish_report(report)
+
+    assert report["startedAt"] == "2026-06-12T14:00:00Z"
+    assert report["finishedAt"] == "2026-06-12T15:30:00Z"
+    assert report["time"] == "1:30:00"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("seconds", "expected"), [(0, "0:00:00"), (59, "0:00:59"), (3725, "1:02:05")])
+def test_format_duration(seconds, expected):
+    assert report_module.format_duration(seconds) == expected
