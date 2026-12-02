@@ -3,6 +3,7 @@
 - [`metrics_collector_activity`](#metrics_collector_activity)
   - [Description](#description)
   - [Input parameters](#input-parameters)
+  - [Client commands](#client-commands)
   - [Request body mapping](#request-body-mapping)
     - [Event fields](#event-fields)
     - [`data` fields](#data-fields)
@@ -41,6 +42,33 @@ self-contained in the `stop` event. The report structure is defined by the
 | `METRICS_COLLECTOR_TRACE_ID`   | CI/CD  | No       | generated | UUID v4           | Event field `traceid`                      |
 | `METRICS_COLLECTOR_PARENT_ID`  | CI/CD  | No       | `""`      | Parent event `id` | Event field `parentid`                     |
 | `METRICS_COLLECTOR_SSL_VERIFY` | CI/CD  | No       | `true`    | `true` or `false` | `false` skips TLS certificate verification |
+
+## Client commands
+
+The CI template of the Instance pipeline calls the Metrics Collector client in each job. The template only
+names the job. The client reads the report file, updates the stage of that job, picks the event, and sends
+it.
+
+| Command                                                  | Where                       | Event                                               |
+| -------------------------------------------------------- | --------------------------- | --------------------------------------------------- |
+| `python -m pipeline.metrics_collector_cli trace-id`      | first job, exported         | none, prints the trace ID                           |
+| `metrics_collector_cli job-start --job env-prepare`      | `env-prepare` before_script | `start`                                             |
+| `metrics_collector_cli job-end --job env-prepare`        | `env-prepare` after_script  | `running` when `sync` is scheduled, else `stop`     |
+| `metrics_collector_cli job-start --job sync`             | `sync` before_script        | `running`                                           |
+| `metrics_collector_cli job-end --job sync`               | `sync` after_script         | `stop`                                              |
+
+Every command exits 0, whatever happens to the report or the collector.
+
+The report lives in `.metrics-collector-client/state/<key>/instance-pipeline-report.json` of the project
+directory, one file for the jobs of one pipeline. The `env-prepare` job passes it to `sync` as a job
+artifact. The orchestrator sends no event: it writes the final `config` and the env-prepare stage `data`
+into this file, and `job-end` sends them.
+
+The `sync` image does not carry EnvGene. The template copies the client into `.metrics-collector-client/`:
+`pipeline/__init__.py`, `pipeline/metrics_collector_activity.py`, `pipeline/metrics_collector_cli.py`,
+`pipeline/instance_pipeline_report.py`, and `schemas/instance-pipeline-report.schema.json` with
+`schemas/env-prepare-report.schema.json`. The client needs `requests` and `cloudevents`, and validates with
+`jsonschema` when it is installed.
 
 ## Request body mapping
 
@@ -232,8 +260,9 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
 
 5. **Send `running` event as `env-prepare` finishes**
 
-   1. The orchestrator sends `type: running` when the `env-prepare` job finishes, including on step
-      failure.
+   1. `job-end --job env-prepare` sends `type: running` in the `env-prepare` job's `after_script` when the
+      `sync` job is scheduled and env-prepare did not fail or get cancelled. Otherwise it sends `stop`, see
+      step 7.
 
    2. EnvGene sets the env-prepare stage `status` from the job outcome, for example `SUCCESS` or `FAILED`.
       EnvGene sets the stage `finishedAt` and `time`.
@@ -256,7 +285,8 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
 6. **Send `running` heartbeat as `sync` begins**
 
    1. When the pipeline schedules the `sync` job after `env-prepare`, the `sync` job sends `type: running`
-      with the pipeline `status: IN_PROGRESS` as it begins.
+      with the pipeline `status: IN_PROGRESS` as it begins, from `job-start --job sync` in its
+      `before_script`.
 
    2. EnvGene adds the sync stage with `status: IN_PROGRESS` and no `data` yet. The env-prepare stage
       stays in the report with its completed frame and `data`.
@@ -268,8 +298,8 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
 
 7. **Send `stop` event**
 
-   1. EnvGene sends `type: stop` from the last job when the run finishes. With a `sync` job, the last job
-      is `sync`. With no `sync` job, the last job is `env-prepare` and the run goes `start` then `stop`,
+   1. EnvGene sends `type: stop` from `job-end` in the last job's `after_script` when the run finishes.
+      With a `sync` job, the last job is `sync`. With no `sync` job, the last job is `env-prepare` and the run goes `start` then `stop`,
       with no `running` event.
 
    2. EnvGene fills the stage `data` for the finished job. For the `sync` job, EnvGene reads the deploy
@@ -311,6 +341,14 @@ Service returns an error or is unavailable. EnvGene does not retry the POST.
 
 **7b.** EnvGene logs the failure and continues the Instance pipeline run when the serialized event
 body exceeds 1 MiB.
+
+**Reporting never fails a job.** A failure in the reporting - the collector, the report file, the deploy
+report, schema validation - is logged as a warning, and the job goes on. Every client command exits 0.
+
+**Schema validation.** Before each POST, EnvGene validates the report against the
+[instance-pipeline report schema](/schemas/instance-pipeline-report.schema.json). A report that does not
+match is logged as a warning and sent as is. Without `jsonschema` or the schema files, EnvGene logs a warning
+and sends the report without validation.
 
 **Runner failure.** When a job is cancelled or its runner dies before its `after_script` runs, EnvGene
 sends no `stop` event, so the run's last recorded state at the collector stays `IN_PROGRESS`.

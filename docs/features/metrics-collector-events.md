@@ -42,8 +42,13 @@ level, and names the user who started the pipeline. The tool version is carried 
 Each event has its own ID. Events in one run share one trace ID, and each event carries the time it
 was sent, so a collector can measure the interval from `start` to `stop`.
 
+The events come from the CI template of the Instance pipeline. Each job calls the Metrics Collector client
+as it starts and as it ends, and the client picks the event from the job and its outcome. The status of a
+stage is the outcome of its whole job. A stage's finish time is the moment its job's last script runs, so
+it is slightly earlier than the finish time GitLab shows.
+
 If Metrics Collector Service is unavailable or rejects the event, EnvGene logs the failure and
-continues the Instance pipeline run. EnvGene does not retry the request.
+continues the Instance pipeline run. EnvGene does not retry the request. Reporting never fails a job.
 
 ## Correlation across pipelines
 
