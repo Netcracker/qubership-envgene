@@ -174,8 +174,10 @@ lowercase. Any other value fails configuration validation.
   definition set. The root-level folders are not written, and the definitions of the current run are removed from them
   by filename, so they hold no outdated copy of this environment's definitions.
 - **`dual`** - root-level folders plus per-environment folders. Use it where definitions are specialized per
-  environment while an existing consumer still reads the root-level folders. It is planned to be removed in a future
-  EnvGene release together with the per-environment folders, so migrate consumers to one location.
+  environment while an existing consumer still reads the root-level folders. Set it explicitly, because an absent
+  attribute resolves to `root` and removes the per-environment folders. Under this mode the per-environment copy is the
+  one the environment resolves, so where two environments specialize one definition name the root-level copy holds the
+  rendering written last.
 
 A repository that specializes a definition across environments, or whose consumers still read the per-environment
 folders, sets the attribute explicitly:
@@ -280,6 +282,8 @@ For example:
 
 ## See also
 
+- [ADR-0013](/docs/adr/0013-resolve-definitions-from-the-placement-mode.md) - why each mode clears the location it
+  does not own, and why an environment resolves its own specialization.
 - [Add Application or Registry Definitions to the template repository](/docs/how-to/app-reg-defs-add-to-template.md) -
   how-to for authoring definition templates.
 - [Add an Application or Registry Definition without a template](/docs/how-to/app-reg-defs-add-without-template.md) -
