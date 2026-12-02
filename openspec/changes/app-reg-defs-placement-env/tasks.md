@@ -101,10 +101,9 @@ sibling test ticket; the implementation ticket does not decide placement behavio
 
 - [ ] 7.1 Run the scripts suite, `PYTHONPATH=".:./scripts" python -m pytest scripts/tests/`, on the baseline and on the
   change, and record the counts and exit codes in the ledger verification row.
-- [ ] 7.2 Check the five documents already updated in this change against the implemented behavior, with the
-  discrepancy audit, and correct whichever side is wrong. Files: `docs/envgene-configs.md`,
-  `docs/features/app-reg-defs.md`, `docs/technical-design/instance-pipeline/steps/appregdef-render.md`,
-  `docs/use-cases/app-reg-defs.md`, `docs/use-cases/artifact-downloading.md`.
+- [ ] 7.2 Check the three documents this change updates against the implemented behavior, with the discrepancy audit,
+  and correct whichever side is wrong. Files: `docs/envgene-configs.md`, `docs/features/app-reg-defs.md`,
+  `docs/technical-design/instance-pipeline/steps/appregdef-render.md`.
 - [ ] 7.3 Commit the implementation as `feat!` with a `BREAKING CHANGE` footer that names the default flip and the
   `app_reg_defs_placement: dual` pin, and state the merge order relative to the documentation commit in the merge
   request description.
