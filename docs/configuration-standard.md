@@ -394,31 +394,20 @@ parameters:
 ### PLACE-13 - Deploy parameters stay where every application accepts them (SHOULD)
 
 Place a deploy parameter so every application that receives it accepts the key. An application
-accepts a key when its Helm chart lists that key in `values.schema.json`. That application also
-accepts a child key of a map whose schema sets `additionalProperties`. The parameter key must match
-the schema key. A prefixed form such as `alias.key` does not match a schema key `key`.
+accepts a key listed in its Helm chart `values.schema.json`, including a child of a map with
+`additionalProperties`. The parameter key must match the schema key.
 
 A plain `parameters` entry bound to the Cloud reaches every application in the environment's
-[solution descriptor](/docs/envgene-objects.md#solution-descriptor). The same entry bound to a
-Namespace reaches every application whose `deployPostfix` is that Namespace. An entry under
-`applications` reaches only that `appName`. Leave the key where it is when every reached application
-accepts it. A parameter bound to a Namespace that deploys one application already reaches only that
-application.
+[solution descriptor](/docs/envgene-objects.md#solution-descriptor). Bound to a Namespace, it
+reaches every application whose `deployPostfix` is that Namespace. An `applications` entry reaches
+only that `appName`. When only some of them accept the key, set it under `applications` for each one
+that does and remove it from the wider map. When none accept it, do not set it.
 
-When only some reached applications accept the key, set it under `applications` for each application
-that accepts it. Put each entry in a Namespace where that application is deployed, and remove the key
-from the wider map. When none of the reached applications accept the key, do not set it there. Do not
-move a wider value onto the application when a nearer level already sets a different value for the
-same key. Choose the value the application should receive before you change it. A ParameterSet used
-by more than one environment stays one file. Remove the key from that file only when every
-environment that uses it names the same accepting applications. When the environments disagree,
-decide the placement for each environment before you edit the file.
-
-A Cloud Passport contract key follows PLACE-4. A key is outside this rule when any reached
-application's values schema marks it `internal` or `envSpecific`. Acceptance is unknown when a
-reached application's Helm chart is not available, or when one of its services has no
-`values.schema.json`. Without a solution descriptor, a Cloud or Namespace parameter has no known
-recipients. An `applications` entry can still be checked against that one chart.
+Do not move a wider value over a different value set nearer the application. Change a shared
+ParameterSet only when every environment that uses it names the same accepting applications. A Cloud
+Passport contract key follows PLACE-4. A key marked `internal` or `envSpecific` is outside this
+rule. Without `values.schema.json`, or without a solution descriptor on a Cloud or Namespace
+parameter, acceptance is unknown.
 
 ```yaml
 # The bss Namespace deploys billing and orders.
