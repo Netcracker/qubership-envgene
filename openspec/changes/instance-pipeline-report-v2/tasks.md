@@ -41,14 +41,13 @@
 - [ ] 5.3 Report a failed sync stage that still carries the deploy report when the deploy job fails, and
   roll the pipeline up to failed. Verify: the `Sync stage reports a deploy failure` scenario.
 
-## 6. Lifecycle and multi-environment (preserve existing behavior)
+## 6. Lifecycle and the collector toggle (preserve existing behavior)
 
 - [ ] 6.1 Preserve the growing-payload lifecycle - start as env-prepare begins, running as env-prepare
   finishes, running as the deploy job begins, stop at the last job, and start then stop when no deploy
   runs. Verify: both `Report is emitted as a growing payload across the run` scenarios.
-- [ ] 6.2 Preserve the single aggregated report for a multi-environment run and the collector enable gate.
-  Verify: the `A multi-environment run emits one aggregated report` and `Reporting is gated by the
-  collector toggle` scenarios.
+- [ ] 6.2 Produce no report for a multi-environment run, and preserve the collector enable gate. Verify:
+  the `A multi-environment run` and `The collector is not enabled` scenarios.
 
 ## 7. Docs
 
