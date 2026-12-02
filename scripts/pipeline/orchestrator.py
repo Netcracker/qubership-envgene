@@ -284,13 +284,8 @@ class EnvBuildStep(PipelineStep):
         return "env_build"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        if ctx.is_gitlab_deploy():
-            will_run = not ctx.is_clean() and (
-                bool(ctx.params.get('ENV_BUILDER'))
-                or OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
-            )
-        else:
-            will_run = bool(ctx.params.get('ENV_BUILDER'))
+        will_run = (OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
+                    if ctx.is_gitlab_deploy() else bool(ctx.params.get('ENV_BUILDER')))
         if not will_run and ctx.params.get('PROFILE'):
             logger.warning("'PROFILE' is set but env_build is not running - PROFILE has no effect here")
         return will_run

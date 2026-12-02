@@ -185,10 +185,15 @@ jobs:
           python3 /module/scripts/pipeline/orchestrator.py
           set -a && . envgene-vars.env && set +a
           if [[ "${PIPELINE_TYPE}" == "GITLAB_DEPLOY" ]]; then
-            if [[ "${OPERATION_TYPE}" == "CLEAN" ]]; then
+            if [[ "${OPERATION_TYPE}" == "DEPLOY" || ( "${OPERATION_TYPE}" == "BGD" && "${BGD_OPERATION}" == "warmup" ) ]]; then
+              python3 /python/argocd-dpg/src/argo/main.py generate structure -p params.environment_id="${FULL_ENV_NAME}" -p params.deployment_plan="${CI_PROJECT_DIR}/environments/${CLUSTER_NAME}/${ENVIRONMENT_NAME}/Inventory/delta-deploy-plan.yml" -p params.commit_message="Push effective set for ${FULL_ENV_NAME}" --log-level "${ENVGENE_LOG_LEVEL}"
+              if [[ -v ENVGENE_AGE_PUBLIC_KEY ]]; then
+                sops --encrypt -i --age "${ENVGENE_AGE_PUBLIC_KEY}" ARGO_DPG_CONTEXT.env
+              else
+                echo "Skipping argo-dpg context encryption because ENVGENE_AGE_PUBLIC_KEY is not defined"
+              fi
+            elif [[ "${OPERATION_TYPE}" == "CLEAN" ]]; then
               python3 /python/argocd-dpg/src/argo/main.py cleanup structure -p params.environment_id="${FULL_ENV_NAME}" -p params.rootdir="${CI_PROJECT_DIR}" -p params.namespaces="${NAMESPACE_NAMES:-}" -p params.commit_message="Clean effective set for ${FULL_ENV_NAME}" --log-level "${ENVGENE_LOG_LEVEL}"
-            else
-              python3 /python/es-pusher/src/espusher/main.py push -p params.environment_id="${FULL_ENV_NAME}" -p params.commit_message="DEVOPS-001 Push effective set for \"${FULL_ENV_NAME}\"" -p params.overwrite="false" --log-level "${ENVGENE_LOG_LEVEL}"
             fi
           fi
 
