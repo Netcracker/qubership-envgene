@@ -19,6 +19,8 @@ from pipeline.metrics_collector_activity import completion_root
 REPORT_KIND = "EnvGeneInstancePipelineReport"
 REPORT_API_VERSION = "v2"
 REPORT_FILE_NAME = "instance-pipeline-report.json"
+# Secrets never enter the report. The trace id is the event's traceid, not a pipeline parameter.
+EXCLUDED_PARAMETERS = {"CRED_ROTATION_PAYLOAD", "ENV_INVENTORY_CONTENT", "METRICS_COLLECTOR_TRACE_ID"}
 
 
 def now() -> str:
@@ -119,3 +121,16 @@ def add_stage(report: dict[str, Any], name: str, status: str) -> None:
 
 def finish_report(report: dict[str, Any]) -> None:
     _set_finish(report)
+
+
+def config_entries(inputs: dict[str, str], params: dict[str, Any]) -> list[dict[str, Any]]:
+    """`inputs` are the non-empty values the user passed, before normalization; `params` are the resolved ones."""
+    entries = []
+    for name, value in params.items():
+        if name in EXCLUDED_PARAMETERS:
+            continue
+        if name in inputs:
+            entries.append({"name": name, "value": inputs[name], "source": {"kind": "INPUT_VAR"}})
+        elif value not in (None, ""):
+            entries.append({"name": name, "value": str(value), "source": {"kind": "DEFAULT_VAR"}})
+    return entries

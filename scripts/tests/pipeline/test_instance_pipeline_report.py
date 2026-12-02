@@ -134,3 +134,60 @@ def test_report_timings_from_pipeline_created_at(monkeypatch):
 @pytest.mark.parametrize(("seconds", "expected"), [(0, "0:00:00"), (59, "0:00:59"), (3725, "1:02:05")])
 def test_format_duration(seconds, expected):
     assert report_module.format_duration(seconds) == expected
+
+
+def _config(inputs, params):
+    return {entry["name"]: entry for entry in report_module.config_entries(inputs, params)}
+
+
+@pytest.mark.unit
+def test_passed_parameter_is_input_var():
+    config = _config({"OPERATION_TYPE": "deploy"}, {"OPERATION_TYPE": "deploy"})
+
+    assert config["OPERATION_TYPE"] == {"name": "OPERATION_TYPE", "value": "deploy", "source": {"kind": "INPUT_VAR"}}
+
+
+@pytest.mark.unit
+def test_default_parameter_is_default_var():
+    config = _config({}, {"OPERATION_TYPE": "DEPLOY"})
+
+    assert config["OPERATION_TYPE"] == {"name": "OPERATION_TYPE", "value": "DEPLOY", "source": {"kind": "DEFAULT_VAR"}}
+
+
+@pytest.mark.unit
+def test_empty_input_reports_default_or_omits():
+    # snapshot_inputs() drops empty values, so an empty input never reaches config_entries as an input.
+    config = _config({}, {"PIPELINE_TYPE": "LEGACY", "SD_VERSION": None, "PROFILE": ""})
+
+    assert config["PIPELINE_TYPE"]["source"] == {"kind": "DEFAULT_VAR"}
+    assert "SD_VERSION" not in config
+    assert "PROFILE" not in config
+
+
+@pytest.mark.unit
+def test_computed_default_is_default_var():
+    inputs = {"CLUSTER_NAME": "cluster-01", "ENVIRONMENT_NAME": "dev", "SD_DELTA": "false"}
+    params = {"ENV_NAMES": "cluster-01/dev", "CLUSTER_NAME": "cluster-01", "ENVIRONMENT_NAME": "dev",
+              "SD_DELTA": "false", "SD_REPO_MERGE_MODE": "replace"}
+
+    config = _config(inputs, params)
+
+    assert config["ENV_NAMES"] == {"name": "ENV_NAMES", "value": "cluster-01/dev", "source": {"kind": "DEFAULT_VAR"}}
+    assert config["SD_REPO_MERGE_MODE"]["source"] == {"kind": "DEFAULT_VAR"}
+    assert config["SD_DELTA"]["source"] == {"kind": "INPUT_VAR"}
+
+
+@pytest.mark.unit
+def test_sensitive_parameters_are_omitted():
+    inputs = {"CRED_ROTATION_PAYLOAD": "secret", "ENV_INVENTORY_CONTENT": "secret", "METRICS_COLLECTOR_TRACE_ID": "t"}
+
+    config = _config(inputs, dict(inputs))
+
+    assert config == {}
+
+
+@pytest.mark.unit
+def test_boolean_default_is_python_str():
+    config = _config({}, {"GENERATE_EFFECTIVE_SET": False})
+
+    assert config["GENERATE_EFFECTIVE_SET"]["value"] == "False"
