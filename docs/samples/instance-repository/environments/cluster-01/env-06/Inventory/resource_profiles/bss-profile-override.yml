@@ -5,3 +5,4 @@ name: "bss-profile-override"
 applications:
 - name: "app-a"
   baseline: "prod"
+  services: []

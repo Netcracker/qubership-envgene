@@ -12,10 +12,10 @@
 
 ## Description
 
-The `apply_deployment_profile` step creates or updates
+The `apply_deployment_profile` function, called from `env_build`, creates or updates
 `environments/<cluster-name>/<env-name>/Inventory/resource_profiles/<deploy-postfix>-profile-override.yml`
-with the `PROFILE` baseline of each deployed application, and references it in
-`envTemplate.envSpecificResourceProfiles`. For the concept, see
+with the `PROFILE` baseline of each deployed application, and records it in
+`envTemplate.generatedProfileDefaults`. For the concept, see
 [Selecting a profile at deployment](/docs/features/resource-profile.md#selecting-a-profile-at-deployment).
 
 - **Runs when**: `OPERATION_TYPE` is `DEPLOY`, `PROFILE` is set and not empty, and, at `PIPELINE_TYPE: LEGACY`,
@@ -43,7 +43,7 @@ with the `PROFILE` baseline of each deployed application, and references it in
 | `environments/<cluster-name>/<env-name>/Inventory/delta-deploy-plan.yml`                                          | Deployment plan delta of the run                                    | `version`, `deployPostfix`, `namespace` of each entry. Written earlier in the same run and not committed |
 | `environments/<cluster-name>/<env-name>/Inventory/deploy-plan.yml`                                                | Full deployment plan                                                | The same fields. Only at `PIPELINE_TYPE: LEGACY` when the delta has no entries                           |
 | `environments/<cluster-name>/<env-name>/bg_domain.yml`                                                            | [BG Domain](/docs/envgene-objects.md#bg-domain)                     | `originNamespace.name`, `peerNamespace.name`. Only when the file exists                                  |
-| `environments/<cluster-name>/<env-name>/Inventory/env_definition.yml`                                             | [Environment Inventory](/docs/envgene-configs.md#env_definitionyml) | `envTemplate.envSpecificResourceProfiles`                                                                |
+| `environments/<cluster-name>/<env-name>/Inventory/env_definition.yml`                                             | [Environment Inventory](/docs/envgene-configs.md#env_definitionyml) | `envTemplate.generatedProfileDefaults`                                                                   |
 | `environments/<cluster-name>/<env-name>/Inventory/resource_profiles/<deploy-postfix>-profile-override.yml`        | PROFILE override                                                    | `applications[].name`, `applications[].baseline`. Only when the file exists                              |
 
 ## Processing flow
@@ -101,26 +101,12 @@ with the `PROFILE` baseline of each deployed application, and references it in
 
    The other `applications[]` entries stay unchanged.
 
-5. **Reference the PROFILE override**
+5. **Record the PROFILE override**
 
-   For each `<namespace-folder-name>` in **deployed applications**, the step reads Environment Inventory
-   `envTemplate.envSpecificResourceProfiles.<namespace-folder-name>`:
-
-   1. When the key is not set, the step sets it to `<deploy-postfix>-profile-override`.
-
-   2. When the key is a string other than `<deploy-postfix>-profile-override`, the step replaces it with a list:
-      the string, then `<deploy-postfix>-profile-override`.
-
-   3. When the key is a list without `<deploy-postfix>-profile-override`, the step adds
-      `<deploy-postfix>-profile-override` to the end of the list.
-
-   4. When the key is a list with `<deploy-postfix>-profile-override` not as the last item, the step moves it to
-      the end of the list.
-
-   5. When the key already references `<deploy-postfix>-profile-override` as its only value or last item, the step
-      changes nothing.
-
-   The other keys of `envTemplate.envSpecificResourceProfiles` and the files they reference stay unchanged.
+   For each `<namespace-folder-name>` in **deployed applications**, the step sets
+   `envTemplate.generatedProfileDefaults.<namespace-folder-name>` to `<deploy-postfix>-profile-override`.
+   A key that already names that override is left as it is. The step does not change
+   `envTemplate.envSpecificResourceProfiles`.
 
 ## Result
 
@@ -128,8 +114,7 @@ with the `PROFILE` baseline of each deployed application, and references it in
    **selected baseline** for every deployed application. The origin and peer Namespaces of a Blue-Green pair share
    one PROFILE override.
 
-2. `envTemplate.envSpecificResourceProfiles.<namespace-folder-name>` references the PROFILE override as its last
-   item.
+2. `envTemplate.generatedProfileDefaults.<namespace-folder-name>` names the PROFILE override.
 
 3. Other Resource Profile Overrides are unchanged.
 
@@ -158,26 +143,23 @@ name: bss-profile-override
 applications:
   - name: app-a
     baseline: prod
+    services: []
   - name: app-b
     baseline: prod
+    services: []
 ```
 
-Reference of `bss` before and after the run, when `bss` references the shared override `bss-override`:
-
-```yaml
-# environments/cluster-01/env-01/Inventory/env_definition.yml, before
-envTemplate:
-  envSpecificResourceProfiles:
-    bss: bss-override
-```
+Record of `bss` after the run. An override the Namespace already references in `envSpecificResourceProfiles` stays
+as it is:
 
 ```yaml
 # environments/cluster-01/env-01/Inventory/env_definition.yml, after
 envTemplate:
   envSpecificResourceProfiles:
-    bss:
-      - bss-override
-      - bss-profile-override
+    bss: bss-override
+  generatedProfileDefaults:
+    # Generated by EnvGene from the PROFILE pipeline parameter, do not edit.
+    bss: bss-profile-override
 ```
 
 ## Related documentation

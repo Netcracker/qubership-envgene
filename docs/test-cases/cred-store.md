@@ -12,6 +12,9 @@
   - [UC-CS-ES-2: VALS and ESO references stay plain](#uc-cs-es-2-vals-and-eso-references-stay-plain)
   - [UC-CS-ES-3: Second ES run with the same inputs leaves ES cred files byte-equal](#uc-cs-es-3-second-es-run-with-the-same-inputs-leaves-es-cred-files-byte-equal)
   - [UC-CS-ES-4: New literal key in an ES cred file is encrypted](#uc-cs-es-4-new-literal-key-in-an-es-cred-file-is-encrypted)
+  - [UC-CS-KEY-5: Argo CD key is added only to environment cred files](#uc-cs-key-5-argo-cd-key-is-added-only-to-environment-cred-files)
+  - [UC-CS-KEY-7: Plain cred files are encrypted for the recipients of their layer](#uc-cs-key-7-plain-cred-files-are-encrypted-for-the-recipients-of-their-layer)
+  - [UC-CS-KEY-8: Runs of two environments of one cluster from the same commit do not conflict in Git](#uc-cs-key-8-runs-of-two-environments-of-one-cluster-from-the-same-commit-do-not-conflict-in-git)
   - [Related scenarios in other features](#related-scenarios-in-other-features)
 
 ## Overview
@@ -283,6 +286,76 @@ encrypts the file anew, so the new key is not left plain.
 
 - The Effective Set is generated
 - In `collision-credentials.yaml` of `test-app` the values of `web` and `worker` are encrypted
+
+## UC-CS-KEY-5: Argo CD key is added only to environment cred files
+
+**Status:** Active
+
+**Description:** The Argo CD key of the Cloud is added to the cred files of the environment, including its
+Effective Set. Cred files of the repository, the site and the cluster stay as they are.
+
+**Test Data:**
+
+- `cucumber_tests/test_data/e2e/uc_cs_key_5`
+
+**Steps:**
+
+- SOPS-encrypt the cred files with the test key
+- Record the baseline
+- Run the pipeline with `GENERATE_EFFECTIVE_SET: true` and `CUSTOM_PARAMS` with the key `web`
+
+**Expected Results:**
+
+- The Effective Set is generated
+- The repository, site and cluster cred files are byte-equal to the baseline
+- The environment and Effective Set cred files have the default and Argo CD recipients
+
+## UC-CS-KEY-7: Plain cred files are encrypted for the recipients of their layer
+
+**Status:** Active
+
+**Description:** A plain cred file that is encrypted for the first time gets the Argo CD key only when it belongs to
+the environment.
+
+**Test Data:**
+
+- `cucumber_tests/test_data/e2e/uc_cs_key_5`
+
+**Steps:**
+
+- Run the pipeline on plain cred files with `GENERATE_EFFECTIVE_SET: true` and `CUSTOM_PARAMS` with the key `web`
+
+**Expected Results:**
+
+- The Effective Set is generated
+- The repository, site and cluster cred files have only the default recipient
+- The environment and Effective Set cred files have the default and Argo CD recipients
+
+## UC-CS-KEY-8: Runs of two environments of one cluster from the same commit do not conflict in Git
+
+**Status:** Active
+
+**Description:** Two environments of one cluster run from the same commit, as parallel pipelines do. Each run
+changes only the cred files of its own environment, so both commits reach the Git remote without a conflict.
+The runs are sequential, so the result does not depend on timing. The pipeline creates the commits, and the
+production Git code cherry-picks and pushes them to a local remote.
+
+**Test Data:**
+
+- `cucumber_tests/test_data/e2e/uc_cs_key_5`, with `test-env` copied to `test-env-2`
+
+**Steps:**
+
+- SOPS-encrypt the cred files with the test key, commit the workspace to a local Git remote and record the baseline
+- Run the pipeline for `test-env` and for `test-env-2` from the same commit, with `GENERATE_EFFECTIVE_SET: true` and
+  `CUSTOM_PARAMS` with the key `web`
+- Cherry-pick and push the commits of both runs one after another
+
+**Expected Results:**
+
+- The Git remote has the commits of both runs
+- The repository, site and cluster cred files are byte-equal to the baseline
+- The cred files of both environments have the default and Argo CD recipients
 
 ## Related scenarios in other features
 
