@@ -50,7 +50,9 @@ Every row is `tracked` or `new-in-repo`. No `not-in-repo` row, so the design is 
 
 Approach A, accepted by toma0422 in chat at the design gate. The write side, the readers and the exported `LOCAL_*`
 paths all take their locations from the resolver, so no consumer computes a definition path on its own. The behavior
-the specs settle is not reopened here: `root` is the default and the value is matched exactly.
+the specs settle is not reopened here: `root` is the default and the value is matched exactly. The durable record of
+this decision, with the options weighed and the cost accepted, is
+[ADR-0013](/docs/adr/0013-resolve-definitions-from-the-placement-mode.md).
 
 Reopened by reviewer comment D2, after the propose gate, and agreed with the reviewer: resolution is split by consumer
 kind rather than being one mode-dependent rule, and cleanup becomes symmetric. Internal consumers run in the pipeline,
