@@ -62,3 +62,29 @@ class TestProfileParameter:
         ctx = PipelineParametersHandler.from_env()
 
         assert ctx.params["PROFILE"] == ""
+
+
+class TestPipelineTypeParameter:
+    @pytest.mark.unit
+    def test_empty_pipeline_type_defaults_to_legacy(self):
+        ctx = PipelineParametersHandler.from_env()
+
+        assert ctx.params["PIPELINE_TYPE"] == "LEGACY"
+        assert not ctx.is_gitlab_deploy()
+
+    @pytest.mark.unit
+    def test_unset_pipeline_type_defaults_to_legacy(self, monkeypatch):
+        monkeypatch.delenv("PIPELINE_TYPE", raising=False)
+
+        ctx = PipelineParametersHandler.from_env()
+
+        assert ctx.params["PIPELINE_TYPE"] == "LEGACY"
+
+    @pytest.mark.unit
+    def test_passed_pipeline_type_is_kept(self, monkeypatch):
+        monkeypatch.setenv("PIPELINE_TYPE", "GITLAB_DEPLOY")
+
+        ctx = PipelineParametersHandler.from_env()
+
+        assert ctx.params["PIPELINE_TYPE"] == "GITLAB_DEPLOY"
+        assert ctx.is_gitlab_deploy()

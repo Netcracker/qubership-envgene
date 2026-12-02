@@ -285,7 +285,7 @@ If both `CLUSTER_NAME` and `ENVIRONMENT_NAME` are set, they take precedence over
 environment. Provide both or neither. `ENV_NAMES` must still be nonempty because `process_variables.sh` validates it
 before resolving the pair.
 
-Leave `PIPELINE_TYPE` empty for the legacy path. Do not enter `LEGACY`, which the environment-name resolver rejects.
+Leave `PIPELINE_TYPE` empty or set `LEGACY` for the legacy path. An empty value resolves to `LEGACY`.
 
 The orchestrator interprets an empty `OPERATION_TYPE` as `DEPLOY`. For `GITLAB_DEPLOY`, set `OPERATION_TYPE` explicitly:
 the workflow shell checks the raw value and only generates deployment context for the literal `DEPLOY` or BGD

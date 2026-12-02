@@ -62,7 +62,7 @@ class PipelineParametersHandler(BaseModel):
 
         params = {
             'ENV_NAMES': full_env_name,
-            'PIPELINE_TYPE': getenv("PIPELINE_TYPE"),
+            'PIPELINE_TYPE': getenv("PIPELINE_TYPE") or PipelineType.LEGACY.value,
             'ENV_BUILDER': to_bool(getenv("ENV_BUILDER")),
             'GET_PASSPORT': to_bool(getenv("GET_PASSPORT")),
             'GENERATE_EFFECTIVE_SET': to_bool(getenv("GENERATE_EFFECTIVE_SET")),
