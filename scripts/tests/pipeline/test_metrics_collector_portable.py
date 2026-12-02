@@ -5,11 +5,37 @@ import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.metadata import distribution
 from pathlib import Path
+
+from packaging.requirements import Requirement
 
 
 def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch, tmp_path):
     events = []
+    dependencies = tmp_path / "site-packages"
+    dependencies.mkdir()
+    pending = ["requests", "cloudevents"]
+    copied = set()
+    while pending:
+        package = distribution(pending.pop())
+        name = package.metadata["Name"]
+        if name in copied:
+            continue
+        copied.add(name)
+        for value in package.requires or []:
+            requirement = Requirement(value)
+            if requirement.marker is None or requirement.marker.evaluate({"extra": ""}):
+                pending.append(requirement.name)
+        for file in package.files or []:
+            # Console scripts live outside site-packages and are not needed by the client.
+            if file.is_absolute() or ".." in file.parts or file.suffix == ".pyc":
+                continue
+            source = package.locate_file(file)
+            if source.is_file():
+                target = dependencies / file
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
 
     class Collector(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -33,34 +59,37 @@ def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch,
     monkeypatch.delenv("METRICS_COLLECTOR_TRACE_ID", raising=False)
     monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
     monkeypatch.delenv("CURL_CA_BUNDLE", raising=False)
+    monkeypatch.delenv("ENV_NAMES", raising=False)  # set => hook tries to import the full pipeline
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("CI_PIPELINE_ID", "pipeline-1")
     monkeypatch.setenv("CI_PROJECT_ID", "project-1")
     monkeypatch.setenv("CI_PROJECT_DIR", str(job1))
     monkeypatch.setenv("CI_JOB_ID", "prepare")
-    monkeypatch.setenv("envgen_image", "env-generator:1.2.3")
+    monkeypatch.setenv("ENVGENE_VERSION", "1.2.3")
 
     prefix = """
+import importlib.util
 import os, sys
 from pathlib import Path
 from types import SimpleNamespace
-sys.path.insert(0, sys.argv[1])
+sys.path[:0] = [sys.argv[1], sys.argv[2]]
+for name in ("envgene_shared", "envgenehelper"):
+    assert importlib.util.find_spec(name) is None, f"{name} must be absent from the portable runtime"
 from pipeline.metrics_collector_activity import MetricsCollectorActivity
 from pipeline.metrics_collector_cli import main
 """
 
     def run_client(root, script):
         env = dict(os.environ)
-        env["PYTHONPATH"] = os.pathsep.join(str(Path(path).resolve())
-                                          for path in env.get("PYTHONPATH", "").split(os.pathsep) if path)
         result = subprocess.run(
-            [sys.executable, "-c", prefix + script, str(root / ".metrics-collector-client")],
+            [sys.executable, "-I", "-S", "-c", prefix + script,
+             str(root / ".metrics-collector-client"), str(dependencies)],
             cwd=root, env=env, capture_output=True, text=True, timeout=20,
         )
         assert result.returncode == 0, result.stderr
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Collector) as server:
-        monkeypatch.setenv("METRICS_COLLECTOR_URL", f"http://127.0.0.1:{server.server_port}")
+        monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", f"http://127.0.0.1:{server.server_port}")
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -85,7 +114,7 @@ assert list(Path(".metrics-collector-client/state").glob("*/*.json"))
             shutil.copy2(job1 / ".metrics-collector-trace-id", job2 / ".metrics-collector-trace-id")
             monkeypatch.setenv("CI_PROJECT_DIR", str(job2))
             monkeypatch.setenv("CI_JOB_ID", "sync")
-            monkeypatch.delenv("envgen_image")
+            monkeypatch.delenv("envgen_image", raising=False)
             run_client(job2, """
 class RejectPipelineDependencies:
     def find_spec(self, fullname, path=None, target=None):
@@ -109,7 +138,9 @@ assert Path(".metrics-collector-client/state").exists()
     ]
     assert len({event["traceid"] for event in events}) == 1
     assert events[-1]["status"] == "SUCCESS"
-    assert events[-1]["data"]["envgeneVersion"] == "1.2.3"
+    assert events[-1]["technicalversion"] == "1.2.3"
     assert all("steps" not in event["data"] for event in events[-2:])
-    assert events[-1]["data"]["inputParameters"] == {"ENV_NAMES": "cluster/env"}
-    assert "SECRET" not in events[-1]["data"]["inputParameters"]
+    assert {item["name"]: item["value"] for item in events[-1]["data"]["config"]} == {
+        "ENV_NAMES": "cluster/env",
+    }
+    assert "SECRET" not in {item["name"] for item in events[-1]["data"]["config"]}

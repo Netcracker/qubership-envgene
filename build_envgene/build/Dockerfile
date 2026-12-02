@@ -20,12 +20,12 @@ RUN mvn --batch-mode package -Dgpg.skip=true -pl effective-set-generator -am -f 
 # Stage 2: Build minimal JRE
 FROM ghcr.io/netcracker/qubership-envgene-base-modules:1.0.4 AS jre-build
 
-ARG JDK_VERSION=17.0.21.0.3_p1-r0
+ARG JDK_VERSION=17
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache \
-    "openjdk17-jdk=${JDK_VERSION}" \
-    "openjdk17-jmods=${JDK_VERSION}" \
+    "openjdk17-jdk~${JDK_VERSION}" \
+    "openjdk17-jmods~${JDK_VERSION}" \
     'binutils=2.45.1-r0'
 
 COPY --from=maven-build /build_effective_set_generator/effective-set-generator/target/*.jar /deployments/app.jar
@@ -46,8 +46,12 @@ ARG RUN_JAVA_VERSION=1.3.8
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache \
-    'libffi-dev=3.5.2-r0' \
-    'openssl-dev=3.5.9-r0' \
+    'libcrypto3=3.5.10-r0' \
+    'libssl3=3.5.10-r0' \
+    'openssl=3.5.10-r0' \
+    'openssl-dev=3.5.10-r0' \
+    'libffi=3.8.2-r0' \
+    'libffi-dev=3.8.2-r0' \
     'python3-dev=3.12.16-r0' \
     'cargo=1.91.1-r2' \
     'rust=1.91.1-r2' \
@@ -57,6 +61,12 @@ RUN apk add --no-cache \
 COPY build_envgene/build/pip.conf /etc/pip.conf
 COPY build_envgene/build/requirements.txt /build/requirements.txt
 COPY build_envgene/build/constraint.txt /build/constraint.txt
+COPY build_envgene/build/metrics-collector-requirements.txt /build/metrics-collector-requirements.txt
+
+ENV PATH="/module/venv/bin:${PATH}"
+
+RUN python3 -m venv /module/venv && \
+    pip install --no-cache-dir pip==26.0.1
 
 ENV PATH="/module/venv/bin:${PATH}"
 
@@ -66,6 +76,12 @@ RUN python3 -m venv /module/venv && \
 COPY modules /modules
 COPY schemas /schemas
 COPY scripts/ /module/scripts/
+
+RUN mkdir -p /module/metrics-collector-deps/wheels && \
+    cp /build/metrics-collector-requirements.txt /module/metrics-collector-deps/requirements.txt && \
+    pip download --no-cache-dir --retries 10 --timeout 60 --only-binary=:all: --platform manylinux_2_28_x86_64 --python-version 3.12 --implementation cp --abi cp312 \
+        --dest /module/metrics-collector-deps/wheels \
+        -r /module/metrics-collector-deps/requirements.txt
 
 
 RUN pip install --no-cache-dir --retries 10 --timeout 60 \
@@ -121,7 +137,11 @@ ENV LANG='en_US.UTF-8' \
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache \
-    libgcc=15.2.0-r2
+    'libcrypto3=3.5.10-r0' \
+    'libssl3=3.5.10-r0' \
+    'openssl=3.5.10-r0' \
+    'libffi=3.8.2-r0' \
+    'libgcc=15.2.0-r2'
 
 COPY --from=jre-build /opt/jre /opt/jre
 COPY --from=build --chown=ci:ci /module /module
