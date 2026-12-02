@@ -122,6 +122,11 @@ Template artifacts into `tmp/templates/`, `tmp/origin/templates/`, and `tmp/peer
    reads the per-environment folders first and the root-level folders as a fallback resolves the
    current definitions in every mode.
 
+6. Repository root directories `appdefs/` and `regdefs/` have no environment dimension. When two
+   environments render different content for one definition name and the placement mode writes the
+   root-level folders, the file holds the content of whichever environment wrote it last. See
+   [Per-environment specialization](/docs/features/app-reg-defs.md#per-environment-specialization).
+
 ## Error handling
 
 **2a.** The step fails when `envTemplate.artifact` is missing or cannot be resolved to a

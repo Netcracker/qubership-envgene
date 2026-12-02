@@ -61,7 +61,8 @@ sibling test ticket; the implementation ticket does not decide placement behavio
   (C-3) instead of the fixed root default. Verify: `scripts/regdefv2_adapter/regdefv2_adapter.py` reads the environment
   pair under `env` without further change, and no consumer reads `app_reg_defs_placement` itself.
 - [ ] 4.3 Resolve the AppDefs and RegDefs paths in `scripts/sd/process_sd.py:224-225` through the same selected
-  directory. Verify against the "root placement points the internal read at the root location" scenario.
+  directory. Verify against the "root placement points the internal read at the root location" and "dual placement
+  points the internal read at the per-environment location" scenarios.
 - [ ] 4.4 Add a not-found test for a definition absent from the selected directory in both consumers, asserting the
   message names the definition and the directory searched. Verify against the failure scenario (C-9).
 - [ ] 4.5 Verify the external contract: confirm that no consumer outside the pipeline reads
@@ -72,20 +73,21 @@ sibling test ticket; the implementation ticket does not decide placement behavio
 ## 5. Pipeline exports
 
 - [ ] 5.1 Write a failing test that `build_resolved_variables` exports `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH`
-  at the root directories by default and at the environment pair under `env`. Verify against the "env placement
-  exports the per-environment paths" and "root placement exports the root paths" scenarios (C-4).
-- [ ] 5.2 Drive `scripts/pipeline/resolve_env_names.py:50-51` from the resolver write targets, keeping the variable
-  names, `JOB_ENV_EXPORTS` membership and the `envgene-vars.env` write unchanged (C-8).
+  at the root directories under `root` and at the environment pair under `env` and `dual`. Verify against the "env and
+  dual placement export the per-environment paths" and "root placement exports the root paths" scenarios (C-4).
+- [ ] 5.2 Drive `scripts/pipeline/resolve_env_names.py:50-51` from the resolver selected directory, keeping the
+  variable names, `JOB_ENV_EXPORTS` membership and the `envgene-vars.env` write unchanged (C-8).
 - [ ] 5.3 Re-anchor `scripts/tests/pipeline/test_resolve_env_names.py:104-112` and
   `scripts/tests/pipeline/test_dispatch.py:104-105` and `:139` to the mode-selected default. Verify: the assertions
-  state the mode they exercise rather than assuming the old unconditional value.
+  state the mode they exercise rather than assuming the old unconditional value, and the `dual` cases keep asserting
+  the per-environment pair.
 
 ## 6. BDD coverage and fixtures
 
 - [ ] 6.1 Add the placement feature file under `cucumber_tests/features/` with one scenario per spec scenario, reusing
   the existing definition-match, instance-match, pipeline-failure and configuration-parameter steps. Verify: the
-  feature covers all three modes, the default, the invalid value, the root cleanup under `env` and the mode-blind
-  external order.
+  feature covers all three modes, the default, the invalid value, the root cleanup under `env`, the mode-blind external
+  order, and two environments that render one definition name differently under `env` and under `root`.
 - [ ] 6.2 Pin `app_reg_defs_placement: dual` in the 7 existing fixture `configuration/config.yml` files under
   `cucumber_tests/test_data/e2e/` (`uc-sbom-2` to `uc-sbom-7` and `uc-sbom-mig-1`). Verify: each file keeps its
   existing keys, and the placement key is the only addition.

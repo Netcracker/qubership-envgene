@@ -5,7 +5,8 @@
 Defines where the instance pipeline publishes rendered Application and Registry Definitions for each value of
 `app_reg_defs_placement`, which location each mode clears, and how a definition is resolved. The capability covers the
 write side of `app_reg_def_process`, the placement validation rule, the single location the pipeline selects for its
-own consumers, and the mode-blind order an external consumer follows.
+own consumers, the mode-blind order an external consumer follows, and the repository-level collision that limits
+`root` placement when environments specialize the same definition name.
 
 ## ADDED Requirements
 
@@ -123,11 +124,18 @@ unaware of it.
 - **THEN** the per-environment file is used, and a file of the same name in the repository root location is not read
   for that environment
 
+#### Scenario: dual placement points the internal read at the per-environment location
+
+- **WHEN** a definition is resolved by a pipeline consumer for an environment under `dual` placement, and another
+  environment has since overwritten the shared repository root file of that name
+- **THEN** the file in `environments/<cluster>/<env>/AppDefs/` or `RegDefs/` is used, so this environment's own
+  rendering wins, and the repository root location is not read for that environment
+
 #### Scenario: root placement points the internal read at the root location
 
-- **WHEN** a definition is resolved by a pipeline consumer for an environment under `root` or `dual` placement
+- **WHEN** a definition is resolved by a pipeline consumer for an environment under `root` placement
 - **THEN** the file in `appdefs/` or `regdefs/` at the repository root is used, and the per-environment directories are
-  not read
+  absent and not read
 
 #### Scenario: a definition missing from the selected location fails the run
 
@@ -164,35 +172,55 @@ the location it does not own, so neither location can hold a stale copy.
 ### Requirement: Local definition path variables carry the selected location
 
 The `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` values a pipeline job exports for a consumer that reads definitions
-from the file system SHALL carry the one location the placement mode selects: the repository root directories under
-`root` and `dual`, and `environments/<cluster>/<env>/AppDefs/` and `RegDefs/` under `env`. These variables are how the
-pipeline hands the selected location to a consumer that does not read the configuration.
+from the file system SHALL carry the one location the placement mode selects: `appdefs/` and `regdefs/` at the
+repository root under `root`, and `environments/<cluster>/<env>/AppDefs/` and `RegDefs/` under `env` and `dual`. These
+variables are how the pipeline hands the selected location to a consumer that does not read the configuration.
 
-#### Scenario: env placement exports the per-environment paths
+#### Scenario: env and dual placement export the per-environment paths
 
-- **WHEN** a pipeline job exports `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` for an environment under `env`
-  placement
-- **THEN** both values point into `environments/<cluster>/<env>/`, and a consumer reading them finds the effective
-  definitions of the current run
+- **WHEN** a pipeline job exports `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` for an environment under `env` or
+  `dual` placement
+- **THEN** both values point into `environments/<cluster>/<env>/`, and a consumer reading them finds the definitions
+  rendered for that environment
 
 #### Scenario: root placement exports the root paths
 
-- **WHEN** a pipeline job exports `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` for an environment under `root` or
-  `dual` placement
+- **WHEN** a pipeline job exports `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` for an environment under `root`
+  placement
 - **THEN** both values point at `appdefs/` and `regdefs/` at the repository root
 
-### Requirement: Dual placement is retained for existing consumers
+### Requirement: Dual placement publishes the specialization layer and the repository-level set
 
-`dual` SHALL stay an accepted value so a repository whose consumers read the per-environment layout keeps working
-after the default changes to `root`. Such a repository SHALL pin the value explicitly, because the absent attribute
-resolves to `root` and removes the per-environment directories.
+`dual` SHALL stay an accepted value for a repository that needs both the per-environment specialization and a
+repository-level set, the case where definitions are specialized per environment while an existing consumer still reads
+the repository root location. Such a repository SHALL pin the value explicitly, because the absent attribute resolves
+to `root` and removes the per-environment directories.
 
-#### Scenario: pinning dual preserves the legacy layout across the default change
+#### Scenario: pinning dual keeps both locations across the default change
 
 - **WHEN** an instance repository sets `app_reg_defs_placement: dual` and `app_reg_def_process` runs after the default
   becomes `root`
 - **THEN** both the repository root directories and the per-environment directories hold the effective definitions, and
   a consumer reading either layout resolves the current definitions
+
+### Requirement: Root placement assumes one rendering per definition name
+
+The repository root `appdefs/` and `regdefs/` form a single location shared by every environment of the repository,
+with no per-environment dimension. When two environments render different content for the same definition name,
+`root` placement writes both renderings to one file and the last write wins. A repository whose environments specialize
+a definition name SHALL use `env` or `dual` placement.
+
+#### Scenario: two environments rendering one name differently collide under root placement
+
+- **WHEN** two environments of one repository render different content for the definition name `common-app` and
+  `app_reg_def_process` runs for both with `root` placement
+- **THEN** `appdefs/common-app.yml` holds the content of whichever run wrote it last, and the other environment's
+  rendering is not retained anywhere in the repository
+
+#### Scenario: the same pair of environments is served by env placement
+
+- **WHEN** the same repository sets `app_reg_defs_placement: env` and `app_reg_def_process` runs for both environments
+- **THEN** each environment's `AppDefs/common-app.yml` holds that environment's own rendering
 
 ### Requirement: Switching from root to env placement requires every environment to be rebuilt
 
