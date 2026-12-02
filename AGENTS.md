@@ -258,8 +258,6 @@ Keep in the same commit:
 **One focused goal per PR.**
 
 - PR description states the problem, the decision, and trade-offs.
-- Target size: under 500 lines of changed prose for docs PRs, under 400 lines for code PRs.
-  Larger changes belong in a stack of dependent PRs (mention the order in each description).
 - Refactor PRs go separately from feature PRs. Rule additions go separately from
   rule-application PRs.
 - Do not include unrelated cleanup. File a follow-up issue instead.
