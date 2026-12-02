@@ -16,3 +16,6 @@
 | 2026-12-02 17:34 | design | - | - | approach A chosen by miyamuraga, chat |
 | 2026-12-02 17:34 | design | `openspec validate instance-pipeline-report-v2 --strict --no-interactive` | 0 | valid @ ed8434e7 |
 | 2026-12-02 17:34 | design | - | - | gate: approach A accepted by miyamuraga (component-design.md @ ed8434e7) |
+| 2026-12-02 18:53 | plan | - | - | gate: plan.md written, 15 tasks, contracts 8/8 covered @ 5147bce3 |
+| 2026-12-02 18:57 | implement | `PYTHONPATH=".;./scripts" python -m pytest scripts/tests/` | 1 | baseline: 508 passed, 50 failed (Windows environment), 3 skipped @ 3095588b |
+| 2026-12-02 19:07 | implement | - | - | decision: validate with jsonschema (the schemas are draft-07, jschon supports only 2019-09 and 2020-12); optional in sync (miyamuraga, chat) |

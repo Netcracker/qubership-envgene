@@ -14,7 +14,9 @@ ghcr.io/super-linter/super-linter:slim-v8.7.0`
 
 ## Global constraints
 
-- The client files copied to the sync image import only the standard library, `requests`, and `cloudevents`.
+- The client files copied to the sync image import only the standard library, `requests`, `cloudevents`,
+  and `jsonschema` with its dependencies. `jsonschema` is optional: without it the client logs a warning
+  and sends without validation.
   Code that needs `envgenehelper` runs only in env-prepare.
 - Metrics reporting never breaks the main flow. Any failure in it - the collector, the state file, the
   deploy report, schema validation, a missing library or schema file - logs a warning, the run continues,
@@ -167,10 +169,10 @@ its stages"
 - [ ] 4.1.1 Write the failing test `test_send_posts_report_as_data`: the event `data` is the report, the
   envelope `status` is `report["status"]`, the envelope fields stay as in v1. Write the failing tests
   `test_invalid_report_logs_warning_and_is_sent` and `test_missing_validator_logs_warning_and_is_sent`
-  (no `jschon` or no schema file): each asserts a `WARNING` record in `caplog` and that the event is posted
+  (no `jsonschema` or no schema file): each asserts a `WARNING` record in `caplog` and that the event is posted
   unchanged.
 - [ ] 4.1.2 Run; expect FAIL: `send` missing.
-- [ ] 4.1.3 Minimal code: `send()` validates the report with `jschon` against
+- [ ] 4.1.3 Minimal code: `send()` validates the report with `jsonschema` against
   `schemas/instance-pipeline-report.schema.json` before the POST, logs a warning on errors, and sends anyway.
   The schema directory is found next to the client, so the copy in the sync image carries both schema files.
   Reduce `MetricsCollectorActivity` to the transport. Remove the v1 report code

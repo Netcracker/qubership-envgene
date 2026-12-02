@@ -94,8 +94,10 @@ The design gate row is in `ledger.md`.
 
 ## Constraints
 
-- The client files copied to the sync image import only the standard library, `requests`, and
-  `cloudevents`. Code that needs `envgenehelper` runs only in env-prepare.
+- The client files copied to the sync image import only the standard library, `requests`, `cloudevents`,
+  and `jsonschema` with its dependencies. `jsonschema` is optional: without it the client logs a warning
+  and sends without validation.
+  Code that needs `envgenehelper` runs only in env-prepare.
 - Metrics reporting never breaks the main flow. Any failure in it - the collector, the state file, the
   deploy report, schema validation, a missing library or schema file - logs a warning, the run continues,
   and every command exits 0.
