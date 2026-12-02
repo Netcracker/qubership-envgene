@@ -138,7 +138,7 @@ When the user does not pass `DEPLOYMENT_SESSION_ID`, the pipeline generates it a
 | `url`        | No       | `CI_JOB_URL` of the stage's job                                                    |
 | `status`     | Yes      | `CI_JOB_STATUS`, mapped to the stage status enum                                   |
 | `startedAt`  | No       | `CI_JOB_STARTED_AT`, RFC 3339 UTC                                                  |
-| `finishedAt` | No       | When `job-end` runs in the job's `after_script`, RFC 3339 UTC. Approximate          |
+| `finishedAt` | No       | When `job-end` runs in the job's `after_script`, RFC 3339 UTC. Approximate         |
 | `time`       | No       | Stage duration in `H:MM:SS`                                                        |
 | `data`       | No       | The stage's own report. See [`stage.data`](#stagedata). Absent before the job runs |
 

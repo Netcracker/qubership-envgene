@@ -1,7 +1,7 @@
 # Ledger: instance-pipeline-report-v2
 
 | time (UTC) | stage | command | exit | result |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 2026-12-02 15:59 | propose | `git rev-parse --short HEAD` | 0 | start at propose (hand-off PR #2003); base main @ a3976a62; change @ 6651d316 |
 | 2026-12-02 15:59 | propose | - | - | class: feature (miyamuraga, chat) |
 | 2026-12-02 15:59 | propose | - | - | permissions: commit yes, push yes to `instance-pipeline-report-v2` and `feat/instance-pipeline-report-v2` incl. force-push after rebase, PR yes (miyamuraga, chat) |

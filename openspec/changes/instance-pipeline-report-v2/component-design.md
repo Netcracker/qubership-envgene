@@ -3,7 +3,7 @@
 ## Work map
 
 | Behavior | Spec or task | File or function in this repository | Status | Evidence |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Report groups steps under per-job stages | `instance-pipeline-report`, task 1.1 | `scripts/pipeline/instance_pipeline_report.py` | new-in-repo | the v1 report is built in `MetricsCollectorActivity._event_data()` and `_completion_data()` with a flat `steps` list |
 | Pipeline and stage timings | task 1.2 | `instance_pipeline_report.py` | new-in-repo | v1 carries only per-step `time` from `serialize_step_results()` |
 | Parameter source, empty value, computed default | task 2.1 | `instance_pipeline_report.py`, `pipeline_parameters.py::build_params()`, `resolve_env_names.py` | new-in-repo | v1 `_event_data()` lists `ctx.params` without `source` |
@@ -74,7 +74,7 @@ The design gate row is in `ledger.md`.
 ## Contracts
 
 | Id | Direction | What | Shape |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | C-1 | provides | Event `data` | `EnvGeneInstancePipelineReport` v2, `schemas/instance-pipeline-report.schema.json` |
 | C-2 | provides | Client commands | `python -m pipeline.metrics_collector_cli trace-id`, `job-start --job env-prepare\|sync`, `job-end --job env-prepare\|sync`, exit 0 on every Metrics Collector error |
 | C-3 | provides | Report state file | `.metrics-collector-client/state/<key>/instance-pipeline-report.json`, the C-1 object. The CI template passes it from env-prepare to sync as an artifact |
