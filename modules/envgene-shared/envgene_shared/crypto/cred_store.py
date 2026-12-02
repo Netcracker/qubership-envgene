@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Iterable
 
 from envgene_shared.crypto.crypt import decrypt_bytes, encrypt_bytes, encryption_rule, get_all_necessary_cred_files
-from envgene_shared.crypto.sops_handler import is_encrypted_SOPS_text, sops_age_recipients_missing
+from envgene_shared.crypto.sops_handler import expected_age_recipients_for, is_encrypted_SOPS_text, \
+    sops_age_recipients_missing
 from envgene_shared.utils.business_utils import get_schema_dir
 from envgene_shared.utils.crypt_utils import get_crypt, is_effective_set_cred_file, is_empty_cred_text
 from envgene_shared.utils.yaml_utils import dumpYamlToStr, get_empty_yaml, make_quotes_for_strings, readYaml, \
@@ -120,8 +121,11 @@ class CredStore:
         for key, data in list(self._snapshot.items()):
             if key in skip or not key.is_file():
                 continue
-            if is_encrypted_SOPS_text(data.decode("utf-8")) and sops_age_recipients_missing(data):
-                missing[key] = self._decrypted.get(key) or self._lazy_decrypt(key)
+            if not is_encrypted_SOPS_text(data.decode("utf-8")):
+                continue
+            if not sops_age_recipients_missing(data, expected_age_recipients_for(key)):
+                continue
+            missing[key] = self._decrypted.get(key) or self._lazy_decrypt(key)
         return missing
 
     def write_changed(self) -> None:
