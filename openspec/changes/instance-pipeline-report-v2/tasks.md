@@ -30,7 +30,7 @@
 - [x] 4.1 Name the report the instance-pipeline report at version two, carried as schemaless event data.
   Verify: the `Report identifies itself as the instance-pipeline report at version two` scenario - an
   emitted event names the report v2 and the collector accepts it.
-- [ ] 4.2 Add the `EnvGeneInstancePipelineReport` v2 schema (pipeline report and stage), referencing the
+- [x] 4.2 Add the `EnvGeneInstancePipelineReport` v2 schema (pipeline report and stage), referencing the
   existing `env-prepare-report.schema.json` for the env-prepare stage content and leaving `EnvPrepareReport`
   unchanged. Verify: the schema validates a sample v2 report and its referenced env-prepare report.
 

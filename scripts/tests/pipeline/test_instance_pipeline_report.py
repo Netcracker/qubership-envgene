@@ -245,3 +245,16 @@ def test_finish_report_sets_rollup(monkeypatch):
     report_module.finish_report(report)
 
     assert report["status"] == "FAILED"
+
+
+@pytest.mark.unit
+def test_schema_examples_validate():
+    schema = json.loads((SCHEMAS_DIR / "instance-pipeline-report.schema.json").read_text(encoding="utf-8"))
+    stage_schema = json.loads((SCHEMAS_DIR / "env-prepare-report.schema.json").read_text(encoding="utf-8"))
+    assert schema["examples"]
+
+    for example in schema["examples"]:
+        assert list(_validator().iter_errors(example)) == []
+        for stage in example["stages"]:
+            if stage["name"] == "env-prepare" and "data" in stage:
+                assert list(Draft7Validator(stage_schema).iter_errors(stage["data"])) == []

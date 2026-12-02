@@ -32,3 +32,4 @@
 | 2026-12-02 19:31 | implement | - | - | task 4.1: the v1 report code stays until task 6.1, because the v1 commands use it; 6.1 removes both |
 | 2026-12-02 19:32 | implement | `pytest scripts/tests/pipeline/` | 1 | red: MetricsCollectorActivity.send() missing (task 4.1) |
 | 2026-12-02 19:32 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 166 passed in 7.39s - the one failure is the baseline test_single_env_adds_local_paths (task 4.1) @ 3a92be95 + task 4.1 |
+| 2026-12-02 19:33 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 167 passed in 7.08s - the one failure is the baseline test_single_env_adds_local_paths (task 4.2) @ 8aff0c56 + task 4.2 |
