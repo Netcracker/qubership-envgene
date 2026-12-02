@@ -424,7 +424,8 @@ definitions of that run. Root-level definitions that no template produces are no
    4. Removes `/environments/<cluster>/<env>/AppDefs/` and `/environments/<cluster>/<env>/RegDefs/` and writes the
       effective definitions to `/environments/<cluster>/<env>/AppDefs/*`,
       `/environments/<cluster>/<env>/RegDefs/*`
-   5. Leaves `/appdefs/*` and `/regdefs/*` files that no current definition produces untouched
+   5. Leaves `/appdefs/*` and `/regdefs/*` files that no current definition produces untouched, since `dual` publishes
+      to the root-level folders and owns their content
 
 **Results:**
 
@@ -438,7 +439,8 @@ definitions of that run. Root-level definitions that no template produces are no
 **Description:**
 
 An instance repository configured for `env` placement mode receives effective definitions in the per-environment
-folders only. The step does not write the root-level folders.
+folders only. The step does not write the root-level folders, and it removes the definitions of the current run from
+them so a consumer that falls back to the root-level folders cannot read an outdated copy.
 
 **Pre-requisites:**
 
@@ -462,12 +464,13 @@ folders only. The step does not write the root-level folders.
    3. Removes `/environments/<cluster>/<env>/AppDefs/` and `/environments/<cluster>/<env>/RegDefs/` and writes the
       effective definitions to `/environments/<cluster>/<env>/AppDefs/*`,
       `/environments/<cluster>/<env>/RegDefs/*`
-   4. Does not create or update `/appdefs/*`, `/regdefs/*`
+   4. Does not create or update `/appdefs/*`, `/regdefs/*`, and deletes from those folders the definition files this
+      run wrote, by filename, without removing the folders themselves
 
 **Results:**
 
 1. Per-environment folders hold the effective definitions of the current run plus definition overrides
-2. `/appdefs/*`, `/regdefs/*` keep the content committed before the run
+2. The definitions of the current run are absent from `/appdefs/*` and `/regdefs/*`
 3. Definition resolution reads the per-environment folders, see
    [Placement modes](/docs/features/app-reg-defs.md#placement-modes)
 4. A repeated run produces the same folders and files
