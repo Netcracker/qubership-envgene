@@ -141,8 +141,9 @@ Other entity types and metadata are outside its scope. Serialized collections pr
 [TPL-1](/modules/envgene-linter/docs/algorithms/tpl1.md) operates independently of Connections.
 It scans YAML and template placement under `templates/`, `environments/`, and `configuration/`, including unused files.
 Generator-rendered descriptor fields are exempt. Ambiguous template expressions receive Review.
-Template-only repositories run TPL-1, TPL-4, and TPL-6 without instance discovery.
+Template-only repositories run TPL-1, TPL-4, TPL-6, and TPL-11 without instance discovery.
 TPL-4 and TPL-6 inspect template sources and generator-rendered descriptor fields.
+TPL-11 reads literal environment, cloud, cluster, host, and port parameters in `templates/` and `configuration/`.
 Other enabled rules show Not applicable.
 This scope does not change Connections or the inputs of other rules.
 
@@ -156,7 +157,7 @@ behavior. PLACE-4, PLACE-13, PLACE-12, PLACE-6, PLACE-8, and PLACE-10 run before
 SEC-1 follows PLACE-9; SEC-3 follows SEC-1;
 SEC-4 follows SEC-3, SEC-5 follows SEC-4, and INT-2 follows SEC-5.
 INT-3 follows INT-2. INT-4 follows INT-3 and precedes NAME-1. NAME-8 follows NAME-4. VAL-4 follows NAME-8.
-TPL-1 follows VAL-4, followed by TPL-4 and TPL-6. The catalog contains 27 rules.
+TPL-1 follows VAL-4, followed by TPL-4, TPL-6, and TPL-11. The catalog contains 28 rules.
 PLACE-13 downloads Helm charts when a solution descriptor is present and `--helm-parameter-catalog` is omitted.
 
 ## Examples

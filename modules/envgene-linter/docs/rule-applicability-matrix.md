@@ -37,11 +37,11 @@ Repository terms follow the [Instance Repository](/docs/envgene-objects.md#insta
 [Environment Template](/docs/envgene-objects.md#environment-template-objects) definitions.
 The directory names below describe how the CLI selects its execution path.
 
-| Root          | Directories                      | Execution                                                                                        |
-|---------------|----------------------------------|--------------------------------------------------------------------------------------------------|
-| Instance-only | `environments/`, no `templates/` | Enabled instance checks, TPL-1, and TPL-6 compatibility checks. TPL-4 has no template sources.   |
-| Template-only | `templates/`, no `environments/` | TPL-1, TPL-4, and TPL-6. Other enabled rules receive the report label `Not applicable`.          |
-| Mixed         | Both directories                 | Enabled instance checks plus the three template checks, each within its documented source scope. |
+| Root          | Directories                      | Execution                                                                                          |
+|---------------|----------------------------------|----------------------------------------------------------------------------------------------------|
+| Instance-only | `environments/`, no `templates/` | Enabled instance checks, TPL-1, and TPL-6. TPL-4 and TPL-11 have no template sources.              |
+| Template-only | `templates/`, no `environments/` | TPL-1, TPL-4, TPL-6, and TPL-11. Other enabled rules receive the report label `Not applicable`.    |
+| Mixed         | Both directories                 | Enabled instance checks plus TPL-1, TPL-4, TPL-6, and TPL-11, each in its documented source scope. |
 
 A template repository without `environments/` is valid. Missing optional directories do not create violations.
 A root containing only `configuration/` does not meet the CLI's repository check.
@@ -53,7 +53,8 @@ Adding an `environments/` directory does not make instance checks inspect every 
 
 Most instance rules inspect **connected sources**: files selected by supported references or generator associations.
 The [connection algorithm](/modules/envgene-linter/docs/algorithms/connections.md) defines selection and precedence.
-INT-4 also catalogs recognized unconnected candidates. TPL-1, TPL-4, and TPL-6 select sources without instance bindings.
+INT-4 also catalogs recognized unconnected candidates.
+TPL-1, TPL-4, TPL-6, and TPL-11 select sources without instance bindings.
 The [object reference](/docs/envgene-objects.md) defines the object types named in the tables.
 
 All checks follow the [authored configuration scope](/modules/envgene-linter/docs/algorithms/source-scope.md).
@@ -163,11 +164,12 @@ while incomplete or uncertain passport lookups receive Review.
 
 ### Templating
 
-| Rule           | Default | Implemented check                                                                             |
-|----------------|---------|-----------------------------------------------------------------------------------------------|
-| [TPL-1][tpl-1] | On      | Check Jinja in YAML under templates/, environments/, and configuration/.                      |
-| [TPL-4][tpl-4] | On      | Review potentially optional Jinja references without recognized presence protection.          |
-| [TPL-6][tpl-6] | On      | Check Jinja statements, loop sources, and compatibility with the applicable EnvGene renderer. |
+| Rule             | Default | Implemented check                                                                             |
+|------------------|---------|-----------------------------------------------------------------------------------------------|
+| [TPL-1][tpl-1]   | On      | Check Jinja in YAML under templates/, environments/, and configuration/.                      |
+| [TPL-4][tpl-4]   | On      | Review potentially optional Jinja references without recognized presence protection.          |
+| [TPL-6][tpl-6]   | On      | Check Jinja statements, loop sources, and compatibility with the applicable EnvGene renderer. |
+| [TPL-11][tpl-11] | On      | Reject a literal environment, cloud, or cluster name, and a literal cluster host or port.     |
 
 TPL-1 ignores YAML comments and accepts `.j2` files regardless of their directory.
 Ordinary YAML environment template descriptors under `templates/env_templates/` select inputs for generation.
@@ -287,7 +289,6 @@ Future support depends on the object's role and available inputs, rather than re
 | TPL-8    | Require protection for Helm passthrough.                                           |
 | TPL-9    | Check YAML validity across template branches and explicit render scenarios.        |
 | TPL-10   | Detect secret candidates in template literals and comments.                        |
-| TPL-11   | Detect hardcoded values already derivable from generation context.                 |
 | TPL-12   | Check current-namespace references against supported macros.                       |
 | TPL-13   | Check that application presence controls the relevant branches.                    |
 | TPL-14   | Check namespace resolution by deploy-postfix and supported lookup mechanisms.      |
@@ -348,3 +349,4 @@ Use the linked algorithms for detailed behavior and the
 [tpl-1]: /modules/envgene-linter/docs/algorithms/tpl1.md
 [tpl-4]: /modules/envgene-linter/docs/algorithms/tpl4.md
 [tpl-6]: /modules/envgene-linter/docs/algorithms/tpl6.md
+[tpl-11]: /modules/envgene-linter/docs/algorithms/tpl11.md

@@ -42,6 +42,7 @@ from .rules.val4 import check as check_val4
 from .rules.tpl1 import check as check_tpl1
 from .rules.tpl4 import check as check_tpl4
 from .rules.tpl6 import check as check_tpl6
+from .rules.tpl11 import check as check_tpl11
 
 
 @dataclass
@@ -100,12 +101,13 @@ def _run_check(
     sources = analyze(index, template_rules)
     template_checks = [('TPL-1', check_tpl1, (index,)),
                        ('TPL-4', check_tpl4, (index, sources)),
-                       ('TPL-6', check_tpl6, (index, sources))]
+                       ('TPL-6', check_tpl6, (index, sources)),
+                       ('TPL-11', check_tpl11, (index,))]
     if not (index.root / "environments").is_dir():
         findings = [finding for rule, check, args in template_checks if rule not in disabled
                     for finding in run(rule, check, args)]
         inactive = tuple(rule for rule in rule_config.RULES
-                         if rule not in ('TPL-1', 'TPL-4', 'TPL-6') and rule not in disabled)
+                         if rule not in ('TPL-1', 'TPL-4', 'TPL-6', 'TPL-11') and rule not in disabled)
         return CheckResult(findings=findings, skipped=index.skipped, disabled_rules=disabled,
                            not_applicable_rules=inactive, skipped_checks=index.skipped_checks,
                            execution_errors=list(index.execution_errors))

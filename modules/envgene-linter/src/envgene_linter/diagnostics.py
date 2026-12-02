@@ -69,7 +69,7 @@ def attach_discovery_problems(index: RepoIndex, connections: Connections, enable
         physical = problem.path.resolve()
         if physical in definitions:
             incomplete_merge = True
-            for rule in sorted(enabled - {'TPL-1', 'TPL-4', 'TPL-6'}):
+            for rule in sorted(enabled - {'TPL-1', 'TPL-4', 'TPL-6', 'TPL-11'}):
                 skip_read(index, rule, problem)
         for paths, kind, rules in groups:
             if physical not in paths:

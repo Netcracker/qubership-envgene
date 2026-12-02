@@ -17,6 +17,7 @@
     - [PLACE-10 - Each entity in its type's directory (MUST)](#place-10---each-entity-in-its-types-directory-must)
     - [PLACE-11 - Set a resource profile on the namespace (SHOULD)](#place-11---set-a-resource-profile-on-the-namespace-should)
     - [PLACE-12 - Shared defaults belong in the template (SHOULD)](#place-12---shared-defaults-belong-in-the-template-should)
+    - [PLACE-13 - Deploy parameters stay where every application accepts them (SHOULD)](#place-13---deploy-parameters-stay-where-every-application-accepts-them-should)
   - [Secrets](#secrets)
     - [SEC-1 - No plaintext secrets (MUST)](#sec-1---no-plaintext-secrets-must)
     - [SEC-2 - No mixed plaintext and encrypted secrets (MUST)](#sec-2---no-mixed-plaintext-and-encrypted-secrets-must)
@@ -388,6 +389,43 @@ parameters:
 name: "oss-env-specific"
 parameters:
   DATABASE_CLEANUP_ENABLED: "true"
+```
+
+### PLACE-13 - Deploy parameters stay where every application accepts them (SHOULD)
+
+Place a deploy parameter so every application that receives it accepts the key. An application
+accepts a key listed in its Helm chart `values.schema.json`, including a child of a map with
+`additionalProperties`. The parameter key must match the schema key.
+
+A plain `parameters` entry bound to the Cloud reaches every application in the environment's
+[solution descriptor](/docs/envgene-objects.md#solution-descriptor). Bound to a Namespace, it
+reaches every application whose `deployPostfix` is that Namespace. An `applications` entry reaches
+only that `appName`. When only some of them accept the key, set it under `applications` for each one
+that does and remove it from the wider map. When none accept it, do not set it.
+
+Do not move a wider value over a different value set nearer the application. Change a shared
+ParameterSet only when every environment that uses it names the same accepting applications. A Cloud
+Passport contract key follows PLACE-4. A key marked `internal` or `envSpecific` is outside this
+rule. Without `values.schema.json`, or without a solution descriptor on a Cloud or Namespace
+parameter, acceptance is unknown.
+
+```yaml
+# The bss Namespace deploys billing and orders.
+# billing lists INVOICE_RETENTION_DAYS in values.schema.json. orders does not.
+
+# OK - only billing receives the key
+# environments/cluster-01/env-1/Inventory/parameters/env-1-bss-deploy.yml
+name: "env-1-bss-deploy"
+applications:
+  - appName: "billing"
+    parameters:
+      INVOICE_RETENTION_DAYS: 30
+
+# Not OK - both applications in the Namespace receive a key only billing accepts
+# environments/cluster-01/env-1/Inventory/parameters/env-1-bss-deploy.yml
+name: "env-1-bss-deploy"
+parameters:
+  INVOICE_RETENTION_DAYS: 30
 ```
 
 ## Secrets

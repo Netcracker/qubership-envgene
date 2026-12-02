@@ -7,7 +7,7 @@
 - [Troubleshooting](#troubleshooting)
 
 EnvGene Linter checks EnvGene instance and template repositories and saves findings in HTML and JSON reports.
-Template-only repositories are checked by TPL-1, TPL-4, and TPL-6. Other implemented checks require instance inputs.
+Template-only repositories are checked by TPL-1, TPL-4, TPL-6, and TPL-11. Other implemented checks require instance inputs.
 The command does not modify configuration files.
 
 ## Install
@@ -108,6 +108,6 @@ Exit code `2` means the command or its arguments could not be completed.
   If you installed in a virtual environment, activate that environment first.
 - If neither `environments/` nor `templates/` is found, run the command from the repository root.
 - For template-only repositories, HTML and console output mark unsupported checks as `Not applicable`. JSON omits them.
-  TPL-1, TPL-4, and TPL-6 still run unless you pass `-r` or their build flags are off.
+  TPL-1, TPL-4, TPL-6, and TPL-11 still run unless you pass `-r` or their build flags are off.
 
 Findings are for review. The command does not edit the repository.

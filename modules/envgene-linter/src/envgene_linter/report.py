@@ -13,7 +13,7 @@ RULE_ORDER = (
     "PLACE-1", "PLACE-2", "PLACE-3", "PLACE-7", "PLACE-9",
     "SEC-1", "SEC-3", "SEC-4", "SEC-5", "INT-2", "INT-3", "INT-4",
     "NAME-1", "NAME-2", "NAME-3", "NAME-4", "NAME-8", "VAL-4", "TPL-1",
-    "TPL-4", "TPL-6",
+    "TPL-4", "TPL-6", "TPL-11",
 )
 
 
