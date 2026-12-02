@@ -2,7 +2,7 @@
 
 ## 1. Report structure
 
-- [ ] 1.1 Give the instance-pipeline report a stage level - one stage per job with its frame (name, job id,
+- [x] 1.1 Give the instance-pipeline report a stage level - one stage per job with its frame (name, job id,
   URL, status, start and finish time, duration) and the env-prepare steps nested under the env-prepare
   stage. Verify: the `Report groups steps under per-job stages` scenario - a run with env-prepare and
   deploy emits a report with both stages and the step list under env-prepare.

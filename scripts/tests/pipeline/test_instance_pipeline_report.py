@@ -1,0 +1,104 @@
+import json
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft7Validator
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT7
+
+from pipeline import instance_pipeline_report as report_module
+
+SCHEMAS_DIR = Path(__file__).resolve().parents[3] / "schemas"
+
+
+def _validator() -> Draft7Validator:
+    schemas = {name: json.loads((SCHEMAS_DIR / name).read_text(encoding="utf-8"))
+               for name in ("instance-pipeline-report.schema.json", "env-prepare-report.schema.json")}
+    registry = Registry().with_resources(
+        (name, Resource.from_contents(schema, default_specification=DRAFT7)) for name, schema in schemas.items()
+    )
+    return Draft7Validator(schemas["instance-pipeline-report.schema.json"], registry=registry)
+
+
+@pytest.fixture(autouse=True)
+def ci_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("CI_PROJECT_DIR", str(tmp_path))
+    monkeypatch.delenv("METRICS_COLLECTOR_RESULTS_ROOT", raising=False)
+    monkeypatch.setenv("CI_PROJECT_ID", "12345")
+    monkeypatch.setenv("CI_PIPELINE_ID", "987654")
+    monkeypatch.setenv("CI_PIPELINE_URL", "https://gitlab.example.com/group/repo/-/pipelines/987654")
+    monkeypatch.setenv("CI_PIPELINE_CREATED_AT", "2026-06-12T14:00:00Z")
+    monkeypatch.setenv("GITLAB_USER_LOGIN", "john.doe")
+    monkeypatch.setenv("GITLAB_USER_EMAIL", "john.doe@example.com")
+    monkeypatch.setenv("CI_JOB_ID", "5550001")
+    monkeypatch.setenv("CI_JOB_URL", "https://gitlab.example.com/group/repo/-/jobs/5550001")
+    monkeypatch.setenv("CI_JOB_STARTED_AT", "2026-06-12T14:00:05Z")
+
+
+@pytest.mark.unit
+def test_new_report_is_v2_with_empty_stages():
+    config = [{"name": "OPERATION_TYPE", "value": "DEPLOY", "source": {"kind": "INPUT_VAR"}}]
+
+    report = report_module.new_report(config)
+
+    assert report == {
+        "kind": "EnvGeneInstancePipelineReport",
+        "apiVersion": "v2",
+        "url": "https://gitlab.example.com/group/repo/-/pipelines/987654",
+        "status": "IN_PROGRESS",
+        "startedAt": "2026-06-12T14:00:00Z",
+        "user": "john.doe",
+        "email": "john.doe@example.com",
+        "config": config,
+        "stages": [],
+    }
+
+
+@pytest.mark.unit
+def test_save_and_load_round_trip(tmp_path):
+    report = report_module.new_report([])
+
+    report_module.save_report(report)
+
+    path = report_module.report_path()
+    assert path.name == "instance-pipeline-report.json"
+    assert path.parent.parent == tmp_path / ".metrics-collector-client" / "state"
+    assert report_module.load_report() == report
+    assert [p.name for p in path.parent.iterdir()] == ["instance-pipeline-report.json"]
+
+
+@pytest.mark.unit
+def test_load_report_without_file_returns_none():
+    assert report_module.load_report() is None
+
+
+@pytest.mark.unit
+def test_report_path_is_shared_by_the_jobs_of_one_pipeline(monkeypatch):
+    first = report_module.report_path()
+    monkeypatch.setenv("CI_JOB_ID", "5550002")
+
+    assert report_module.report_path() == first
+
+
+@pytest.mark.unit
+def test_report_validates_against_schema():
+    report = report_module.new_report([])
+    report_module.start_stage(report, "env-prepare")
+    report_module.finish_stage(report, "env-prepare", "SUCCESS", data={
+        "kind": "EnvPrepareReport",
+        "apiVersion": "v1",
+        "steps": [{"name": "env_build", "status": "SUCCESS", "time": "0:00:12"}],
+    })
+    report_module.start_stage(report, "sync")
+    report_module.finish_stage(report, "sync", "FAILED", data={"kind": "deployReport", "apiVersion": "v2.1"})
+    report_module.add_stage(report, "extra", "SKIPPED")
+
+    errors = list(_validator().iter_errors(report))
+
+    assert errors == []
+    assert [(stage["name"], stage["status"]) for stage in report["stages"]] == [
+        ("env-prepare", "SUCCESS"), ("sync", "FAILED"), ("extra", "SKIPPED"),
+    ]
+    assert report["stages"][0]["id"] == "5550001"
+    assert report["stages"][0]["url"] == "https://gitlab.example.com/group/repo/-/jobs/5550001"
+    assert "data" not in report["stages"][2]

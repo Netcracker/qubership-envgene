@@ -1,0 +1,86 @@
+"""The EnvGeneInstancePipelineReport v2 that every Metrics Collector event carries in `data`.
+
+The report lives in one state file that the jobs of a pipeline share. Each job hook loads it, updates its own
+stage, saves it, and sends it. This module must import only the standard library and `pipeline.metrics_collector_activity`,
+because the client runs in the sync image without envgenehelper.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from pipeline.metrics_collector_activity import completion_root
+
+REPORT_KIND = "EnvGeneInstancePipelineReport"
+REPORT_API_VERSION = "v2"
+REPORT_FILE_NAME = "instance-pipeline-report.json"
+
+
+def report_path() -> Path:
+    """The state file shared by the jobs of one pipeline, keyed as the v1 state directory."""
+    if os.getenv("CI_PIPELINE_ID", "").strip():
+        identity = ["pipeline", os.getenv("CI_PROJECT_ID", ""), os.environ["CI_PIPELINE_ID"]]
+    else:
+        identity = ["job", os.getenv("CI_JOB_ID", "").strip()]
+    key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:32]
+    return completion_root() / ".metrics-collector-client" / "state" / key / REPORT_FILE_NAME
+
+
+def load_report() -> dict[str, Any] | None:
+    path = report_path()
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_report(report: dict[str, Any]) -> None:
+    path = report_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Write to a temporary file and rename it, so a reader never sees a half-written report.
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False) as tmp:
+        json.dump(report, tmp)
+    os.replace(tmp.name, path)
+
+
+def new_report(config: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "kind": REPORT_KIND,
+        "apiVersion": REPORT_API_VERSION,
+        "url": os.getenv("CI_PIPELINE_URL", ""),
+        "status": "IN_PROGRESS",
+        "startedAt": os.getenv("CI_PIPELINE_CREATED_AT", ""),
+        "user": os.getenv("GITLAB_USER_LOGIN", ""),
+        "email": os.getenv("GITLAB_USER_EMAIL", ""),
+        "config": config,
+        "stages": [],
+    }
+
+
+def _stage(report: dict[str, Any], name: str) -> dict[str, Any]:
+    for stage in report["stages"]:
+        if stage["name"] == name:
+            return stage
+    stage = {"name": name}
+    report["stages"].append(stage)
+    return stage
+
+
+def start_stage(report: dict[str, Any], name: str) -> None:
+    stage = _stage(report, name)
+    stage.update({"id": os.getenv("CI_JOB_ID", ""), "url": os.getenv("CI_JOB_URL", ""), "status": "IN_PROGRESS"})
+
+
+def finish_stage(report: dict[str, Any], name: str, status: str, data: dict[str, Any] | None = None) -> None:
+    stage = _stage(report, name)
+    stage["status"] = status
+    if data is not None:
+        stage["data"] = data
+
+
+def add_stage(report: dict[str, Any], name: str, status: str) -> None:
+    """A stage whose job never ran, such as a sync that is not scheduled."""
+    _stage(report, name)["status"] = status

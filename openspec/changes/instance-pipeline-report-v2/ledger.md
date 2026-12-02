@@ -19,3 +19,5 @@
 | 2026-12-02 18:53 | plan | - | - | gate: plan.md written, 15 tasks, contracts 8/8 covered @ 5147bce3 |
 | 2026-12-02 18:57 | implement | `PYTHONPATH=".;./scripts" python -m pytest scripts/tests/` | 1 | baseline: 508 passed, 50 failed (Windows environment), 3 skipped @ 3095588b |
 | 2026-12-02 19:07 | implement | - | - | decision: validate with jsonschema (the schemas are draft-07, jschon supports only 2019-09 and 2020-12); optional in sync (miyamuraga, chat) |
+| 2026-12-02 19:08 | implement | `pytest scripts/tests/pipeline/test_instance_pipeline_report.py` | 2 | red: module pipeline.instance_pipeline_report missing (task 1.1) |
+| 2026-12-02 19:08 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 137 passed, 1 failed as in baseline (task 1.1) @ 86a8f50c + uncommitted |
