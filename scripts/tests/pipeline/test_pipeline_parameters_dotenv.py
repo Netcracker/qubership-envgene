@@ -64,6 +64,34 @@ class TestProfileParameter:
         assert ctx.params["PROFILE"] == ""
 
 
+class TestSdRepoMergeModeParameter:
+    @pytest.fixture(autouse=True)
+    def clear_sd_merge(self, monkeypatch):
+        monkeypatch.delenv("SD_REPO_MERGE_MODE", raising=False)
+        monkeypatch.delenv("SD_DELTA", raising=False)
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize("merge_mode, sd_delta, expected", [
+        (None, None, "basic-merge"),
+        ("", None, "basic-merge"),
+        (None, "true", "basic-merge"),
+        (None, "false", "replace"),
+        ("", "false", "replace"),
+        (None, "FALSE", "replace"),
+        ("basic-merge", "false", "basic-merge"),
+        ("basic-exclusion-merge", None, "basic-exclusion-merge"),
+    ])
+    def test_merge_mode_default_follows_sd_delta(self, monkeypatch, merge_mode, sd_delta, expected):
+        if merge_mode is not None:
+            monkeypatch.setenv("SD_REPO_MERGE_MODE", merge_mode)
+        if sd_delta is not None:
+            monkeypatch.setenv("SD_DELTA", sd_delta)
+
+        ctx = PipelineParametersHandler.from_env()
+
+        assert ctx.params["SD_REPO_MERGE_MODE"] == expected
+
+
 class TestPipelineTypeParameter:
     @pytest.mark.unit
     def test_empty_pipeline_type_defaults_to_legacy(self):

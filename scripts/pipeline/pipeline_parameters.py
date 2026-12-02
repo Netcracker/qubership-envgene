@@ -16,7 +16,7 @@ from envgene_shared.utils.file_utils import writeToFile
 from regdefv2_adapter.regdefv2_adapter import REGDEFS_DIRNAME
 from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
 from envgenehelper.effective_set_helper import GenerationMode, PartialMergeMode, resolve_es_generation_mode
-from envgenehelper.sd_helper import MergeType
+from envgenehelper.sd_helper import calculate_merge_mode
 from envgenehelper.models import PipelineType, TemplateVersionUpdateMode, OperationType, BgdOperation, \
     DeltaDeployType, ExternalCredentialProvisioning
 from envgenehelper.plugin_engine import PluginEngine
@@ -71,7 +71,9 @@ class PipelineParametersHandler(BaseModel):
             "SD_VERSION": getenv("SD_VERSION"),
             "SD_DATA": getenv("SD_DATA"),
             "SD_DELTA": getenv("SD_DELTA"),
-            "SD_REPO_MERGE_MODE": getenv("SD_REPO_MERGE_MODE", MergeType.BASIC.value),
+            # SD_DELTA is deprecated but still selects the merge mode when SD_REPO_MERGE_MODE is not passed.
+            "SD_REPO_MERGE_MODE": getenv("SD_REPO_MERGE_MODE")
+            or calculate_merge_mode(None, getenv("SD_DELTA")).value,
             "ENV_INVENTORY_INIT": to_bool(getenv("ENV_INVENTORY_INIT")),
             "ENV_SPECIFIC_PARAMS": getenv("ENV_SPECIFIC_PARAMS"),
             "ENV_TEMPLATE_NAME": getenv("ENV_TEMPLATE_NAME"),
