@@ -87,7 +87,7 @@ stages.
 | `url`        | No       | Yes     | Yes                     | Yes                  | Yes    | `CI_PIPELINE_URL`                            |
 | `status`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | Rollup of stage statuses                     |
 | `startedAt`  | Yes      | Yes     | Yes                     | Yes                  | Yes    | Run start, RFC 3339 UTC                      |
-| `finishedAt` | No       | No      | No                      | No                   | Yes    | Run finish, RFC 3339 UTC                     |
+| `finishedAt` | No       | No      | No                      | No                   | Yes    | Last `job-end`, RFC 3339 UTC. Approximate    |
 | `time`       | No       | No      | No                      | No                   | Yes    | Pipeline duration in `H:MM:SS`               |
 | `user`       | No       | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_LOGIN`                          |
 | `email`      | No       | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_EMAIL`                          |
@@ -138,13 +138,14 @@ When the user does not pass `DEPLOYMENT_SESSION_ID`, the pipeline generates it a
 | `url`        | No       | `CI_JOB_URL` of the stage's job                                                    |
 | `status`     | Yes      | `CI_JOB_STATUS`, mapped to the stage status enum                                   |
 | `startedAt`  | No       | `CI_JOB_STARTED_AT`, RFC 3339 UTC                                                  |
-| `finishedAt` | No       | Job finish time, RFC 3339 UTC                                                      |
+| `finishedAt` | No       | When `job-end` runs in the job's `after_script`, RFC 3339 UTC. Approximate          |
 | `time`       | No       | Stage duration in `H:MM:SS`                                                        |
 | `data`       | No       | The stage's own report. See [`stage.data`](#stagedata). Absent before the job runs |
 
-Stage `status` values: `NOT_STARTED`, `IN_PROGRESS`, `SUCCESS`, `FAILED`, `CANCELLED`, `SKIPPED`. A stage
-is `NOT_STARTED` before its job runs, `IN_PROGRESS` while it runs, `SKIPPED` when its job is not
-scheduled, otherwise its terminal outcome.
+Stage `status` values: `NOT_STARTED`, `IN_PROGRESS`, `SUCCESS`, `FAILED`, `CANCELLED`, `SKIPPED`,
+`UNKNOWN`. A stage is `NOT_STARTED` before its job runs, `IN_PROGRESS` while it runs, `SKIPPED` when its job
+is not scheduled, otherwise its terminal outcome. The terminal outcome comes from `CI_JOB_STATUS` in
+`after_script`. When `CI_JOB_STATUS` is absent or not terminal, the stage is `UNKNOWN`.
 
 The `sync` job is scheduled when `PIPELINE_TYPE` is `GITLAB_DEPLOY` and `OPERATION_TYPE` is not `CLEAN`.
 EnvGene evaluates the same condition in env-prepare to decide whether the run ends there. When the run does
@@ -314,6 +315,18 @@ body exceeds 1 MiB.
 **Runner failure.** When a job is cancelled or its runner dies before its `after_script` runs, EnvGene
 sends no `stop` event, so the run's last recorded state at the collector stays `IN_PROGRESS`.
 
+**Missing env-prepare report in sync.** When the `sync` job finds no report from env-prepare, EnvGene still
+sends the `sync` events with a reduced report: an empty `config`, the env-prepare stage with status
+`UNKNOWN` and no `data`, and the sync stage. The pipeline status is `FAILED` or `CANCELLED` when the sync stage
+is, otherwise `UNKNOWN`.
+
+**Approximate finish time.** GitLab exposes no finish time inside a job. A stage `finishedAt` is the time
+`job-end` runs in `after_script`, and the pipeline `finishedAt` is the time of the last `job-end`. The
+artifact and cache upload after `after_script` is not counted, so `finishedAt` and `time` are slightly lower
+than the values GitLab shows. A later change can make the env-prepare stage exact: when `sync` starts,
+env-prepare has finished, and `job-start` in `sync` can read its `finished_at` and `duration` from the GitLab
+jobs API. The `sync` stage and a run without `sync` stay approximate, because no job runs after the last one.
+
 **Plugin-changed parameters.** A `pipe_parameters` plugin can change a parameter after EnvGene reads it.
 The report carries the value before the plugin ran.
 
@@ -370,7 +383,7 @@ Sequence:
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "false",
+        "value": "False",
         "source": {
           "kind": "DEFAULT_VAR"
         }
@@ -430,7 +443,7 @@ Sequence:
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "false",
+        "value": "False",
         "source": {
           "kind": "DEFAULT_VAR"
         }
@@ -523,7 +536,7 @@ Sequence:
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "false",
+        "value": "False",
         "source": {
           "kind": "DEFAULT_VAR"
         }
@@ -581,7 +594,7 @@ Sequence:
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "false",
+        "value": "False",
         "source": {
           "kind": "DEFAULT_VAR"
         }
@@ -661,7 +674,7 @@ Sequence:
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "false",
+        "value": "False",
         "source": {
           "kind": "DEFAULT_VAR"
         }
@@ -750,7 +763,7 @@ Sequence:
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "false",
+        "value": "False",
         "source": {
           "kind": "DEFAULT_VAR"
         }

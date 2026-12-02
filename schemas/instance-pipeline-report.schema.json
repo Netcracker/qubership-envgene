@@ -136,14 +136,15 @@
         },
         "status": {
           "type": "string",
-          "description": "Stage status - the outcome of its job. `NOT_STARTED` before the job runs, `IN_PROGRESS` while it runs, `SKIPPED` when the job is not scheduled, otherwise its terminal outcome.",
+          "description": "Stage status - the outcome of its job. `NOT_STARTED` before the job runs, `IN_PROGRESS` while it runs, `SKIPPED` when the job is not scheduled, `UNKNOWN` when the job outcome is not known, otherwise its terminal outcome.",
           "enum": [
             "NOT_STARTED",
             "IN_PROGRESS",
             "SUCCESS",
             "FAILED",
             "CANCELLED",
-            "SKIPPED"
+            "SKIPPED",
+            "UNKNOWN"
           ]
         },
         "startedAt": {
@@ -212,7 +213,7 @@
         },
         {
           "name": "GENERATE_EFFECTIVE_SET",
-          "value": "false",
+          "value": "False",
           "source": {
             "kind": "DEFAULT_VAR"
           }

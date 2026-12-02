@@ -59,8 +59,10 @@ Approach A, chosen by miyamuraga in chat. The choices that shape it:
   `after_script`, with `<name>` `env-prepare` or `sync`. The template only names the job. The client picks
   the event: `job-start` sends `start` in env-prepare and `running` in sync. `job-end` sends `running` when
   env-prepare finishes and sync is scheduled, otherwise `stop`.
-- The stage status is the outcome of the whole job, from `CI_JOB_STATUS` in `after_script`. Without it,
-  the orchestrator status from the report file. Without both, `UNKNOWN`.
+- The stage status is the outcome of the whole job, from `CI_JOB_STATUS` in `after_script`. When it is
+  absent or not terminal, the stage is `UNKNOWN`. The orchestrator status is not a second source.
+- When the sync job finds no report file, it sends a reduced report: empty `config`, the env-prepare stage
+  `UNKNOWN` without `data`, and the sync stage. The stage status enum of the schema includes `UNKNOWN`.
 - The orchestrator no longer sends events. It writes the env-prepare stage `data` and the final `config`
   into the report file.
 - New module `scripts/pipeline/instance_pipeline_report.py` for the report. `metrics_collector_activity.py`
@@ -94,7 +96,11 @@ The design gate row is in `ledger.md`.
 
 - The client files copied to the sync image import only the standard library, `requests`, and
   `cloudevents`. Code that needs `envgenehelper` runs only in env-prepare.
-- A Metrics Collector error never fails a job: every command logs and exits 0.
+- Metrics reporting never breaks the main flow. Any failure in it - the collector, the state file, the
+  deploy report, schema validation, a missing library or schema file - logs a warning, the run continues,
+  and every command exits 0.
+- The report is validated against `schemas/instance-pipeline-report.schema.json` before every send. A
+  report that fails validation is logged as a warning and sent as is.
 - `config` values are read from the job environment before `build_params()` normalizes them, in
   `job-start` and at the start of `dispatch()` before `prepare_job()`. `METRICS_COLLECTOR_TRACE_ID` is not a
   parameter. `CRED_ROTATION_PAYLOAD` and `ENV_INVENTORY_CONTENT` never enter the report.
@@ -111,3 +117,5 @@ The design gate row is in `ledger.md`.
 - Metrics hooks in the GitHub workflow of this repository: it has none today.
 - Shrinking or compressing an event over 1 MiB.
 - A separate container or job for the client.
+- The exact finish time of the env-prepare stage. `finishedAt` is the time `job-end` runs in `after_script`.
+  A later change can read the env-prepare `finished_at` from the GitLab jobs API in `job-start` of sync.
