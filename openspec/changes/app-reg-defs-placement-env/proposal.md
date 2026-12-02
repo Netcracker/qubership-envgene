@@ -72,6 +72,8 @@ default is the worst middle ground, because it keeps both alive without making e
   upgrade unless they pin `app_reg_defs_placement: dual` explicitly.
 - Tests: the BDD fixtures that carry per-environment definitions pin `dual`, 52 fixture `configuration/config.yml`
   files created and 7 amended.
-- Docs: already updated in this change, `docs/envgene-configs.md`, `docs/features/app-reg-defs.md`,
-  `docs/technical-design/instance-pipeline/steps/appregdef-render.md`, `docs/use-cases/app-reg-defs.md`, and
-  `docs/use-cases/artifact-downloading.md`.
+- Docs: updated in this change, `docs/envgene-configs.md`, `docs/features/app-reg-defs.md`, and
+  `docs/technical-design/instance-pipeline/steps/appregdef-render.md`. The use-case docs are not updated: the
+  placement scenarios are owned by the `app-reg-defs-placement` spec, and use cases are no longer a maintained
+  document type, so extending them would create a second home for the same behavior. A later cleanup retires that
+  content, and until then parts of `docs/use-cases/app-reg-defs.md` still describe `dual` as the default.
