@@ -23,7 +23,6 @@
   - [generate-inventory-template](#generate-inventory-template)
   - [generate-env](#generate-env)
   - [Build check (change to env_build)](#build-check-change-to-env_build)
-  - [Sequence diagrams](#sequence-diagrams)
   - [Errors and warnings](#errors-and-warnings)
 - [Changes to existing components](#changes-to-existing-components)
 - [Examples](#examples)
@@ -91,25 +90,7 @@ To create an environment modeled on an existing one, users copy its Environment 
 - Export schemas are the only source of transfer rules. `init-schemas` creates schema drafts. Rules and descriptions are
   added to the schemas by hand. `generate-inventory-template` and `generate-env` must use the same export schema folder.
 
-```mermaid
-%%{init: {"flowchart": {"curve": "step", "nodeSpacing": 30, "rankSpacing": 40}}}%%
-flowchart LR
-    SourceInventory@{ shape: docs, label: "Inventory of the<br/>source environment" }
-    GenerateInventoryTemplate["CLI: generate-inventory-template"]
-    InventoryTemplate@{ shape: doc, label: "Inventory template" }
-    GenerateEnv["CLI: generate-env"]
-    TargetInventory@{ shape: docs, label: "Inventory of the<br/>target environment" }
-    EnvBuild["EnvGene: env_build"]
-    InitSchemas["CLI: init-schemas"]
-    ExportSchemas@{ shape: docs, label: "Export schema<br/>folder" }
-    ManualSchemaEdit@{ shape: manual, label: "Manual schema update:<br/>rules and descriptions" }
-    SourceInventory --> GenerateInventoryTemplate --> InventoryTemplate --> GenerateEnv -- "create / merge" --> TargetInventory --> EnvBuild
-    SourceInventory --> InitSchemas --> ExportSchemas
-    ManualSchemaEdit -.-> ExportSchemas
-    ExportSchemas --> GenerateInventoryTemplate
-    ExportSchemas --> GenerateEnv
-    TargetInventory -. "current state" .-> GenerateEnv
-```
+![Inventory Template CLI components](/docs/images/inventory-template-components.png)
 
 ## Objects
 
@@ -468,6 +449,7 @@ backward compatible (constraint 5).
 2. Selects an action for each object (see [Decide on an object](#decide-on-an-object-generate-env)) and applies it.
 3. Logs the created and changed files, the overwritten parameters, the parameters with `envgeneNullValue`, the skipped
    shared objects, and the objects left without a reference.
+   If nothing changes, reports that there is nothing to do.
 
 ### Build check (change to env_build)
 
@@ -475,41 +457,6 @@ backward compatible (constraint 5).
   and credentials.
 - **To-be:** `env_build` checks `env_definition.yml` and fails with the list of fields if it finds `envgeneNullValue`.
   The check in `generate_effective_set` does not change.
-
-### Sequence diagrams
-
-```mermaid
-sequenceDiagram
-    actor O as Owner of the source environment
-    participant CLI as Inventory Template CLI
-    participant SR as Source repository
-    participant SC as Export schema folder
-    O->>CLI: generate-inventory-template, source environment
-    CLI->>SR: Environment Inventory and Inventory objects
-    CLI->>SC: Schema for each object
-    CLI->>CLI: Apply rules, run checks
-    CLI-->>O: Template and log, or errors
-```
-
-```mermaid
-sequenceDiagram
-    actor E as Engineer
-    participant CLI as Inventory Template CLI
-    participant SC as Export schema folder
-    participant DR as Target repository
-    E->>CLI: generate-env, template, target environment
-    CLI->>DR: Current Inventory objects
-    CLI->>SC: Schema for each template object
-    CLI->>CLI: Checks, decisions on objects and parameters
-    alt Errors
-        CLI-->>E: Errors, files not changed
-    else No changes
-        CLI-->>E: No changes
-    else
-        CLI->>DR: create and merge
-        CLI-->>E: Log
-    end
-```
 
 ### Errors and warnings
 
