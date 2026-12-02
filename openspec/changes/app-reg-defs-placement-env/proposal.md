@@ -19,24 +19,26 @@ no way to keep only that layout. The default is the worst middle ground: dual, w
   writing both and is retained for backward compatibility.
 - The value is matched exactly and declared in `schemas/config.schema.json` with the `root` / `env` / `dual` enum and
   a `root` default, so an invalid value fails configuration validation before any definition folder is changed.
-- Definition resolution becomes placement-aware. Today every consumer reads the root pair while the deployment plan
-  generator reads the per-environment pair through `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH`, which is
-  inconsistent and would break `env` at first use. Each consumer now reads the locations its placement mode selects:
-  the root pair in `root`, the per-environment pair in `env`, and the root pair with a per-environment fallback in
-  `dual`.
-- `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` follow the primary location of the mode, so an `env` placement points
-  them at the per-environment directories instead of the root ones.
-- A definition that no location of the selected mode provides fails the pipeline, and the error names every location
-  it searched.
-- The per-environment pair is removed under `root`, so a repository switching to the default is left clean rather than
-  holding stale copies.
+- Resolution splits by consumer kind. Internal consumers run in the pipeline, so the pipeline computes the one
+  location the mode selects and hands it over through `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH`, and the
+  deployment plan generator stays unaware of the mode. External consumers cannot read `app_reg_defs_placement`, so they
+  follow a single mode-blind order, the per-environment pair first and the root pair as fallback.
+- Cleanup becomes symmetric, which is what makes the external fallback safe. `root` removes the per-environment pair,
+  as before, and `env` now removes the definitions of its own run from the root pair, by filename. Under the old
+  rule the root pair was never cleaned, so an external fallback would have read stale root copies.
+- Today every consumer reads the root pair while the deployment plan generator reads the per-environment pair through
+  `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH`. That split is inconsistent and would break `env` at first use, and the
+  resolver removes it.
+- A definition the selected location does not provide fails the pipeline, and the error names the location it
+  searched.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `app-reg-defs-placement`: where `app_reg_def_process` publishes rendered Application and Registry Definitions, and
-  which of those locations the pipeline reads back, for each value of `app_reg_defs_placement`.
+- `app-reg-defs-placement`: where `app_reg_def_process` publishes rendered Application and Registry Definitions, which
+  location each mode clears, and how an in-pipeline consumer and an external consumer each resolve a definition, for
+  each value of `app_reg_defs_placement`.
 
 ### Modified Capabilities
 

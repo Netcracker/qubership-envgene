@@ -89,7 +89,12 @@ Template artifacts into `tmp/templates/`, `tmp/origin/templates/`, and `tmp/peer
       pair. When `app_reg_defs_placement` is `env` or `dual`, the step writes the rendered trees to
       those directories.
 
-   4. The step applies file overrides from `configuration/appdefs/` and `configuration/regdefs/` to
+   4. When `app_reg_defs_placement` is `env`, the step deletes from the repository root directories
+      `appdefs/` and `regdefs/` the definition files this run wrote for this environment, by file
+      name. The step does not remove those directories, which are shared by every environment of the
+      repository, and does not touch files it did not write.
+
+   5. The step applies file overrides from `configuration/appdefs/` and `configuration/regdefs/` to
       the published locations according to `app_reg_defs_placement`.
 
 6. **Update generated-version metadata**
@@ -107,11 +112,15 @@ Template artifacts into `tmp/templates/`, `tmp/origin/templates/`, and `tmp/peer
 
 3. When `app_reg_defs_placement` is `root` or `dual`, directories `appdefs/` and `regdefs/` at the
    repository root contain rendered Application and Registry Definitions. When the value is `env`,
-   the root-level folders keep the content already committed to the instance repository.
+   the definitions this run wrote are absent from those directories.
 
 4. When `app_reg_defs_placement` is `env` or `dual`, directories
    `environments/<cluster-name>/<env-name>/AppDefs/` and `RegDefs/` contain the rendered definitions
    as an exact copy of the render output. In `root` mode those directories are removed.
+
+5. Each placement mode leaves definitions in the folders it owns and no others, so a consumer that
+   reads the per-environment folders first and the root-level folders as a fallback resolves the
+   current definitions in every mode.
 
 ## Error handling
 

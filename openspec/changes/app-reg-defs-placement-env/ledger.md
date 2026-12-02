@@ -25,3 +25,10 @@
 | 2026-11-26 14:52 | design | `npx @fission-ai/openspec validate app-reg-defs-placement-env --strict --no-interactive` | 0 | valid @ uncommitted (on a19c8c58) |
 | 2026-11-26 14:52 | design | - | - | gate: approach A accepted by toma0422; component-design.md uncommitted, sha pending the author's commit |
 | 2026-11-26 14:52 | design | - | - | open: test work is a sibling ticket, so tasks 1.1, 2.1, 3.1, 4.1, 4.4, 5.1, 6.1 and 6.4 run under that ticket rather than the implementation ticket alone |
+| 2026-12-02 10:10 | propose | - | - | MR opened: PR #1989 `app_reg_defs_placement` -> `main`, 11 files +610/-56, 8 lint checks green, reviewers miyamuraga (openspec owner) and popoveugene (docs owner) requested |
+| 2026-12-02 10:10 | design | - | - | reviewer comment D2 (component owner, direct): one mode-dependent rule for every consumer is wrong, split internal from external resolution and make cleanup symmetric |
+| 2026-12-02 10:10 | design | read `modules/dpg/src/dpg/v1/utils/data_provider/local_client.py:15-20` | 0 | fact supporting D2: dpg reads `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` only and never reads `app_reg_defs_placement`, so an external read must be mode-blind |
+| 2026-12-02 10:10 | design | read `scripts/build_env/appregdef_render.py:16-18` | 0 | fact supporting D2: the root pair is created and never pruned while the environment pair is removed in every mode, so root holds stale copies under `env` and the mode-blind fallback is unsafe |
+| 2026-12-02 10:10 | design | - | - | D2 accepted: C-3 becomes one mode-selected directory for internal consumers, new C-3a holds the mode-blind external order, C-7 changed from preserving the cleanup asymmetry to providing symmetric cleanup |
+| 2026-12-02 10:10 | design | - | - | decision (developer, chat): root cleanup deletes definition files by name, never `rmtree`, because the root pair is shared across environments and `multi_env_runner.fan_out()` runs environments in parallel |
+| 2026-12-02 10:10 | design | - | - | specs rewritten: resolution requirement split into internal and external, "root files are not cleaned" removed, root-cleanup and root-to-env migration scenarios added |

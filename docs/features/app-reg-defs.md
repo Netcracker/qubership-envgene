@@ -149,7 +149,9 @@ root level until deleted manually. This applies in every placement mode. In `env
 root-level folders at all, so they keep the content the repository already commits.
 
 In `env` and `dual` mode the per-environment folders always mirror the current render output plus definition
-overrides, so deletions are propagated there.
+overrides, so deletions are propagated there. In `env` mode the same propagation applies to the root-level folders:
+each run removes its own definitions from them by name, so a folder a repository no longer uses does not keep an
+outdated copy.
 
 ### Placement modes
 
@@ -159,8 +161,8 @@ lowercase. Any other value fails configuration validation.
 
 - **`root` (default)** - root-level folders only. No per-environment copies are maintained. Pre-existing
   per-environment folders are removed on each run.
-- **`env`** - per-environment folders only. The root-level folders are not written, so they keep the content the
-  repository already commits.
+- **`env`** - per-environment folders only. The root-level folders are not written, and the definitions of the current
+  run are removed from them by name, so they hold no outdated copy of this environment's definitions.
 - **`dual`** - root-level folders plus per-environment compatibility copies. The mode exists for backward
   compatibility only and is planned to be removed in a future EnvGene release together with the per-environment
   folders. Migrate consumers to the root-level folders and switch to `root`.
@@ -187,10 +189,9 @@ EnvGene resolves `application:version` references through the definitions in two
 For how EnvGene searches the registries and resolves the version to download an artifact, see
 [Artifact Resolution](/docs/features/artifact-resolution.md).
 
-Resolution searches the folders the placement mode selects. The `root` and `env` modes search one location each: the
-root-level folders and the per-environment folders respectively. The `dual` mode searches the root-level folders
-first and falls back to the per-environment folders. The fallback exists for backward compatibility only: all
-consumers must migrate to the root-level folders.
+Both operations run inside the instance pipeline, so each reads the one folder the pipeline computed for the placement
+mode. Neither reads `app_reg_defs_placement` itself. The pipeline passes that folder to the deployment plan generator
+through `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH`.
 
 Under [`artifact_coordinate_source: regdef`](/docs/envgene-configs.md#configyml) the RegDef is the authoritative source
 of the deployed chart and image coordinates instead of the DD embedded ones. See
@@ -205,9 +206,15 @@ of the deployed chart and image coordinates instead of the DD embedded ones. See
 
 ### External systems
 
-External systems read the root-level folders from the instance repository, via Git API or repository checkout. A
-consumer that reads only the per-environment layout is served by `env` mode, and a consumer that reads both layouts
-is served by `dual` mode.
+External systems read the definitions from the instance repository, via Git API or repository checkout. Such a consumer
+cannot know the placement mode, so it resolves a definition by one fixed order in every mode: the per-environment
+folders first, then the root-level folders as the fallback. The fallback is reliable because each mode clears the
+folders it does not publish to, so neither location holds an outdated copy.
+
+Switching a repository from `root` to `env` needs every environment rebuilt in one run. Until an environment is
+rebuilt it has no per-environment folders, and the root copy of a shared definition name is removed as soon as the
+first environment that produces it is rebuilt. Rebuild every environment, or delete the root entries by name after the
+rebuild, before an external consumer resolves definitions for all of them.
 
 ### Import into external CMDB systems
 

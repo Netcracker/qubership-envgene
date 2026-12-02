@@ -8,13 +8,13 @@ sibling test ticket; the implementation ticket does not decide placement behavio
 - [ ] 1.1 Write failing unit tests for the resolver in `scripts/utils/app_reg_defs_placement.py` covering the effective
   mode for an absent attribute and for each of `root`, `env`, `dual`, and the rejection of an upper-case or otherwise
   unknown value. Verify: the tests fail with the module missing, and every case of C-1 is named.
-- [ ] 1.2 Add the resolver module: the effective mode per C-1, the write targets per C-2, and the lookup order per
-  C-3, with no case folding. Verify against the scenarios "root placement", "env placement", "dual placement writes
-  both locations", "root placement reads the root location only", "env placement reads the per-environment location
-  only" and "dual placement prefers the root location".
-- [ ] 1.3 Add a resolver test for the failure case: a definition absent from every selected directory reports the
-  definition name and every directory searched, in the order searched. Verify against the scenario "a definition
-  missing from every selected location fails the run" (C-9).
+- [ ] 1.2 Add the resolver module: the effective mode per C-1, the write targets per C-2, and the single selected
+  directory per C-3, with no case folding. Verify against the scenarios "root placement", "env placement", "dual
+  placement writes both locations", "root placement points the internal read at the root location" and "env placement
+  points the internal read at the per-environment location".
+- [ ] 1.3 Add a resolver test for the failure case: a definition absent from the selected directory reports the
+  definition name and that directory. Verify against the scenario "a definition missing from the selected location
+  fails the run" (C-9).
 
 ## 2. Configuration schema and default
 
@@ -31,12 +31,13 @@ sibling test ticket; the implementation ticket does not decide placement behavio
 
 - [ ] 3.1 Write failing tests in `scripts/tests/app_reg_defs/test_appregdef_write.py` for the three modes: `root`
   writes the root pair only and removes the environment pair, `env` writes and rebuilds the environment pair and
-  leaves the root pair as committed, `dual` writes both. Verify against the scenarios "attribute is absent and the
-  default applies", "root placement", "env placement", "dual placement writes both locations" and "legacy
-  per-environment directories are removed under root placement".
-- [ ] 3.2 Drive `write_app_reg_defs` from the resolver write targets (C-2) and keep the cleanup asymmetry of C-7:
-  create and overwrite the root pair without removing it, rebuild the environment pair under `env` and `dual`, remove
-  it under `root`. Update the out-of-enum guard message to name all three values.
+  removes its own definition names from the root pair, `dual` writes both. Verify against the scenarios "attribute is
+  absent and the default applies", "root placement", "env placement", "dual placement writes both locations" and
+  "legacy per-environment directories are removed under root placement".
+- [ ] 3.2 Drive `write_app_reg_defs` from the resolver write targets (C-2) and apply the symmetric cleanup of C-7:
+  rebuild the environment pair under `env` and `dual`, remove it under `root`, and under `env` delete the definitions
+  the run produced from the root pair by filename. Never remove the root directory itself. Update the out-of-enum
+  guard message to name all three values.
 - [ ] 3.3 Read the mode through the resolver in `run_appregdef_render` with the `root` default, and drop the
   `.lower()` call. Verify against the scenario "a repeated run is idempotent in every mode" and "files no definition
   produces are removed from the rebuilt pair".
@@ -44,23 +45,29 @@ sibling test ticket; the implementation ticket does not decide placement behavio
   the root and env placement scenarios, where the overrides must reach the same directories as the rendered
   definitions.
 - [ ] 3.5 Re-anchor `scripts/tests/app_reg_defs/test_appregdef_write.py:88-96` and the out-of-enum test at line 54 to
-  the three-mode behavior and the `root` default. Verify: the orphan-removal assertion holds for the rebuilt pair only,
-  and root files persist in every mode (C-7).
+  the three-mode behavior and the `root` default. Verify: the orphan-removal assertion holds for the rebuilt pair, and
+  the root pair loses exactly the names an `env` run produced (C-7).
+- [ ] 3.6 Write a failing test that an `env` run deletes its own definition names from the root pair and leaves other
+  root files and the root directories themselves in place. Verify against the scenarios "env placement clears the root
+  copies of its own definitions" and "clearing the root pair leaves other environments untouched".
 
 ## 4. Read side
 
 - [ ] 4.1 Write a failing test that the regdef v2 adapter reads the mode-selected directory, and replace
   `test_committed_regdefs_dir_ignores_placement_mode` (`scripts/tests/regdefv2_adapter/test_regdefv2_adapter.py:369`)
-  with the placement-aware assertion. Verify against the "env placement reads the per-environment location only"
-  scenario (C-6). This is an approved reversal, not a regression.
-- [ ] 4.2 Resolve `committed_regdefs_dir` in `scripts/pipeline/pipeline_parameters.py` through the lookup order (C-3)
-  instead of the fixed root default. Verify: `scripts/regdefv2_adapter/regdefv2_adapter.py` reads the environment pair
-  under `env` without further change.
-- [ ] 4.3 Resolve the AppDefs and RegDefs paths in `scripts/sd/process_sd.py:224-225` through the same lookup order.
-  Verify against the "root placement reads the root location only" and "dual placement prefers the root location"
-  scenarios.
-- [ ] 4.4 Add a not-found test for a definition absent from every selected directory in both consumers, asserting the
-  message names the definition and every directory searched. Verify against the failure scenario (C-9).
+  with the placement-aware assertion. Verify against the "env placement points the internal read at the
+  per-environment location" scenario (C-6). This is an approved reversal, not a regression.
+- [ ] 4.2 Resolve `committed_regdefs_dir` in `scripts/pipeline/pipeline_parameters.py` through the selected directory
+  (C-3) instead of the fixed root default. Verify: `scripts/regdefv2_adapter/regdefv2_adapter.py` reads the environment
+  pair under `env` without further change, and no consumer reads `app_reg_defs_placement` itself.
+- [ ] 4.3 Resolve the AppDefs and RegDefs paths in `scripts/sd/process_sd.py:224-225` through the same selected
+  directory. Verify against the "root placement points the internal read at the root location" scenario.
+- [ ] 4.4 Add a not-found test for a definition absent from the selected directory in both consumers, asserting the
+  message names the definition and the directory searched. Verify against the failure scenario (C-9).
+- [ ] 4.5 Verify the external contract: confirm that no consumer outside the pipeline reads
+  `app_reg_defs_placement`, that `modules/dpg/src/dpg/v1/utils/data_provider/local_client.py` keeps resolving through
+  `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH`, and that the documented external order (environment pair first, root
+  pair as fallback, C-3a) matches what those consumers do. Add a test where a documented order and a consumer disagree.
 
 ## 5. Pipeline exports
 
@@ -77,7 +84,8 @@ sibling test ticket; the implementation ticket does not decide placement behavio
 
 - [ ] 6.1 Add the placement feature file under `cucumber_tests/features/` with one scenario per spec scenario, reusing
   the existing definition-match, instance-match, pipeline-failure and configuration-parameter steps. Verify: the
-  feature covers all three modes, the default, the invalid value and the dual fallback.
+  feature covers all three modes, the default, the invalid value, the root cleanup under `env` and the mode-blind
+  external order.
 - [ ] 6.2 Pin `app_reg_defs_placement: dual` in the 7 existing fixture `configuration/config.yml` files under
   `cucumber_tests/test_data/e2e/` (`uc-sbom-2` to `uc-sbom-7` and `uc-sbom-mig-1`). Verify: each file keeps its
   existing keys, and the placement key is the only addition.

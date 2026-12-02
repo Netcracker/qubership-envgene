@@ -11,12 +11,13 @@
 | Value is matched case-sensitively | value is matched case-sensitively | `scripts/build_env/appregdef_render.py::run_appregdef_render` | tracked | `appregdef_render.py:78` lower-cases the configured value, which the exact-match scenario removes |
 | Root placement removes the per-environment directories | legacy per-environment directories are removed under root placement | `scripts/build_env/appregdef_render.py::write_app_reg_defs` | tracked | `appregdef_render.py:17-18` removes `AppDefs/` and `RegDefs/` from the environment directory in every mode today; under `root` neither directory is recreated |
 | Files no definition produces are removed from the rebuilt pair | files no definition produces are removed from the rebuilt pair | `scripts/tests/app_reg_defs/test_appregdef_write.py` | tracked | `test_appregdef_write.py:88-96` asserts the per-environment pair is rebuilt, so an orphan disappears under `env` and `dual` |
-| Root files are not cleaned | root files are not cleaned | `scripts/build_env/appregdef_render.py::write_app_reg_defs` | tracked | `appregdef_render.py:16` only creates the root pair and never removes it, in any mode |
-| Resolution reads the root location | root placement reads the root location only | `scripts/sd/process_sd.py` | tracked | `process_sd.py:224-225` resolves AppDefs from `ctx.committed_regdefs_dir.parent` and RegDefs from `ctx.committed_regdefs_dir`, both root-level |
-| Resolution reads the per-environment location | env placement reads the per-environment location only | `scripts/regdefv2_adapter/regdefv2_adapter.py` | tracked | `regdefv2_adapter.py:192` reads `ctx.committed_regdefs_dir`, whose default is the root `regdefs/` (`scripts/pipeline/pipeline_parameters.py:45-46`) |
-| Dual placement prefers the root location | dual placement prefers the root location | `scripts/utils/app_reg_defs_placement.py` lookup order | new-in-repo | No module computes a definition search order; each consumer above hard-codes one location |
-| A definition missing from every selected location fails the run | a definition missing from every selected location fails the run | `scripts/regdefv2_adapter/regdefv2_adapter.py` and `scripts/sd/process_sd.py` error paths | tracked | `regdefv2_adapter.py:192` and `process_sd.py:224-225` each look in one directory, so their not-found errors name one location |
-| Local definition path variables point at the primary location | env placement exports the per-environment paths; root placement exports the root paths | `scripts/pipeline/resolve_env_names.py::build_resolved_variables` | tracked | `resolve_env_names.py:50-51` exports `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` as `<env_dir>/AppDefs` and `<env_dir>/RegDefs` unconditionally; the names are exported to `envgene-vars.env` through `JOB_ENV_EXPORTS` (`pipeline_parameters.py:25`) and consumed by `scripts/effective_set/dd_downloading.py` and the post-orchestrator CI steps |
+| Env placement clears the root copies of its own definitions | env placement clears the root copies of its own definitions; clearing the root pair leaves other environments untouched | `scripts/build_env/appregdef_render.py::write_app_reg_defs` | tracked | `appregdef_render.py:16` only creates the root pair and never removes anything from it, so root cleanup is new behavior added by C-7 |
+| Internal consumers read the one location the pipeline selects | the pipeline hands the selected location to its own consumers | `scripts/sd/process_sd.py` | tracked | `process_sd.py:224-225` resolves AppDefs from `ctx.committed_regdefs_dir.parent` and RegDefs from `ctx.committed_regdefs_dir`, both root-level |
+| Env placement points the internal read at the per-environment location | env placement points the internal read at the per-environment location | `scripts/regdefv2_adapter/regdefv2_adapter.py` | tracked | `regdefv2_adapter.py:192` reads `ctx.committed_regdefs_dir`, whose default is the root `regdefs/` (`scripts/pipeline/pipeline_parameters.py:45-46`) |
+| The selected location is computed once | the pipeline hands the selected location to its own consumers | `scripts/utils/app_reg_defs_placement.py` selected directory | new-in-repo | No module computes the mode-selected directory; each consumer above hard-codes one location |
+| The external lookup order is mode-blind | the external order is the same in every placement mode | `modules/dpg/src/dpg/v1/utils/data_provider/local_client.py` | tracked | `local_client.py:15-20` reads `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` with `AppDefs` and `RegDefs` defaults and never reads `app_reg_defs_placement`, so the consumer is already mode-blind |
+| A definition missing from the selected location fails the run | a definition missing from the selected location fails the run | `scripts/regdefv2_adapter/regdefv2_adapter.py` and `scripts/sd/process_sd.py` error paths | tracked | `regdefv2_adapter.py:192` and `process_sd.py:224-225` each look in one directory, so their not-found errors name one location |
+| Local definition path variables carry the selected location | env placement exports the per-environment paths; root placement exports the root paths | `scripts/pipeline/resolve_env_names.py::build_resolved_variables` | tracked | `resolve_env_names.py:50-51` exports `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` as `<env_dir>/AppDefs` and `<env_dir>/RegDefs` unconditionally; the names are exported to `envgene-vars.env` through `JOB_ENV_EXPORTS` (`pipeline_parameters.py:25`) and consumed by `scripts/effective_set/dd_downloading.py` and the post-orchestrator CI steps |
 | Dual placement is retained for existing consumers | pinning dual preserves the legacy layout across the default change | `schemas/config.schema.json` enum plus `cucumber_tests/test_data/e2e/*/configuration/config.yml` | tracked | The 7 fixture `config.yml` files under `cucumber_tests/test_data/e2e/` are tracked (`git ls-files`, `uc-sbom-2` to `uc-sbom-7` and `uc-sbom-mig-1`); the remaining fixtures carrying per-environment definitions hold no `configuration/config.yml` yet and are tracked when added |
 | Every mode above is proven end-to-end | every scenario of the capability | `cucumber_tests/features/` | tracked | The directory holds 14 feature files (for example `sbom-storage-migration.feature`) wired through `cucumber_tests/shared_steps/unified_pipeline_steps.py` |
 
@@ -27,8 +28,8 @@ Every row is `tracked` or `new-in-repo`. No `not-in-repo` row, so the design is 
 - **A. One shared placement resolver (recommended).** Add `scripts/utils/app_reg_defs_placement.py` exposing the
   effective mode, the write targets and the definition lookup order. `write_app_reg_defs`, `override_app_reg_defs`,
   `build_resolved_variables`, the `committed_regdefs_dir` default and the SD definition paths each call it. One place
-  owns the default, the enum and the root-then-per-environment order, and a consumer cannot disagree with the write
-  side. Cost: one new module and a call at five sites.
+  owns the default, the enum, the mode-selected directory and the by-name root cleanup, and a consumer cannot disagree
+  with the write side. Cost: one new module and a call at five sites.
 - **B. Resolve in `PipelineParametersHandler` only.** Add `appdefs_dir` and `regdefs_dir` fields derived from the
   configuration and let consumers read them off the context. Trade-off: it covers the in-pipeline consumers, but
   `regdefv2_adapter` resolves paths through a field default factory, and `argocd-dpg` and `es-pusher` run after the
@@ -40,14 +41,23 @@ Every row is `tracked` or `new-in-repo`. No `not-in-repo` row, so the design is 
 - Shapes the design conversation dropped: keep the write side dual and teach only the readers (rejected, it cannot
   express `env` at all); move the mode into a pipeline parameter instead of `configuration/config.yml` (rejected, the
   placement is a property of the committed repository layout, not of one run); have the consumers glob both layouts
-  without consulting the mode (rejected, it hides a missing definition in a stale copy).
+  without consulting the mode for internal consumers (rejected at the D2 review, the pipeline passes the one directory
+   through `LOCAL_*`, and an internal read of a second location would mask a write-side bug. The mode-blind order is
+   kept only for external consumers, which cannot read the mode and are protected by the C-7 cleanup).
 
 ## Decision
 
 Approach A, accepted by toma0422 in chat at the design gate. The write side, the readers and the exported `LOCAL_*`
 paths all take their locations from the resolver, so no consumer computes a definition path on its own. The behavior
-the specs settle is not reopened here: `root` is the default, the value is matched exactly, and `dual` keeps the
-root-first order with a per-environment fallback.
+the specs settle is not reopened here: `root` is the default and the value is matched exactly.
+
+Reopened by reviewer comment D2, after the propose gate, and agreed with the reviewer: resolution is split by consumer
+kind rather than being one mode-dependent rule, and cleanup becomes symmetric. Internal consumers run in the pipeline,
+which computes the one mode-selected directory and hands it over through `LOCAL_*` (C-3, C-4), so `dpg` never learns
+the mode. External consumers cannot read `app_reg_defs_placement`, so they follow one mode-blind order, the
+environment pair first and the root pair as fallback (C-3a). That fallback is only safe when no location holds a stale
+copy, so `env` placement clears the root entries the way `root` placement clears the environment pair (C-7). The
+earlier `dual` root-first order and the never-cleaned root are both withdrawn.
 
 The design stage rows are in `ledger.md`. The gate row carries the commit sha once `component-design.md` is committed.
 
@@ -60,26 +70,34 @@ The design stage rows are in `ledger.md`. The gate row carries the commit sha on
   ordered. `[<base>/appdefs, <base>/regdefs]` for `root`, the environment `AppDefs` and `RegDefs` pair for `env`, the
   root pair followed by the environment pair for `dual`. `write_app_reg_defs` and `override_app_reg_defs` write to
   every entry, first entry last for cleanup purposes.
-- C-3 | provides | the lookup order for a named definition | `definition_search_dirs(base_dir, env_dir, mode) -> list[Path]`.
-  Root pair only for `root`, environment pair only for `env`, root pair then environment pair for `dual`. Consumers
-  return the first hit and report every directory searched when there is none.
-- C-4 | provides | the exported file-system contract | `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` carry the first
-  entry of C-2 for the mode: the root directories under `root` and `dual`, the environment pair under `env`. The
+- C-3 | provides | the internal location for a named definition | `definition_dir(base_dir, env_dir, mode) -> Path`.
+  The root pair for `root` and `dual`, the environment pair for `env`. One directory, not an order: the pipeline
+  computes it once and hands it to its consumers, which never read the mode themselves.
+- C-3a | provides | the external lookup order | the mode-blind order an out-of-pipeline consumer follows: the
+  environment pair first, the root pair as fallback, identical in every mode. Sound only because of C-7's symmetric
+  cleanup, which guarantees the unowned location holds no stale copy.
+- C-4 | provides | the exported file-system contract | `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` carry the C-3
+  directory for the mode: the root directories under `root` and `dual`, the environment pair under `env`. This is the
+  mechanism by which `modules/dpg/src/dpg/v1/utils/data_provider/local_client.py:15-20` stays unaware of the mode. The
   variable names, `JOB_ENV_EXPORTS` membership and the `envgene-vars.env` write are unchanged.
 - C-5 | consumes | `configuration/config.yml` schema validation | `get_envgene_config_yaml` validates against
   `schemas/config.schema.json`, so the enum and the `root` default are declared there and an invalid value fails
   before `app_reg_def_process` runs. The same schema file is staged into `git_hooks/`, a distribution already covered
   by `scripts/tests/test_schema_distribution.py`, which needs no change.
 - C-6 | changes | `committed_regdefs_dir` in `PipelineParametersHandler` | resolves through C-3 instead of the fixed
-  `<CI_PROJECT_DIR>/regdefs` default, so `scripts/regdefv2_adapter/regdefv2_adapter.py:192` reads the mode-selected
-  directory. This reverses `test_committed_regdefs_dir_ignores_placement_mode`, which is replaced, not kept.
-- C-7 | preserves | the cleanup asymmetry | the root pair is created and overwritten but never removed, in every
-  mode. The environment pair is removed and rebuilt under `env` and `dual`, and removed and not recreated under
-  `root`.
+  `<CI_PROJECT_DIR>/regdefs` default, so `scripts/regdefv2_adapter/regdefv2_adapter.py:192` reads the one
+  mode-selected directory. This reverses `test_committed_regdefs_dir_ignores_placement_mode`, which is replaced, not
+  kept.
+- C-7 | provides | symmetric cleanup | each mode clears the location it does not own, so the C-3a fallback cannot
+  return a stale copy. `root` removes the environment pair, `env` removes the definitions the run produced from the
+  root pair by filename, and `env` and `dual` rebuild the environment pair. Root removal is by filename, never
+  `rmtree`, because the root pair is shared by every environment of the repository and `multi_env_runner.fan_out()`
+  processes environments in parallel.
 - C-8 | preserves | the pipeline parameter surface | no new pipeline parameter, no new exported variable, no change
   to `ENV_NAMES`, `FULL_ENV_NAME`, `CLUSTER_NAME` or `ENVIRONMENT_NAME` handling.
-- C-9 | provides | the failure message | a definition that no C-3 directory provides fails with the definition name
-  and every directory searched, in the order searched.
+- C-9 | provides | the failure message | a definition the C-3 directory does not provide fails with the definition name
+  and that directory. An external consumer that misses both C-3a locations reports the definition name and both
+  directories, in the order searched.
 
 ## Order and Dependencies
 
@@ -116,12 +134,20 @@ implementation ticket, not a follow-up, because the plan stage is test-first.
   placement-specific steps.
 - The commit is `feat!` with a `BREAKING CHANGE` footer naming the default flip and the pin, so the post-merge build
   workflow rebuilds the images.
+- Root cleanup under `env` deletes definition files by name. `shutil.rmtree` on `appdefs/` or `regdefs/` is forbidden,
+  because those directories are shared by every environment of the repository and the fan-out children of
+  `multi_env_runner.fan_out()` run in parallel worktrees.
+- A `root`-to-`env` migration has a transient window: an environment not yet rebuilt has no per-environment directory,
+  and the root copy of a shared definition name disappears once the first environment is rebuilt. Mitigation, to be
+  stated in the documentation: rebuild every environment in one run, or delete the root entries by name after the
+  rebuild.
 
 ## Out of Scope
 
 - Removing `dual` and the per-environment directories. This change makes `root` the default; the removal is a later
   change once no consumer reads the legacy layout.
-- Cleaning `appdefs/` and `regdefs/` at the repository root. Files that no definition produces keep persisting there.
+- Removing from the repository root a definition the current run does not produce. `env` placement clears the entries
+  of its own run by name (C-7), while a root file left by a definition no longer rendered at all is a separate cleanup.
 - The CMDB export of definitions and the `sboms/` layout, both unchanged by placement.
 - The mechanism that stages `config.schema.json` into `git_hooks/`, and the schema-validation call site in
   `envgene_shared`.
