@@ -21,6 +21,7 @@
     - [`DEPLOYMENT_TICKET_ID`](#deployment_ticket_id)
     - [`ENV_TEMPLATE_VERSION`](#env_template_version)
     - [`ENV_TEMPLATE_VERSION_UPDATE_MODE`](#env_template_version_update_mode)
+    - [`PROFILE`](#profile)
     - [`ENV_INVENTORY_CONTENT`](#env_inventory_content)
     - [`GENERATE_EFFECTIVE_SET`](#generate_effective_set)
     - [`EFFECTIVE_SET_CONFIG`](#effective_set_config)
@@ -42,7 +43,7 @@
     - [`GH_ADDITIONAL_PARAMS`](#gh_additional_params)
     - [`SAVE_ARTIFACTS_STRATEGY`](#save_artifacts_strategy)
     - [`ENVGENE_LOG_LEVEL`](#envgene_log_level)
-    - [`METRICS_COLLECTOR_URL`](#metrics_collector_url)
+    - [`DOBP_METRICS_COLLECTOR_URL`](#DOBP_METRICS_COLLECTOR_URL)
     - [`METRICS_COLLECTOR_SSL_VERIFY`](#metrics_collector_ssl_verify)
     - [`METRICS_COLLECTOR_TRACE_ID`](#metrics_collector_trace_id)
     - [`METRICS_COLLECTOR_PARENT_ID`](#metrics_collector_parent_id)
@@ -372,6 +373,22 @@ template artifact version that was actually applied in this run, for example:
 
 **Example**: `PERSISTENT`
 
+### `PROFILE`
+
+**Description**: The name of a [Resource Profile](/docs/how-to/configure-resource-profiles.md) baseline. The
+`env_build` step writes one `Inventory/resource_profiles/<deploy-postfix>-profile-override.yml` per deploy postfix,
+which sets this baseline for every application the run deploys, and records that override in
+`envTemplate.generatedProfileDefaults` under the folder name of every Namespace the run deploys. The generated override
+is the last layer of its Namespace, so this baseline wins over the baseline of the overrides under it, and an
+application that does not define the named baseline keeps the baseline it had. The origin and the peer Namespace of a
+Blue-Green pair share one such file and get one entry each.
+
+**Default Value**: None. An absent or empty value has no effect, and so has any value in a run that does not deploy.
+
+**Mandatory**: No
+
+**Example**: `prod`
+
 ### `ENV_INVENTORY_CONTENT`
 
 **Description**:
@@ -469,7 +486,6 @@ resourceProfiles:
     version: 0
 ```
 
-
 ### `GENERATE_EFFECTIVE_SET`
 
 **Description**: Feature flag. Valid values ​​are `true` or `false`.
@@ -495,7 +511,6 @@ Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 ```yaml
 version: <v1.0|v2.0>
 effective_set_expiry: <effective-set-expiry-time>
-app_chart_validation: <boolean>
 enable_traceability: <boolean>
 contexts:
   pipeline:
@@ -508,7 +523,6 @@ contexts:
 | Attribute                                 | Mandatory | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Default                                | Example                                                 |
 |-------------------------------------------|-----------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------|---------------------------------------------------------|
 | **version**                               | Optional  | The version of the effective set to be generated. Available options are `v1.0` and `v2.0`. EnvGene uses `--effective-set-version` to pass this attribute to the Calculator CLI.                                                                                                                                                                                                                                                                                                                                                                                      | `v2.0`                                 | `v2.0`                                                  |
-| **app_chart_validation**                  | Optional  | [App chart validation](/docs/features/calculator-cli.md#version-20-app-chart-validation) feature flag. This validation checks whether all applications in the solution for which the effective set is being calculated are built using the app chart model. If at least one is not, the calculation fails. If `true`: validation is performed, if `false`: validation is skipped                                                                                                                                                                                     | `true`                                 | `false`                                                 |
 | **effective_set_expiry**                  | Optional  | The duration for which the effective set (stored as a job artifact) will remain available for download. Envgene passes this value unchanged to: 1) The `retention-days` job attribute in case of GitHub pipeline. 2) The `expire_in` job attribute in case of GitLab pipeline. The exact syntax and constraints differ between platforms. Refer to the GitHub and GitLab documentation for details.                                                                                                                                                                  | GitLab: `1 hours`, GitHub: `1` (day)   | GitLab: `2 hours`, GitHub: `2`                          |
 | **enable_traceability**                   | Optional  | Feature flag that enables traceability functionality in the effective set generation. When set to `true`, the Calculator CLI will include additional traceability information in the generated effective set, allowing tracking of parameter sources and transformations. When set to `false`, traceability information is not included.                                                                                                                                                                                                                             | `false`                                | `true`                                                  |
 | **contexts.pipeline.consumers**           | Optional  | Each entry in this list adds a [consumer-specific pipeline context component](/docs/features/calculator-cli.md#version-20-pipeline-parameter-context) to the Effective Set. EnvGene passes the path to the corresponding JSON schema file to the Calculator command-line tool using the `--pipeline-consumer-specific-schema-path` argument. Each list element is passed as a separate argument.                                                                                                                                                                     | None                                   | None                                                    |
@@ -527,7 +541,6 @@ Consumer-specific pipeline context components registered in EnvGene:
 
 ```yaml
 version: v2.0
-app_chart_validation: 'false'
 ```
 
 ### `CALCULATOR_CLI_JAVA_OPTIONS`
@@ -831,7 +844,6 @@ Available values:
 
 - `basic-merge`
 - `basic-exclusion-merge`
-- `extended-merge`
 - `replace`
 
 See details in [SD processing](/docs/features/sd-processing.md)
@@ -840,7 +852,7 @@ See details in [SD processing](/docs/features/sd-processing.md)
 
 **Mandatory**: No
 
-**Example**: `extended-merge`
+**Example**: `basic-merge`
 
 ### `DEPLOYMENT_SESSION_ID`
 
@@ -1013,8 +1025,7 @@ curl -X POST \
             "GENERATE_EFFECTIVE_SET": "true",
             "DEPLOYMENT_TICKET_ID": "QBSHP-0001",
             "GH_ADDITIONAL_PARAMS":
-"SD_DATA=[{\"version\":2.1,\"type\":\"solutionDeploy\"}],EFFECTIVE_SET_CONFIG={\"version\": \"v2.0\",
-\"app_chart_validation\": \"false\"}"
+"SD_DATA=[{\"version\":2.1,\"type\":\"solutionDeploy\"}],EFFECTIVE_SET_CONFIG={\"version\": \"v2.0\"}"
         }
       }'
 ```
@@ -1052,10 +1063,10 @@ This variable is passed to the pipeline and is supported by EnvGene Python and J
 
 **Mandatory**: No
 
-### `METRICS_COLLECTOR_URL`
+### `DOBP_METRICS_COLLECTOR_URL`
 
 **Description**: Base URL of Metrics Collector Service. When this variable is set, the Instance pipeline
-sends CloudEvents activity to `{METRICS_COLLECTOR_URL}/api/v1/activity`. When it is empty or absent,
+sends CloudEvents activity to `{DOBP_METRICS_COLLECTOR_URL}/api/v1/activity`. When it is empty or absent,
 EnvGene skips those requests and the pipeline run continues. See
 [Metrics Collector activity](/docs/technical-design/metrics-collector-activity.md).
 
@@ -1084,7 +1095,7 @@ Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 
 **Description**: Correlation ID for Metrics Collector activity events (`traceid`). A parent pipeline can
 pass this value so EnvGene events join the parent deployment session. When it is empty and
-`METRICS_COLLECTOR_URL` is set, EnvGene generates a UUID v4 for the run. All events in that run share
+`DOBP_METRICS_COLLECTOR_URL` is set, EnvGene generates a UUID v4 for the run. All events in that run share
 it.
 
 Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
@@ -1114,7 +1125,7 @@ The following parameters are planned for removal
 
 Processed only at `PIPELINE_TYPE: LEGACY`.
 
-If `true`: behaves identically to `SD_REPO_MERGE_MODE: extended-merge`
+If `true`: behaves identically to `SD_REPO_MERGE_MODE: basic-merge`
 
 If `false`: behaves identically to `SD_REPO_MERGE_MODE: replace`
 

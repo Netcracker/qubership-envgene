@@ -48,6 +48,7 @@ class PipelineParametersHandler(BaseModel):
     # for reg defs v2 calculated from cloud e2e params
     transient_regdefs_dir: Optional[Path] = None
     rendered_regdef_names: list[str] = Field(default_factory=list)
+    helm_map_repositories: dict = Field(default_factory=dict)
 
     @staticmethod
     def exclude_sensitive_parameters(params: dict[str, Any], sensitive_params: list[str]) -> dict[str, Any]:
@@ -87,6 +88,7 @@ class PipelineParametersHandler(BaseModel):
             "ENV_TEMPLATE_VERSION_UPDATE_MODE": getenv(
                 "ENV_TEMPLATE_VERSION_UPDATE_MODE", TemplateVersionUpdateMode.PERSISTENT.value),
             "OPERATION_TYPE": getenv("OPERATION_TYPE", OperationType.DEPLOY.value),
+            "PROFILE": getenv("PROFILE", ""),
             "DELTA_DEPLOY": getenv("DELTA_DEPLOY", DeltaDeployType.NONE.value),
             "SSL_CERTIFICATES_BUNDLE": getenv("SSL_CERTIFICATES_BUNDLE"),
             "NAMESPACE_NAMES": getenv("NAMESPACE_NAMES", ""),
@@ -100,7 +102,7 @@ class PipelineParametersHandler(BaseModel):
             "BGD_OPERATION": getenv("BGD_OPERATION"),
             "BG_STATE": getenv("BG_STATE"),
             "EXTERNAL_CREDENTIAL_PROVISIONING": getenv("EXTERNAL_CREDENTIAL_PROVISIONING", ExternalCredentialProvisioning.APPLY.value),
-            "METRICS_COLLECTOR_URL": getenv("METRICS_COLLECTOR_URL", ""),
+            "DOBP_METRICS_COLLECTOR_URL": getenv("DOBP_METRICS_COLLECTOR_URL", ""),
             "METRICS_COLLECTOR_PARENT_ID": getenv("METRICS_COLLECTOR_PARENT_ID", ""),
             "METRICS_COLLECTOR_TRACE_ID": getenv("METRICS_COLLECTOR_TRACE_ID", ""),
         }

@@ -1,0 +1,5 @@
+name: sample-beta-deploy
+applications:
+  - appName: sample-beta
+    parameters:
+      replicaCount: 2

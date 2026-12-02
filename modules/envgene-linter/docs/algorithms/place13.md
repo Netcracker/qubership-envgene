@@ -1,0 +1,68 @@
+# PLACE-13
+
+- [PLACE-13](#place-13)
+  - [Description](#description)
+  - [Input parameters](#input-parameters)
+  - [Processing flow](#processing-flow)
+  - [Result](#result)
+  - [Error handling](#error-handling)
+  - [Related documentation](#related-documentation)
+
+## Description
+
+PLACE-13 reports a deploy parameter that is not accepted by every application the value reaches.
+It reads effective deploy parameters, solution descriptors, and a Helm parameter catalog.
+It does not edit files. Cloud Passport contract keys stay with PLACE-4.
+
+The rule is enabled by default. It runs after PLACE-4 and before PLACE-12.
+Reports list it in that same place.
+
+## Input parameters
+
+| Parameter | Source | Required | Default | Values / format | Effect |
+| --- | --- | --- | --- | --- | --- |
+| `index` | Discovery → `check` | Yes | None | `RepoIndex` | Supplies environments and solution descriptors |
+| `full` | Effective parameters | Yes | None | Effective sets | Supplies deploy parameter leaves |
+| `connections` | Caller → `check` | Yes | None | `Connections` | Shows which environments share a parameter file |
+| `--helm-parameter-catalog` | CLI | No | Built from solution descriptors | Directory of `<application>.yaml` catalogs | Skips chart download and uses the supplied catalogs |
+
+## Processing flow
+
+1. **Choose the catalog**
+
+   1. Use `--helm-parameter-catalog` when it is set.
+   2. Otherwise, when at least one `Inventory/solution-descriptor/*.{yaml,yml}` exists, download the Helm charts named by those descriptors and build a temporary catalog.
+      GitHub Packages uses `GITHUB_TOKEN` or `GH_TOKEN` with `read:packages`. The token is not written into the report.
+   3. When no descriptor exists and no catalog was passed, mark PLACE-13 not applicable.
+
+2. **Leave an environment out when it has no descriptor**
+
+   Other environments that have a descriptor are still checked.
+
+3. **Judge each deploy parameter**
+
+   Compare the key with the catalogs of the applications that value reaches.
+   A key marked `internal` or `envSpecific` is silent.
+   A key every reached application accepts is silent.
+   Credential macros are compared as text.
+
+## Result
+
+Findings are Warning. The action is Fix when the suggestion names a destination, and Review when the reader must choose or confirm.
+
+The report keeps PLACE-13 after PLACE-4 and before PLACE-12.
+HTML and JSON use the same order.
+
+## Error handling
+
+A failure while building the catalog or running the check is reported at the start of the HTML, JSON, and console output.
+The message names the exception. The other rules still run.
+A descriptor that cannot be parsed during catalog generation fails PLACE-13 for the repository.
+
+When `--helm-parameter-catalog` is set, an unreadable solution descriptor, a missing applications list, or a version that is not `App:Ver` skips that environment.
+The other environments are still checked.
+
+## Related documentation
+
+- [Reports](/modules/envgene-linter/docs/algorithms/reports.md)
+- [Changelog](/modules/envgene-linter/CHANGELOG.md)
