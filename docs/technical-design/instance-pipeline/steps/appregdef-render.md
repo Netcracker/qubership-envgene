@@ -111,12 +111,12 @@ Template artifacts into `tmp/templates/`, `tmp/origin/templates/`, and `tmp/peer
    `envTemplate.bgNsArtifacts` entries are present in Environment Inventory.
 
 3. When `app_reg_defs_placement` is `root` or `dual`, directories `appdefs/` and `regdefs/` at the
-   repository root contain rendered Application and Registry Definitions. When the value is `env`,
-   the definitions this run wrote are absent from those directories.
+   repository root contain the rendered definitions plus definition overrides. When the value is
+   `env`, the definitions this run wrote are absent from those directories.
 
 4. When `app_reg_defs_placement` is `env` or `dual`, directories
    `environments/<cluster-name>/<env-name>/AppDefs/` and `RegDefs/` contain the rendered definitions
-   as an exact copy of the render output. In `root` mode those directories are removed.
+   plus definition overrides. In `root` mode those directories are removed.
 
 5. Each placement mode leaves definitions in the folders it owns and no others, so a consumer that
    reads the per-environment folders first and the root-level folders as a fallback resolves the
