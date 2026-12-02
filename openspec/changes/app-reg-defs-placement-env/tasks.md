@@ -1,7 +1,8 @@
 # Tasks
 
 Test steps are listed here because the plan stage is test-first. Their execution and coverage review is owned by the
-sibling test ticket; the implementation ticket does not decide placement behavior through them.
+sibling test ticket; the implementation ticket does not decide placement behavior through them. The implementation
+ticket is #2007.
 
 ## 1. Placement resolver
 
