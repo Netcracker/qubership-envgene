@@ -92,6 +92,30 @@ class TestSdRepoMergeModeParameter:
         assert ctx.params["SD_REPO_MERGE_MODE"] == expected
 
 
+class TestEnvSelectionParameters:
+    @pytest.mark.unit
+    def test_passed_cluster_and_environment_names_are_params(self, monkeypatch):
+        monkeypatch.setenv("CLUSTER_NAME", "cluster-01")
+        monkeypatch.setenv("ENVIRONMENT_NAME", "env-01")
+
+        ctx = PipelineParametersHandler.from_env()
+
+        assert ctx.params["CLUSTER_NAME"] == "cluster-01"
+        assert ctx.params["ENVIRONMENT_NAME"] == "env-01"
+
+    @pytest.mark.unit
+    def test_unset_cluster_and_environment_names_stay_unset(self, monkeypatch):
+        monkeypatch.delenv("CLUSTER_NAME", raising=False)
+        monkeypatch.delenv("ENVIRONMENT_NAME", raising=False)
+
+        ctx = PipelineParametersHandler.from_env()
+
+        assert ctx.params["CLUSTER_NAME"] is None
+        assert ctx.params["ENVIRONMENT_NAME"] is None
+        assert ctx.cluster_name == "cluster-01"
+        assert ctx.env_name == "env-01"
+
+
 class TestPipelineTypeParameter:
     @pytest.mark.unit
     def test_empty_pipeline_type_defaults_to_legacy(self):

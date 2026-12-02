@@ -62,6 +62,9 @@ class PipelineParametersHandler(BaseModel):
 
         params = {
             'ENV_NAMES': full_env_name,
+            # User inputs that select one environment; ENV_NAMES is derived from them in prepare_job().
+            'CLUSTER_NAME': getenv("CLUSTER_NAME"),
+            'ENVIRONMENT_NAME': getenv("ENVIRONMENT_NAME"),
             'PIPELINE_TYPE': getenv("PIPELINE_TYPE") or PipelineType.LEGACY.value,
             'ENV_BUILDER': to_bool(getenv("ENV_BUILDER")),
             'GET_PASSPORT': to_bool(getenv("GET_PASSPORT")),
