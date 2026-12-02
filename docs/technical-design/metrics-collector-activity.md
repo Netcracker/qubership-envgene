@@ -112,10 +112,20 @@ never reports `SKIPPED`.
 | Field  | Required | Source                                                                          |
 | ------ | -------- | ------------------------------------------------------------------------------- |
 | `kind` | Yes      | `INPUT_VAR` when the value arrived as a pipeline input, `DEFAULT_VAR` otherwise |
-| `name` | Yes      | Name of the input or default the value came from                                |
+| `name` | No       | Reserved. EnvGene does not set it                                               |
 
 `config` lists every non-empty pipeline parameter except `CRED_ROTATION_PAYLOAD` and
-`ENV_INVENTORY_CONTENT`.
+`ENV_INVENTORY_CONTENT`. An empty value counts as not passed: the parameter is reported with its default as
+`DEFAULT_VAR`, or omitted when it has no default.
+
+`value` is the value before EnvGene normalizes it. An `INPUT_VAR` value is the string the user passed, for
+example `True` for `ENV_BUILDER`, not `true`. A `DEFAULT_VAR` value is the default the pipeline filled. A
+default that EnvGene computes from other parameters is also `DEFAULT_VAR`: `ENV_NAMES` built from
+`CLUSTER_NAME` and `ENVIRONMENT_NAME`, and `SD_REPO_MERGE_MODE` derived from `SD_DELTA`. The parameters
+the default came from are reported as their own entries.
+
+When the user does not pass `DEPLOYMENT_SESSION_ID`, the pipeline generates it after the `start` event. The
+`start` event omits it, and the events from `running` on carry it as `DEFAULT_VAR`.
 
 ### `data.stages` item fields
 
@@ -136,6 +146,11 @@ Stage `status` values: `NOT_STARTED`, `IN_PROGRESS`, `SUCCESS`, `FAILED`, `CANCE
 is `NOT_STARTED` before its job runs, `IN_PROGRESS` while it runs, `SKIPPED` when its job is not
 scheduled, otherwise its terminal outcome.
 
+The `sync` job is scheduled when `PIPELINE_TYPE` is `GITLAB_DEPLOY` and `OPERATION_TYPE` is not `CLEAN`.
+EnvGene evaluates the same condition in env-prepare to decide whether the run ends there. When the run does
+not schedule `sync`, the sync stage is `SKIPPED`. When the run schedules `sync` and env-prepare fails, so
+`sync` never starts, the sync stage is `NOT_STARTED`.
+
 ### `stage.data`
 
 The env-prepare stage's `data` is an `EnvPrepareReport`, defined by the
@@ -145,7 +160,9 @@ live inside the env-prepare stage's `data`, not at the top of the report.
 
 The sync stage's `data` is the deployer's deploy report. EnvGene reads that report and nests it under the
 sync stage, carried through as the deployer owns it. EnvGene does not redefine its shape. When the `sync`
-job is not scheduled, the sync stage is present with a `SKIPPED` or `NOT_STARTED` status and no `data`.
+job does not run, the sync stage is present with a `SKIPPED` or `NOT_STARTED` status and no `data`. When the
+`sync` job runs but the deploy report is missing or unreadable, the sync stage keeps its status and timings
+and has no `data`, and EnvGene logs a warning.
 
 The env-prepare `EnvPrepareReport` `steps` item fields:
 
@@ -188,7 +205,8 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
    4. EnvGene sets `data.config` from non-empty pipeline parameters. Each entry carries its `source`:
       `INPUT_VAR` when the value arrived as a pipeline input, `DEFAULT_VAR` when it was filled from a
       default. EnvGene omits `CRED_ROTATION_PAYLOAD` and `ENV_INVENTORY_CONTENT`. Every event of the run,
-      including `start`, carries the full `config`.
+      including `start`, carries the full `config`. EnvGene reads the values from the job environment
+      before it normalizes them. See [`data.config` item fields](#dataconfig-item-fields).
 
    5. EnvGene sets `data.stages` to the stages known so far. Each stage carries its frame - `name`, `id`
       from `CI_JOB_ID`, `url` from `CI_JOB_URL`, `status` from `CI_JOB_STATUS`, `startedAt` from
@@ -255,7 +273,8 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
 
    2. EnvGene fills the stage `data` for the finished job. For the `sync` job, EnvGene reads the deploy
       report and nests it under the sync stage `data`. When the `sync` job is not scheduled, the sync
-      stage is present with a `SKIPPED` or `NOT_STARTED` status and no `data`.
+      stage is `SKIPPED`. When env-prepare fails and the scheduled `sync` job never starts, the sync stage
+      is `NOT_STARTED`. Neither has `data`.
 
    3. EnvGene sets `data.finishedAt` and `data.time` to the run finish time and duration. EnvGene sets
       `data.status` to the terminal rollup of the stage statuses: `FAILED` when any stage failed, else
@@ -295,6 +314,9 @@ body exceeds 1 MiB.
 **Runner failure.** When a job is cancelled or its runner dies before its `after_script` runs, EnvGene
 sends no `stop` event, so the run's last recorded state at the collector stays `IN_PROGRESS`.
 
+**Plugin-changed parameters.** A `pipe_parameters` plugin can change a parameter after EnvGene reads it.
+The report carries the value before the plugin ran.
+
 ## Examples
 
 JSON examples shorten the env-prepare stage's `steps` and `data.config`. A real event lists every
@@ -307,7 +329,7 @@ registered step, then `copy_env_artifact`. Every event puts every non-empty pipe
 Sequence:
 
 1. `type: start` (env-prepare in progress)
-2. `type: stop` (env-prepare finished, sync stage `NOT_STARTED`)
+2. `type: stop` (env-prepare finished, sync stage `SKIPPED`)
 
 `start` event:
 
@@ -343,16 +365,14 @@ Sequence:
         "name": "OPERATION_TYPE",
         "value": "DEPLOY",
         "source": {
-          "kind": "INPUT_VAR",
-          "name": "OPERATION_TYPE"
+          "kind": "INPUT_VAR"
         }
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "true",
+        "value": "false",
         "source": {
-          "kind": "DEFAULT_VAR",
-          "name": "GENERATE_EFFECTIVE_SET"
+          "kind": "DEFAULT_VAR"
         }
       }
     ],
@@ -405,16 +425,14 @@ Sequence:
         "name": "OPERATION_TYPE",
         "value": "DEPLOY",
         "source": {
-          "kind": "INPUT_VAR",
-          "name": "OPERATION_TYPE"
+          "kind": "INPUT_VAR"
         }
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "true",
+        "value": "false",
         "source": {
-          "kind": "DEFAULT_VAR",
-          "name": "GENERATE_EFFECTIVE_SET"
+          "kind": "DEFAULT_VAR"
         }
       }
     ],
@@ -450,7 +468,7 @@ Sequence:
       },
       {
         "name": "sync",
-        "status": "NOT_STARTED"
+        "status": "SKIPPED"
       }
     ]
   }
@@ -500,16 +518,14 @@ Sequence:
         "name": "OPERATION_TYPE",
         "value": "DEPLOY",
         "source": {
-          "kind": "INPUT_VAR",
-          "name": "OPERATION_TYPE"
+          "kind": "INPUT_VAR"
         }
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "true",
+        "value": "false",
         "source": {
-          "kind": "DEFAULT_VAR",
-          "name": "GENERATE_EFFECTIVE_SET"
+          "kind": "DEFAULT_VAR"
         }
       }
     ],
@@ -560,16 +576,14 @@ Sequence:
         "name": "OPERATION_TYPE",
         "value": "DEPLOY",
         "source": {
-          "kind": "INPUT_VAR",
-          "name": "OPERATION_TYPE"
+          "kind": "INPUT_VAR"
         }
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "true",
+        "value": "false",
         "source": {
-          "kind": "DEFAULT_VAR",
-          "name": "GENERATE_EFFECTIVE_SET"
+          "kind": "DEFAULT_VAR"
         }
       }
     ],
@@ -642,16 +656,14 @@ Sequence:
         "name": "OPERATION_TYPE",
         "value": "DEPLOY",
         "source": {
-          "kind": "INPUT_VAR",
-          "name": "OPERATION_TYPE"
+          "kind": "INPUT_VAR"
         }
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "true",
+        "value": "false",
         "source": {
-          "kind": "DEFAULT_VAR",
-          "name": "GENERATE_EFFECTIVE_SET"
+          "kind": "DEFAULT_VAR"
         }
       }
     ],
@@ -733,16 +745,14 @@ Sequence:
         "name": "OPERATION_TYPE",
         "value": "DEPLOY",
         "source": {
-          "kind": "INPUT_VAR",
-          "name": "OPERATION_TYPE"
+          "kind": "INPUT_VAR"
         }
       },
       {
         "name": "GENERATE_EFFECTIVE_SET",
-        "value": "true",
+        "value": "false",
         "source": {
-          "kind": "DEFAULT_VAR",
-          "name": "GENERATE_EFFECTIVE_SET"
+          "kind": "DEFAULT_VAR"
         }
       }
     ],

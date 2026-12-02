@@ -35,6 +35,28 @@ or was filled from a default.
 - **WHEN** a reported parameter was not set by an input and was filled from a default
 - **THEN** its entry in the report names the source as a default
 
+#### Scenario: A parameter passed with an empty value
+
+- **WHEN** a pipeline input arrives with an empty value
+- **THEN** the report treats it as not passed - it carries the default as a default-sourced value, or omits
+  the parameter when it has no default
+
+#### Scenario: A default computed from other parameters
+
+- **WHEN** a parameter was not passed and the pipeline computed its value from other parameters
+- **THEN** its entry names the source as a default, and the parameters it was computed from appear as
+  their own entries
+
+### Requirement: Each reported parameter carries the value before normalization
+
+Each passed parameter in the report SHALL carry the value as the user passed it, before the pipeline
+normalizes it.
+
+#### Scenario: A flag passed in a non-canonical form
+
+- **WHEN** the user passes a flag as `True`
+- **THEN** the report carries `True` for that parameter, not the normalized `true`
+
 ### Requirement: Report carries pipeline and stage timings
 
 The report SHALL carry a start time, a finish time, and a duration at the pipeline level and at each stage,

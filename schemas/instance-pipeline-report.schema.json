@@ -111,12 +111,11 @@
         },
         "name": {
           "type": "string",
-          "description": "Name of the input or default the value came from."
+          "description": "Reserved. EnvGene does not set it."
         }
       },
       "required": [
-        "kind",
-        "name"
+        "kind"
       ]
     },
     "stage": {
@@ -208,16 +207,14 @@
           "name": "OPERATION_TYPE",
           "value": "DEPLOY",
           "source": {
-            "kind": "INPUT_VAR",
-            "name": "OPERATION_TYPE"
+            "kind": "INPUT_VAR"
           }
         },
         {
           "name": "GENERATE_EFFECTIVE_SET",
-          "value": "true",
+          "value": "false",
           "source": {
-            "kind": "DEFAULT_VAR",
-            "name": "GENERATE_EFFECTIVE_SET"
+            "kind": "DEFAULT_VAR"
           }
         }
       ],

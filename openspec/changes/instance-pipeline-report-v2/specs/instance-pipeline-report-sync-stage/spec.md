@@ -19,13 +19,31 @@ the stage content and carried through as the deployer owns it, without EnvGene r
 
 ### Requirement: Sync stage is present when the deploy job does not run
 
-When the deploy job is not scheduled, the sync stage SHALL still be present in the report with a skipped or
-not-started status and no deploy content.
+When the deploy job does not run, the sync stage SHALL still be present in the report with no deploy
+content. Its status SHALL be skipped when the run does not schedule the deploy job, and not-started when the
+run schedules it but it never starts because env-prepare failed.
 
 #### Scenario: The deploy job is not scheduled
 
 - **WHEN** the run has no deploy job scheduled
-- **THEN** the report carries a sync stage with a skipped or not-started status and no deploy content
+- **THEN** the report carries a sync stage with a skipped status and no deploy content
+
+#### Scenario: Env-prepare fails before a scheduled deploy job
+
+- **WHEN** the run schedules the deploy job and env-prepare fails, so the deploy job never starts
+- **THEN** the report carries a sync stage with a not-started status and no deploy content, and the
+  pipeline status is failed
+
+### Requirement: Sync stage without a deploy report
+
+When the deploy job runs but its deploy report is missing or unreadable, the sync stage SHALL keep its status
+and timings, carry no deploy content, and the stop event SHALL still be sent.
+
+#### Scenario: The deploy report is missing
+
+- **WHEN** the deploy job finishes and no deploy report exists
+- **THEN** the report's sync stage carries its status and timings with no deploy content, and the stop
+  event is sent
 
 ### Requirement: Sync stage reports a deploy failure
 
