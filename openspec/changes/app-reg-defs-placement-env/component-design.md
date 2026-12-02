@@ -154,7 +154,7 @@ the implementation ticket #2007, not a follow-up, because the plan stage is test
 - The documentation describes the per-environment pair as the specialization layer it is, never as a
   backward-compatibility copy, and states the root collision limit: `root` is correct where every environment renders
   identical content for each definition name, and a multi-site repository uses `env` or `dual`. `root` stays the
-  default because PDPLDEVOPS-27393 settles it, so the limit is documented rather than designed around.
+  default because #1971 settles it, so the limit is documented rather than designed around.
 - Root cleanup under `env` deletes definition files by name. `shutil.rmtree` on `appdefs/` or `regdefs/` is forbidden,
   because those directories are shared by every environment of the repository and the fan-out children of
   `multi_env_runner.fan_out()` run in parallel worktrees.
