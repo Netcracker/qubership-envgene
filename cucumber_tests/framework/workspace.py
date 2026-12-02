@@ -116,7 +116,7 @@ class EnvGeneWorkspace(BaseWorkspace):
         with open(self.config_file, 'w') as f:
             yaml.dump(self.config_data, f)
 
-    def run_module(self, module_name: str, extra_env: dict = None):
+    def run_module(self, module_name: str, extra_env: dict = None, args: list[str] | None = None):
         self.write_config()
 
         env = os.environ.copy()
@@ -155,7 +155,7 @@ class EnvGeneWorkspace(BaseWorkspace):
         python_exe = sys.executable
 
         result = subprocess.run(
-            [python_exe, "-m", module_name],
+            [python_exe, "-m", module_name, *(args or [])],
             env=env,
             capture_output=True,
             text=True,

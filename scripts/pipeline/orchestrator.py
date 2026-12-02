@@ -36,7 +36,7 @@ from envgenehelper.models import TemplateVersionUpdateMode, OperationType
 from git_commit.git_commit import git_commit
 from inventory.env_inventory_generation import run_inventory_generation
 from pipeline.multi_env_runner import run_multi_env_pipeline
-from pipeline.metrics_collector_activity import MetricsCollectorActivity, resolve_trace_id, serialize_step_results
+from pipeline.metrics_collector_activity import resolve_trace_id, serialize_step_results
 from pipeline import instance_pipeline_report
 from pipeline.pipeline_parameters import PipelineParametersHandler, snapshot_inputs
 from pipeline.resolve_env_names import build_resolved_variables, resolve_env_names
@@ -56,14 +56,6 @@ class StepStatus(StrEnum):
     SUCCESS = "SUCCESS"
     FAILED = "FAILED"
     SKIPPED = "SKIPPED"
-
-
-class PipelineStatus(StrEnum):
-    SUCCESS = "SUCCESS"
-    FAILED = "FAILED"
-    CANCELLED = "CANCELLED"
-    SKIPPED = "SKIPPED"
-    UNKNOWN = "UNKNOWN"
 
 
 _STATUS_COLOR = {
@@ -428,26 +420,12 @@ def run_single_env_pipeline(inputs: dict[str, str] | None = None) -> None:
     final_steps: list[PipelineStep] = [GitCommitStep(), CMDB_import(), ArgoDpgExtensionStep()]
 
     results: list[StepResult] = []
-    metrics = MetricsCollectorActivity(ctx)
-    terminal_status = PipelineStatus.UNKNOWN
     try:
-        metrics.send_running()
         with open_cred_store():
             for step in steps:
                 _run_step(step, ctx, results)
         for step in final_steps:
             _run_step(step, ctx, results)
-        terminal_status = PipelineStatus.SKIPPED if all(r.status == StepStatus.SKIPPED for r in results) \
-            else PipelineStatus.SUCCESS
-    except KeyboardInterrupt:
-        terminal_status = PipelineStatus.CANCELLED
-        raise
-    except SystemExit as exc:
-        terminal_status = PipelineStatus.SUCCESS if exc.code in (0, None) else PipelineStatus.FAILED
-        raise
-    except Exception:
-        terminal_status = PipelineStatus.FAILED
-        raise
     finally:
         start = time.time_ns()
         status = StepStatus.SUCCESS
@@ -459,8 +437,6 @@ def run_single_env_pipeline(inputs: dict[str, str] | None = None) -> None:
         finally:
             duration_ms = (time.time_ns() - start) // 1_000_000
             results.append(StepResult("copy_env_artifact", status, duration_ms))
-            if terminal_status == PipelineStatus.SUCCESS and status == StepStatus.FAILED:
-                terminal_status = PipelineStatus.FAILED
             recorded = {result.name: result for result in results}
             metrics_results = [recorded.get(step.name, StepResult(step.name, StepStatus.SKIPPED)) for step in steps + final_steps]
             metrics_results.append(recorded["copy_env_artifact"])
@@ -470,9 +446,6 @@ def run_single_env_pipeline(inputs: dict[str, str] | None = None) -> None:
                     serialize_step_results(metrics_results),
                 )
             _record_env_prepare_report(inputs, ctx, serialize_step_results(metrics_results))
-            metrics.record_completion(str(terminal_status), metrics_results)
-            if os.getenv("ENVGENE_FAN_OUT_CHILD"):
-                metrics.send_running(str(terminal_status), results=metrics_results)
         log_pipeline_summary(results)
 
 

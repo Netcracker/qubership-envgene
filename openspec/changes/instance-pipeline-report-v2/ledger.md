@@ -33,3 +33,14 @@
 | 2026-12-02 19:32 | implement | `pytest scripts/tests/pipeline/` | 1 | red: MetricsCollectorActivity.send() missing (task 4.1) |
 | 2026-12-02 19:32 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 166 passed in 7.39s - the one failure is the baseline test_single_env_adds_local_paths (task 4.1) @ 3a92be95 + task 4.1 |
 | 2026-12-02 19:33 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 167 passed in 7.08s - the one failure is the baseline test_single_env_adds_local_paths (task 4.2) @ 8aff0c56 + task 4.2 |
+| 2026-12-02 19:58 | implement | `pytest scripts/tests/pipeline/test_metrics_collector_cli.py` | 1 | red: commands job-start and job-end missing, 13 failed (tasks 5.1, 5.2, 5.3, 5.4, 6.1) |
+| 2026-12-02 19:58 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 139 passed in 7.23s - the one failure is the baseline test_single_env_adds_local_paths (tasks 5.1, 5.2, 5.3, 5.4, 6.1) @ 58d4e8a9 + one commit |
+| 2026-12-02 19:58 | implement | - | - | tasks 5.1, 5.2, 5.3, 5.4 and 6.1 land in one commit: they are one rewrite of metrics_collector_cli.py, and the v1 commands and report code go together |
+| 2026-12-02 21:06 | implement | `pytest scripts/tests/pipeline/test_metrics_collector_cli.py` | 1 | red: test_commands_exit_zero_on_collector_error[job-start env-prepare, unreadable-state] expected a warning where job-start writes a new report; the test was wrong and now checks the new report (task 6.3) |
+| 2026-12-02 21:06 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 159 passed in 9.66s - the one failure is the baseline test_single_env_adds_local_paths (tasks 6.2, 6.3) @ d21b7e55 + one commit |
+| 2026-12-02 21:06 | implement | `cd cucumber_tests && ./run_bdd_tests.sh` | - | not run: no Docker here; the owner runs the BDD suite in CI (miyamuraga, chat). 3 new scenarios collect |
+| 2026-12-02 21:06 | implement | - | - | tasks 6.2 and 6.3: the multi-environment, toggle and failure behaviour came with 6.1, so their tests passed on first run except the one above; bdd-test-review is pending for the new feature |
+| 2026-12-02 21:06 | implement | - | - | task 6.3.3: the CI template change is in the PR description; the template owner applies it in the template repository |
+| 2026-12-02 21:06 | implement | `npx markdownlint-cli2 --config .github/linters/.markdown-lint.yml <changed .md>` | 0 | docs: 0 issues in the changed Markdown files (task 7.1) @ 827e0e4e + one commit |
+| 2026-12-02 21:06 | implement | - | - | task 7.1: no new glossary term; Instance Pipeline Report is already listed |
+| 2026-12-03 04:12 | implement | E2E BDD Tests in CI @ 6b85d5d4 | 1 | 211 passed, 1 failed, 13 skipped: "A multi-environment run" - StepDefinitionNotFoundError, a step imported by name from another step module is not registered; the shared steps moved to unified_pipeline_steps.py |

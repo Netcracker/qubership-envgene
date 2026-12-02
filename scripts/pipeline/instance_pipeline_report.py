@@ -92,33 +92,34 @@ def new_report(config: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _stage(report: dict[str, Any], name: str) -> dict[str, Any]:
-    for stage in report["stages"]:
-        if stage["name"] == name:
-            return stage
-    stage = {"name": name}
-    report["stages"].append(stage)
-    return stage
+def stage(report: dict[str, Any], name: str) -> dict[str, Any]:
+    """The stage with this name, added at the end when the report does not have it yet."""
+    for entry in report["stages"]:
+        if entry["name"] == name:
+            return entry
+    entry = {"name": name}
+    report["stages"].append(entry)
+    return entry
 
 
 def start_stage(report: dict[str, Any], name: str) -> None:
-    stage = _stage(report, name)
-    stage.update({"id": os.getenv("CI_JOB_ID", ""), "url": os.getenv("CI_JOB_URL", ""), "status": "IN_PROGRESS"})
+    entry = stage(report, name)
+    entry.update({"id": os.getenv("CI_JOB_ID", ""), "url": os.getenv("CI_JOB_URL", ""), "status": "IN_PROGRESS"})
     if os.getenv("CI_JOB_STARTED_AT"):
-        stage["startedAt"] = os.environ["CI_JOB_STARTED_AT"]
+        entry["startedAt"] = os.environ["CI_JOB_STARTED_AT"]
 
 
 def finish_stage(report: dict[str, Any], name: str, status: str, data: dict[str, Any] | None = None) -> None:
-    stage = _stage(report, name)
-    stage["status"] = status
-    _set_finish(stage)
+    entry = stage(report, name)
+    entry["status"] = status
+    _set_finish(entry)
     if data is not None:
-        stage["data"] = data
+        entry["data"] = data
 
 
 def add_stage(report: dict[str, Any], name: str, status: str) -> None:
     """A stage whose job never ran, such as a sync that is not scheduled."""
-    _stage(report, name)["status"] = status
+    stage(report, name)["status"] = status
 
 
 def finish_report(report: dict[str, Any]) -> None:
@@ -157,4 +158,10 @@ def config_entries(inputs: dict[str, str], params: dict[str, Any]) -> list[dict[
 
 
 def set_stage_data(report: dict[str, Any], name: str, data: dict[str, Any]) -> None:
-    _stage(report, name)["data"] = data
+    stage(report, name)["data"] = data
+
+
+def sync_scheduled(report: dict[str, Any]) -> bool:
+    """The CI rule that schedules the sync job: PIPELINE_TYPE GITLAB_DEPLOY and OPERATION_TYPE not CLEAN."""
+    config = {entry["name"]: str(entry["value"]).strip().upper() for entry in report.get("config", [])}
+    return config.get("PIPELINE_TYPE") == "GITLAB_DEPLOY" and config.get("OPERATION_TYPE", "DEPLOY") != "CLEAN"

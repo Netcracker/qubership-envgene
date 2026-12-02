@@ -48,3 +48,27 @@ def test_dispatch_reports_raw_value(monkeypatch, collector, no_steps):
     config = {entry["name"]: entry for entry in report_module.load_report()["config"]}
     assert config["ENV_BUILDER"] == {"name": "ENV_BUILDER", "value": "True", "source": {"kind": "INPUT_VAR"}}
     assert config["PIPELINE_TYPE"] == {"name": "PIPELINE_TYPE", "value": "LEGACY", "source": {"kind": "DEFAULT_VAR"}}
+
+
+@pytest.mark.unit
+def test_orchestrator_sends_no_events_and_records_env_prepare(monkeypatch, collector, no_steps):
+    monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01")
+
+    assert orchestrator.dispatch() == 0
+
+    assert collector == []
+    stage = report_module.load_report()["stages"][0]
+    assert stage["name"] == "env-prepare"
+    assert stage["data"]["kind"] == "EnvPrepareReport"
+    assert stage["data"]["steps"][-1] == {"name": "copy_env_artifact", "status": "SUCCESS", "time": "0:00:00"}
+
+
+@pytest.mark.unit
+def test_fan_out_child_writes_no_report(monkeypatch, collector, no_steps):
+    monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01")
+    monkeypatch.setenv("ENVGENE_FAN_OUT_CHILD", "1")
+
+    assert orchestrator.dispatch() == 0
+
+    assert report_module.load_report() is None
+    assert collector == []

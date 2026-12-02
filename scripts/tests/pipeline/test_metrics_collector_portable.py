@@ -15,7 +15,7 @@ def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch,
     events = []
     dependencies = tmp_path / "site-packages"
     dependencies.mkdir()
-    pending = ["requests", "cloudevents"]
+    pending = ["requests", "cloudevents", "jsonschema"]
     copied = set()
     while pending:
         package = distribution(pending.pop())
@@ -52,8 +52,12 @@ def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch,
     client = job1 / ".metrics-collector-client"
     (client / "pipeline").mkdir(parents=True)
     source = Path(__file__).resolve().parents[2] / "pipeline"
-    for name in ("__init__", "metrics_collector_activity", "metrics_collector_cli"):
+    for name in ("__init__", "metrics_collector_activity", "metrics_collector_cli", "instance_pipeline_report"):
         shutil.copy2(source / f"{name}.py", client / "pipeline" / f"{name}.py")
+    # The schemas travel with the client, so the sync job validates the report too.
+    (client / "schemas").mkdir()
+    for name in ("instance-pipeline-report.schema.json", "env-prepare-report.schema.json"):
+        shutil.copy2(source.parents[1] / "schemas" / name, client / "schemas" / name)
 
     monkeypatch.delenv("METRICS_COLLECTOR_RESULTS_ROOT", raising=False)
     monkeypatch.delenv("METRICS_COLLECTOR_TRACE_ID", raising=False)
@@ -65,18 +69,27 @@ def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch,
     monkeypatch.setenv("CI_PROJECT_ID", "project-1")
     monkeypatch.setenv("CI_PROJECT_DIR", str(job1))
     monkeypatch.setenv("CI_JOB_ID", "prepare")
+    monkeypatch.setenv("CI_PIPELINE_CREATED_AT", "2026-06-12T14:00:00Z")
+    monkeypatch.setenv("CI_JOB_STARTED_AT", "2026-06-12T14:00:05Z")
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(tmp_path / "no-schemas"))
     monkeypatch.setenv("ENVGENE_VERSION", "1.2.3")
 
     prefix = """
 import importlib.util
 import os, sys
 from pathlib import Path
-from types import SimpleNamespace
+import logging
 sys.path[:0] = [sys.argv[1], sys.argv[2]]
 for name in ("envgene_shared", "envgenehelper"):
     assert importlib.util.find_spec(name) is None, f"{name} must be absent from the portable runtime"
-from pipeline.metrics_collector_activity import MetricsCollectorActivity
+from pipeline import instance_pipeline_report as report_module
 from pipeline.metrics_collector_cli import main
+
+class NoWarnings(logging.Handler):
+    def emit(self, record):
+        if record.levelno >= logging.WARNING:
+            raise AssertionError(record.getMessage())
+logging.getLogger().addHandler(NoWarnings())
 """
 
     def run_client(root, script):
@@ -96,25 +109,22 @@ from pipeline.metrics_collector_cli import main
             run_client(job1, """
 main(["trace-id"])
 Path(".metrics-collector-trace-id").write_text(os.environ["METRICS_COLLECTOR_TRACE_ID"])
-main(["start"])
-ctx = SimpleNamespace(params={"ENV_NAMES": "cluster/env", "SECRET": "hidden"}, sensitive_params=["SECRET"])
-activity = MetricsCollectorActivity(ctx)
-activity.send_running()
-steps = [SimpleNamespace(name="env_build", status="SUCCESS", duration_ms=10)]
-activity.record_completion("SUCCESS", steps)
-activity.send_running(results=steps)
+# job-start of env-prepare needs the full pipeline, which this runtime lacks: write what it would write.
+config = report_module.config_entries({}, {"ENV_NAMES": "cluster/env", "PIPELINE_TYPE": "GITLAB_DEPLOY"})
+report = report_module.new_report(config)
+report_module.start_stage(report, "env-prepare")
+report_module.set_stage_data(report, "env-prepare", {"kind": "EnvPrepareReport", "apiVersion": "v1", "steps": []})
+report_module.save_report(report)
 os.environ["CI_JOB_STATUS"] = "success"
-main(["running"])
-main(["stop"])
-main(["stop"])
-assert list(Path(".metrics-collector-client/state").glob("*/*.json"))
+main(["job-end", "--job", "env-prepare"])
+assert list(Path(".metrics-collector-client/state").glob("*/instance-pipeline-report.json"))
 """)
             job2 = tmp_path / "sync"
             shutil.copytree(client, job2 / ".metrics-collector-client")
             shutil.copy2(job1 / ".metrics-collector-trace-id", job2 / ".metrics-collector-trace-id")
+            (job2 / "deploy-report.json").write_text(json.dumps({"kind": "deployReport"}), encoding="utf-8")
             monkeypatch.setenv("CI_PROJECT_DIR", str(job2))
             monkeypatch.setenv("CI_JOB_ID", "sync")
-            monkeypatch.delenv("envgen_image", raising=False)
             run_client(job2, """
 class RejectPipelineDependencies:
     def find_spec(self, fullname, path=None, target=None):
@@ -122,25 +132,23 @@ class RejectPipelineDependencies:
             raise AssertionError("Sync must use saved results without importing the full pipeline")
 sys.meta_path.insert(0, RejectPipelineDependencies())
 os.environ["METRICS_COLLECTOR_TRACE_ID"] = Path(".metrics-collector-trace-id").read_text()
-os.environ["CI_JOB_STATUS"] = "running"
-main(["running"])
+main(["job-start", "--job", "sync"])
 os.environ["CI_JOB_STATUS"] = "success"
-main(["stop"])
-main(["stop"])
-assert Path(".metrics-collector-client/state").exists()
+main(["job-end", "--job", "sync"])
+main(["job-end", "--job", "sync"])
 """)
         finally:
             server.shutdown()
             thread.join(timeout=5)
 
-    assert [event["type"] for event in events] == [
-        "start", "running", "running", "running", "stop", "running", "stop",
-    ]
+    assert [event["type"] for event in events] == ["running", "running", "stop"]
     assert len({event["traceid"] for event in events}) == 1
     assert events[-1]["status"] == "SUCCESS"
     assert events[-1]["technicalversion"] == "1.2.3"
-    assert all("steps" not in event["data"] for event in events[-2:])
-    assert {item["name"]: item["value"] for item in events[-1]["data"]["config"]} == {
-        "ENV_NAMES": "cluster/env",
-    }
-    assert "SECRET" not in {item["name"] for item in events[-1]["data"]["config"]}
+    stages = {stage["name"]: stage for stage in events[-1]["data"]["stages"]}
+    assert stages["env-prepare"]["status"] == "SUCCESS"
+    assert stages["sync"]["data"] == {"kind": "deployReport"}
+    assert events[-1]["data"]["config"] == [
+        {"name": "ENV_NAMES", "value": "cluster/env", "source": {"kind": "DEFAULT_VAR"}},
+        {"name": "PIPELINE_TYPE", "value": "GITLAB_DEPLOY", "source": {"kind": "DEFAULT_VAR"}},
+    ]
