@@ -345,7 +345,8 @@ template-rendered ones.
 This group covers behavior of the `app_reg_def_process` step in each placement mode (`root`, `env`, and `dual`).
 UC-ARD-PM-1 and UC-ARD-PM-2 use the upgrade-from-legacy-layout scenario as the canonical illustration. The same
 Steps apply in steady state when no legacy files exist (`root` cleanup finds nothing to remove, `env` recreates the
-per-environment folders from the current render output, and `dual` writes copies without legacy coexistence).
+per-environment folders from the current render output, and `dual` writes both locations without legacy coexistence).
+UC-ARD-PM-4 covers the specialization case, where two environments render different content for one definition name.
 
 ### UC-ARD-PM-1: Root mode behavior (auto-migration from legacy layout)
 
@@ -434,13 +435,14 @@ definitions of that run. Root-level definitions that no template produces are no
 3. Legacy per-environment files with names matching current definitions are replaced with fresh content
 4. Legacy per-environment files with names not matching anything (orphans) are removed when the folders are rebuilt
 
-### UC-ARD-PM-3: Env mode behavior (per-environment only)
+### UC-ARD-PM-3: Env mode behavior (per-environment specialization only)
 
 **Description:**
 
 An instance repository configured for `env` placement mode receives effective definitions in the per-environment
-folders only. The step does not write the root-level folders, and it removes the definitions of the current run from
-them so a consumer that falls back to the root-level folders cannot read an outdated copy.
+folders only, so each environment publishes its own specialization as its complete definition set. The step does not
+write the root-level folders, and it removes the definitions of the current run from them so a consumer that falls back
+to the root-level folders cannot read an outdated copy.
 
 **Pre-requisites:**
 
@@ -474,6 +476,37 @@ them so a consumer that falls back to the root-level folders cannot read an outd
 3. Definition resolution reads the per-environment folders, see
    [Placement modes](/docs/features/app-reg-defs.md#placement-modes)
 4. A repeated run produces the same folders and files
+
+### UC-ARD-PM-4: Specialized definition shared by two environments
+
+**Description:**
+
+Two environments of one repository render different content for the same definition name, the multi-site case where each
+site holds its own Registry Definition set. The per-environment folders keep both versions. The root-level folders
+cannot, because they have no environment dimension.
+
+**Pre-requisites:**
+
+1. Instance repository has two environments `cluster-01/site-a` and `cluster-01/site-b`.
+2. The template repository renders `internal-registry.yml` with a different registry host per environment.
+
+**Trigger:** Instance pipeline (GitLab or GitHub) is started with `ENV_NAMES` for both environments.
+
+**Steps and results per mode:**
+
+1. `app_reg_defs_placement: env` or `dual`:
+   1. Each environment's `RegDefs/internal-registry.yml` holds that environment's own rendering
+   2. Definition resolution for an environment reads its own rendering, see
+      [Per-environment specialization](/docs/features/app-reg-defs.md#per-environment-specialization)
+2. `app_reg_defs_placement: root`, the default:
+   1. `/regdefs/internal-registry.yml` holds the content of whichever environment ran last
+   2. The other environment's rendering is not retained anywhere in the repository
+   3. Both environments resolve the same, single rendering
+
+**Migration note:**
+
+A repository in this situation must set `env` or `dual` explicitly before the default changes to `root`. See
+[Placement modes](/docs/features/app-reg-defs.md#placement-modes).
 
 ## CMDB integration
 

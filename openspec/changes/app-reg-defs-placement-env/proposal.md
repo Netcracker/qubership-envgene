@@ -3,26 +3,38 @@
 ## Why
 
 `app_reg_def_process` always writes rendered Application and Registry Definitions to two places: the root-level
-`appdefs/` and `regdefs/`, and a compatibility copy under `environments/<cluster>/<env>/AppDefs/` and `RegDefs/`.
-The dual layout is a leftover of the move to root-level definitions. It doubles the committed surface of every
-instance repository, and the two copies drift, because only the root pair is treated as canonical while consumers
-still read the per-environment pair.
+`appdefs/` and `regdefs/`, and a per-environment pair under `environments/<cluster>/<env>/AppDefs/` and `RegDefs/`.
+The two pairs carry different content by design. Definitions are rendered with the environment context, and a
+multi-site repository holds a different Registry Definition set per site (see
+`docs/analysis/regdef-v2-extensions.md`), so the per-environment pair is where an environment's own specialization
+lives while the root pair is one repository-level set. Today a repository cannot choose between them: both are always
+written, the root pair is treated as canonical, and internal consumers are split between the two.
 
-The repository has no way to choose one layout. A team that wants root-only definitions cannot stop the
-per-environment copies from being rewritten, and a team whose consumers still read the per-environment layout has
-no way to keep only that layout. The default is the worst middle ground: dual, which keeps both alive indefinitely.
+Holding both costs every repository the doubled committed surface, and a team that wants only the root set cannot stop
+the per-environment pair from being rewritten. A team whose definitions are specialized per environment, or whose
+consumers read only the per-environment layout, has no way to keep that layout authoritative either. The always-dual
+default is the worst middle ground, because it keeps both alive without making either one authoritative.
 
 ## What Changes
 
 - `app_reg_defs_placement` in `configuration/config.yml` gains a third value, `env`, and the default changes from
-  `dual` to `root`. `env` writes the per-environment pair only, `root` writes the root pair only, `dual` keeps
-  writing both and is retained for backward compatibility.
+  `dual` to `root`. `env` writes the per-environment specialization only, `root` writes the repository-level root pair
+  only, `dual` keeps writing both.
+- The documentation stops describing the per-environment pair as a backward-compatibility copy. It carries
+  per-environment specialization, which is why `env` mode exists: it is the mode that publishes that specialization as
+  the only definition set for the environment.
+- The repository-level limit of `root` is stated. `appdefs/` and `regdefs/` have no environment dimension, so two
+  environments that render different content for one definition name collide there and the last write wins. `root` is
+  correct where every environment renders identical content for each name, and a repository that specializes a name
+  across environments uses `env` or `dual`.
 - The value is matched exactly and declared in `schemas/config.schema.json` with the `root` / `env` / `dual` enum and
   a `root` default, so an invalid value fails configuration validation before any definition folder is changed.
-- Resolution splits by consumer kind. Internal consumers run in the pipeline, so the pipeline computes the one
-  location the mode selects and hands it over through `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH`, and the
-  deployment plan generator stays unaware of the mode. External consumers cannot read `app_reg_defs_placement`, so they
-  follow a single mode-blind order, the per-environment pair first and the root pair as fallback.
+- Resolution splits by consumer kind. Internal consumers run in the pipeline, so the pipeline computes the one location
+  the mode selects and hands it over through `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH`, and the deployment plan
+  generator stays unaware of the mode. That location is the root pair under `root` and the per-environment pair under
+  `env` and `dual`, so an internal consumer always reads the definitions rendered for its own environment. External
+  consumers cannot read `app_reg_defs_placement`, so they follow a single mode-blind order, the per-environment pair
+  first and the root pair as fallback.
 - Cleanup becomes symmetric, which is what makes the external fallback safe. `root` removes the per-environment pair,
   as before, and `env` now removes the definitions of its own run from the root pair, by filename. Under the old
   rule the root pair was never cleaned, so an external fallback would have read stale root copies.

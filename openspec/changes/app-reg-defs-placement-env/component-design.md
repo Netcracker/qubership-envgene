@@ -18,7 +18,8 @@
 | The external lookup order is mode-blind | the external order is the same in every placement mode | `modules/dpg/src/dpg/v1/utils/data_provider/local_client.py` | tracked | `local_client.py:15-20` reads `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` with `AppDefs` and `RegDefs` defaults and never reads `app_reg_defs_placement`, so the consumer is already mode-blind |
 | A definition missing from the selected location fails the run | a definition missing from the selected location fails the run | `scripts/regdefv2_adapter/regdefv2_adapter.py` and `scripts/sd/process_sd.py` error paths | tracked | `regdefv2_adapter.py:192` and `process_sd.py:224-225` each look in one directory, so their not-found errors name one location |
 | Local definition path variables carry the selected location | env placement exports the per-environment paths; root placement exports the root paths | `scripts/pipeline/resolve_env_names.py::build_resolved_variables` | tracked | `resolve_env_names.py:50-51` exports `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` as `<env_dir>/AppDefs` and `<env_dir>/RegDefs` unconditionally; the names are exported to `envgene-vars.env` through `JOB_ENV_EXPORTS` (`pipeline_parameters.py:25`) and consumed by `scripts/effective_set/dd_downloading.py` and the post-orchestrator CI steps |
-| Dual placement is retained for existing consumers | pinning dual preserves the legacy layout across the default change | `schemas/config.schema.json` enum plus `cucumber_tests/test_data/e2e/*/configuration/config.yml` | tracked | The 7 fixture `config.yml` files under `cucumber_tests/test_data/e2e/` are tracked (`git ls-files`, `uc-sbom-2` to `uc-sbom-7` and `uc-sbom-mig-1`); the remaining fixtures carrying per-environment definitions hold no `configuration/config.yml` yet and are tracked when added |
+| Dual placement publishes both locations | pinning dual keeps both locations across the default change | `schemas/config.schema.json` enum plus `cucumber_tests/test_data/e2e/*/configuration/config.yml` | tracked | The 7 fixture `config.yml` files under `cucumber_tests/test_data/e2e/` are tracked (`git ls-files`, `uc-sbom-2` to `uc-sbom-7` and `uc-sbom-mig-1`); the remaining fixtures carrying per-environment definitions hold no `configuration/config.yml` yet and are tracked when added |
+| Root placement assumes one rendering per definition name | two environments rendering one name differently collide under root placement; the same pair of environments is served by env placement | `scripts/build_env/appregdef_render.py::write_app_reg_defs` | tracked | `appregdef_render.py:14` builds the root target as `Path(base_dir) / dir_name.lower()`, with no environment component, and line 25 writes every rendered name there, so two environments writing one name share one file |
 | Every mode above is proven end-to-end | every scenario of the capability | `cucumber_tests/features/` | tracked | The directory holds 14 feature files (for example `sbom-storage-migration.feature`) wired through `cucumber_tests/shared_steps/unified_pipeline_steps.py` |
 
 Every row is `tracked` or `new-in-repo`. No `not-in-repo` row, so the design is not blocked.
@@ -59,6 +60,13 @@ environment pair first and the root pair as fallback (C-3a). That fallback is on
 copy, so `env` placement clears the root entries the way `root` placement clears the environment pair (C-7). The
 earlier `dual` root-first order and the never-cleaned root are both withdrawn.
 
+Reopened again by reviewer comment D4, and agreed: the per-environment pair is a specialization layer, not a
+backward-compatibility copy. `docs/analysis/regdef-v2-extensions.md:55-57` already settles the multi-site case as one
+separate RegDef set per site, so two environments legitimately render different content for one definition name, and
+`env` mode is what produces that. This changes which directory `dual` selects internally: the environment pair, not the
+root pair, because `appdefs/` and `regdefs/` are one repository-level location (`appregdef_render.py:14`) where the two
+renderings collide and the last write wins. `root` therefore assumes one rendering per name across the repository.
+
 The design stage rows are in `ledger.md`. The gate row carries the commit sha once `component-design.md` is committed.
 
 ## Contracts
@@ -71,13 +79,16 @@ The design stage rows are in `ledger.md`. The gate row carries the commit sha on
   root pair followed by the environment pair for `dual`. `write_app_reg_defs` and `override_app_reg_defs` write to
   every entry, first entry last for cleanup purposes.
 - C-3 | provides | the internal location for a named definition | `definition_dir(base_dir, env_dir, mode) -> Path`.
-  The root pair for `root` and `dual`, the environment pair for `env`. One directory, not an order: the pipeline
-  computes it once and hands it to its consumers, which never read the mode themselves.
+  The root pair for `root`, the environment pair for `env` and `dual`. One directory, not an order: the pipeline
+  computes it once and hands it to its consumers, which never read the mode themselves. `dual` selects the environment
+  pair because it is the only location that holds this environment's own rendering when another environment has since
+  overwritten the shared root file.
 - C-3a | provides | the external lookup order | the mode-blind order an out-of-pipeline consumer follows: the
   environment pair first, the root pair as fallback, identical in every mode. Sound only because of C-7's symmetric
   cleanup, which guarantees the unowned location holds no stale copy.
 - C-4 | provides | the exported file-system contract | `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` carry the C-3
-  directory for the mode: the root directories under `root` and `dual`, the environment pair under `env`. This is the
+  directory for the mode: the root directories under `root`, the environment pair under `env` and `dual`. Under `dual`
+  this keeps the value the pipeline exports today, so only the `root` default changes the exported path. This is the
   mechanism by which `modules/dpg/src/dpg/v1/utils/data_provider/local_client.py:15-20` stays unaware of the mode. The
   variable names, `JOB_ENV_EXPORTS` membership and the `envgene-vars.env` write are unchanged.
 - C-5 | consumes | `configuration/config.yml` schema validation | `get_envgene_config_yaml` validates against
@@ -115,14 +126,20 @@ implementation ticket, not a follow-up, because the plan stage is test-first.
   and the schema enum agree.
 - The out-of-enum guard in `write_app_reg_defs` is updated to name all three allowed values rather than only
   `root` or `dual`.
-- Schema enum is `["root", "env", "dual"]` with `"default": "root"`. `dual` is documented as retained for backward
-  compatibility, not deprecated in the schema, since the schema has no deprecation marker in use here.
+- Schema enum is `["root", "env", "dual"]` with `"default": "root"`. `dual` is documented as the mode that publishes
+  both the specialization layer and the repository-level set, not deprecated in the schema, since the schema has no
+  deprecation marker in use here.
 - `test_committed_regdefs_dir_ignores_placement_mode` (`scripts/tests/regdefv2_adapter/test_regdefv2_adapter.py:369`)
   is an approved reversal: replace it with a test that the directory follows the mode. Do not leave the old assertion
   behind as a skipped test.
 - Tests that pin the current `dual` default or the unconditional per-environment `LOCAL_*` paths are re-anchored, not
   widened: `scripts/tests/pipeline/test_resolve_env_names.py:104-112`, `scripts/tests/pipeline/test_dispatch.py:104-105`
   and `:139`, and `scripts/tests/app_reg_defs/test_appregdef_write.py`.
+- Under `dual` the internal read moves from the root pair to the per-environment pair. Today `process_sd.py:224-225`
+  reads the root pair while `LOCAL_*` and `dpg` read the per-environment pair, so the two internal readers already
+  disagree whenever environments specialize a name. The single selected location settles that in favor of the
+  specialized content, and for a repository where all environments render identically the two locations hold the same
+  content, so the move changes nothing there.
 - BDD fixtures follow decision F1: pin `app_reg_defs_placement: dual` in the 59 fixtures that carry per-environment
   definitions, 7 amended and 52 created. Excluded: `uc_cr_common`, `uc_cr_common_sops`, `uc_cr_lch_3`,
   `uc_cr_lch_4`, and `uc_ec_d_8_mixed_at_es`, which already holds definitions at the root level. A
@@ -134,6 +151,10 @@ implementation ticket, not a follow-up, because the plan stage is test-first.
   placement-specific steps.
 - The commit is `feat!` with a `BREAKING CHANGE` footer naming the default flip and the pin, so the post-merge build
   workflow rebuilds the images.
+- The documentation describes the per-environment pair as the specialization layer it is, never as a
+  backward-compatibility copy, and states the root collision limit: `root` is correct where every environment renders
+  identical content for each definition name, and a multi-site repository uses `env` or `dual`. `root` stays the
+  default because PDPLDEVOPS-27393 settles it, so the limit is documented rather than designed around.
 - Root cleanup under `env` deletes definition files by name. `shutil.rmtree` on `appdefs/` or `regdefs/` is forbidden,
   because those directories are shared by every environment of the repository and the fan-out children of
   `multi_env_runner.fan_out()` run in parallel worktrees.
@@ -144,8 +165,9 @@ implementation ticket, not a follow-up, because the plan stage is test-first.
 
 ## Out of Scope
 
-- Removing `dual` and the per-environment directories. This change makes `root` the default; the removal is a later
-  change once no consumer reads the legacy layout.
+- Removing `dual` and the per-environment directories. This change makes `root` the default. The per-environment pair
+  carries per-environment specialization, so removing it is a behavior change for multi-site repositories and not part
+  of this change.
 - Removing from the repository root a definition the current run does not produce. `env` placement clears the entries
   of its own run by name (C-7), while a root file left by a definition no longer rendered at all is a separate cleanup.
 - The CMDB export of definitions and the `sboms/` layout, both unchanged by placement.
