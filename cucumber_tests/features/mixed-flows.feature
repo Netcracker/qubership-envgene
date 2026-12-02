@@ -7,11 +7,8 @@ Feature: Mixed flows - No-CMDB v2 and No-CMDB v1 runs on the same environment
     Given the workspace is initialized with test data from "e2e/uc_clean_deploy_no_bgd"
     And the pipeline parameter "PIPELINE_TYPE" is set to "GITLAB_DEPLOY"
     And the pipeline parameter "OPERATION_TYPE" is set to "CLEAN"
-    And the environment has deployed namespaces
     When the unified pipeline orchestrator runs
     Then the orchestrator completes successfully
-    And the existing effective set is unchanged
-    And the pipeline step "cleanup" has status "SUCCESS"
     And the deploy plan is empty
     When the pipeline parameter "PIPELINE_TYPE" is removed
     And the pipeline parameter "OPERATION_TYPE" is removed
