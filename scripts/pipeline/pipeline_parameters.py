@@ -219,3 +219,17 @@ class PipelineParametersHandler(BaseModel):
         elif isinstance(data, list):
             for item in data:
                 self._hide_secrets(item)
+
+
+def snapshot_inputs() -> dict[str, str]:
+    """The pipeline parameters the user passed, as passed: read before build_params() normalizes them.
+
+    An empty value counts as not passed. METRICS_COLLECTOR_TRACE_ID is not a parameter: CI may export a generated one.
+    """
+    try:
+        names = PipelineParametersHandler.build_params()
+    except Exception:
+        logger.warning("Failed to read the pipeline parameters for the Metrics Collector report.", exc_info=True)
+        return {}
+    return {name: value for name in names
+            if name != "METRICS_COLLECTOR_TRACE_ID" and (value := os.getenv(name))}

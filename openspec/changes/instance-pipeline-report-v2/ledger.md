@@ -25,3 +25,5 @@
 | 2026-12-02 19:15 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 142 passed in 11.24s - the one failure is the baseline test_single_env_adds_local_paths (task 1.2) @ 4348db72 + task 1.2 |
 | 2026-12-02 19:21 | implement | `pytest scripts/tests/pipeline/` | 1 | red: config_entries() missing (task 2.1) |
 | 2026-12-02 19:21 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 148 passed in 13.29s - the one failure is the baseline test_single_env_adds_local_paths (task 2.1) @ d15db8b9 + task 2.1 |
+| 2026-12-02 19:30 | implement | `pytest scripts/tests/pipeline/` | 1 | red: snapshot_inputs() missing, dispatch() wrote no report (task 2.2) |
+| 2026-12-02 19:30 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 150 passed in 7.43s - the one failure is the baseline test_single_env_adds_local_paths (task 2.2) @ a32487cc + task 2.2 |

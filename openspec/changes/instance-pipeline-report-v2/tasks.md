@@ -14,7 +14,7 @@
 - [x] 2.1 Record each reported parameter's source - pipeline input or default - in the report. Verify: the
   `Each reported parameter carries its source` scenarios - the input-sourced, the default-sourced, the
   empty-valued, and the computed-default parameter.
-- [ ] 2.2 Read the parameter values from the job environment before normalization, in the `start` hook and
+- [x] 2.2 Read the parameter values from the job environment before normalization, in the `start` hook and
   before the orchestrator resolves the parameters. Verify: the `Each reported parameter carries the value
   before normalization` scenario.
 

@@ -140,3 +140,23 @@ class TestPipelineTypeParameter:
 
         assert ctx.params["PIPELINE_TYPE"] == "GITLAB_DEPLOY"
         assert ctx.is_gitlab_deploy()
+
+
+class TestSnapshotInputs:
+    @pytest.mark.unit
+    def test_snapshot_inputs_keeps_raw_values(self, monkeypatch):
+        from pipeline.pipeline_parameters import snapshot_inputs
+
+        monkeypatch.setenv("ENV_BUILDER", "True")
+        monkeypatch.setenv("SD_VERSION", "")
+        monkeypatch.setenv("METRICS_COLLECTOR_TRACE_ID", "generated-in-ci")
+        monkeypatch.setenv("NOT_A_PIPELINE_PARAMETER", "value")
+
+        inputs = snapshot_inputs()
+
+        assert inputs["ENV_BUILDER"] == "True"
+        assert inputs["ENV_NAMES"] == "cluster-01/env-01"
+        assert "SD_VERSION" not in inputs
+        assert "PIPELINE_TYPE" not in inputs
+        assert "METRICS_COLLECTOR_TRACE_ID" not in inputs
+        assert "NOT_A_PIPELINE_PARAMETER" not in inputs

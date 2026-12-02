@@ -19,6 +19,8 @@ from pipeline.metrics_collector_activity import completion_root
 REPORT_KIND = "EnvGeneInstancePipelineReport"
 REPORT_API_VERSION = "v2"
 REPORT_FILE_NAME = "instance-pipeline-report.json"
+ENV_PREPARE = "env-prepare"
+SYNC = "sync"
 # Secrets never enter the report. The trace id is the event's traceid, not a pipeline parameter.
 EXCLUDED_PARAMETERS = {"CRED_ROTATION_PAYLOAD", "ENV_INVENTORY_CONTENT", "METRICS_COLLECTOR_TRACE_ID"}
 
@@ -134,3 +136,7 @@ def config_entries(inputs: dict[str, str], params: dict[str, Any]) -> list[dict[
         elif value not in (None, ""):
             entries.append({"name": name, "value": str(value), "source": {"kind": "DEFAULT_VAR"}})
     return entries
+
+
+def set_stage_data(report: dict[str, Any], name: str, data: dict[str, Any]) -> None:
+    _stage(report, name)["data"] = data
