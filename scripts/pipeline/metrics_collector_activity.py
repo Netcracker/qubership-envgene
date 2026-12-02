@@ -26,11 +26,13 @@ PIPELINE_DISPLAY_NAME = "EnvGene Instance Pipeline"
 PIPELINE_DD_NAME = "envgene-instance-pipeline"
 DEFAULT_EVENT_SOURCE = "urn:envgene:instance-pipeline"
 SENSITIVE_CONFIG_KEYS = {"CRED_ROTATION_PAYLOAD", "ENV_INVENTORY_CONTENT"}
+REPORT_SCHEMA = "instance-pipeline-report.schema.json"
+STAGE_SCHEMAS = ("env-prepare-report.schema.json",)
 logger = logging.getLogger(__name__)
 
 
 class MetricsCollectorActivity:
-    def __init__(self, ctx, trace_id: str | None = None, parent_id: str | None = None):
+    def __init__(self, ctx=None, trace_id: str | None = None, parent_id: str | None = None):
         self.ctx = ctx
         self.base_url = os.getenv("DOBP_METRICS_COLLECTOR_URL", "").strip()
         self.verify_ssl = self.to_bool(os.getenv("METRICS_COLLECTOR_SSL_VERIFY", True))
@@ -40,6 +42,13 @@ class MetricsCollectorActivity:
     @property
     def enabled(self) -> bool:
         return bool(self.base_url)
+
+    def send(self, event_type: str, report: dict[str, Any]) -> bool:
+        """POST one event that carries the report as `data`. The envelope status mirrors the report status."""
+        if not self.enabled:
+            return False
+        validate_report(report)
+        return self._post(event_type, str(report.get("status", "UNKNOWN")), report)
 
     def send_start(self) -> None:
         self._send("start", "IN_PROGRESS")
@@ -196,10 +205,16 @@ class MetricsCollectorActivity:
               *, data: dict[str, Any] | None = None) -> bool:
         if not self.enabled:
             return False
-
         try:
             if data is None:
                 data = self._event_data(results)
+        except Exception:
+            logger.exception("Failed to prepare Metrics Collector activity event.")
+            return False
+        return self._post(event_type, status, data)
+
+    def _post(self, event_type: str, status: str, data: dict[str, Any]) -> bool:
+        try:
             body, headers = build_structured_event_body(
                 event_type=event_type,
                 status=status,
@@ -314,3 +329,40 @@ def build_structured_event_body(
 
 def resolve_technical_version() -> str:
     return os.getenv("ENVGENE_VERSION", "").strip()
+
+
+def _schema_dir() -> Path | None:
+    """The schemas next to the client: copied beside it in the sync image, in the repository, or in the image."""
+    here = Path(__file__).resolve()
+    candidates = [here.parents[1] / "schemas", here.parents[2] / "schemas",
+                  Path(os.getenv("JSON_SCHEMAS_DIR") or "/schemas")]
+    return next((directory for directory in candidates if (directory / REPORT_SCHEMA).is_file()), None)
+
+
+def validate_report(report: dict[str, Any]) -> None:
+    """Log a warning when the report does not match its schema. Reporting never fails the job, so it is sent anyway."""
+    try:
+        from jsonschema import Draft7Validator
+        from referencing import Registry, Resource
+        from referencing.jsonschema import DRAFT7
+    except ImportError:
+        logger.warning("jsonschema is not available: the Metrics Collector report is sent without validation.")
+        return
+    directory = _schema_dir()
+    if directory is None:
+        logger.warning("%s is not found: the Metrics Collector report is sent without validation.", REPORT_SCHEMA)
+        return
+    try:
+        schemas = {name: json.loads((directory / name).read_text(encoding="utf-8"))
+                   for name in (REPORT_SCHEMA, *STAGE_SCHEMAS) if (directory / name).is_file()}
+        registry = Registry().with_resources(
+            (name, Resource.from_contents(schema, default_specification=DRAFT7)) for name, schema in schemas.items())
+        errors = list(Draft7Validator(schemas[REPORT_SCHEMA], registry=registry).iter_errors(report))
+    except Exception:
+        logger.warning("Failed to validate the Metrics Collector report: it is sent without validation.",
+                       exc_info=True)
+        return
+    if errors:
+        details = "; ".join(f"{'/'.join(map(str, error.absolute_path)) or '<report>'}: {error.message}"
+                            for error in errors[:10])
+        logger.warning("The Metrics Collector report does not match %s, it is sent as is: %s", REPORT_SCHEMA, details)

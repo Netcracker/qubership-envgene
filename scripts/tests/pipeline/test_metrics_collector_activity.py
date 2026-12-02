@@ -359,3 +359,68 @@ def test_repeated_stop_retains_reports_without_deleting_files(monkeypatch, tmp_p
     activity.send_stop("SUCCESS", use_recorded_completion=True)
     assert len(calls) == 1
     assert activity._completion_directory().exists()
+
+
+def _v2_report(**fields):
+    return {
+        "kind": "EnvGeneInstancePipelineReport", "apiVersion": "v2", "url": "", "status": "IN_PROGRESS",
+        "startedAt": "2026-06-12T14:00:00Z", "user": "john.doe", "email": "john.doe@example.com",
+        "config": [], "stages": [{"name": "env-prepare", "status": "IN_PROGRESS"}], **fields,
+    }
+
+
+def _capture_posts(monkeypatch):
+    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
+    monkeypatch.setenv("METRICS_COLLECTOR_TRACE_ID", "shared-trace")
+    monkeypatch.setenv("CI_JOB_ID", "job-123")
+    posts = []
+    monkeypatch.setattr(
+        "pipeline.metrics_collector_activity.requests.post",
+        lambda *args, **kwargs: posts.append(json.loads(kwargs["data"])) or _Response(),
+    )
+    return posts
+
+
+def test_send_posts_report_as_data(monkeypatch, caplog):
+    posts = _capture_posts(monkeypatch)
+    report = _v2_report(status="SUCCESS")
+
+    with caplog.at_level(logging.WARNING):
+        assert MetricsCollectorActivity().send("stop", report) is True
+
+    assert posts[0]["data"] == report
+    assert posts[0]["type"] == "stop"
+    assert posts[0]["status"] == "SUCCESS"
+    assert posts[0]["traceid"] == "shared-trace"
+    assert posts[0]["kindversion"] == "1.0"
+    assert posts[0]["jobid"] == posts[0]["subject"] == "job-123"
+    assert caplog.records == []
+
+
+def test_invalid_report_logs_warning_and_is_sent(monkeypatch, caplog):
+    posts = _capture_posts(monkeypatch)
+    report = _v2_report(status="SKIPPED")
+
+    with caplog.at_level(logging.WARNING):
+        assert MetricsCollectorActivity().send("stop", report) is True
+
+    assert posts[0]["data"] == report
+    assert any(record.levelno == logging.WARNING and "schema" in record.getMessage() for record in caplog.records)
+
+
+@pytest.mark.parametrize("missing", ["library", "schema"])
+def test_missing_validator_logs_warning_and_is_sent(monkeypatch, caplog, missing):
+    import sys
+    posts = _capture_posts(monkeypatch)
+    if missing == "library":
+        monkeypatch.setitem(sys.modules, "jsonschema", None)
+    else:
+        monkeypatch.setattr("pipeline.metrics_collector_activity._schema_dir", lambda: None)
+    report = _v2_report()
+
+    with caplog.at_level(logging.WARNING):
+        assert MetricsCollectorActivity().send("start", report) is True
+
+    assert posts[0]["data"] == report
+    assert any(record.levelno == logging.WARNING and "without validation" in record.getMessage()
+               for record in caplog.records)

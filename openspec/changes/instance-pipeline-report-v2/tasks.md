@@ -27,7 +27,7 @@
 
 ## 4. Report identity and version
 
-- [ ] 4.1 Name the report the instance-pipeline report at version two, carried as schemaless event data.
+- [x] 4.1 Name the report the instance-pipeline report at version two, carried as schemaless event data.
   Verify: the `Report identifies itself as the instance-pipeline report at version two` scenario - an
   emitted event names the report v2 and the collector accepts it.
 - [ ] 4.2 Add the `EnvGeneInstancePipelineReport` v2 schema (pipeline report and stage), referencing the

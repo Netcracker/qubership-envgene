@@ -29,3 +29,6 @@
 | 2026-12-02 19:30 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 150 passed in 7.43s - the one failure is the baseline test_single_env_adds_local_paths (task 2.2) @ a32487cc + task 2.2 |
 | 2026-12-02 19:30 | implement | `pytest scripts/tests/pipeline/` | 1 | red: rollup() and stage_status_from_ci() missing (task 3.1) |
 | 2026-12-02 19:30 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 162 passed in 7.55s - the one failure is the baseline test_single_env_adds_local_paths (task 3.1) @ dc7abacf + task 3.1 |
+| 2026-12-02 19:31 | implement | - | - | task 4.1: the v1 report code stays until task 6.1, because the v1 commands use it; 6.1 removes both |
+| 2026-12-02 19:32 | implement | `pytest scripts/tests/pipeline/` | 1 | red: MetricsCollectorActivity.send() missing (task 4.1) |
+| 2026-12-02 19:32 | implement | `pytest scripts/tests/pipeline/` | 1 | green: 1 failed, 166 passed in 7.39s - the one failure is the baseline test_single_env_adds_local_paths (task 4.1) @ 3a92be95 + task 4.1 |
