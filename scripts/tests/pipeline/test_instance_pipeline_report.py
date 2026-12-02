@@ -191,3 +191,57 @@ def test_boolean_default_is_python_str():
     config = _config({}, {"GENERATE_EFFECTIVE_SET": False})
 
     assert config["GENERATE_EFFECTIVE_SET"]["value"] == "False"
+
+
+def _stages(*statuses):
+    return [{"name": f"stage-{index}", "status": status} for index, status in enumerate(statuses)]
+
+
+@pytest.mark.unit
+def test_rollup_failed_wins():
+    assert report_module.rollup(_stages("SUCCESS", "CANCELLED", "UNKNOWN", "FAILED")) == "FAILED"
+
+
+@pytest.mark.unit
+def test_rollup_cancelled_without_failed():
+    assert report_module.rollup(_stages("SUCCESS", "UNKNOWN", "CANCELLED")) == "CANCELLED"
+
+
+@pytest.mark.unit
+def test_rollup_ignores_skipped_and_not_started():
+    assert report_module.rollup(_stages("SUCCESS", "SKIPPED")) == "SUCCESS"
+    assert report_module.rollup(_stages("SUCCESS", "NOT_STARTED")) == "SUCCESS"
+
+
+@pytest.mark.unit
+def test_rollup_unknown():
+    assert report_module.rollup(_stages("SUCCESS", "UNKNOWN")) == "UNKNOWN"
+    assert report_module.rollup(_stages("SUCCESS", "IN_PROGRESS")) == "UNKNOWN"
+
+
+@pytest.mark.unit
+def test_rollup_never_skipped():
+    assert report_module.rollup(_stages("SKIPPED")) == "SUCCESS"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("value", "expected"), [("success", "SUCCESS"), ("failed", "FAILED"),
+                                                 ("canceled", "CANCELLED")])
+def test_stage_status_from_ci_job_status(value, expected):
+    assert report_module.stage_status_from_ci(value) == expected
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("value", [None, "", "running"])
+def test_stage_status_without_terminal_ci_job_status(value):
+    assert report_module.stage_status_from_ci(value) == "UNKNOWN"
+
+
+@pytest.mark.unit
+def test_finish_report_sets_rollup(monkeypatch):
+    report = report_module.new_report([])
+    report["stages"] = _stages("SUCCESS", "FAILED")
+
+    report_module.finish_report(report)
+
+    assert report["status"] == "FAILED"

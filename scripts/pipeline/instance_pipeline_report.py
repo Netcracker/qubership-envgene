@@ -122,7 +122,25 @@ def add_stage(report: dict[str, Any], name: str, status: str) -> None:
 
 
 def finish_report(report: dict[str, Any]) -> None:
+    report["status"] = rollup(report["stages"])
     _set_finish(report)
+
+
+# GitLab CI_JOB_STATUS values that end a job. In after_script any other value, or none, is not an outcome.
+_CI_JOB_STATUSES = {"success": "SUCCESS", "failed": "FAILED", "canceled": "CANCELLED"}
+
+
+def stage_status_from_ci(value: str | None) -> str:
+    return _CI_JOB_STATUSES.get((value or "").strip().lower(), "UNKNOWN")
+
+
+def rollup(stages: list[dict[str, Any]]) -> str:
+    """FAILED, else CANCELLED, else UNKNOWN, else SUCCESS. Stages whose job did not run do not count."""
+    statuses = {stage.get("status") for stage in stages} - {"SKIPPED", "NOT_STARTED"}
+    for status in ("FAILED", "CANCELLED"):
+        if status in statuses:
+            return status
+    return "SUCCESS" if statuses <= {"SUCCESS"} else "UNKNOWN"
 
 
 def config_entries(inputs: dict[str, str], params: dict[str, Any]) -> list[dict[str, Any]]:

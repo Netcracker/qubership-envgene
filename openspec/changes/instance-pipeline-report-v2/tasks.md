@@ -20,7 +20,7 @@
 
 ## 3. Status model
 
-- [ ] 3.1 Compute the pipeline status as the stage rollup (failed over cancelled over unknown over success,
+- [x] 3.1 Compute the pipeline status as the stage rollup (failed over cancelled over unknown over success,
   with skipped and not-started non-blocking), mirror it on the event status, and drop the pipeline skipped
   value. Verify: the three `Pipeline status is the rollup of its stages` scenarios - a failed stage, a
   cancelled stage with none failed, and a skipped stage with the rest succeeding.
