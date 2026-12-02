@@ -41,8 +41,10 @@ Unchanged, stated so the boundary is clear:
 - The **event lifecycle** does not change - start at the first job, a running event as env-prepare
   finishes, a running heartbeat as the deploy job starts, and stop at the last job, each carrying the
   whole growing report. With no deploy, the run goes start then stop.
-- The **transport, the trace and parent correlation, the enable toggle, and the aggregation of a
-  multi-environment run into one report** do not change.
+- The **transport, the trace and parent correlation, and the enable toggle** do not change.
+
+A multi-environment run is out of scope. The report is produced for a single-environment run only, and a
+multi-environment fan-out run produces no report, the same boundary the env-prepare report artifact holds.
 
 ## Capabilities
 

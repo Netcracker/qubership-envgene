@@ -97,15 +97,15 @@ schemaless event data so the collector accepts the event unchanged.
 - **THEN** the report names itself as the instance-pipeline report at version two and the collector accepts
   the event
 
-### Requirement: A multi-environment run emits one aggregated report
+### Requirement: The report covers a single-environment run only
 
-A run over several environments SHALL emit one aggregated report that covers all of them, rather than one
-report per environment.
+The pipeline SHALL produce the report for a single-environment run, and SHALL produce no report and emit
+no report events for a multi-environment fan-out run.
 
-#### Scenario: A run over several environments
+#### Scenario: A multi-environment run
 
 - **WHEN** the pipeline runs over several environments in one run
-- **THEN** one aggregated report is emitted covering all of them
+- **THEN** the pipeline produces no report and emits no report events
 
 ### Requirement: Reporting is gated by the collector toggle
 

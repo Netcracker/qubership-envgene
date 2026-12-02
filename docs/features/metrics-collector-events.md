@@ -57,9 +57,9 @@ uses it.
 
 ## Multiple environments
 
-When `ENV_NAMES` lists more than one environment, each environment reports its own `running` activity.
-The run still has one `start` event and one `stop` event. The `stop` event combines the environment
-results, and every event in the run shares one trace ID.
+The report covers a single-environment run. When `ENV_NAMES` lists more than one environment, the run is
+a fan-out, and EnvGene produces no report and sends no events for it. This is the same boundary the
+env-prepare report artifact holds.
 
 ## Optional integration
 

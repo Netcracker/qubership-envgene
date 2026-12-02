@@ -164,6 +164,9 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
    2. The Instance pipeline skips Metrics Collector activity when `DOBP_METRICS_COLLECTOR_URL` is empty or
       absent.
 
+   3. The Instance pipeline skips the report for a multi-environment run, when `ENV_NAMES` lists more than
+      one environment. It produces no report and sends no events for a fan-out run.
+
 2. **Resolve correlation identifiers**
 
    1. EnvGene generates event field `id` as a new UUID v4 before each POST.
@@ -173,12 +176,6 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
 
    3. EnvGene sets `parentid` from environment variable `METRICS_COLLECTOR_PARENT_ID` when the parent
       pipeline passes a non-empty value. Otherwise EnvGene omits `parentid`.
-
-   4. When `ENV_NAMES` lists multiple environments, the run emits one aggregated report that covers all of
-      them, not one report per environment. Each child process inherits `METRICS_COLLECTOR_TRACE_ID` and
-      sends its own `running` events. Child processes do not send `start` or `stop`. The run sends one
-      `start` event and one `stop` event, and those events use the same `traceid`. The `stop` event reads
-      the child completion files and aggregates them into the single report.
 
 3. **Build the report**
 
@@ -294,6 +291,9 @@ Service returns an error or is unavailable. EnvGene does not retry the POST.
 
 **7b.** EnvGene logs the failure and continues the Instance pipeline run when the serialized event
 body exceeds 1 MiB.
+
+**Runner failure.** When a job is cancelled or its runner dies before its `after_script` runs, EnvGene
+sends no `stop` event, so the run's last recorded state at the collector stays `IN_PROGRESS`.
 
 ## Examples
 
