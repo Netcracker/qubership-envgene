@@ -5,84 +5,35 @@ everything else (pipeline params, orchestrator run, success/failure, log asserti
 workspace init from test data, pipeline step status, BG state files) is reused from
 shared_steps/unified_pipeline_steps.py and shared_steps/common_steps.py.
 """
-import re
-
 import yaml
-from git import Repo
-from pytest_bdd import given, then, parsers
+from pytest_bdd import then, parsers
 
 from cucumber_tests.framework.workspace import EnvGeneWorkspace
 
 
-@given('the environment has deployed namespaces')
-def given_deployed_namespaces(workspace: EnvGeneWorkspace):
+def _load_namespace_yaml(workspace: EnvGeneWorkspace, name: str) -> dict:
     env_dir = workspace.builder.get_env_dir(workspace.cluster_name, workspace.env_name)
-    entries = _load_deploy_plan(workspace)
-    namespace_map = {}
-    namespaces = {entry["namespace"] for entry in entries}
-    for entry in entries:
-        name, postfix = entry["namespace"], entry["deployPostfix"]
-        role = next((role for role in ("origin", "peer") if name.endswith(f"-{role}")), None)
-        if role:
-            namespace_map.setdefault(postfix, {})[role] = name
-        else:
-            namespace_map[postfix] = name
-    if any(isinstance(entry, dict) for entry in namespace_map.values()):
-        namespace_map["controller"] = f"{workspace.env_name}-controller"
-        namespaces.add(namespace_map["controller"])
-    (env_dir / "Inventory" / "namespace-map.yml").write_text(yaml.safe_dump(namespace_map), encoding="utf-8")
-    workspace.namespace_definitions_before = {}
-    for namespace in namespaces:
-        folder = namespace.removeprefix(f"{workspace.env_name}-")
-        definition = env_dir / "Namespaces" / folder / "namespace.yml"
-        definition.parent.mkdir(parents=True, exist_ok=True)
-        definition.write_text(yaml.safe_dump({
-            "name": namespace,
-            "isServerSideMerge": False,
-            "cleanInstallApprovalRequired": False,
-            "mergeDeployParametersAndE2EParameters": False,
-            "deployParameters": {},
-            "deployParameterSets": [],
-            "e2eParameters": {},
-            "e2eParameterSets": [],
-            "technicalConfigurationParameters": {},
-            "technicalConfigurationParameterSets": [],
-        }), encoding="utf-8")
-        workspace.namespace_definitions_before[definition] = definition.read_bytes()
-    es = _effective_set_dir(workspace)
-    for context in ("deployment", "runtime"):
-        mapping = {}
-        for namespace in namespaces:
-            folder = namespace.removeprefix(f"{workspace.env_name}-")
-            application = es / context / folder / "app"
-            application.mkdir(parents=True, exist_ok=True)
-            (application / "parameters.yaml").write_text("parameter: value\n", encoding="utf-8")
-            (application / "old-generation").mkdir(exist_ok=True)
-            (application / "old-generation" / "parameters.yaml").write_text("old: value\n", encoding="utf-8")
-            mapping[namespace] = f"/environments/{workspace.cluster_name}/{workspace.env_name}/effective-set/{context}/{folder}"
-        (es / context / "mapping.yaml").write_text(yaml.safe_dump(mapping), encoding="utf-8")
-    cleanup = es / "cleanup" / "core"
-    cleanup.mkdir(parents=True, exist_ok=True)
-    (cleanup / "parameters.yaml").write_text("old: context\n", encoding="utf-8")
-    workspace.effective_set_before = _snapshot_effective_set(workspace)
+    ns_path = env_dir / "Namespaces" / name / "namespace.yml"
+    workspace.assert_file_exists(ns_path)
+    return yaml.safe_load(ns_path.read_text(encoding="utf-8")) or {}
 
 
-@then('the namespace definitions are unchanged')
-def then_namespace_definitions_unchanged(workspace: EnvGeneWorkspace):
-    for path, content in workspace.namespace_definitions_before.items():
-        assert path.read_bytes() == content, f"Namespace definition changed: {path}"
+@then(parsers.parse('the namespace "{name}" is marked as cleaned'))
+def then_namespace_is_cleaned(workspace: EnvGeneWorkspace, name: str):
+    content = _load_namespace_yaml(workspace, name)
+    assert content.get("cleaned") is True, (
+        f"Expected namespace '{name}' to have cleaned: true, got: {content.get('cleaned')!r}.\n"
+        f"Full namespace.yml: {content}"
+    )
 
 
-@then('the reduced deploy plan and namespace map are committed')
-def then_cleanup_inputs_committed(workspace: EnvGeneWorkspace):
-    match = re.search(r"Created hidden commit ([0-9a-f]+)", workspace.stdout + workspace.stderr)
-    assert match, f"No inventory commit was created.\n{workspace.stdout}\n{workspace.stderr}"
-    with Repo(workspace.base_dir) as repo:
-        inventory = repo.commit(match[1]).tree / f"environments/{workspace.cluster_name}/{workspace.env_name}/Inventory"
-        for name in ("deploy-plan.yml", "namespace-map.yml"):
-            expected = workspace.get_yaml(workspace.environments_dir / workspace.cluster_name / workspace.env_name / "Inventory" / name)
-            actual = yaml.safe_load((inventory / name).data_stream.read())
-            assert actual == expected, f"Committed {name} differs from the cleanup result"
+@then(parsers.parse('the namespace "{name}" is not marked as cleaned'))
+def then_namespace_is_not_cleaned(workspace: EnvGeneWorkspace, name: str):
+    content = _load_namespace_yaml(workspace, name)
+    assert "cleaned" not in content, (
+        f"Expected namespace '{name}' to have no 'cleaned' attribute, got: {content.get('cleaned')!r}.\n"
+        f"Full namespace.yml: {content}"
+    )
 
 
 def _load_deploy_plan(workspace: EnvGeneWorkspace) -> list:
@@ -158,20 +109,3 @@ def then_effective_set_cleanup_mapping_contains_namespace(workspace: EnvGeneWork
     assert namespace in mapping, (
         f"Expected namespace '{namespace}' as a key in cleanup/mapping.yaml, got keys: {list(mapping)}"
     )
-
-
-@given(parsers.parse('the namespaces "{first}" and "{second}" are selected with "{separator}"'))
-def given_namespace_selection(workspace: EnvGeneWorkspace, first: str, second: str, separator: str):
-    delimiters = {"semicolon": ";", "escaped newline": r"\n"}
-    workspace.extra_env["NAMESPACE_NAMES"] = delimiters[separator].join((first, second))
-
-
-def _snapshot_effective_set(workspace: EnvGeneWorkspace) -> dict:
-    es = _effective_set_dir(workspace)
-    return {str(path.relative_to(es)): path.read_bytes() for path in es.rglob("*") if path.is_file()}
-
-
-@then('the existing effective set is unchanged')
-def then_effective_set_unchanged(workspace: EnvGeneWorkspace):
-    assert _snapshot_effective_set(workspace) == workspace.effective_set_before, (
-        "The orchestrator must leave ES content for the separate argo-dpg cleanup invocation")
