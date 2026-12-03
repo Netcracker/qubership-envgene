@@ -5,80 +5,74 @@
   - [Concepts and data contracts](#concepts-and-data-contracts)
   - [Operations](#operations)
     - [Opening a client](#opening-a-client)
-      - [open\_defs](#open_defs)
-      - [connect](#connect)
-    - [Client methods](#client-methods)
+      - [open\_local, open\_remote](#open_local-open_remote)
+    - [Reading and resolving](#reading-and-resolving)
       - [resolve](#resolve)
       - [get\_appdef, get\_regdef](#get_appdef-get_regdef)
-      - [create\_appdef, create\_regdef, update\_appdef, update\_regdef](#create_appdef-create_regdef-update_appdef-update_regdef)
-    - [Functions](#functions)
-      - [create\_artifact](#create_artifact)
+      - [validate\_all](#validate_all)
+    - [Writing defs](#writing-defs)
+      - [create, update, delete](#create-update-delete)
+    - [Downloading artifacts](#downloading-artifacts)
+      - [download\_artifact, download\_artifacts](#download_artifact-download_artifacts)
       - [create\_provider](#create_provider)
+    - [Repository-order strategy, open](#repository-order-strategy-open)
 
-This specifies the `appregdef-client` library at the contract level. The object shapes are in
-[data-model-and-layout.md](../model.md) and the schemas under `/schemas`.
+This specifies the `appregdef-client` library at the contract level, as the first version
+(`qubership_pipelines_common_library.v2.appregdef_client`) implements it, kept high-level. The object shapes
+are in [data-model-and-layout.md](../model.md). The API is a preview, so it may change.
 
 ## Overview and scope
 
-The three layers that turn an application into a downloaded artifact, and how the appregdef service and
-the appregdef-client share them.
+The library turns an `application:version` into a resolved `Application` and a downloaded DD or SD artifact,
+over a defs store it reads from a local directory or a Git checkout. It is the defs-specific layer on top of
+the artifacts_finder common library (`qubership_pipelines_common_library.v2.artifacts_finder`). It resolves
+and validates the definitions, maps a registry to an artifacts_finder provider, and drives the download,
+while artifacts_finder does the tier probing, snapshot resolution, auth, and transfer.
 
 ```mermaid
 flowchart LR
-  repo[("appregdef storage<br/>git")]
-  subgraph svc["appregdef service"]
-    sr["resolve(app) -> Application"]
-  end
+  store[("appregdef storage<br/>AppDefs/ + RegDefs/")]
+  creds[["REGISTRY_CREDENTIALS"]]
   subgraph client["appregdef-client"]
-    od["open_defs(git_url)"]
-    cn["connect(service_url)"]
-    cr["resolve(app) -> Application"]
-    ba["create_artifact(Application, version, extension) -> Artifact"]
-    bp["create_provider(Application, creds) -> ArtifactProvider"]
+    cr["resolve(app:ver)"]
+    rw["get / create / update / delete<br/>validate_all"]
+    dl["download_artifact(s)"]
+    pv["create_provider"]
   end
   af["artifacts_finder"]
-  repo --> sr
-  repo -. git .-> od
-  sr -. rest .-> cn
-  od --> cr
-  cn --> cr
-  cr --> ba
-  cr --> bp
-  ba -->|Artifact| af
-  bp -->|ArtifactProvider| af
+  out[("target dir<br/>dd.json / sd.yaml")]
+  store -->|"open_local / open_remote"| client
+  cr --> dl
+  cr --> pv
+  creds -. auth .-> dl
+  creds -. auth .-> pv
+  dl --> af
+  pv --> af
+  af --> out
 ```
-
-The library resolves an application to its registry definition and artifact coordinates from a dedicated
-defs Git repository, and maps a RegDef v2 to a provider of the artifacts_finder common library
-(`qubership_pipelines_common_library.v2.artifacts_finder`). The library is the defs-specific layer. It
-does not search for or download artifacts. That is artifacts_finder.
 
 It does:
 
-- fetch the defs repository by Git, a shallow checkout of the whole repository.
-- parse the AppDef and RegDef v2 objects.
-- join an AppDef to its RegDef by `registryName`.
-- map a RegDef v2 to a configured artifacts_finder provider, and an application, a version, and an
-  extension to an artifacts_finder artifact.
-- create and update defs, validating them and committing to Git.
+- read the defs from a local directory (`open_local`) or a fresh Git clone (`open_remote`), the v1 and the
+  v2 forms alike.
+- resolve an application to its `Application`, the AppDef joined with the RegDef it names.
+- validate the defs against the schemas it ships, each def and the references between them.
+- create, update, and delete defs, committing and pushing over a Git-backed store.
+- download the DD or SD artifact for an `app:version`, one or many, through artifacts_finder.
+- build an artifacts_finder provider for a registry.
 
 It does not:
 
-- probe registry tiers, resolve snapshots, execute the registry auth, or download artifacts. The library
-  returns the provider and the artifact, and the consumer runs artifacts_finder with them.
-- run as a long-lived service, hold a shared cache, or need high availability. Freshness is the consumer's
-  `git fetch`.
-- hold or persist secrets. It passes the consumer's credentials into the provider it builds, nothing is
-  stored.
-- migrate v1 defs to v2. That stays a separate one-time CLI.
+- probe tiers, resolve snapshots, execute the registry auth, or transfer bytes. That is artifacts_finder,
+  which the library drives.
+- run as a long-lived service or need high availability. The HTTP appregdef service is a separate design,
+  not in this version, so there is no service-backed client here.
+- hold secrets. Registry credentials come from the consumer's `REGISTRY_CREDENTIALS` variable, resolved at
+  download time, never stored in the defs.
 
-The handoff is: `resolve` returns an `Application`, `create_artifact` and `create_provider` turn it, with
-the version, the extension, and the credentials, into an `Artifact` and an `ArtifactProvider`, and the
-consumer runs artifacts_finder (`find_artifact_urls` then `download_artifact`) with them. The tier probing,
-the snapshot resolution, the auth, and the download are artifacts_finder's contract.
-
-The consumer supplies Git access to the defs repository and the registry credentials for the artifact
-registries.
+Two scope notes. The schemas ship inside the library, as `schemas/<kind>/<major>.schema.json`, not in the
+defs store. The credentials variable `REGISTRY_CREDENTIALS` is keyed by registry name then auth-config name,
+its values vals references or literals, see [data-model-and-layout.md](../model.md).
 
 ## Concepts and data contracts
 
@@ -86,109 +80,111 @@ TBD
 
 ## Operations
 
-The consumer first opens a `client` with `open_defs` or `connect`, then calls the client's read and write
-methods. `create_artifact` and `create_provider` are standalone functions over an `Application`, not client
-methods. Each operation below is one line on what it is, then a list of the behavior that matters.
+The consumer opens a client over a store, then calls its methods. There is one client object, and no
+standalone functions. Each operation below is one line on what it is, then a list of the behavior that
+matters.
 
 ### Opening a client
 
-#### open_defs
+#### open_local, open_remote
 
-`open_defs(git_url, ref="main", git_auth=...) -> client`
+`open_local(local_dir) -> client`, or with explicit `appdefs_dir` and `regdefs_dir`
 
-Opens the defs over Git and returns the client the consumer then calls.
+`open_remote(git_url, ref="main", git_auth=..., author=...) -> client`
 
-- it is the Git-backed way to open the defs, `connect` is the service-backed one, and both return the
-  same client.
-- it makes a shallow clone, depth 1, of the whole tree at `ref`, not sparse. The client takes every
-  folder, including `schemas/`, which `resolve` validates against, since the schemas live in the
-  repository,
-  not in code. The history is not needed, so the clone stays shallow.
-- the client is one object. Reads: `resolve`, `get_appdef`, `get_regdef`. Writes: `create_appdef`,
-  `create_regdef`, `update_appdef`, `update_regdef`. How a write resolves concurrency is under create
-  and update.
-- no cache and no background sync. Freshness is the consumer's own re-open or `git fetch`.
-- `git_auth` carries the Git credentials for a private repository. Its exact form is left open for now.
+Open a client over the defs store.
 
-#### connect
+- `open_local` works over a directory that holds `AppDefs/` and `RegDefs/`, with no Git. It reads and
+  writes the files, but it does not commit or push.
+- `open_remote` clones the repository at `ref` and returns a client over the fresh checkout. Its writes
+  commit and push, with `git_auth` for a private repository and `author` for the commit identity.
+- the client is a context manager, and `close()` releases the clone.
+- a service-backed open, the earlier `connect`, is not in this version.
 
-`connect(service_url, service_auth=...) -> client`
-
-TBD
-
-### Client methods
+### Reading and resolving
 
 #### resolve
 
-`resolve(app) -> Application`
+`resolve(name, registry_cache=...) -> Application`
 
-Joins an application's two stored definitions into one `Application`.
+Join an application with the registry it names.
 
-- it reads the AppDef named `app`, follows its `registryName` to that RegDef, validates both against
-  their committed schemas, and returns the `Application`, carrying the full AppDef with the full RegDef
-  joined in.
-- it fails if the AppDef is absent, or if its `registryName` points at a RegDef that does not exist.
+- it reads the AppDef `name`, follows its `registryName` to the RegDef, validates both, and returns the
+  `Application`.
+- `registry_cache`, when passed, reuses an already-resolved RegDef across calls, for bulk work.
+- it fails if the AppDef is absent, or if the RegDef it names does not exist.
 
 #### get_appdef, get_regdef
 
-`get_appdef(name) -> AppDef`
+`get_appdef(name) -> ApplicationDefinition`
 
-`get_regdef(name) -> RegDef`
+`get_regdef(name) -> RegistryDefinition`
 
-Return one stored definition by its own name, as stored, without the join.
+Return one stored def by name, as stored, without the join.
 
-- unlike `resolve`, which joins into an `Application`, these return the raw AppDef or RegDef, each
-  validated against its committed schema.
-- they are mostly for editing a def, read one with `get`, change it, then write it back with `update`.
-- to get the RegDef an application uses, call `resolve`, not `get_regdef`. `resolve` returns that RegDef
-  joined in, while `get_regdef` needs the registry's own name.
-- a missing name is an error, not an empty result, the same for `get_appdef` and `get_regdef`.
+- each is validated against the shipped schema, in the v1 or the v2 form.
+- a missing name is an error, not an empty result.
+- to get the RegDef an application uses, call `resolve`, not `get_regdef`.
 
-#### create_appdef, create_regdef, update_appdef, update_regdef
+#### validate_all
 
-`create_appdef(appdef) -> AppDef`, `create_regdef(regdef) -> RegDef`
+`validate_all() -> ValidationReport`
 
-`update_appdef(appdef) -> AppDef`, `update_regdef(regdef) -> RegDef`
+Validate every def and the references between them.
 
-Write one definition. `create_*` adds a new one, `update_*` replaces an existing one with the full def
-given.
+- the report carries the per-kind counts and the issues, and `raise_on_errors()` turns any error into a
+  raised exception.
 
-- there are four methods, one per operation and collection, matching the read split: the `*_appdef`
-  pair over `AppDefs/`, the `*_regdef` pair over `RegDefs/`.
-- `update_*` replaces the whole def with the one passed in, it does not merge. The read-modify-write is
-  the caller's, `get` the def, change it, and pass the full result back.
-- each validates the def against its committed schema before writing, so a malformed def is rejected
-  with no commit.
-- each returns the stored def, the canonical form now in the repository after validation.
-- a write commits and pushes, and on a non-fast-forward it fetches, rebases, and retries up to three
-  times. A concurrent change to a different file is absorbed by the rebase, a concurrent change to the
-  same file is a conflict, and the write fails.
-- `create_*` fails if a def of that name already exists, `update_*` fails if it does not.
-- the filename without the extension is the def `name`, so the write targets `AppDefs/<name>.yaml` or
-  `RegDefs/<name>.yaml`.
+### Writing defs
 
-### Functions
+#### create, update, delete
 
-#### create_artifact
+`create_appdef(data) -> def`, `create_regdef(data) -> def`
 
-`create_artifact(Application, version, extension) -> Artifact`
+`update_appdef(data) -> def`, `update_regdef(data) -> def`
 
-Builds the artifact coordinates of an application's DD or SD at a given version.
+`delete_appdef(name)`, `delete_regdef(name)`
 
-- it bundles the coordinates the search needs: `groupId` and `artifactId` from the `Application`, the
-  `version` from the caller, and the file `extension` (`zip` or `json`).
+Write one def, one pair of methods per collection.
+
+- `create_*` adds a new def and fails if that name already exists. `update_*` replaces the whole def and
+  fails if it does not exist. It does not merge, the read-modify-write is the caller's.
+- each validates the def before writing, so a malformed def is rejected with no write, and returns the
+  stored def.
+- over `open_remote` a write commits and pushes. Over `open_local` it writes the file only.
+- the filename without the extension is the def `name`.
+
+### Downloading artifacts
+
+#### download_artifact, download_artifacts
+
+`download_artifact(appver, target, access_role="read", strategy=...) -> Path`
+
+`download_artifacts(appvers, target, access_role="read", strategy=..., failfast=True) -> BulkDownloadReport`
+
+Resolve an `app:version` and download its DD or SD artifact through artifacts_finder.
+
+- a directory target receives `<target>/<app>/<version>/dd.json` or `sd.yaml`, a file target is used as the
+  path.
+- `access_role`, one of read, publish, or manage, picks the `accessRoles` entry that supplies the v2
+  registry credentials.
+- the bulk form downloads many, downloads a duplicate once, and with `failfast` stops new work on the first
+  failure, lets the in-flight ones finish, and reports the rest.
+- the call blocks and cannot run inside an active event loop.
+- `strategy` selects which repositories a download probes and in what order. Its design is open, see below.
 
 #### create_provider
 
-`create_provider(Application, creds) -> ArtifactProvider`
+`create_provider(registry_name, artifact_type="mavenDD", access_role="read") -> provider`
 
-Builds a configured artifacts_finder provider from an application's registry.
+Build an artifacts_finder provider for a registry.
 
-- it is backend-free, a pure function over an `Application` and the caller's `creds`, with no store
-  access.
-- it reads only `Application.registry`, the joined RegDef, its repository URLs and names, and never the
-  AppDef side, so it stays a registry concern though it takes the whole `Application`.
-- `creds` is the `REGISTRY_CREDENTIALS` payload the caller supplies, never read from the store, keeping
-  the capability blind. How a `credId` in the RegDef maps into it is TBD.
-- which lifecycle tiers (snapshot, staging, release, group) are tried, and in what order, is
-  artifacts_finder's responsibility, decided by the artifact version, not a parameter here.
+- it is a client method over a registry name, and returns a configured provider the consumer hands to
+  artifacts_finder directly.
+- `access_role` picks the credentials, as it does for a download.
+
+### Repository-order strategy, open
+
+The library exposes a `RepositoryOrderStrategy` that chooses which repositories a download probes and in
+what order. Which strategies to offer, and which is the default, is still to be designed, so this spec does
+not fix it. The download and bulk-download calls take it as an optional `strategy` argument.
