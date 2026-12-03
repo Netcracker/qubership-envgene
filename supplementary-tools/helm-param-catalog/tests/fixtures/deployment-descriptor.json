@@ -1,0 +1,31 @@
+{
+  "configurations": [
+    {
+      "maven_repository": "https://artifacts.example.test/deployment-zips",
+      "artifacts": [
+        {
+          "id": "com.example.sample:sample-deployment:1.2.3",
+          "name": "sample-deployment-1.2.3.zip",
+          "type": "zip"
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "service_name": "missing-service"
+    },
+    {
+      "service_name": "sample-service"
+    }
+  ],
+  "charts": [
+    {
+      "helm_chart_name": "Sample-App",
+      "helm_registry": "https://artifacts.example.test/nc.helm.charts",
+      "helm_chart_version": "1.2.3",
+      "full_chart_name": "https://artifacts.example.test/nc.helm.charts/Sample-App-1.2.3.tgz",
+      "type": "app-chart"
+    }
+  ]
+}
