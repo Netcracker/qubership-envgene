@@ -10,11 +10,24 @@ from envgene_linter.helmcat.helpers.artifactory_downloader import (
 
 
 def test_github_token_is_used_for_github_packages(monkeypatch):
+    monkeypatch.delenv("GITHUB_ACTOR", raising=False)
+    monkeypatch.delenv("GITHUB_USERNAME", raising=False)
     monkeypatch.setenv("GITHUB_TOKEN", "example-github-token")
     monkeypatch.setenv("ARTIFACTORY_TOKEN", "example-registry-token")
 
     assert _credentials("https://maven.pkg.github.com/Netcracker/qubership-envgene", None, None) == (
         None,
+        "example-github-token",
+    )
+
+
+def test_github_actor_is_the_username_for_github_packages(monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTOR", "example-actor")
+    monkeypatch.delenv("GITHUB_USERNAME", raising=False)
+    monkeypatch.setenv("GITHUB_TOKEN", "example-github-token")
+
+    assert _credentials("https://maven.pkg.github.com/Netcracker/qubership-envgene", None, None) == (
+        "example-actor",
         "example-github-token",
     )
 
