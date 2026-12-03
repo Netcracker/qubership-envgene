@@ -376,12 +376,15 @@ template artifact version that was actually applied in this run, for example:
 ### `PROFILE`
 
 **Description**: The name of a [Resource Profile](/docs/how-to/configure-resource-profiles.md) baseline. The
-`env_build` step writes one `Inventory/resource_profiles/<deploy-postfix>-profile-override.yml` per deploy postfix,
-which sets this baseline for every application the run deploys, and records that override in
-`envTemplate.generatedProfileDefaults` under the folder name of every Namespace the run deploys. The generated override
-is the last layer of its Namespace, so this baseline wins over the baseline of the overrides under it, and an
-application that does not define the named baseline keeps the baseline it had. The origin and the peer Namespace of a
-Blue-Green pair share one such file and get one entry each.
+`env_build` step writes this baseline for every application the run deploys to
+`Inventory/resource_profiles/<deploy-postfix>-profile-override.yml`, one file per deploy postfix. It records each file
+in `envTemplate.generatedProfileDefaults` under the folder name of every Namespace the run deploys. The generated
+override is the last layer of its Namespace, so its baseline wins over the baseline of the other overrides. The origin
+and the peer Namespace of a Blue-Green pair share one file and get one entry each.
+
+If a service has no baseline with this name, the Effective Set generator uses the
+[baseline of the profile](/docs/features/resource-profile.md#baseline-resolution-within-the-active-side) and emits a
+warning.
 
 **Default Value**: None. An absent or empty value has no effect, and so has any value in a run that does not deploy.
 
