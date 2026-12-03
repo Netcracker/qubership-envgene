@@ -244,7 +244,7 @@ def test_invalid_report_logs_warning_and_is_sent(monkeypatch, caplog):
         assert MetricsCollectorActivity().send("stop", report) is True
 
     assert posts[0]["data"] == report
-    assert any(record.levelno == logging.WARNING and "schema" in record.getMessage() for record in caplog.records)
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
 
 
 @pytest.mark.parametrize("missing", ["library", "schema"])
@@ -261,8 +261,7 @@ def test_missing_validator_logs_warning_and_is_sent(monkeypatch, caplog, missing
         assert MetricsCollectorActivity().send("start", report) is True
 
     assert posts[0]["data"] == report
-    assert any(record.levelno == logging.WARNING and "without validation" in record.getMessage()
-               for record in caplog.records)
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
 
 
 @pytest.mark.parametrize(

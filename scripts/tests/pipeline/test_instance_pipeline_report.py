@@ -252,6 +252,8 @@ def test_finish_report_sets_rollup(monkeypatch):
     ("GITLAB_DEPLOY", "DEPLOY", None, True),
     ("gitlab_deploy", "deploy", None, True),
     ("GITLAB_DEPLOY", "BGD", "warmup", True),
+    ("GITLAB_DEPLOY", "BGD", "init-domain", False),
+    ("GITLAB_DEPLOY", "BGD", "switch", False),
     ("LEGACY", "DEPLOY", None, False),
     ("GITLAB_DEPLOY", "CLEAN", None, False),
     ("GITLAB_DEPLOY", "BGD", "promote", False),
