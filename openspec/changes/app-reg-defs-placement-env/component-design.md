@@ -117,8 +117,8 @@ The design stage rows are in `ledger.md`. The gate row carries the commit sha on
 Single component. The documentation half is committed at a19c8c58 on this branch and describes the behavior this
 design adds, so the implementation commit must ride in the same merge request: the documentation is not to be merged
 to `main` alone, or `main` briefly documents an `env` mode that does not exist. The BDD fixture pins and the placement
-feature file depend on the resolver and the write side landing first, and the sibling test ticket #2008 is a sibling of
-the implementation ticket #2007, not a follow-up, because the plan stage is test-first.
+feature file depend on the resolver and the write side landing first, and they are a sibling stage of the
+implementation ticket #2007 rather than a follow-up, because the plan stage is test-first.
 
 ## Constraints
 
@@ -142,8 +142,8 @@ the implementation ticket #2007, not a follow-up, because the plan stage is test
   disagree whenever environments specialize a name. The single selected location settles that in favor of the
   specialized content, and for a repository where all environments render identically the two locations hold the same
   content, so the move changes nothing there.
-- BDD fixtures follow decision F1: pin `app_reg_defs_placement: dual` in the 59 fixtures that carry per-environment
-  definitions, 7 amended and 52 created. Excluded: `uc_cr_common`, `uc_cr_common_sops`, `uc_cr_lch_3`,
+- BDD fixtures follow decision F1: pin `app_reg_defs_placement: dual` in the 58 fixtures that carry per-environment
+  definitions, 7 amended and 51 created. Excluded: `uc_cr_common`, `uc_cr_common_sops`, `uc_cr_lch_3`,
   `uc_cr_lch_4`, and `uc_ec_d_8_mixed_at_es`, which already holds definitions at the root level. A
   `configuration/config.yml` carrying only the placement key is behavior-neutral, because `get_crypt()` reads
   `config.get('crypt', True)`.
