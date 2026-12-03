@@ -1321,6 +1321,10 @@ Sensitive parameters are defined in one of two ways:
 
 - **External credentials** - reference [Credential](/docs/envgene-objects.md#credential) objects with `type: external` through a [Credential Reference](/docs/features/external-creds.md#credential-reference) (`credRef`).
 
+Use both macros only in `deployParameters` and `e2eParameters`. Neither is allowed in
+`technicalConfigurationParameters`. Effective Set generation fails if either one appears there, see
+[Runtime Parameter Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
+
 For the feature overview, see [External Credentials Management](/docs/features/external-creds.md).
 
 ### Local credentials via `creds.get`

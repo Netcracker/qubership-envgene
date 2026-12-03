@@ -587,8 +587,8 @@ See [Credential provisioning](/docs/features/external-creds.md#credential-provis
 ### `CUSTOM_PARAMS`
 
 **Description**: Session-scoped parameters injected into the Effective Set during parameter calculation. Custom Params
-are not persisted across parameter calculation sessions, have the highest priority in the parameter resolution
-hierarchy, and are treated as sensitive.
+are not persisted across parameter calculation sessions and have the highest priority in the parameter resolution
+hierarchy. The `deployment` section is treated as sensitive. The `runtime` section is not.
 
 Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 
@@ -637,6 +637,10 @@ namespaces:
 > 2. All keys are optional
 > Passing both a top-level `deployment`/`runtime` key and a `namespaces` key in the same payload causes a validation
 > error. The Calculator will fail before writing any Effective Set output.
+
+Do not pass sensitive values or credentials in the `runtime` section. It is written in plaintext to the runtime
+context, and a credential macro or Credential Reference in it fails generation. For details, see
+[Runtime Parameter Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
 
 **Default Value**: None
 
