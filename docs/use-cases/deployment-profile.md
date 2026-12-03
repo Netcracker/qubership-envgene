@@ -766,10 +766,10 @@ Instance pipeline (GitLab or GitHub) is started with parameters:
 
 **Steps:**
 
-1. The `env_build` job sees an operation that is not a deploy and generates no override.
+1. The Instance pipeline skips `env_build` for the `CLEAN` operation, so no step that could write an override runs.
 
 **Results:**
 
 1. No generated override is written, `Inventory/resource_profiles` gains no `-profile-override` file and
    `envTemplate.generatedProfileDefaults` gains no key.
-2. The log states that the run does not deploy, so the parameter has no effect.
+2. The log states that `env_build` does not run, so the parameter has no effect.

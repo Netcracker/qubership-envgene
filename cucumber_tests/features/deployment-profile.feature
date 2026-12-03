@@ -287,4 +287,4 @@ Feature: The PROFILE parameter of a run as a resource profile
     When the unified pipeline orchestrator runs
     Then the orchestrator completes successfully
     And the run leaves no generated resource profile
-    And the pipeline log shows "but this run does not deploy, so no"
+    And the pipeline log shows "PROFILE has no effect"
