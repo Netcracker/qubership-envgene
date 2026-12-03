@@ -1,4 +1,4 @@
-# ADR-0012: Select the resource profile baseline per application at deployment
+# ADR-0013: Select the resource profile baseline per application at deployment
 
 Status: Proposed
 
@@ -15,8 +15,9 @@ namespace, so teams change it before every deployment or keep a second logical e
   did. The name is any baseline the applications define.
 - EnvGene saves the selection in Git, so later deployments keep it without repeating it. Removing the selection is
   a manual change.
-- EnvGene writes the selection to its own override per deploy postfix and lists it after the existing override of the
-  namespace. The existing override, shared or not, stays unchanged and keeps applying under it.
+- EnvGene writes the selection to its own override per deploy postfix and records it in a separate key of the
+  environment inventory, which the environment author does not edit. The existing override, shared or not, stays
+  unchanged and keeps applying under it.
 
 Rejected:
 
@@ -31,8 +32,7 @@ Rejected:
 - Baseline precedence gains a level.
 - When the cloud has a profile and the namespace has none, the first deployment with a profile name makes the
   namespace use its own profile, and the cloud profile stops applying to it.
-- A namespace key in the environment-specific resource profiles can hold a list of overrides. A string stays the
-  common case.
+- The environment inventory gains a key that EnvGene maintains and the environment author does not edit.
 
 See [ADR-0006](/docs/adr/0006-resource-profile-baseline-override-resolution.md) and
 [the resource profile feature doc](/docs/features/resource-profile.md).

@@ -1368,9 +1368,8 @@ applications:
   # When set, takes precedence over every other baseline source for this application
   # Comes from the environment-specific override
   baseline: string
-  # Optional
-  # Mandatory when `baseline` is not set
-  # Omit to set only an application-level baseline
+  # Mandatory
+  # Set `services: []` for an application that has only `baseline`
   services:
   - # Mandatory
     # Service name to which the override applies
@@ -2058,9 +2057,8 @@ applications:
   # When set, takes precedence over every other baseline source for this application
   # Set by the configurator or by the PROFILE pipeline parameter at deployment
   baseline: string
-  # Optional
-  # Mandatory when `baseline` is not set
-  # Omit to set only an application-level baseline
+  # Mandatory
+  # Set `services: []` for an application that has only `baseline`
   services:
   - # Mandatory
     # Service name to which the override applies
