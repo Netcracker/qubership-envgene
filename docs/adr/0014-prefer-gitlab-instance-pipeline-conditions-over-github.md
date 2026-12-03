@@ -1,4 +1,4 @@
-# ADR-0013: Prefer GitLab instance pipeline conditions over GitHub workflow conditions
+# ADR-0014: Prefer GitLab instance pipeline conditions over GitHub workflow conditions
 
 Status: Accepted
 

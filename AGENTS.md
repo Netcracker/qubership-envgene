@@ -66,7 +66,7 @@ Instance pipeline CI behavior is defined by the current GitLab delivery template
 instance workflow may lag behind and is not the source of truth for runtime scheduling rules. If a GitHub
 workflow condition and the GitLab template condition differ, follow the GitLab template and record the
 divergence. `sync_scheduled()` follows the GitLab `sync` rule, not the GitHub workflow rule. See
-[ADR-0013](/docs/adr/0013-prefer-gitlab-instance-pipeline-conditions-over-github.md).
+[ADR-0014](/docs/adr/0014-prefer-gitlab-instance-pipeline-conditions-over-github.md).
 
 ### Key Environment Variables (runtime)
 
