@@ -217,6 +217,44 @@ def test_keyboard_interrupt_still_stops_the_run(repo, all_rules_enabled, monkeyp
         run_check(repo.root)
 
 
+def test_one_application_version_failure_keeps_the_other(repo, all_rules_enabled, monkeypatch):
+    _pair(repo)
+    directory = repo.root / "environments/cluster-a/env-a/Inventory/solution-descriptor"
+    directory.mkdir(parents=True)
+    (directory / "sd.yaml").write_text(
+        "version: '2.1'\ntype: solutionDeploy\napplications:\n"
+        "  - version: sample-alpha:1.0.2\n"
+        "  - version: sample-alpha:2.0.0\n",
+        encoding="utf-8",
+    )
+    seen: list[str] = []
+
+    def catalog_request(request, output_dir, *_args, **_kwargs):
+        seen.append(request.app_version)
+        if request.version == "1.0.2":
+            raise RuntimeError("missing chart for sample-alpha:1.0.2")
+        path = output_dir / "sample-alpha.yaml"
+        path.write_text(
+            "application:\n  name: sample-alpha\n  version: 2.0.0\n",
+            encoding="utf-8",
+        )
+        return path, {"name": request.name, "version": request.version}
+
+    monkeypatch.setattr(
+        "envgene_linter.helmcat.generate_helm_parameter_catalog._catalog_request",
+        catalog_request,
+    )
+    result = run_check(repo.root, rules=("PLACE-13",))
+
+    assert seen == ["sample-alpha:1.0.2", "sample-alpha:2.0.0"]
+    assert result.execution_errors == []
+    assert "PLACE-13" not in result.not_applicable_rules
+    assert any("cannot load sample-alpha:1.0.2" in note for note in result.skipped)
+    assert not any("cannot load sample-alpha:2.0.0" in note for note in result.skipped)
+    assert result.findings
+    assert {item.scope for item in result.findings} == {"cluster-a/env-a"}
+
+
 def test_repository_without_solution_descriptor_has_no_execution_error(repo, all_rules_enabled):
     _pair(repo)
     result = run_check(repo.root)

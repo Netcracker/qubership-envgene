@@ -115,7 +115,7 @@ def render(findings: list[Finding], *, disabled_rules: tuple[str, ...] = (),
     def block(rule: str, items: list[Finding]) -> str:
         if rule in not_applicable_rules:
             return f"{rule}\nNot applicable"
-        if rule in failed:
+        if rule in failed and not items:
             return f"{rule}\nDid not finish"
         return _block(rule, items)
 

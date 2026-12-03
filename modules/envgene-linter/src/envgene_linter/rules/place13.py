@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ..connections import Connections
 from ..diagnostics import skip_check
+from ..helmcat.generate_helm_parameter_catalog import FAILED_APPLICATIONS
 from ..effective import EnvEffective
 from ..model import (
     Action,
@@ -100,12 +101,13 @@ def check(
     if catalog_dir is None:
         return []
     catalogs = _load_catalogs(index, catalog_dir)
+    failed = _failed_applications(index, catalog_dir)
     findings: list[Finding] = []
     shared: list[_SharedView] = []
     for env in index.environments:
         if env.full_name not in full:
             continue
-        deployed = _deployed_apps(index, env)
+        deployed = _without_failed(_deployed_apps(index, env), failed)
         local, views = _environment_findings(
             index, env, full[env.full_name], connections, catalogs, deployed
         )
@@ -113,6 +115,35 @@ def check(
         shared.extend(views)
     findings.extend(_combine_shared(shared, connections))
     return sorted(findings, key=lambda item: (item.path.as_posix(), item.line, item.key, item.scope))
+
+
+def _failed_applications(index: RepoIndex, catalog_dir: Path) -> set[tuple[str, str]]:
+    path = catalog_dir / FAILED_APPLICATIONS
+    if not path.is_file():
+        return set()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return set()
+    failed: set[tuple[str, str]] = set()
+    for line in text.splitlines():
+        name, version, source, reason = (line.split("\t", 3) + ["", "", "", ""])[:4]
+        if not name or not version:
+            continue
+        failed.add((name, version))
+        skip_check(
+            index, RULE, Path(source) if source else path,
+            f"cannot load {name}:{version}: {reason or 'artifact was not loaded'}",
+        )
+    return failed
+
+
+def _without_failed(
+    deployed: list[DeployedApp] | None, failed: set[tuple[str, str]]
+) -> list[DeployedApp] | None:
+    if deployed is None or not failed:
+        return deployed
+    return [app for app in deployed if (app.name, app.version) not in failed]
 
 
 def _load_catalogs(index: RepoIndex, catalog_dir: Path) -> _Catalogs:

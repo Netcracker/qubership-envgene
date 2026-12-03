@@ -60,9 +60,10 @@ HTML and JSON use the same order.
 
 ## Error handling
 
-A failure while building the catalog or running the check is reported at the start of the HTML, JSON, and console output.
-The message names the exception. The other rules still run.
-A descriptor that cannot be parsed during catalog generation fails PLACE-13 for the repository.
+A failure while loading one `App:Ver` artifact is an incomplete check for that application version.
+The other application versions are still cataloged, and every environment is checked against the versions that loaded.
+A failure before any catalog is built, such as a temporary directory that cannot be created, fails PLACE-13 for the repository.
+The same happens when every artifact fails to load. The other rules still run.
 
 When `--helm-parameter-catalog` is set, an unreadable solution descriptor, a missing applications list, or a version that is not `App:Ver` skips that environment.
 The other environments are still checked.

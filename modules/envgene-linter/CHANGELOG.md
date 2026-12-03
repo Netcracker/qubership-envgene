@@ -21,6 +21,8 @@
   The files are `.yaml` and `.yml`. The schema version is not used.
 - Keep the application version named in each environment.
   Different versions of one application are separate Helm catalogs.
+- Keep checking the other application versions when one artifact cannot be loaded.
+  A missing chart does not stop the catalogs that were built.
 - TPL-11 reads `current_env` from each environment and reports a template literal that repeats one of those values.
   Generation in `env_config.yml.j2` decides the value.
   When the instance and the template are separate repositories, pass both paths:

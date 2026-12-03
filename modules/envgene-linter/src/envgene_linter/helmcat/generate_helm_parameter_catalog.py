@@ -23,6 +23,7 @@ from .helpers.artifactory_downloader import ArtifactDownloadError
 
 CATALOG_SCHEMA_VERSION = 1
 GENERATOR_NAME = "generate_helm_parameter_catalog.py"
+FAILED_APPLICATIONS = "failed-applications.txt"
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[3] / "artifacts" / "helm-parameter-catalog"
 DEFAULT_CACHE_DIR = Path(__file__).resolve().parents[3] / "tmp" / "helm-parameter-catalog"
 
@@ -688,6 +689,78 @@ def normalize_descriptor_paths(sd_paths: Path | Sequence[Path]) -> list[Path]:
     return resolved
 
 
+def _catalog_request(
+    request: ApplicationRequest,
+    output_dir: Path,
+    cache_dir: Path,
+    appdefs_dir: Path | None,
+    regdefs_dir: Path | None,
+    resource_profile: str | None,
+    repeated_names: set[str],
+) -> tuple[Path, dict[str, Any]]:
+    directory_name = _catalog_directory(request, repeated_names)
+    resolved_appdefs, resolved_regdefs = default_definition_dirs(
+        request.primary_descriptor, appdefs_dir, regdefs_dir
+    )
+    coordinates = resolve_coordinates(request, resolved_appdefs, resolved_regdefs)
+    app_cache = cache_dir.resolve() / request.name / _version_token(request.version)
+    resolved_appdef = write_resolved_appdef(coordinates, app_cache / "resolved-appdef.yml")
+    try:
+        _dd, dd_path, chart_paths = app_ver_helper.download_application_artifacts(
+            request.app_version,
+            str(resolved_appdef),
+            str(app_cache),
+        )
+    except (ArtifactDownloadError, ReferenceError, ValueError, OSError) as exc:
+        raise CatalogError(
+            f"Cannot download deployment artifacts for {request.app_version}: {exc}"
+        ) from exc
+    chart_path_list = [Path(path) for path in chart_paths]
+    catalog = build_catalog(request, coordinates, Path(dd_path), chart_path_list)
+    try:
+        resource_profiles, missing_resource_profiles = download_resource_profiles(
+            request, chart_path_list, output_dir, resource_profile, directory_name
+        )
+    except CatalogError as exc:
+        resource_profiles, missing_resource_profiles = [], []
+        print(f"  Resource profiles unavailable: {exc}")
+    default_values = download_chart_default_values(
+        request, chart_path_list, output_dir, directory_name
+    )
+    output_path = output_dir.resolve() / f"{directory_name}.yaml"
+    write_catalog(catalog, output_path)
+    unresolved_count = len(catalog["unresolvedServices"])
+    print(
+        f"{request.app_version}: {len(catalog['supportedParameters'])} parameters, "
+        f"{len(catalog['services'])} schemas, {unresolved_count} unresolved services, "
+        f"{len(resource_profiles)} resource profiles, {len(default_values)} default values files"
+    )
+    if missing_resource_profiles:
+        print(
+            f"  Charts without requested resource profiles: "
+            f"{', '.join(missing_resource_profiles)}"
+        )
+    return output_path, {
+        "name": request.name,
+        "version": request.version,
+        "appVersion": request.app_version,
+        "deployPostfixes": list(request.deploy_postfixes),
+        "catalog": output_path.name,
+        "supportedParameterCount": len(catalog["supportedParameters"]),
+        "unresolvedServiceCount": unresolved_count,
+    }
+
+
+def _write_failed_applications(
+    output_dir: Path, failures: Sequence[tuple[ApplicationRequest, BaseException]]
+) -> None:
+    lines = []
+    for request, exc in failures:
+        reason = " ".join(f"{exc.__class__.__name__}: {exc}".split())
+        lines.append(f"{request.name}\t{request.version}\t{request.primary_descriptor}\t{reason}")
+    (output_dir.resolve() / FAILED_APPLICATIONS).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def generate_catalogs(
     sd_paths: Path | Sequence[Path],
     output_dir: Path,
@@ -711,67 +784,24 @@ def generate_catalogs(
     }
     written: list[Path] = []
     index_applications: list[dict[str, Any]] = []
+    failures: list[tuple[ApplicationRequest, BaseException]] = []
     for request in requests:
-        directory_name = _catalog_directory(request, repeated_names)
-        resolved_appdefs, resolved_regdefs = default_definition_dirs(
-            request.primary_descriptor, appdefs_dir, regdefs_dir
-        )
-        coordinates = resolve_coordinates(request, resolved_appdefs, resolved_regdefs)
-        app_cache = cache_dir.resolve() / request.name / _version_token(request.version)
-        resolved_appdef = write_resolved_appdef(
-            coordinates, app_cache / "resolved-appdef.yml"
-        )
         try:
-            dd, dd_path, chart_paths = app_ver_helper.download_application_artifacts(
-                request.app_version,
-                str(resolved_appdef),
-                str(app_cache),
+            output_path, entry = _catalog_request(
+                request, output_dir, cache_dir, appdefs_dir, regdefs_dir, resource_profile, repeated_names
             )
-        except (ArtifactDownloadError, ReferenceError, ValueError, OSError) as exc:
-            raise CatalogError(
-                f"Cannot download deployment artifacts for {request.app_version}: {exc}"
-            ) from exc
-        catalog = build_catalog(
-            request,
-            coordinates,
-            Path(dd_path),
-            [Path(path) for path in chart_paths],
-        )
-        try:
-            resource_profiles, missing_resource_profiles = download_resource_profiles(
-                request, [Path(path) for path in chart_paths], output_dir, resource_profile, directory_name
-            )
-        except CatalogError as exc:
-            resource_profiles, missing_resource_profiles = [], []
-            print(f"  Resource profiles unavailable: {exc}")
-        default_values = download_chart_default_values(
-            request, [Path(path) for path in chart_paths], output_dir, directory_name
-        )
-        output_path = output_dir.resolve() / f"{directory_name}.yaml"
-        write_catalog(catalog, output_path)
+        except KeyboardInterrupt:
+            raise
+        except (Exception, SystemExit) as exc:
+            failures.append((request, exc))
+            print(f"ERROR: {request.app_version}: {exc}", file=sys.stderr)
+            continue
         written.append(output_path)
-        index_applications.append(
-            {
-                "name": request.name,
-                "version": request.version,
-                "appVersion": request.app_version,
-                "deployPostfixes": list(request.deploy_postfixes),
-                "catalog": output_path.name,
-                "supportedParameterCount": len(catalog["supportedParameters"]),
-                "unresolvedServiceCount": len(catalog["unresolvedServices"]),
-            }
-        )
-        unresolved_count = len(catalog["unresolvedServices"])
-        print(
-            f"{request.app_version}: {len(catalog['supportedParameters'])} parameters, "
-            f"{len(catalog['services'])} schemas, {unresolved_count} unresolved services, "
-            f"{len(resource_profiles)} resource profiles, {len(default_values)} default values files"
-        )
-        if missing_resource_profiles:
-            print(
-                f"  Charts without requested resource profiles: "
-                f"{', '.join(missing_resource_profiles)}"
-            )
+        index_applications.append(entry)
+    if not index_applications and failures:
+        raise failures[0][1]
+    if failures:
+        _write_failed_applications(output_dir, failures)
     index = {
         "schemaVersion": CATALOG_SCHEMA_VERSION,
         "source": {
