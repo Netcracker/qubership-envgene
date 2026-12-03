@@ -60,3 +60,4 @@
 | 2026-12-03 10:59 | verify | `PYTHONPATH=".;./scripts;./modules/envgene;./modules/envgene-shared;./modules/dpg/src" python -m pytest --noconftest scripts/tests/pipeline/test_instance_pipeline_report.py scripts/tests/pipeline/test_metrics_collector_cli.py -q --no-header` | 0 | 77 passed after narrowing sync_scheduled |
 | 2026-12-03 10:59 | verify | - | - | full `scripts/tests/` and BDD not run locally: Windows `fcntl`, missing `pytest_bdd`, no Docker |
 | 2026-12-03 10:59 | verify | - | - | lint: not run: no docker |
+| 2026-12-03 11:04 | docs | - | - | ADR-0013 records GitLab instance pipeline precedence over GitHub instance workflow; AGENTS and pipeline docs updated |
