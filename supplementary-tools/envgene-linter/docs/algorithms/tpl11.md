@@ -100,20 +100,20 @@ is enabled. An empty public Vault URL uses the Vault URL.
 
 These slots are compared only when an environment provides the matching value.
 
-| Parameter              | Fact                 | Read it as                                                  |
-|------------------------|----------------------|-------------------------------------------------------------|
-| `tenant`, `tenantName`, `TENANT`, `TENANT_NAME` | Tenant name          | `{{ current_env.tenant }}`                                  |
-| `cmdb_name`, `CMDB_NAME`, `CMDB-NAME`, `deployer` | CMDB name     | `{{ current_env.cmdb_name }}`                                |
-| `cmdb_url`, `CMDB_URL`, `CMDB-URL` | CMDB URL             | `{{ current_env.cmdb_url }}`                                 |
-| `description`          | Environment description | `{{ current_env.description }}`                          |
-| `owners`               | Environment owners   | `{{ current_env.owners }}`                                  |
-| `env_template`, `TEMPLATE_NAME`, `templateName` | Template name | `{{ current_env.env_template }}`                             |
-| `protocol`, `CLOUD_PROTOCOL`, `cloud_api_protocol` | Cluster protocol | `{{ current_env.cluster.cloud_api_protocol }}`         |
-| `apiUrl`               | Cluster API host     | `{{ current_env.cluster.cloud_api_url }}`                   |
-| `publicUrl`            | Cluster public host  | `{{ current_env.cluster.cloud_public_url }}`                |
-| `privateUrl`           | Cluster private host | `{{ current_env.cloud_passport.cloud.CLOUD_PRIVATE_HOST }}` |
-| `apiPort`              | Cluster API port     | `{{ current_env.cluster.cloud_api_port }}`                  |
-| `cloudNameWithCluster` | Cloud name           | `{{ current_env.cloudNameWithCluster }}`                    |
+| Parameter                                          | Fact                    | Read it as                                                  |
+|----------------------------------------------------|-------------------------|-------------------------------------------------------------|
+| `tenant`, `tenantName`, `TENANT`, `TENANT_NAME`    | Tenant name             | `{{ current_env.tenant }}`                                  |
+| `cmdb_name`, `CMDB_NAME`, `CMDB-NAME`, `deployer`  | CMDB name               | `{{ current_env.cmdb_name }}`                               |
+| `cmdb_url`, `CMDB_URL`, `CMDB-URL`                 | CMDB URL                | `{{ current_env.cmdb_url }}`                                |
+| `description`                                      | Environment description | `{{ current_env.description }}`                             |
+| `owners`                                           | Environment owners      | `{{ current_env.owners }}`                                  |
+| `env_template`, `TEMPLATE_NAME`, `templateName`    | Template name           | `{{ current_env.env_template }}`                            |
+| `protocol`, `CLOUD_PROTOCOL`, `cloud_api_protocol` | Cluster protocol        | `{{ current_env.cluster.cloud_api_protocol }}`              |
+| `apiUrl`                                           | Cluster API host        | `{{ current_env.cluster.cloud_api_url }}`                   |
+| `publicUrl`                                        | Cluster public host     | `{{ current_env.cluster.cloud_public_url }}`                |
+| `privateUrl`                                       | Cluster private host    | `{{ current_env.cloud_passport.cloud.CLOUD_PRIVATE_HOST }}` |
+| `apiPort`                                          | Cluster API port        | `{{ current_env.cluster.cloud_api_port }}`                  |
+| `cloudNameWithCluster`                             | Cloud name              | `{{ current_env.cloudNameWithCluster }}`                    |
 
 When no environment provides these values, a literal on a name in the next table is still reported.
 
