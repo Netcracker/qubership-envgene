@@ -158,6 +158,12 @@
         "azureTenantId": {
           "type": "string"
         },
+        "azureOrganization": {
+          "type": "string"
+        },
+        "azureProject": {
+          "type": "string"
+        },
         "azureACRName": {
           "type": "string"
         },
