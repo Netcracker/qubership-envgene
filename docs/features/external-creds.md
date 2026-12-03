@@ -1304,8 +1304,9 @@ Example:
    [Built-in credential reference](#built-in-credential-references). Violation surfaces a warning and does not
    fail Environment Instance generation.
 
-4. **No credentials in runtime context.** No [Credential Reference](#credential-reference) (`$type: credRef`) and
-   no credential macro (`creds.get`) appears in `technicalConfigurationParameters`.
+4. **No external credentials in runtime context.** No [Credential Reference](#credential-reference)
+   (`$type: credRef`) appears in `technicalConfigurationParameters`. The runtime context does not support
+   sensitive parameters via external Credentials.
 
 5. **External-mode credential restrictions.** `vaultAppRole` is not externalizable; a sensitive parameter
    value referencing an external Credential must be a whole-value reference; and the deprecated key-form

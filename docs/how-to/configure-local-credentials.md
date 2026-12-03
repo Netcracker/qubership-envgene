@@ -45,7 +45,7 @@ parameters:
 ```
 
 - Set sensitive parameters only in `deployParameters` or `e2eParameters`. A credential macro in
-  `technicalConfigurationParameters` fails generation, see [Runtime Parameter Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
+  `technicalConfigurationParameters` fails Effective Set generation, see [Runtime Parameter Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
 - Choose the credential ID yourself. It must be unique in the environment. Several parameters can use one ID.
 - The field after the ID sets the type of the credential:
 

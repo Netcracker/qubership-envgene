@@ -1524,9 +1524,6 @@ The error names the namespace, the application, and the parameter keys, never th
 offending application. The check detects only a credential macro or a Credential Reference. It does not detect a
 secret written as plain text, so do not put one in this context.
 
-Environment Instance generation applies the same rule, see
-[During Environment Instance generation](/docs/features/external-creds.md#during-environment-instance-generation).
-
 For each namespace (identified by its folder name), the context contains two files:
 
 ##### \[Version 2.0][Runtime Parameter Context] `parameters.yaml`
