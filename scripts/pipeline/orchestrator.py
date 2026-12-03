@@ -233,7 +233,7 @@ class AppregdefRenderStep(PipelineStep):
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
         if ctx.is_gitlab_deploy():
-            return True
+            return not ctx.is_clean()
         return bool(ctx.params.get('ENV_BUILDER') or ctx.params.get('SD_VERSION') or ctx.params.get('SD_DATA'))
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
@@ -247,7 +247,7 @@ class RegdefV2AdapterStep(PipelineStep):
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
         if ctx.is_gitlab_deploy():
-            return ctx.is_deploy_or_clean() or ctx.is_bgd_warmup()
+            return OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY or ctx.is_bgd_warmup()
         return (ctx.has_sd_input() or bool(ctx.params.get("GENERATE_EFFECTIVE_SET"))) and bool(ctx.params.get('ENV_BUILDER'))
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
@@ -260,7 +260,9 @@ class DeployPostfixNamespaceMapStep(PipelineStep):
         return "deploy_postfix_namespace_map"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        return ctx.is_gitlab_deploy() and ctx.is_deploy_or_clean()
+        # CLEAN does not render namespaces, so it keeps the namespace-map.yml already in the
+        # instance repository and validates NAMESPACE_NAMES against it.
+        return ctx.is_gitlab_deploy() and OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
         ctx.namespace_by_deploy_postfix = compute_namespace_map()
@@ -272,13 +274,10 @@ class ProcessDeploymentPlanStep(PipelineStep):
         return "process_deployment_plan"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        return ctx.is_gitlab_deploy() and ctx.is_deploy_or_clean()
+        return ctx.is_gitlab_deploy() and OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
-        if OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.CLEAN:
-            reduce_deployment_plan(ctx)
-        else:
-            merge_deployment_plan(ctx)
+        merge_deployment_plan(ctx)
 
 
 class EnvBuildStep(PipelineStep):
@@ -287,7 +286,10 @@ class EnvBuildStep(PipelineStep):
         return "env_build"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        will_run = ctx.is_deploy_or_clean() if ctx.is_gitlab_deploy() else bool(ctx.params.get('ENV_BUILDER'))
+        if ctx.is_gitlab_deploy():
+            will_run = OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
+        else:
+            will_run = bool(ctx.params.get('ENV_BUILDER'))
         if not will_run and ctx.params.get('PROFILE'):
             logger.warning("'PROFILE' is set but env_build is not running - PROFILE has no effect here")
         return will_run
@@ -306,9 +308,14 @@ class GenerateEffectiveSetStep(PipelineStep):
         return "generate_effective_set"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        will_run = bool(ctx.params.get('GENERATE_EFFECTIVE_SET')) or (
-                ctx.is_gitlab_deploy() and (ctx.is_deploy_or_clean() or ctx.is_bgd_warmup())
-        )
+        if ctx.is_gitlab_deploy():
+            will_run = not ctx.is_clean() and (
+                bool(ctx.params.get('GENERATE_EFFECTIVE_SET'))
+                or OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
+                or ctx.is_bgd_warmup()
+            )
+        else:
+            will_run = bool(ctx.params.get('GENERATE_EFFECTIVE_SET'))
         if not will_run and ctx.params.get('CUSTOM_PARAMS'):
             logger.warning(
                 "'CUSTOM_PARAMS' is set but generate_effective_set is not running - CUSTOM_PARAMS has no effect here")
@@ -326,6 +333,18 @@ class GenerateEffectiveSetStep(PipelineStep):
         else:
             run_legacy_sd_effective_set(ctx)
         merge_pipeline_age_key_into_public_keys(get_current_env_dir_from_env_vars() / ES_DIR_NAME)
+
+
+class CleanupStep(PipelineStep):
+    @property
+    def name(self) -> str:
+        return "cleanup"
+
+    def should_run(self, ctx: PipelineParametersHandler) -> bool:
+        return ctx.is_gitlab_deploy() and ctx.is_clean()
+
+    def execute(self, ctx: PipelineParametersHandler) -> None:
+        reduce_deployment_plan(ctx)
 
 
 class GitCommitStep(PipelineStep):
@@ -423,6 +442,7 @@ def run_single_env_pipeline() -> None:
         ProcessDeploymentPlanStep(),
         EnvBuildStep(),
         GenerateEffectiveSetStep(),
+        CleanupStep(),
     ]
     final_steps: list[PipelineStep] = [GitCommitStep(), CMDB_import(), ArgoDpgExtensionStep()]
 
