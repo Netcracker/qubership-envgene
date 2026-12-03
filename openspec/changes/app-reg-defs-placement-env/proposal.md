@@ -70,7 +70,7 @@ default is the worst middle ground, because it keeps both alive without making e
   assertion is reversed by this change and the test is replaced.
 - Breaking change: repositories that rely on the current `dual` default lose the per-environment copies after the
   upgrade unless they pin `app_reg_defs_placement: dual` explicitly.
-- Tests: the BDD fixtures that carry per-environment definitions pin `dual`, 52 fixture `configuration/config.yml`
+- Tests: the BDD fixtures that carry per-environment definitions pin `dual`, 51 fixture `configuration/config.yml`
   files created and 7 amended.
 - Docs: updated in this change, `docs/envgene-configs.md`, `docs/features/app-reg-defs.md`, and
   `docs/technical-design/instance-pipeline/steps/appregdef-render.md`. Added in this change,

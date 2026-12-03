@@ -51,14 +51,15 @@ default, used when the attribute is absent, SHALL be `root`.
 
 `app_reg_defs_placement` SHALL be declared in the configuration schema with the `root`, `env` and `dual` enum and a
 `root` default. The value SHALL be matched exactly, so an upper-case or otherwise unknown value is rejected when the
-pipeline reads `configuration/config.yml`, before any definition directory is created or removed.
+pipeline reads `configuration/config.yml`, before any definition directory is created or removed. The rejection SHALL
+name the rejected value and the allowed values.
 
 #### Scenario: unknown value is rejected before any folder change
 
 - **WHEN** `configuration/config.yml` sets `app_reg_defs_placement` to a value other than `root`, `env` or `dual` and
   the pipeline reads the configuration
-- **THEN** the configuration validation fails and `app_reg_def_process` does not create, overwrite or remove any
-  definition directory
+- **THEN** the configuration validation fails, it names the rejected value and the allowed values, and
+  `app_reg_def_process` does not create, overwrite or remove any definition directory
 
 #### Scenario: value is matched case-sensitively
 
@@ -169,6 +170,12 @@ the location it does not own, so neither location can hold a stale copy.
   placement, whose root directories previously held a copy of that definition
 - **THEN** the per-environment file is used, and no root copy of that definition remains to be returned by the fallback
 
+#### Scenario: an external lookup that misses both locations names both searched
+
+- **WHEN** an external consumer resolves a definition that neither the per-environment location nor the repository root
+  location holds
+- **THEN** the job fails, and the error names the definition and both directories in the order they were searched
+
 ### Requirement: Local definition path variables carry the selected location
 
 The `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH` values a pipeline job exports for a consumer that reads definitions
@@ -221,6 +228,12 @@ a definition name SHALL use `env` or `dual` placement.
 
 - **WHEN** the same repository sets `app_reg_defs_placement: env` and `app_reg_def_process` runs for both environments
 - **THEN** each environment's `AppDefs/common-app.yml` holds that environment's own rendering
+
+#### Scenario: dual placement keeps each environment's own rendering
+
+- **WHEN** the same repository sets `app_reg_defs_placement: dual` and `app_reg_def_process` runs for both environments
+- **THEN** each environment's per-environment file holds that environment's own rendering, and the repository-level
+  `appdefs/common-app.yml` holds the rendering written last
 
 ### Requirement: Switching from root to env placement requires every environment to be rebuilt
 

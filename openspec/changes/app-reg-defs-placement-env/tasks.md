@@ -1,7 +1,8 @@
 # Tasks
 
-Test steps are listed here because the plan stage is test-first. Their execution and coverage review is owned by the
-sibling test ticket #2008; the implementation ticket #2007 does not decide placement behavior through them.
+Test steps are listed here because the plan stage is test-first. Their expected behavior is defined only by
+`specs/app-reg-defs-placement/spec.md`, which is the source a tester works from, and the implementation ticket #2007
+does not decide placement behavior through them.
 
 ## 1. Placement resolver
 
@@ -91,7 +92,7 @@ sibling test ticket #2008; the implementation ticket #2007 does not decide place
 - [ ] 6.2 Pin `app_reg_defs_placement: dual` in the 7 existing fixture `configuration/config.yml` files under
   `cucumber_tests/test_data/e2e/` (`uc-sbom-2` to `uc-sbom-7` and `uc-sbom-mig-1`). Verify: each file keeps its
   existing keys, and the placement key is the only addition.
-- [ ] 6.3 Create `configuration/config.yml` with the `dual` pin in the 52 fixtures that carry per-environment
+- [ ] 6.3 Create `configuration/config.yml` with the `dual` pin in the 51 fixtures that carry per-environment
   definitions and hold no config file. Verify the count against the exclusion list: `uc_cr_common`,
   `uc_cr_common_sops`, `uc_cr_lch_3`, `uc_cr_lch_4` and `uc_ec_d_8_mixed_at_es` are not in the set.
 - [ ] 6.4 Run the BDD suite on the untouched baseline and on the change and record both results. Verify: the baseline
