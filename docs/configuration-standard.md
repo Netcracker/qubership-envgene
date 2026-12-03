@@ -962,7 +962,7 @@ reserved and the entry is ignored.
 envSpecificResourceProfiles:
   core: "core-prod-override"
 
-# Not OK - a list is not supported here, generation fails to resolve it
+# Not OK - a list written by hand
 envSpecificResourceProfiles:
   core: ["core-prod-override"]
 ```

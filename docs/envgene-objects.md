@@ -1363,7 +1363,13 @@ applications:
   # Deprecated
   # Not processed by EnvGene
   sd: string
+  # Optional
+  # Name of the baseline set to select for the services of this application
+  # When set, takes precedence over every other baseline source for this application
+  # Comes from the environment-specific override
+  baseline: string
   # Mandatory
+  # Set `services: []` for an application that has only `baseline`
   services:
   - # Mandatory
     # Service name to which the override applies
@@ -2046,7 +2052,13 @@ applications:
   # Deprecated
   # Not processed by EnvGene
   sd: string
+  # Optional
+  # Name of the baseline set to select for the services of this application
+  # When set, takes precedence over every other baseline source for this application
+  # Set by the configurator or by the PROFILE pipeline parameter at deployment
+  baseline: string
   # Mandatory
+  # Set `services: []` for an application that has only `baseline`
   services:
   - # Mandatory
     # Service name to which the override applies
