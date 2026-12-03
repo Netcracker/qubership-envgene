@@ -23,9 +23,9 @@ creates or updates `Inventory/resource_profiles/<deploy-postfix>-profile-overrid
 | Parameter        | Source   | Required    | Default | Values / format             | Effect                                                                                                                    |
 | ---------------- | -------- | ----------- | ------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `ENV_NAMES`      | Pipeline | Yes         | None    | `<cluster-name>/<env-name>` | Selects `environments/<cluster-name>/<env-name>/`                                                                         |
-| `PIPELINE_TYPE`  | Pipeline | Yes         | None    | `GITLAB_DEPLOY`             | Step runs when value is `GITLAB_DEPLOY` and `OPERATION_TYPE` is `DEPLOY` or `CLEAN`, unless `ENV_BUILDER: true`           |
-| `OPERATION_TYPE` | Pipeline | Yes         | None    | `DEPLOY`, `CLEAN`           | On `CLEAN`, marks cleaned Namespaces in rendered objects                                                                  |
-| `ENV_BUILDER`    | Pipeline | No          | `false` | `true`, `false`             | When `true`, step runs regardless of `PIPELINE_TYPE`                                                                      |
+| `PIPELINE_TYPE`  | Pipeline | Yes         | None    | `GITLAB_DEPLOY`             | At `GITLAB_DEPLOY` the step runs only for `OPERATION_TYPE: DEPLOY`, at `LEGACY` it runs when `ENV_BUILDER` is `true`      |
+| `OPERATION_TYPE` | Pipeline | Yes         | None    | `DEPLOY`, `CLEAN`, `BGD`    | Only `DEPLOY` runs this step at `GITLAB_DEPLOY`, the other operations skip it                                             |
+| `ENV_BUILDER`    | Pipeline | No          | `false` | `true`, `false`             | At `LEGACY`, when `true`, the step runs. It has no effect at `GITLAB_DEPLOY`                                              |
 | `PROFILE`        | Pipeline | No          | None    | Baseline name               | When set and `OPERATION_TYPE` is `DEPLOY`, the step writes the PROFILE override in block 6                                |
 | `BG_NS_TARGET`   | Pipeline | Conditional | None    | `origin`, `peer`            | Selects origin or peer Namespace from per-side `namespace-map.yml` entries when deploy plan contains a BG `deployPostfix` |
 
@@ -33,10 +33,11 @@ creates or updates `Inventory/resource_profiles/<deploy-postfix>-profile-overrid
 
 1. **Decide whether to run**
 
-   The Instance pipeline runs this step when pipeline parameter `ENV_BUILDER` is `true`, or when
-   pipeline parameter `PIPELINE_TYPE` is `GITLAB_DEPLOY` and pipeline parameter `OPERATION_TYPE` is
-   `DEPLOY` or `CLEAN`. Otherwise the Instance pipeline skips this step. When pipeline parameter `PROFILE` is set and
-   the step is skipped, the Instance pipeline logs a warning that `PROFILE` has no effect.
+   The Instance pipeline runs this step when pipeline parameter `PIPELINE_TYPE` is `GITLAB_DEPLOY` and
+   pipeline parameter `OPERATION_TYPE` is `DEPLOY`, or when pipeline parameter `PIPELINE_TYPE` is `LEGACY`
+   and pipeline parameter `ENV_BUILDER` is `true`. Otherwise the Instance pipeline skips this step. When pipeline
+   parameter `PROFILE` is set and the step is skipped, the Instance pipeline logs a warning that `PROFILE`
+   has no effect.
 
 2. **Validate environment and decrypt credentials**
 
@@ -192,10 +193,7 @@ creates or updates `Inventory/resource_profiles/<deploy-postfix>-profile-overrid
        parameter structures and renders Application objects under
        `tmp/render/<env-name>/Namespaces/<folder-name>/Applications/`.
 
-   5. When pipeline parameter `OPERATION_TYPE` is `CLEAN`, the step marks cleaned Namespaces in
-       rendered Namespace objects.
-
-   6. The step combines resource profile overrides for the rendered Cloud and Namespace objects and writes the
+   5. The step combines resource profile overrides for the rendered Cloud and Namespace objects and writes the
       results under `tmp/render/<env-name>/Profiles/`.
 
       1. **Resolve the files.** For each entry of `envTemplate.envSpecificResourceProfiles` and of
@@ -242,7 +240,7 @@ creates or updates `Inventory/resource_profiles/<deploy-postfix>-profile-overrid
       The `generate_effective_set` step reads these files during effective set generation. See
       [resource profiles](/docs/features/resource-profile.md) for the end-to-end model.
 
-   7. The step merges `*_override` files into rendered Cloud and Namespace YAML and deletes the
+   6. The step merges `*_override` files into rendered Cloud and Namespace YAML and deletes the
        override files.
 
 8. **Write credentials and publish Environment Instance**
