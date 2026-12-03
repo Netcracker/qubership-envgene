@@ -254,3 +254,12 @@ def test_empty_custom_params_file_is_unchanged(crypt_kwargs, tmp_path):
 
     assert file_path.read_bytes() == b""
 
+def test_get_crypt_logs_encryption_state_once(monkeypatch):
+    from envgene_shared.utils import crypt_utils
+
+    monkeypatch.setattr(crypt_utils, "get_envgene_config_yaml", lambda: {"crypt": False})
+    with patch.object(crypt_utils.logger, "info") as info_mock:
+        assert crypt_utils.get_crypt() is False
+        assert crypt_utils.get_crypt() is False
+    assert info_mock.call_count == 1
+    assert "disabled" in info_mock.call_args.args[0]

@@ -32,7 +32,6 @@ EXTRACT_FUNCTIONS = {
 def get_configured_encryption_type():
     return get_crypt_backend(), get_crypt()
 
-
 def decrypt_file(file_path, *, secret_key=None, in_place=True, public_key=None, crypt_backend=None,
                  ignore_is_crypt=False,
                  default_yaml: Callable = get_empty_yaml, allow_default=False, is_crypt=None,
@@ -53,7 +52,6 @@ def decrypt_file(file_path, *, secret_key=None, in_place=True, public_key=None, 
     if not ignore_is_crypt and not is_crypt:
         if encrypted:
             raise ValueError(f'Parameter crypt is set to false in config, but this cred file is encrypted: {file_path}')
-        logger.info("'crypt' is set to 'false', skipping decryption")
         if load_result:
             return openYaml(file_path)
         return None
@@ -83,7 +81,6 @@ def encrypt_file(file_path, *, secret_key=None, in_place=True, public_key=None, 
     if not ignore_is_crypt and not is_crypt:
         if encrypted:
             raise ValueError(f'Parameter crypt is set to false in config, but this cred file is encrypted: {file_path}')
-        logger.info("'crypt' is set to 'false', skipping encryption")
         if load_result:
             return openYaml(file_path)
         return None    
@@ -142,7 +139,6 @@ def decrypt_bytes(data: bytes, file_path, *, secret_key=None, ignore_is_crypt=Fa
     if not ignore_is_crypt and not is_crypt:
         if encrypted:
             raise ValueError(f'Parameter crypt is set to false in config, but this cred file is encrypted: {file_path}')
-        logger.info("'crypt' is set to 'false', skipping decryption")
         return content
     if not encrypted:
         logger.warning(f'File is not encrypted. Path: {file_path}')
@@ -158,7 +154,6 @@ def encrypt_bytes(data: bytes, file_path, *, old_data: bytes = None, validate=Tr
         logger.debug(f'File is empty, skipping encryption. Path: {file_path}')
         return data
     if not get_crypt():
-        logger.info("'crypt' is set to 'false', skipping encryption")
         return data
     content = readYaml(text)
     should_encrypt, encrypted_regex = encryption_rule(content, file_path, validate)
