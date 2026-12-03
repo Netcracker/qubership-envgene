@@ -172,7 +172,7 @@ while incomplete or uncertain passport lookups receive Review.
 | [TPL-1][tpl-1]   | On      | Check Jinja in YAML under templates/, environments/, and configuration/.                      |
 | [TPL-4][tpl-4]   | On      | Review potentially optional Jinja references without recognized presence protection.          |
 | [TPL-6][tpl-6]   | On      | Check Jinja statements, loop sources, and compatibility with the applicable EnvGene renderer. |
-| [TPL-11][tpl-11] | On      | Reject a literal environment, cloud, or cluster name, and a literal cluster host or port.     |
+| [TPL-11][tpl-11] | On      | Reject a literal `current_env` scalar, or a deploy-parameter calculator macro.                |
 
 TPL-1 ignores YAML comments and accepts `.j2` files regardless of their directory.
 Ordinary YAML environment template descriptors under `templates/env_templates/` select inputs for generation.

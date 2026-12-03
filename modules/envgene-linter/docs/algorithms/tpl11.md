@@ -30,19 +30,30 @@ TPL-1, TPL-4, TPL-6, and TPL-11 are the checks that run on that repository.
 
 ## Parameters
 
-The check follows `current_env` only.
-Calculator macros such as `${NAMESPACE}` and `${CLOUD_API_HOST}` stay with their own rules.
+The check follows `current_env` for a value fixed at generation.
+Inside `deployParameters`, it also follows the deploy-scope calculator macros below.
+A pipeline or runtime parameter keeps the Jinja expression.
+`${NAMESPACE}`, gateway URLs, baseline names, and credential macros stay out.
 
 For each environment, read `Inventory/env_definition.yml` and the Cloud Passport.
 
 - `current_env.name` comes from `inventory.environmentName`.
+- `current_env.tenant` comes from `inventory.tenantName`.
 - `current_env.cloud` and `current_env.cloudNameWithCluster` come from `inventory.cloudName`.
    Without that name, generation joins the passport or cluster name with the environment name and replaces `-` with `_`.
+- `current_env.cmdb_name` comes from `inventory.deployer`.
+- `current_env.cmdb_url` is the `deployerUrl` of that deployer.
+   The environment deployer file is read first, then `configuration/deployer.yml`.
+   The `deployerUrl` key in that file is the source, so it is not a slot.
+- `current_env.description` and `current_env.owners` come from the inventory fields of the same name.
+- `current_env.env_template` comes from `envTemplate.name`.
+- Each scalar in `envTemplate.additionalTemplateVariables` keeps its own key.
 - `current_env.cluster.name` is the cluster directory name.
-- `current_env.cluster.cloud_api_url`, `cloud_api_port`, and `cloud_public_url` come from `inventory.clusterUrl`.
-   The public host is the API host with `api.` removed.
-- When `clusterUrl` is absent, those three fields come from the passport.
-   The keys are `CLOUD_API_HOST`, `CLOUD_API_PORT`, and `CLOUD_PUBLIC_HOST`.
+- `current_env.cluster.cloud_api_protocol`, `cloud_api_url`, `cloud_api_port`, and `cloud_public_url` come from
+   `inventory.clusterUrl`.
+   The protocol is the URL scheme in upper case. The public host is the API host with `api.` removed.
+- When `clusterUrl` is absent, those four fields come from the passport.
+   The keys are `CLOUD_PROTOCOL`, `CLOUD_API_HOST`, `CLOUD_API_PORT`, and `CLOUD_PUBLIC_HOST`.
 - `current_env.cloud_passport.cloud.CLOUD_PRIVATE_HOST` comes from the passport.
    A passport host or port that differs from the cluster field keeps the passport path.
 
@@ -51,13 +62,53 @@ The literal must equal the value generation would produce.
 A value that contains `{{`, `{%`, or `${` is already reading context and stays silent.
 The schema words `string`, `number`, `integer`, `boolean`, `object`, and `array` stay silent.
 `publicCloudName` and `clusterName` name different facts and stay silent.
+`current_env.solution_structure` and `current_env.composite_topology` are maps.
 Namespace names, application presence, and deploy-postfix lookups stay with TPL-12, TPL-13, and TPL-14.
 Building a URL from the passport host stays with TPL-7.
+
+Inside a `deployParameters` block, a calculator macro is compared only on its own key.
+`e2eParameters` and `technicalConfigurationParameters` keep the Jinja hint.
+The Cloud field that supplies the macro is the source, so `apiUrl`, `publicUrl`, `privateUrl`, `protocol`, and
+`apiPort` stay on the `current_env` path.
+
+Cluster calculator values come from the generated `cloud.yml` when that file exists.
+A missing protocol becomes `https`, and a missing API port becomes `8443`.
+An empty private host uses the public host. The protocol is compared in lower case.
+`CLOUD_API_PORT` is `apiPort` on the Cloud, which is the cluster API port.
+Without a generated `cloud.yml`, the cluster values follow `current_env`, and a literal in a `cloud.yml` template
+is an extra source for the same macros.
+Service addresses come from the first enabled DBaaS entry, and from MaaS, Vault, and Consul when that integration
+is enabled. An empty public Vault URL uses the Vault URL.
+
+| Parameter                    | Fact                      | Read it as                     |
+|------------------------------|---------------------------|--------------------------------|
+| `TENANTNAME`                 | Tenant name               | `${TENANTNAME}`                |
+| `CLOUDNAME`                  | Cloud name                | `${CLOUDNAME}`                 |
+| `CLOUD_API_HOST`             | Cluster API host          | `${CLOUD_API_HOST}`            |
+| `CLOUD_PUBLIC_HOST`          | Cluster public host       | `${CLOUD_PUBLIC_HOST}`         |
+| `CLOUD_PRIVATE_HOST`         | Cluster private host      | `${CLOUD_PRIVATE_HOST}`        |
+| `CLOUD_PROTOCOL`             | Cluster protocol          | `${CLOUD_PROTOCOL}`            |
+| `CLOUD_API_PORT`             | Cluster API port          | `${CLOUD_API_PORT}`            |
+| `API_DBAAS_ADDRESS`          | DBaaS API address         | `${API_DBAAS_ADDRESS}`         |
+| `DBAAS_AGGREGATOR_ADDRESS`   | DBaaS aggregator address  | `${DBAAS_AGGREGATOR_ADDRESS}`  |
+| `MAAS_INTERNAL_ADDRESS`      | MaaS internal address     | `${MAAS_INTERNAL_ADDRESS}`     |
+| `MAAS_EXTERNAL_ROUTE`        | MaaS external address     | `${MAAS_EXTERNAL_ROUTE}`       |
+| `VAULT_ADDR`                 | Vault address             | `${VAULT_ADDR}`                |
+| `PUBLIC_VAULT_URL`           | Public Vault address      | `${PUBLIC_VAULT_URL}`          |
+| `CONSUL_URL`                 | Consul address            | `${CONSUL_URL}`                |
+| `CONSUL_PUBLIC_URL`          | Public Consul address     | `${CONSUL_PUBLIC_URL}`         |
 
 These slots are compared only when an environment provides the matching value.
 
 | Parameter              | Fact                 | Read it as                                                  |
 |------------------------|----------------------|-------------------------------------------------------------|
+| `tenant`, `tenantName`, `TENANT`, `TENANT_NAME` | Tenant name          | `{{ current_env.tenant }}`                                  |
+| `cmdb_name`, `CMDB_NAME`, `CMDB-NAME`, `deployer` | CMDB name     | `{{ current_env.cmdb_name }}`                                |
+| `cmdb_url`, `CMDB_URL`, `CMDB-URL` | CMDB URL             | `{{ current_env.cmdb_url }}`                                 |
+| `description`          | Environment description | `{{ current_env.description }}`                          |
+| `owners`               | Environment owners   | `{{ current_env.owners }}`                                  |
+| `env_template`, `TEMPLATE_NAME`, `templateName` | Template name | `{{ current_env.env_template }}`                             |
+| `protocol`, `CLOUD_PROTOCOL`, `cloud_api_protocol` | Cluster protocol | `{{ current_env.cluster.cloud_api_protocol }}`         |
 | `apiUrl`               | Cluster API host     | `{{ current_env.cluster.cloud_api_url }}`                   |
 | `publicUrl`            | Cluster public host  | `{{ current_env.cluster.cloud_public_url }}`                |
 | `privateUrl`           | Cluster private host | `{{ current_env.cloud_passport.cloud.CLOUD_PRIVATE_HOST }}` |

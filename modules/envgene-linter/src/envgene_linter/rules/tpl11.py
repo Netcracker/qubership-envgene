@@ -44,8 +44,21 @@ _API_HOST_KEYS = frozenset({"CLOUD_API_HOST", "cloud_api_host", "apiUrl"})
 _PUBLIC_HOST_KEYS = frozenset({"CLOUD_PUBLIC_HOST", "cloud_public_host", "publicUrl"})
 _PRIVATE_HOST_KEYS = frozenset({"CLOUD_PRIVATE_HOST", "cloud_private_host", "privateUrl"})
 _PORT_KEYS = frozenset({"CLOUD_API_PORT", "cloud_api_port", "apiPort"})
+_TENANT_KEYS = frozenset({"tenant", "tenantName", "TENANT", "TENANT_NAME"})
+_CMDB_NAME_KEYS = frozenset({"cmdb_name", "CMDB_NAME", "CMDB-NAME", "deployer"})
+_CMDB_URL_KEYS = frozenset({"cmdb_url", "CMDB_URL", "CMDB-URL"})
+_DESCRIPTION_KEYS = frozenset({"description"})
+_OWNERS_KEYS = frozenset({"owners"})
+_TEMPLATE_KEYS = frozenset({"env_template", "TEMPLATE_NAME", "templateName"})
+_PROTOCOL_KEYS = frozenset({"protocol", "CLOUD_PROTOCOL", "cloud_api_protocol"})
 _SKIP_DIRECTORIES = {".git", ".venv", "node_modules", "__pycache__"}
 _GENERIC = {"http", "https"}
+_SCHEMES = {"http", "https"}
+_CLOUD_FILES = frozenset({"cloud.yml", "cloud.yaml", "cloud.yml.j2", "cloud.yaml.j2"})
+_HEADER = re.compile(r"^(?P<lead>[ ]*)(?P<key>[A-Za-z_][\w.-]*)[ ]*:[ ]*(?:#.*)?$")
+_CONTROL = ("#", "{%", "{{", "{#")
+_DEPLOYER_DIRS = ("app-deployer", "cloud-deployer")
+_DEPLOYER_FILES = ("deployer.yml", "deployer.yaml", "app-deployer.yml", "app-deployer.yaml")
 
 
 @dataclass(frozen=True)
@@ -56,11 +69,12 @@ class _Fact:
     value: str
     keys: frozenset[str]
     rank: int
+    deploy_only: bool = False
 
 
 def check(index: RepoIndex, template_root: Path | None = None) -> list[Finding]:
-    facts = _current_env_values(index)
     root = _resolved_template_root(template_root)
+    facts = _facts(index, root)
     findings: dict[tuple, Finding] = {}
     for path in _paths(index, root):
         try:
@@ -68,8 +82,10 @@ def check(index: RepoIndex, template_root: Path | None = None) -> list[Finding]:
         except (OSError, UnicodeError):
             record_read_error(ReadProblem(path, "cannot read source as UTF-8"))
             continue
-        for line_number, line in enumerate(text.splitlines(), start=1):
-            finding = _finding(path, line_number, line, facts)
+        lines = text.splitlines()
+        contexts = _deploy_contexts(lines)
+        for line_number, line in enumerate(lines, start=1):
+            finding = _finding(path, line_number, line, facts, contexts[line_number - 1])
             if finding is None:
                 continue
             identity = (path.resolve(), finding.line, finding.key)
@@ -113,11 +129,25 @@ def _template_files(root: Path) -> list[Path]:
     return found
 
 
-def _current_env_values(index: RepoIndex) -> dict[str, tuple[_Fact, ...]]:
+def _facts(index: RepoIndex, root: Path | None) -> dict[str, tuple[_Fact, ...]]:
     grouped: dict[str, list[_Fact]] = {}
+    generated = False
     for env in index.environments:
         for fact in _environment_facts(index, env):
             _store(grouped, fact)
+        cloud = _generated_cloud(env)
+        if cloud is None:
+            for fact in _calculator_from_inventory(index, env):
+                _store(grouped, fact)
+            continue
+        generated = True
+        for fact in _calculator_from_cloud(index, env, cloud):
+            _store(grouped, fact)
+    if index.environments and not generated:
+        scan_root = root if root is not None else index.root
+        for document in _cloud_template_documents(scan_root):
+            for fact in _calculator_from_template(document):
+                _store(grouped, fact)
     return {value: tuple(facts) for value, facts in grouped.items()}
 
 
@@ -132,6 +162,7 @@ def _store(grouped: dict[str, list[_Fact]], fact: _Fact) -> None:
                 value=existing.value,
                 keys=existing.keys | fact.keys,
                 rank=min(existing.rank, fact.rank),
+                deploy_only=existing.deploy_only or fact.deploy_only,
             )
             return
     bucket.append(fact)
@@ -139,21 +170,43 @@ def _store(grouped: dict[str, list[_Fact]], fact: _Fact) -> None:
 
 def _environment_facts(index: RepoIndex, env: EnvModel) -> list[_Fact]:
     document = _read_mapping(env.path / "Inventory" / "env_definition.yml")
-    inventory = document.get("inventory") if isinstance(document, dict) else None
+    if not isinstance(document, dict):
+        document = {}
+    inventory = document.get("inventory")
     if not isinstance(inventory, dict):
         inventory = {}
+    template = document.get("envTemplate")
+    if not isinstance(template, dict):
+        template = {}
     passport = _passport_cloud(index, env, inventory)
     host, public, port = _cluster_endpoint(inventory, passport)
     facts: list[_Fact] = []
     _add(facts, kind="environment", label="the environment name", expression="{{ current_env.name }}",
          value=inventory.get("environmentName"), keys=_NAME_KEYS, rank=0)
+    _add(facts, kind="tenant", label="the tenant name", expression="{{ current_env.tenant }}",
+         value=inventory.get("tenantName"), keys=_TENANT_KEYS, rank=0)
     cloud = _cloud_name(inventory, env)
     _add(facts, kind="cloud", label="the cloud name", expression="{{ current_env.cloud }}",
          value=cloud, keys=_CLOUD_KEYS, rank=0)
     _add(facts, kind="cloud", label="the cloud name", expression="{{ current_env.cloudNameWithCluster }}",
          value=cloud, keys=_CLOUD_WITH_CLUSTER_KEYS, rank=1)
+    deployer = _text(inventory.get("deployer"))
+    _add(facts, kind="cmdb", label="the CMDB name", expression="{{ current_env.cmdb_name }}",
+         value=deployer, keys=_CMDB_NAME_KEYS, rank=0)
+    _add(facts, kind="cmdb", label="the CMDB URL", expression="{{ current_env.cmdb_url }}",
+         value=_cmdb_url(index, env, deployer), keys=_CMDB_URL_KEYS, rank=0)
+    _add(facts, kind="description", label="the environment description", expression="{{ current_env.description }}",
+         value=inventory.get("description"), keys=_DESCRIPTION_KEYS, rank=0)
+    _add(facts, kind="owners", label="the environment owners", expression="{{ current_env.owners }}",
+         value=inventory.get("owners"), keys=_OWNERS_KEYS, rank=0)
+    _add(facts, kind="template", label="the template name", expression="{{ current_env.env_template }}",
+         value=template.get("name"), keys=_TEMPLATE_KEYS, rank=0)
+    _add_template_variables(facts, template.get("additionalTemplateVariables"))
     _add(facts, kind="cluster", label="the cluster name", expression="{{ current_env.cluster.name }}",
          value=env.cluster, keys=_CLUSTER_KEYS, rank=0)
+    _add(facts, kind="protocol", label="the cluster protocol",
+         expression="{{ current_env.cluster.cloud_api_protocol }}",
+         value=_protocol(inventory, passport), keys=_PROTOCOL_KEYS, rank=0)
     _add(facts, kind="host", label="a cluster host", expression="{{ current_env.cluster.cloud_api_url }}",
          value=host, keys=_API_HOST_KEYS, rank=0)
     _add(facts, kind="host", label="a cluster host", expression="{{ current_env.cluster.cloud_public_url }}",
@@ -181,17 +234,262 @@ def _environment_facts(index: RepoIndex, env: EnvModel) -> list[_Fact]:
     return facts
 
 
+def _calculator_from_inventory(index: RepoIndex, env: EnvModel) -> list[_Fact]:
+    inventory, passport = _inventory_and_passport(index, env)
+    host, public, port = _cluster_endpoint(inventory, passport)
+    protocol = _scheme(_protocol(inventory, passport))
+    if host and not protocol:
+        protocol = "https"
+    if host and not port:
+        port = "8443"
+    facts: list[_Fact] = []
+    _add_calculator_names(facts, inventory, _cloud_name(inventory, env))
+    _add_calculator_endpoint(facts, host, public, public, port, protocol)
+    return facts
+
+
+def _calculator_from_cloud(index: RepoIndex, env: EnvModel, cloud: dict) -> list[_Fact]:
+    inventory, passport = _inventory_and_passport(index, env)
+    derived_host, derived_public, derived_port = _cluster_endpoint(inventory, passport)
+    derived_protocol = _scheme(_protocol(inventory, passport))
+    cloud_name = _cloud_name(inventory, env)
+    host = _cloud_value(cloud, "apiUrl", derived_host, "")
+    public = _cloud_value(cloud, "publicUrl", derived_public, "")
+    private = _cloud_value(cloud, "privateUrl", "", "") or public
+    port = _cloud_value(cloud, "apiPort", derived_port or "8443", "8443")
+    protocol = _scheme(_cloud_value(cloud, "protocol", derived_protocol or "https", "https")) or "https"
+    name = _cloud_value(cloud, "name", cloud_name, cloud_name)
+    facts: list[_Fact] = []
+    _add_calculator_names(facts, inventory, name)
+    _add_calculator_endpoint(facts, host, public, private, port, protocol)
+    _add_service_macros(facts, cloud)
+    return facts
+
+
+def _calculator_from_template(cloud: dict) -> list[_Fact]:
+    facts: list[_Fact] = []
+    _add_calculator_endpoint(
+        facts,
+        _scalar(cloud, "apiUrl"),
+        _scalar(cloud, "publicUrl"),
+        _scalar(cloud, "privateUrl") or _scalar(cloud, "publicUrl"),
+        _scalar(cloud, "apiPort"),
+        _scheme(_scalar(cloud, "protocol")),
+    )
+    _add_calc(facts, kind="cloud", label="the cloud name", expression="${CLOUDNAME}",
+              value=_scalar(cloud, "name"), keys=frozenset({"CLOUDNAME"}))
+    _add_service_macros(facts, cloud)
+    return facts
+
+
+def _add_calculator_names(facts: list[_Fact], inventory: dict, cloud_name: str) -> None:
+    _add_calc(facts, kind="tenant", label="the tenant name", expression="${TENANTNAME}",
+              value=inventory.get("tenantName"), keys=frozenset({"TENANTNAME"}))
+    _add_calc(facts, kind="cloud", label="the cloud name", expression="${CLOUDNAME}",
+              value=cloud_name, keys=frozenset({"CLOUDNAME"}))
+
+
+def _add_calculator_endpoint(facts, host: str, public: str, private: str, port: str, protocol: str) -> None:
+    _add_calc(facts, kind="host", label="a cluster host", expression="${CLOUD_API_HOST}",
+              value=host, keys=frozenset({"CLOUD_API_HOST"}))
+    _add_calc(facts, kind="host", label="a cluster host", expression="${CLOUD_PUBLIC_HOST}",
+              value=public, keys=frozenset({"CLOUD_PUBLIC_HOST"}))
+    _add_calc(facts, kind="host", label="a cluster host", expression="${CLOUD_PRIVATE_HOST}",
+              value=private, keys=frozenset({"CLOUD_PRIVATE_HOST"}))
+    _add_calc(facts, kind="scheme", label="the cluster protocol", expression="${CLOUD_PROTOCOL}",
+              value=protocol, keys=frozenset({"CLOUD_PROTOCOL"}))
+    _add_calc(facts, kind="port", label="a cluster port", expression="${CLOUD_API_PORT}",
+              value=port, keys=frozenset({"CLOUD_API_PORT"}))
+
+
+def _add_service_macros(facts: list[_Fact], cloud: dict) -> None:
+    dbaas = _first_enabled(cloud.get("dbaasConfigs"), "enable")
+    if dbaas is not None:
+        _add_calc(facts, kind="service", label="the DBaaS API address", expression="${API_DBAAS_ADDRESS}",
+                  value=_scalar(dbaas, "apiUrl"), keys=frozenset({"API_DBAAS_ADDRESS"}))
+        _add_calc(facts, kind="service", label="the DBaaS aggregator address",
+                  expression="${DBAAS_AGGREGATOR_ADDRESS}", value=_scalar(dbaas, "aggregatorUrl"),
+                  keys=frozenset({"DBAAS_AGGREGATOR_ADDRESS"}))
+    maas = cloud.get("maasConfig")
+    if isinstance(maas, dict) and maas.get("enable") is True:
+        _add_calc(facts, kind="service", label="the MaaS internal address", expression="${MAAS_INTERNAL_ADDRESS}",
+                  value=_scalar(maas, "maasInternalAddress"), keys=frozenset({"MAAS_INTERNAL_ADDRESS"}))
+        _add_calc(facts, kind="service", label="the MaaS external address", expression="${MAAS_EXTERNAL_ROUTE}",
+                  value=_scalar(maas, "maasUrl"), keys=frozenset({"MAAS_EXTERNAL_ROUTE"}))
+    vault = cloud.get("vaultConfig")
+    if isinstance(vault, dict) and vault.get("enable") is True:
+        address = _scalar(vault, "url")
+        public = _scalar(vault, "publicUrl") or address
+        _add_calc(facts, kind="service", label="the Vault address", expression="${VAULT_ADDR}",
+                  value=address, keys=frozenset({"VAULT_ADDR"}))
+        _add_calc(facts, kind="service", label="the public Vault address", expression="${PUBLIC_VAULT_URL}",
+                  value=public, keys=frozenset({"PUBLIC_VAULT_URL"}))
+    consul = cloud.get("consulConfig")
+    if isinstance(consul, dict) and consul.get("enabled") is True:
+        _add_calc(facts, kind="service", label="the Consul address", expression="${CONSUL_URL}",
+                  value=_scalar(consul, "internalUrl"), keys=frozenset({"CONSUL_URL"}))
+        _add_calc(facts, kind="service", label="the public Consul address", expression="${CONSUL_PUBLIC_URL}",
+                  value=_scalar(consul, "publicUrl"), keys=frozenset({"CONSUL_PUBLIC_URL"}))
+
+
+def _add_calc(facts: list[_Fact], **kwargs) -> None:
+    _add(facts, rank=0, deploy_only=True, **kwargs)
+
+
+def _first_enabled(items, field: str) -> dict | None:
+    if not isinstance(items, list):
+        return None
+    for item in items:
+        if isinstance(item, dict) and item.get(field) is True:
+            return item
+    return None
+
+
+def _generated_cloud(env: EnvModel) -> dict | None:
+    for name in ("cloud.yml", "cloud.yaml"):
+        document = _read_mapping(env.path / name)
+        if isinstance(document, dict):
+            return document
+    return None
+
+
+def _cloud_template_documents(root: Path) -> list[dict]:
+    documents = []
+    for path in _template_files(root):
+        if path.name not in _CLOUD_FILES:
+            continue
+        document = _read_mapping(path)
+        if isinstance(document, dict):
+            documents.append(document)
+    return documents
+
+
+def _inventory_and_passport(index: RepoIndex, env: EnvModel) -> tuple[dict, dict]:
+    document = _read_mapping(env.path / "Inventory" / "env_definition.yml")
+    inventory = document.get("inventory") if isinstance(document, dict) else None
+    if not isinstance(inventory, dict):
+        inventory = {}
+    return inventory, _passport_cloud(index, env, inventory)
+
+
+def _cloud_value(document: dict, key: str, fallback: str, default: str) -> str:
+    if key not in document:
+        return default
+    raw = document.get(key)
+    if raw is None or _text(raw) == "":
+        return default
+    return _scalar(document, key) or fallback
+
+
+def _scalar(document: dict, key: str) -> str:
+    if not isinstance(document, dict):
+        return ""
+    text = _text(document.get(key))
+    if not text or _CONTEXT.search(text) or text in _SCHEMA_TYPES or text in _NON_VALUES:
+        return ""
+    return text
+
+
+def _scheme(value: str) -> str:
+    text = _text(value).lower()
+    return text if text in _SCHEMES else ""
+
+
+def _deploy_contexts(lines: list[str]) -> list[bool]:
+    stack: list[tuple[int, bool]] = []
+    contexts: list[bool] = []
+    for line in lines:
+        stripped = line.lstrip(" ")
+        if not stripped or stripped.startswith(_CONTROL):
+            contexts.append(any(flag for _, flag in stack))
+            continue
+        indent = len(line) - len(stripped)
+        while stack and indent <= stack[-1][0]:
+            stack.pop()
+        parent = any(flag for _, flag in stack)
+        header = _HEADER.match(line)
+        if header is not None:
+            stack.append((len(header.group("lead")), parent or header.group("key") == "deployParameters"))
+            contexts.append(parent)
+            continue
+        contexts.append(parent)
+    return contexts
+
+
+def _add_template_variables(facts: list[_Fact], variables) -> None:
+    if not isinstance(variables, dict):
+        return
+    for key, value in variables.items():
+        name = _text(key)
+        if not name or not re.fullmatch(r"[A-Za-z_][\w.-]*", name):
+            continue
+        _add(
+            facts, kind="variable", label="an additional template variable",
+            expression=f"{{{{ current_env.additionalTemplateVariables.{name} }}}}",
+            value=value, keys=frozenset({name}), rank=2,
+        )
+
+
+def _protocol(inventory: dict, passport: dict) -> str:
+    cluster_url = _text(inventory.get("clusterUrl"))
+    if cluster_url:
+        return (urlsplit(cluster_url).scheme or "").upper()
+    return _text(passport.get("CLOUD_PROTOCOL")).upper()
+
+
+def _cmdb_url(index: RepoIndex, env: EnvModel, deployer: str) -> str:
+    if not deployer:
+        return ""
+    env_file = _first_deployer_file(env)
+    if env_file is not None:
+        url = _deployer_url(_read_mapping(env_file), deployer)
+        if url:
+            return url
+    for name in ("deployer.yml", "deployer.yaml"):
+        url = _deployer_url(_read_mapping(index.root / "configuration" / name), deployer)
+        if url:
+            return url
+    return ""
+
+
+def _first_deployer_file(env: EnvModel) -> Path | None:
+    for base in (env.path.parent, env.path):
+        for folder in _DEPLOYER_DIRS:
+            directory = base / folder
+            if directory.is_symlink() or not directory.is_dir():
+                continue
+            for name in _DEPLOYER_FILES:
+                path = directory / name
+                if path.is_file() and not path.is_symlink() and ".git" not in path.parts:
+                    return path
+    return None
+
+
+def _deployer_url(document: dict | None, deployer: str) -> str:
+    if not isinstance(document, dict):
+        return ""
+    entry = document.get(deployer)
+    if not isinstance(entry, dict):
+        return ""
+    return _text(entry.get("deployerUrl"))
+
+
 def _add_when_different(facts: list[_Fact], current: str, **kwargs) -> None:
     if _text(kwargs.get("value")) == _text(current):
         return
     _add(facts, rank=1, **kwargs)
 
 
-def _add(facts: list[_Fact], *, kind: str, label: str, expression: str, value, keys: frozenset[str], rank: int) -> None:
+def _add(
+    facts: list[_Fact], *, kind: str, label: str, expression: str, value, keys: frozenset[str], rank: int,
+    deploy_only: bool = False,
+) -> None:
     text = _text(value)
     if not _usable(text, kind):
         return
-    facts.append(_Fact(kind=kind, label=label, expression=expression, value=text, keys=keys, rank=rank))
+    facts.append(_Fact(
+        kind=kind, label=label, expression=expression, value=text, keys=keys, rank=rank, deploy_only=deploy_only,
+    ))
 
 
 def _cloud_name(inventory: dict, env: EnvModel) -> str:
@@ -279,12 +577,18 @@ def _text(value) -> str:
 
 
 def _usable(value: str, kind: str) -> bool:
-    if not value or value in _SCHEMA_TYPES or value in _NON_VALUES or value.lower() in _GENERIC:
+    if not value or value in _SCHEMA_TYPES or value in _NON_VALUES:
+        return False
+    if value.lower() in _GENERIC and kind not in {"protocol", "scheme"}:
         return False
     if _CONTEXT.search(value):
         return False
     if kind == "port":
         return value.isdigit()
+    if kind == "protocol":
+        return value in {"HTTP", "HTTPS"}
+    if kind == "scheme":
+        return value in _SCHEMES
     return len(value) >= 2
 
 
@@ -296,14 +600,23 @@ def _in_scope(root: Path, path: Path) -> bool:
     return bool(relative.parts) and relative.parts[0] in _ROOTS
 
 
-def _match(facts: dict[str, tuple[_Fact, ...]], leaf: str, value: str) -> _Fact | None:
-    found = [fact for fact in facts.get(value, ()) if leaf in fact.keys]
+def _match(facts: dict[str, tuple[_Fact, ...]], leaf: str, value: str, deploy: bool) -> _Fact | None:
+    found = [
+        fact for fact in facts.get(value, ())
+        if leaf in fact.keys and (deploy or not fact.deploy_only)
+    ]
     if not found:
         return None
+    if deploy:
+        preferred = [fact for fact in found if fact.deploy_only]
+        if preferred:
+            found = preferred
     return min(found, key=lambda fact: (fact.rank, fact.expression))
 
 
-def _finding(path: Path, line_number: int, line: str, facts: dict[str, tuple[_Fact, ...]]) -> Finding | None:
+def _finding(
+    path: Path, line_number: int, line: str, facts: dict[str, tuple[_Fact, ...]], deploy: bool,
+) -> Finding | None:
     matched = _LINE.match(line)
     if matched is None:
         return None
@@ -313,7 +626,7 @@ def _finding(path: Path, line_number: int, line: str, facts: dict[str, tuple[_Fa
     if value is None or _CONTEXT.search(value) or value in _SCHEMA_TYPES or value in _NON_VALUES:
         return None
     if facts:
-        fact = _match(facts, leaf, value)
+        fact = _match(facts, leaf, value, deploy)
         if fact is None:
             return None
         kind, label, expression = fact.kind, fact.label, fact.expression

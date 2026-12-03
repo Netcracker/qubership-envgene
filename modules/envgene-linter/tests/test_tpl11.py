@@ -249,3 +249,217 @@ def test_template_repository_is_compared_with_the_instance(tmp_path):
 
     assert own.findings == []
     assert [(item.path, item.key) for item in compared.findings] == [(path, "apiPort")]
+
+
+def test_remaining_current_env_scalars_match_only_their_slots(tmp_path):
+    env = tmp_path / "environments" / "demo-cluster" / "env-1" / "Inventory"
+    env.mkdir(parents=True)
+    (env / "env_definition.yml").write_text(
+        "inventory:\n"
+        "  environmentName: env-1\n"
+        "  tenantName: platform\n"
+        "  deployer: cmdb\n"
+        "  description: Demo environment\n"
+        "  owners: platform-team\n"
+        "  clusterUrl: https://api.demo.example:6443\n"
+        "envTemplate:\n"
+        "  name: composite\n"
+        "  additionalTemplateVariables:\n"
+        "    GLOBAL_LEVEL_PARAM1: from-inventory\n",
+        encoding="utf-8",
+    )
+    deployer = tmp_path / "environments" / "demo-cluster" / "env-1" / "app-deployer"
+    deployer.mkdir(parents=True)
+    (deployer / "deployer.yml").write_text(
+        "cmdb:\n  deployerUrl: https://cmdb.example/app\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "configuration").mkdir()
+    (tmp_path / "configuration" / "deployer.yml").write_text(
+        "cmdb:\n  deployerUrl: https://cmdb.example/root\n",
+        encoding="utf-8",
+    )
+    path = tmp_path / "templates" / "cloud.yml.j2"
+    path.parent.mkdir()
+    path.write_text(
+        "tenantName: platform\n"
+        "name: platform\n"
+        "CMDB-NAME: cmdb\n"
+        "CMDB-URL: https://cmdb.example/app\n"
+        "CMDB-URL: https://cmdb.example/root\n"
+        "description: Demo environment\n"
+        "description: other text\n"
+        "owners: platform-team\n"
+        "NOTE: platform-team\n"
+        "TEMPLATE_NAME: composite\n"
+        "GLOBAL_LEVEL_PARAM1: from-inventory\n"
+        "OTHER: from-inventory\n"
+        "protocol: https\n"
+        "CLOUD_PROTOCOL: HTTPS\n"
+        'protocol: "{{ current_env.cluster.cloud_api_protocol }}"\n',
+        encoding="utf-8",
+    )
+
+    found = {(item.key, item.line, item.hint) for item in run_check(tmp_path, rules=("TPL-11",)).findings}
+
+    assert found == {
+        ("tenantName", 1, "Replace it with {{ current_env.tenant }}."),
+        ("CMDB-NAME", 3, "Replace it with {{ current_env.cmdb_name }}."),
+        ("CMDB-URL", 4, "Replace it with {{ current_env.cmdb_url }}."),
+        ("description", 6, "Replace it with {{ current_env.description }}."),
+        ("owners", 8, "Replace it with {{ current_env.owners }}."),
+        ("TEMPLATE_NAME", 10, "Replace it with {{ current_env.env_template }}."),
+        ("GLOBAL_LEVEL_PARAM1", 11, "Replace it with {{ current_env.additionalTemplateVariables.GLOBAL_LEVEL_PARAM1 }}."),
+        ("CLOUD_PROTOCOL", 14, "Replace it with {{ current_env.cluster.cloud_api_protocol }}."),
+    }
+    assert all(item.path == path for item in run_check(tmp_path, rules=("TPL-11",)).findings)
+
+
+def test_cmdb_url_uses_repository_deployer_when_the_environment_file_has_no_entry(tmp_path):
+    _environment(tmp_path, "demo-cluster", "env-1", {
+        "environmentName": "env-1",
+        "deployer": "cmdb",
+    })
+    configuration = tmp_path / "configuration"
+    configuration.mkdir()
+    (configuration / "deployer.yml").write_text(
+        "cmdb:\n  deployerUrl: https://cmdb.example/root\n",
+        encoding="utf-8",
+    )
+    path = tmp_path / "templates" / "cloud.yml"
+    path.parent.mkdir()
+    path.write_text("CMDB-URL: https://cmdb.example/root\n", encoding="utf-8")
+
+    findings = run_check(tmp_path, rules=("TPL-11",)).findings
+
+    assert [(item.key, item.hint) for item in findings] == [
+        ("CMDB-URL", "Replace it with {{ current_env.cmdb_url }}."),
+    ]
+
+
+def test_deploy_parameters_use_calculator_macros(tmp_path):
+    _environment(tmp_path, "demo-cluster", "env-1", {
+        "environmentName": "env-1",
+        "tenantName": "platform",
+        "cloudName": "cluster-01",
+        "clusterUrl": "https://api.demo.example:6443",
+    })
+    cloud = tmp_path / "environments" / "demo-cluster" / "env-1" / "cloud.yml"
+    cloud.write_text(
+        "name: cluster-01\n"
+        "apiUrl: api.demo.example\n"
+        "publicUrl: demo.example\n"
+        "privateUrl: \"\"\n"
+        "protocol: HTTPS\n"
+        "apiPort: \"6443\"\n"
+        "dbaasConfigs:\n"
+        "  - enable: false\n"
+        "    apiUrl: http://disabled.example\n"
+        "  - enable: true\n"
+        "    apiUrl: http://dbaas.internal:8080\n"
+        "    aggregatorUrl: https://aggregator.example\n"
+        "maasConfig:\n"
+        "  enable: true\n"
+        "  maasUrl: https://maas.example\n"
+        "  maasInternalAddress: http://maas.internal:8080\n"
+        "vaultConfig:\n"
+        "  enable: true\n"
+        "  url: http://vault.internal:8200\n"
+        "consulConfig:\n"
+        "  enabled: true\n"
+        "  internalUrl: http://consul.internal:8500\n"
+        "  publicUrl: https://consul.example\n",
+        encoding="utf-8",
+    )
+    path = tmp_path / "templates" / "parameters" / "service.yml"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "deployParameters:\n"
+        "  TENANTNAME: platform\n"
+        "  CLOUDNAME: cluster-01\n"
+        "  CLOUD_API_HOST: api.demo.example\n"
+        "  CLOUD_PUBLIC_HOST: demo.example\n"
+        "  CLOUD_PRIVATE_HOST: demo.example\n"
+        "  CLOUD_PROTOCOL: https\n"
+        "  CLOUD_API_PORT: \"6443\"\n"
+        "  API_DBAAS_ADDRESS: http://dbaas.internal:8080\n"
+        "  API_DBAAS_ADDRESS: http://disabled.example\n"
+        "  DBAAS_AGGREGATOR_ADDRESS: https://aggregator.example\n"
+        "  MAAS_INTERNAL_ADDRESS: http://maas.internal:8080\n"
+        "  MAAS_EXTERNAL_ROUTE: https://maas.example\n"
+        "  VAULT_ADDR: http://vault.internal:8200\n"
+        "  PUBLIC_VAULT_URL: http://vault.internal:8200\n"
+        "  CONSUL_URL: http://consul.internal:8500\n"
+        "  CONSUL_PUBLIC_URL: https://consul.example\n"
+        "  NOTE: api.demo.example\n"
+        "e2eParameters:\n"
+        "  CLOUD_API_HOST: api.demo.example\n"
+        "  API_DBAAS_ADDRESS: http://dbaas.internal:8080\n"
+        "technicalConfigurationParameters:\n"
+        "  CLOUD_PROTOCOL: https\n"
+        "  CLOUD_API_PORT: \"6443\"\n",
+        encoding="utf-8",
+    )
+
+    found = {
+        (item.line, item.key, item.hint) for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    }
+
+    assert found == {
+        (2, "TENANTNAME", "Replace it with ${TENANTNAME}."),
+        (3, "CLOUDNAME", "Replace it with ${CLOUDNAME}."),
+        (4, "CLOUD_API_HOST", "Replace it with ${CLOUD_API_HOST}."),
+        (5, "CLOUD_PUBLIC_HOST", "Replace it with ${CLOUD_PUBLIC_HOST}."),
+        (6, "CLOUD_PRIVATE_HOST", "Replace it with ${CLOUD_PRIVATE_HOST}."),
+        (7, "CLOUD_PROTOCOL", "Replace it with ${CLOUD_PROTOCOL}."),
+        (8, "CLOUD_API_PORT", "Replace it with ${CLOUD_API_PORT}."),
+        (9, "API_DBAAS_ADDRESS", "Replace it with ${API_DBAAS_ADDRESS}."),
+        (11, "DBAAS_AGGREGATOR_ADDRESS", "Replace it with ${DBAAS_AGGREGATOR_ADDRESS}."),
+        (12, "MAAS_INTERNAL_ADDRESS", "Replace it with ${MAAS_INTERNAL_ADDRESS}."),
+        (13, "MAAS_EXTERNAL_ROUTE", "Replace it with ${MAAS_EXTERNAL_ROUTE}."),
+        (14, "VAULT_ADDR", "Replace it with ${VAULT_ADDR}."),
+        (15, "PUBLIC_VAULT_URL", "Replace it with ${PUBLIC_VAULT_URL}."),
+        (16, "CONSUL_URL", "Replace it with ${CONSUL_URL}."),
+        (17, "CONSUL_PUBLIC_URL", "Replace it with ${CONSUL_PUBLIC_URL}."),
+        (20, "CLOUD_API_HOST", "Replace it with {{ current_env.cluster.cloud_api_url }}."),
+        (24, "CLOUD_API_PORT", "Replace it with {{ current_env.cluster.cloud_api_port }}."),
+    }
+
+
+def test_cloud_template_literals_feed_calculator_macros_until_cloud_is_generated(tmp_path):
+    _environment(tmp_path, "demo-cluster", "env-1", {
+        "environmentName": "env-1",
+        "tenantName": "platform",
+        "cloudName": "cluster-01",
+        "clusterUrl": "https://api.demo.example:6443",
+    })
+    cloud = tmp_path / "templates" / "env_templates" / "cloud.yml.j2"
+    cloud.parent.mkdir(parents=True)
+    cloud.write_text(
+        "name: \"{{ current_env.cloudNameWithCluster }}\"\n"
+        "apiUrl: other.example\n"
+        "apiPort: \"{{ current_env.cluster.cloud_api_port }}\"\n"
+        "dbaasConfigs:\n"
+        "  - enable: true\n"
+        "    apiUrl: http://dbaas.internal:8080\n",
+        encoding="utf-8",
+    )
+    path = tmp_path / "templates" / "parameters" / "service.yml"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "deployParameters:\n"
+        "  CLOUD_API_HOST: other.example\n"
+        "  CLOUD_API_HOST: api.demo.example\n"
+        "  API_DBAAS_ADDRESS: http://dbaas.internal:8080\n"
+        "apiUrl: other.example\n",
+        encoding="utf-8",
+    )
+
+    found = {(item.line, item.key, item.hint) for item in run_check(tmp_path, rules=("TPL-11",)).findings}
+
+    assert (cloud, "apiUrl") not in {(item.path, item.key) for item in run_check(tmp_path, rules=("TPL-11",)).findings}
+    assert found == {
+        (2, "CLOUD_API_HOST", "Replace it with ${CLOUD_API_HOST}."),
+        (3, "CLOUD_API_HOST", "Replace it with ${CLOUD_API_HOST}."),
+        (4, "API_DBAAS_ADDRESS", "Replace it with ${API_DBAAS_ADDRESS}."),
+    }

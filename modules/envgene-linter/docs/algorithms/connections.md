@@ -143,8 +143,9 @@ It scans YAML and template placement under `templates/`, `environments/`, and `c
 Generator-rendered descriptor fields are exempt. Ambiguous template expressions receive Review.
 Template-only repositories run TPL-1, TPL-4, TPL-6, and TPL-11 without instance discovery.
 TPL-4 and TPL-6 inspect template sources and generator-rendered descriptor fields.
-TPL-11 reads literal environment, cloud, cluster, host, and port parameters in `templates/` and `configuration/`.
+TPL-11 reads literal `current_env` scalars in `templates/` and `configuration/`.
 When environments are present, it compares those literals with the `current_env` values generation would produce.
+Inside `deployParameters`, it also compares a calculator macro on that macro's own key.
 Pass `-i` for the instance and `-t` for the template when they are separate repositories.
 Other enabled rules show Not applicable.
 This scope does not change Connections or the inputs of other rules.

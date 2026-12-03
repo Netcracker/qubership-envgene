@@ -25,9 +25,12 @@
   A missing chart does not stop the catalogs that were built.
 - TPL-11 reads `current_env` from each environment and reports a template literal that repeats one of those values.
   Generation in `env_config.yml.j2` decides the value.
+  The compared scalars also include tenant, CMDB name and URL, description, owners, template name, protocol,
+  and additional template variables.
+  Inside `deployParameters`, a literal on a calculator macro's own key is reported as that macro.
+  Pipeline and runtime parameters keep the Jinja expression.
   When the instance and the template are separate repositories, pass both paths:
   `envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11`
-  Calculator macros stay out of this check.
 - No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.0

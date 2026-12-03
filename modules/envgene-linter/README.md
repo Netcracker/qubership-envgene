@@ -348,7 +348,7 @@ The table lists the 24 rules enabled by default. Each link opens the processing 
 | [TPL-1](/modules/envgene-linter/docs/algorithms/tpl1.md)         | Jinja in active YAML outside supported descriptor fields, or ambiguous template syntax                                | Warning / Fix or Information / Review     |
 | [TPL-4](/modules/envgene-linter/docs/algorithms/tpl4.md)         | Potentially optional Jinja references without recognized presence protection                                          | Information / Review                      |
 | [TPL-6](/modules/envgene-linter/docs/algorithms/tpl6.md)         | Prohibited Jinja statements and loop sources, with filters and raw blocks allowed                                     | Warning / Fix or Information / Review     |
-| [TPL-11](/modules/envgene-linter/docs/algorithms/tpl11.md)       | A literal repeats an environment, cloud, or cluster name, or a cluster host or port                                   | Warning / Fix                             |
+| [TPL-11](/modules/envgene-linter/docs/algorithms/tpl11.md)       | A literal repeats a `current_env` scalar the instance already derives                                                  | Warning / Fix                             |
 
 Four rules are implemented but disabled by default:
 [PLACE-1](/modules/envgene-linter/docs/algorithms/place1.md),
@@ -512,9 +512,9 @@ See [TPL-1](/modules/envgene-linter/docs/algorithms/tpl1.md) for the field excep
 TPL-4 and TPL-6 inspect `.j2` files under `templates/` and generator-rendered descriptor fields without bindings.
 TPL-4 reviews source protection without proving that an input is absent. TPL-6 does not impose a nesting limit.
 TPL-6 compatibility checks also inspect potential legacy expressions in configuration YAML.
-TPL-11 checks `templates/` and `configuration/` for a literal environment, cloud, or cluster name.
-It also checks a literal cluster host or port.
+TPL-11 checks `templates/` and `configuration/` for a literal `current_env` scalar.
 When the repository has environments, the literal must equal a `current_env` value from those environments.
+Inside `deployParameters`, a matching calculator macro is reported on that macro's own key.
 Pass `--template-repo` to read the template from another repository.
 A value that already reads the generation context stays silent.
 Root GSF/CI `description_template*.yml` or `.yaml` files are excluded.
