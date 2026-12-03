@@ -8,16 +8,13 @@ from pathlib import Path
 
 from .diagnostics import record_execution_error
 from .model import RepoIndex
-
-_SD_DIR = Path("Inventory") / "solution-descriptor"
+from .solution_descriptor import descriptor_paths
 
 
 def solution_descriptor_paths(index: RepoIndex) -> list[Path]:
     paths: list[Path] = []
     for env in index.environments:
-        directory = env.path / _SD_DIR
-        paths.extend(sorted(directory.glob("*.yaml")))
-        paths.extend(sorted(directory.glob("*.yml")))
+        paths.extend(descriptor_paths(env.path))
     return paths
 
 

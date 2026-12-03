@@ -7,23 +7,64 @@
 
 ## Input
 
-Use the authored YAML and Jinja files selected by
-[the shared configuration walk](/modules/envgene-linter/docs/algorithms/tpl1.md#repository-and-file-selection),
-limited to `templates/` and `configuration/`.
+Use every authored `.yml`, `.yaml`, and `.j2` file under `templates/` and `configuration/`, at any depth.
+This is [the shared configuration walk](/modules/envgene-linter/docs/algorithms/tpl1.md#repository-and-file-selection),
+limited to those two directories.
+A name such as `parameters.yml.j2` is included because it ends in `.j2`.
 Generated output stays outside the walk.
-The check does not read `environments/`.
+`environments/` is not scanned for literals.
+The check reads each environment and builds the `current_env` scalars that generation fills in
+`scripts/build_env/templates/env_config.yml.j2`.
+When the instance and the template are separate repositories, pass both paths:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
+```
+
+`-i` is the instance. It supplies the `current_env` values.
+`-t` is the template repository root, or its `templates/` directory.
+The reports are written in the instance.
+A repository that already contains `environments/` and `templates/` needs only that one path.
 A template repository with no `environments/` directory still runs TPL-11.
 TPL-1, TPL-4, TPL-6, and TPL-11 are the checks that run on that repository.
 
 ## Parameters
 
-A parameter is eligible when its key, or the last segment of a dotted key, names a value EnvGene derives.
-The value must be a whole literal.
+The check follows `current_env` only.
+Calculator macros such as `${NAMESPACE}` and `${CLOUD_API_HOST}` stay with their own rules.
+
+For each environment, read `Inventory/env_definition.yml` and the Cloud Passport.
+
+- `current_env.name` comes from `inventory.environmentName`.
+- `current_env.cloud` and `current_env.cloudNameWithCluster` come from `inventory.cloudName`.
+   Without that name, generation joins the passport or cluster name with the environment name and replaces `-` with `_`.
+- `current_env.cluster.name` is the cluster directory name.
+- `current_env.cluster.cloud_api_url`, `cloud_api_port`, and `cloud_public_url` come from `inventory.clusterUrl`.
+   The public host is the API host with `api.` removed.
+- When `clusterUrl` is absent, those three fields come from the passport.
+   The keys are `CLOUD_API_HOST`, `CLOUD_API_PORT`, and `CLOUD_PUBLIC_HOST`.
+- `current_env.cloud_passport.cloud.CLOUD_PRIVATE_HOST` comes from the passport.
+   A passport host or port that differs from the cluster field keeps the passport path.
+
+A parameter is eligible when its key, or the last segment of a dotted key, is a slot for that derived value.
+The literal must equal the value generation would produce.
 A value that contains `{{`, `{%`, or `${` is already reading context and stays silent.
 The schema words `string`, `number`, `integer`, `boolean`, `object`, and `array` stay silent.
 `publicCloudName` and `clusterName` name different facts and stay silent.
 Namespace names, application presence, and deploy-postfix lookups stay with TPL-12, TPL-13, and TPL-14.
 Building a URL from the passport host stays with TPL-7.
+
+These slots are compared only when an environment provides the matching value.
+
+| Parameter              | Fact                 | Read it as                                                  |
+|------------------------|----------------------|-------------------------------------------------------------|
+| `apiUrl`               | Cluster API host     | `{{ current_env.cluster.cloud_api_url }}`                   |
+| `publicUrl`            | Cluster public host  | `{{ current_env.cluster.cloud_public_url }}`                |
+| `privateUrl`           | Cluster private host | `{{ current_env.cloud_passport.cloud.CLOUD_PRIVATE_HOST }}` |
+| `apiPort`              | Cluster API port     | `{{ current_env.cluster.cloud_api_port }}`                  |
+| `cloudNameWithCluster` | Cloud name           | `{{ current_env.cloudNameWithCluster }}`                    |
+
+When no environment provides these values, a literal on a name in the next table is still reported.
 
 | Parameter                                               | Fact                 | Read it as                                                  |
 |---------------------------------------------------------|----------------------|-------------------------------------------------------------|

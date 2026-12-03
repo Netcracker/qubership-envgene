@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.2.1](#121)
 - [1.2.0](#120)
 - [1.1.0](#110)
 - [1.0.1](#101)
@@ -13,6 +14,19 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.1
+
+- Read `applications[].version` and `deployPostfix` from a solution descriptor and a delta solution descriptor.
+  The files are `.yaml` and `.yml`. The schema version is not used.
+- Keep the application version named in each environment.
+  Different versions of one application are separate Helm catalogs.
+- TPL-11 reads `current_env` from each environment and reports a template literal that repeats one of those values.
+  Generation in `env_config.yml.j2` decides the value.
+  When the instance and the template are separate repositories, pass both paths:
+  `envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11`
+  Calculator macros stay out of this check.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.0
 

@@ -9,7 +9,8 @@
 The CLI selects the checked root from `-i` / `--instance-repo`, the optional positional `REPO`, or the current directory.
 Supplying both explicit forms fails with exit code `2` before writing either report or updating `.gitignore`.
 Every supplied path must identify an existing directory.
-Optional `-t` / `--template-repo` supplies PLACE-12 source context and does not trigger a separate template check.
+Optional `-t` / `--template-repo` supplies PLACE-12 source context and the template files TPL-11 reads.
+It does not trigger a separate template check.
 It accepts a template repository root or its `templates/` directory.
 The [repository options design](/modules/envgene-linter/docs/superpowers/specs/2026-11-11-cli-repository-options-design.md)
 defines the command contract.

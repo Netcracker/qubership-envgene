@@ -87,3 +87,165 @@ def test_template_repository_without_environments_runs_tpl11(tmp_path):
     assert [item.key for item in findings] == ["CLOUD_API_PORT"]
     assert findings[0].path == path
     assert "TPL-11" not in result.not_applicable_rules
+
+
+def test_nested_yaml_and_jinja_under_templates_are_checked(tmp_path):
+    nested = tmp_path / "templates" / "parameters" / "extra"
+    nested.mkdir(parents=True)
+    (nested / "cloud.yml").write_text("CLOUD_NAME: dmz_refcube\n", encoding="utf-8")
+    (nested / "cluster.yaml").write_text("CLUSTER_NAME: demo-cluster\n", encoding="utf-8")
+    (nested / "port.yml.j2").write_text("CLOUD_API_PORT: 6443\n", encoding="utf-8")
+    (nested / "README.md").write_text("ENVIRONMENT_NAME: env-1\n", encoding="utf-8")
+
+    found = {item.path.name: item.key for item in _findings(tmp_path)}
+
+    assert found == {
+        "cloud.yml": "CLOUD_NAME",
+        "cluster.yaml": "CLUSTER_NAME",
+        "port.yml.j2": "CLOUD_API_PORT",
+    }
+
+
+def _environment(root, cluster, name, inventory):
+    path = root / "environments" / cluster / name / "Inventory" / "env_definition.yml"
+    path.parent.mkdir(parents=True)
+    lines = ["inventory:"]
+    lines.extend(f"  {key}: {value}" for key, value in inventory.items())
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _passport(root, cluster, name, cloud):
+    path = root / "environments" / cluster / "cloud-passport" / f"{name}.yml"
+    path.parent.mkdir(parents=True)
+    lines = ["cloud:"]
+    lines.extend(f"  {key}: {value}" for key, value in cloud.items())
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_instance_current_env_values_flag_only_matching_literals(tmp_path):
+    _environment(tmp_path, "demo-cluster", "env-1", {
+        "environmentName": "env-1",
+        "cloudName": "cluster-01",
+        "clusterUrl": "https://api.demo.example:6443",
+        "cloudPassport": "demo-cluster",
+    })
+    _passport(tmp_path, "demo-cluster", "demo-cluster", {
+        "CLOUD_API_HOST": "passport.demo.example",
+        "CLOUD_PRIVATE_HOST": "private.demo.example",
+        "CLOUD_API_PORT": "6443",
+    })
+    path = tmp_path / "templates" / "env_templates" / "cloud.yml.j2"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        'apiPort: "6443"\n'
+        "apiUrl: api.demo.example\n"
+        "publicUrl: demo.example\n"
+        "privateUrl: private.demo.example\n"
+        "CLOUD_API_HOST: passport.demo.example\n"
+        'CLOUD_API_PORT: "443"\n'
+        "DEPLOYMENT_ENV: env-1\n"
+        "CLOUD_NAME: cluster-01\n"
+        "CLUSTER_NAME: demo-cluster\n"
+        'NOTE: "6443"\n'
+        'apiPort: "{{ current_env.cluster.cloud_api_port }}"\n'
+        'protocol: "https"\n'
+        'CLOUD_API_PORT: "${CLOUD_API_PORT}"\n',
+        encoding="utf-8",
+    )
+
+    result = run_check(tmp_path, rules=("TPL-11",))
+    by_key = {item.key: item for item in result.findings}
+
+    assert set(by_key) == {
+        "apiPort",
+        "apiUrl",
+        "publicUrl",
+        "privateUrl",
+        "CLOUD_API_HOST",
+        "DEPLOYMENT_ENV",
+        "CLOUD_NAME",
+        "CLUSTER_NAME",
+    }
+    assert by_key["apiPort"].hint == "Replace it with {{ current_env.cluster.cloud_api_port }}."
+    assert by_key["apiUrl"].hint == "Replace it with {{ current_env.cluster.cloud_api_url }}."
+    assert by_key["publicUrl"].hint == "Replace it with {{ current_env.cluster.cloud_public_url }}."
+    assert by_key["privateUrl"].hint == (
+        "Replace it with {{ current_env.cloud_passport.cloud.CLOUD_PRIVATE_HOST }}."
+    )
+    assert by_key["CLOUD_API_HOST"].hint == (
+        "Replace it with {{ current_env.cloud_passport.cloud.CLOUD_API_HOST }}."
+    )
+    assert by_key["apiPort"].line == 1
+    assert all(item.path == path for item in result.findings)
+
+
+def test_each_environment_keeps_its_own_port(tmp_path):
+    _environment(tmp_path, "demo-cluster", "env-a", {
+        "environmentName": "env-a",
+        "clusterUrl": "https://api.demo.example:6443",
+    })
+    _environment(tmp_path, "demo-cluster", "env-b", {
+        "environmentName": "env-b",
+        "clusterUrl": "https://api.other.example:443",
+    })
+    older = tmp_path / "templates" / "older.yml"
+    newer = tmp_path / "templates" / "newer.yml"
+    older.parent.mkdir(parents=True)
+    older.write_text('apiPort: "6443"\n', encoding="utf-8")
+    newer.write_text('apiPort: "443"\nCLOUD_API_PORT: "9999"\n', encoding="utf-8")
+
+    found = {(item.path.name, item.key, item.line) for item in run_check(tmp_path, rules=("TPL-11",)).findings}
+
+    assert found == {("older.yml", "apiPort", 1), ("newer.yml", "apiPort", 1)}
+
+
+def test_passport_fills_current_env_when_cluster_url_is_absent(tmp_path):
+    _environment(tmp_path, "demo-cluster", "env-1", {
+        "environmentName": "env-1",
+        "cloudPassport": "demo-cluster",
+    })
+    _passport(tmp_path, "demo-cluster", "demo-cluster", {
+        "CLOUD_API_HOST": "api.demo.example",
+        "CLOUD_PUBLIC_HOST": "apps.demo.example",
+        "CLOUD_API_PORT": "6443",
+    })
+    path = tmp_path / "templates" / "cloud.yml.j2"
+    path.parent.mkdir()
+    path.write_text(
+        'apiPort: "6443"\n'
+        "apiUrl: api.demo.example\n"
+        "publicUrl: apps.demo.example\n"
+        "CLOUD_NAME: demo_cluster_env_1\n"
+        "CLOUD_NAME: other-cloud\n",
+        encoding="utf-8",
+    )
+
+    by_key = {}
+    for item in run_check(tmp_path, rules=("TPL-11",)).findings:
+        by_key.setdefault(item.key, []).append(item)
+
+    assert [item.line for item in by_key["apiPort"]] == [1]
+    assert by_key["apiPort"][0].hint == "Replace it with {{ current_env.cluster.cloud_api_port }}."
+    assert by_key["apiUrl"][0].hint == "Replace it with {{ current_env.cluster.cloud_api_url }}."
+    assert by_key["publicUrl"][0].hint == "Replace it with {{ current_env.cluster.cloud_public_url }}."
+    assert [item.line for item in by_key["CLOUD_NAME"]] == [4]
+    assert by_key["CLOUD_NAME"][0].hint == "Replace it with {{ current_env.cloud }}."
+    assert all(item.path == path for item in run_check(tmp_path, rules=("TPL-11",)).findings)
+
+
+def test_template_repository_is_compared_with_the_instance(tmp_path):
+    instance = tmp_path / "instance"
+    template = tmp_path / "template"
+    _environment(instance, "demo-cluster", "env-1", {
+        "environmentName": "env-1",
+        "clusterUrl": "https://api.demo.example:6443",
+    })
+    path = template / "templates" / "cloud.yml.j2"
+    path.parent.mkdir(parents=True)
+    path.write_text('apiPort: "6443"\nCLOUD_API_PORT: "443"\n', encoding="utf-8")
+
+    own = run_check(instance, rules=("TPL-11",))
+    compared = run_check(instance, template_repo=template, rules=("TPL-11",))
+
+    assert own.findings == []
+    assert [(item.path, item.key) for item in compared.findings] == [(path, "apiPort")]

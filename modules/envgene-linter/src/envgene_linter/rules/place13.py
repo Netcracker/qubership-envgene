@@ -23,11 +23,11 @@ from ..model import (
 )
 from ..paramset_sources import source_files
 from ..passport import TABLE
+from ..solution_descriptor import SolutionDescriptorReadError, descriptor_paths, read_applications
 from ..yaml_values import equal
 from ..yamlio import YamlReadError, load
 
 RULE = "PLACE-13"
-_SD_DIR = Path("Inventory") / "solution-descriptor"
 
 
 @dataclass(frozen=True)
@@ -41,8 +41,42 @@ class AppCatalog:
 @dataclass(frozen=True)
 class DeployedApp:
     name: str
+    version: str
     postfix: str | None
     source: Path
+
+
+class _Catalogs:
+    """Helm catalogs keyed by the application version deployed in an environment."""
+
+    def __init__(self) -> None:
+        self._by_version: dict[tuple[str, str], AppCatalog] = {}
+        self._plain: dict[str, AppCatalog] = {}
+
+    def add(self, name: str, version: str, catalog: AppCatalog) -> None:
+        if version:
+            self._by_version[(name, version)] = catalog
+        else:
+            self._plain[name] = catalog
+
+    def matching(self, name: str, deployed: Sequence[DeployedApp]) -> list[AppCatalog | None]:
+        versions = sorted({app.version for app in deployed if app.name == name and app.version})
+        if versions:
+            return [self._get(name, version) for version in versions]
+        versioned = [catalog for (app_name, _), catalog in self._by_version.items() if app_name == name]
+        if len(versioned) == 1:
+            return versioned
+        if versioned:
+            return [None]
+        return [self._plain.get(name)]
+
+    def _get(self, name: str, version: str) -> AppCatalog | None:
+        found = self._by_version.get((name, version))
+        if found is not None:
+            return found
+        if any(key[0] == name for key in self._by_version):
+            return None
+        return self._plain.get(name)
 
 
 @dataclass
@@ -81,8 +115,8 @@ def check(
     return sorted(findings, key=lambda item: (item.path.as_posix(), item.line, item.key, item.scope))
 
 
-def _load_catalogs(index: RepoIndex, catalog_dir: Path) -> dict[str, AppCatalog]:
-    catalogs: dict[str, AppCatalog] = {}
+def _load_catalogs(index: RepoIndex, catalog_dir: Path) -> _Catalogs:
+    catalogs = _Catalogs()
     if not catalog_dir.is_dir():
         skip_check(index, RULE, catalog_dir, "Helm parameter catalog directory is missing")
         return catalogs
@@ -98,7 +132,9 @@ def _load_catalogs(index: RepoIndex, catalog_dir: Path) -> dict[str, AppCatalog]
         application = document.get("application")
         if not isinstance(application, dict) or not application.get("name"):
             continue
-        catalogs[str(application["name"])] = _app_catalog(document)
+        version = application.get("version")
+        version_text = str(version).strip() if version is not None else ""
+        catalogs.add(str(application["name"]), version_text, _app_catalog(document))
     return catalogs
 
 
@@ -137,29 +173,23 @@ def _app_catalog(document: dict) -> AppCatalog:
 
 
 def _deployed_apps(index: RepoIndex, env: EnvModel) -> list[DeployedApp] | None:
-    directory = env.path / _SD_DIR
-    paths = sorted(directory.glob("*.yaml")) + sorted(directory.glob("*.yml"))
+    paths = descriptor_paths(env.path)
     if not paths:
         return None
     deployed: list[DeployedApp] = []
     for path in paths:
         try:
             loaded = load(path)
+            applications = read_applications(loaded.doc, path)
         except (OSError, YamlReadError) as exc:
             skip_check(index, RULE, path, f"cannot read solution descriptor: {exc}")
             return None
-        document = loaded.doc
-        applications = document.get("applications") if isinstance(document, dict) else None
-        if not isinstance(applications, list):
-            skip_check(index, RULE, path, "solution descriptor has no applications list")
+        except SolutionDescriptorReadError as exc:
+            skip_check(index, RULE, path, exc.reason)
             return None
-        for item in applications:
-            if not isinstance(item, dict) or not isinstance(item.get("version"), str) or ":" not in item["version"]:
-                skip_check(index, RULE, path, "solution descriptor application version is not App:Ver")
-                return None
-            name = item["version"].split(":", 1)[0].strip()
-            postfix = item.get("deployPostfix")
-            deployed.append(DeployedApp(name, str(postfix) if postfix is not None else None, path))
+        deployed.extend(
+            DeployedApp(item.name, item.version, item.deploy_postfix, item.source) for item in applications
+        )
     return deployed
 
 
@@ -168,7 +198,7 @@ def _environment_findings(
     env: EnvModel,
     effective: EnvEffective,
     connections: Connections,
-    catalogs: dict[str, AppCatalog],
+    catalogs: _Catalogs,
     deployed: list[DeployedApp] | None,
 ) -> tuple[list[Finding], list[_SharedView]]:
     findings: list[Finding] = []
@@ -229,13 +259,13 @@ def _judge(
     leaf,
     affected: list[str],
     deployed: list[DeployedApp],
-    catalogs: dict[str, AppCatalog],
+    catalogs: _Catalogs,
     connections: Connections,
 ) -> Finding | _SharedView | None:
     if not affected:
         return None
     key = leaf.key
-    verdicts = [_verdict(catalogs.get(name), key) for name in affected]
+    verdicts = [_name_verdict(catalogs, name, deployed, key) for name in affected]
     if any(item == "unresolved" for item in verdicts):
         names = [name for name, item in zip(affected, verdicts) if item == "unresolved"]
         return _unresolved_finding(env, leaf, names, catalogs, deployed or [])
@@ -260,6 +290,17 @@ def _judge(
     if copies:
         return _repeat_finding(index, env, scope, leaf, consumers, deployed, copies)
     return _move_finding(index, env, leaf, consumers, deployed)
+
+
+def _name_verdict(catalogs: _Catalogs, name: str, deployed: list[DeployedApp], key: str) -> str:
+    verdicts = [_verdict(catalog, key) for catalog in catalogs.matching(name, deployed)]
+    if any(item == "unresolved" for item in verdicts):
+        return "unresolved"
+    if any(item == "skip" for item in verdicts):
+        return "skip"
+    if verdicts and all(item == "yes" for item in verdicts):
+        return "yes"
+    return "no"
 
 
 def _verdict(catalog: AppCatalog | None, key: str) -> str:
@@ -321,7 +362,7 @@ def _move_consumers(scope: Scope, deployed, catalogs, key: str) -> list[str] | N
     affected = _affected(scope, deployed)
     if not affected:
         return None
-    verdicts = [_verdict(catalogs.get(name), key) for name in affected]
+    verdicts = [_name_verdict(catalogs, name, deployed, key) for name in affected]
     if any(item in {"unresolved", "skip"} for item in verdicts):
         return None
     consumers = [name for name, item in zip(affected, verdicts) if item == "yes"]
@@ -361,14 +402,31 @@ def _unresolved_services(raw: object) -> tuple[str, ...]:
     return tuple(names) or ("a service",)
 
 
-def _unresolved_finding(env: EnvModel, leaf, names: list[str], catalogs: dict[str, AppCatalog], deployed) -> Finding:
+def _unresolved_catalog(matches: list[AppCatalog | None]) -> AppCatalog | None:
+    if any(item is None for item in matches):
+        return None
+    present = [item for item in matches if item is not None and item.unresolved]
+    if len(present) == 1:
+        return present[0]
+    if len(present) > 1:
+        services = tuple(dict.fromkeys(service for item in present for service in item.unresolved))
+        return AppCatalog(frozenset(), frozenset(), frozenset(), services)
+    return matches[0] if matches else None
+
+
+def _unresolved_finding(env: EnvModel, leaf, names: list[str], catalogs: _Catalogs, deployed) -> Finding:
     marked = _em(leaf.key)
-    facts = " ".join(_unresolved_sentence(name, catalogs.get(name), deployed) for name in names)
+    facts = " ".join(
+        _unresolved_sentence(name, _unresolved_catalog(catalogs.matching(name, deployed)), deployed)
+        for name in names
+    )
     issue = f"{marked} is set here. {facts}\n\nValue: {_shown(leaf.value)}"
     services = [
         service
         for name in names
-        for service in (catalogs[name].unresolved if name in catalogs else ())
+        for catalog in catalogs.matching(name, deployed)
+        if catalog is not None
+        for service in catalog.unresolved
     ]
     if services:
         hint = (

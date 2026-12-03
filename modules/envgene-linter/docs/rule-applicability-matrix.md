@@ -44,6 +44,8 @@ The directory names below describe how the CLI selects its execution path.
 | Mixed         | Both directories                 | Enabled instance checks plus TPL-1, TPL-4, TPL-6, and TPL-11, each in its documented source scope. |
 
 A template repository without `environments/` is valid. Missing optional directories do not create violations.
+An instance-only repository has no template files for TPL-11.
+Pass `-t` / `--template-repo` with the template repository path.
 A root containing only `configuration/` does not meet the CLI's repository check.
 
 For example, VAL-4 does not inspect `templates/parameters/example.yml` in a template-only repository.
@@ -55,6 +57,7 @@ Most instance rules inspect **connected sources**: files selected by supported r
 The [connection algorithm](/modules/envgene-linter/docs/algorithms/connections.md) defines selection and precedence.
 INT-4 also catalogs recognized unconnected candidates.
 TPL-1, TPL-4, TPL-6, and TPL-11 select sources without instance bindings.
+TPL-11 also reads `current_env` values from environments when the repository has them.
 The [object reference](/docs/envgene-objects.md) defines the object types named in the tables.
 
 All checks follow the [authored configuration scope](/modules/envgene-linter/docs/algorithms/source-scope.md).
@@ -180,7 +183,9 @@ TPL-4 accounts for supported lookup rewrites and fields that the generator guara
 TPL-6 also checks potential legacy expressions in configuration YAML, including instance inputs.
 Its [compatibility algorithm](/modules/envgene-linter/docs/algorithms/ansible-compatibility.md) distinguishes rendering stages.
 Root `description_template*.yml` and `description_template*.yaml` files are excluded as build metadata.
-The linter does not render templates, execute filters or lookups, or read external repositories.
+The linter does not render templates or execute filters or lookups.
+TPL-11 reads a separate template repository when `--template-repo` is set.
+PLACE-12 uses the same path for source comparisons.
 
 ## Report labels
 

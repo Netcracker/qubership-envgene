@@ -32,6 +32,11 @@ Reports list it in that same place.
 
    1. Use `--helm-parameter-catalog` when it is set.
    2. Otherwise, when at least one `Inventory/solution-descriptor/*.{yaml,yml}` exists, download the Helm charts named by those descriptors and build a temporary catalog.
+      `sd.yaml`, `sd.yml`, `delta_sd.yaml`, and `delta_sd.yml` are read, along with any other `.yaml` or `.yml` file in that directory.
+      Each application is `applications[].version` in `App:Ver` form and its `deployPostfix`.
+      The schema version is not used.
+      An environment is checked against the application version named in its own descriptor.
+      Another environment may deploy a different version of the same application, and that version has its own catalog.
       GitHub Packages uses `GITHUB_TOKEN` or `GH_TOKEN` with `read:packages`. The token is not written into the report.
    3. When no descriptor exists and no catalog was passed, mark PLACE-13 not applicable.
 

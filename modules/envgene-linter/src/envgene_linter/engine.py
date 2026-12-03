@@ -102,7 +102,7 @@ def _run_check(
     template_checks = [('TPL-1', check_tpl1, (index,)),
                        ('TPL-4', check_tpl4, (index, sources)),
                        ('TPL-6', check_tpl6, (index, sources)),
-                       ('TPL-11', check_tpl11, (index,))]
+                       ('TPL-11', check_tpl11, (index, template_repo))]
     if not (index.root / "environments").is_dir():
         findings = [finding for rule, check, args in template_checks if rule not in disabled
                     for finding in run(rule, check, args)]

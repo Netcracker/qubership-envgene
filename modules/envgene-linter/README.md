@@ -104,6 +104,12 @@ To review ParameterSets with their local template sources, supply both paths:
 envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository
 ```
 
+To compare `current_env` values with a separate template, pass both repository paths and select TPL-11:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
+```
+
 Every successful check writes both reports and adds their filenames to the checked repository's `.gitignore`.
 See [HTML reports](#html-reports) and [JSON reports](#json-reports) for details.
 
@@ -117,7 +123,8 @@ Supplying both forms is an error, even if the paths are equal.
 Without either form, the linter checks the current directory. It does not search parent directories.
 Paths may be absolute or relative to your current working directory. Quote paths containing spaces.
 
-The optional `-t PATH` or `--template-repo PATH` supplies local template context for PLACE-12 recommendations.
+The optional `-t PATH` or `--template-repo PATH` supplies local template context for PLACE-12
+recommendations and for TPL-11 `current_env` comparisons.
 It accepts the template repository root or its `templates/` directory.
 Both reports remain in the checked repository. The template source does not receive a separate check or report.
 
@@ -168,7 +175,7 @@ envgene-linter check [OPTIONS] [REPO]
 |---------------------------------|----------------------------------------------------------------------|
 | `REPO`                          | Optional checked repository root.                                    |
 | `-i, --instance-repo PATH`      | Instance repository to check instead of `REPO`.                      |
-| `-t, --template-repo PATH`      | Optional local template source for PLACE-12 recommendations.         |
+| `-t, --template-repo PATH`      | Optional local template source for PLACE-12 and TPL-11.              |
 | `-r, --rule RULE`               | Run only these rules. Repeat the option or separate IDs with commas. |
 | `--helm-parameter-catalog PATH` | Optional directory of ready Helm parameter catalogs for PLACE-13.    |
 | `--console`                     | Also print findings in the terminal. Both files are still generated. |
@@ -202,7 +209,15 @@ envgene-linter check -r PLACE-1
 envgene-linter check -r PLACE-1,PLACE-2
 envgene-linter check -r PLACE-1 -r PLACE-2
 envgene-linter check -r NAME-1
+envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
 ```
+
+TPL-11 reads `current_env` values from the instance and literals from the template.
+`-i`, or the positional path, is the instance. `-t` is the template repository root, or its `templates/` directory.
+The reports are written in the instance.
+A repository that already contains `environments/` and `templates/` needs only that one path.
+A template repository with no `environments/` still runs TPL-11.
+Without instance values, it reports a literal on a known parameter name.
 
 `NAME-1`, `NAME-3`, and `NAME-4` are off in the current build.
 Naming one of them runs it for that command and does not change the build flags.
@@ -499,6 +514,8 @@ TPL-4 reviews source protection without proving that an input is absent. TPL-6 d
 TPL-6 compatibility checks also inspect potential legacy expressions in configuration YAML.
 TPL-11 checks `templates/` and `configuration/` for a literal environment, cloud, or cluster name.
 It also checks a literal cluster host or port.
+When the repository has environments, the literal must equal a `current_env` value from those environments.
+Pass `--template-repo` to read the template from another repository.
 A value that already reads the generation context stays silent.
 Root GSF/CI `description_template*.yml` or `.yaml` files are excluded.
 Unknown rendering contexts within the checked configuration receive Review rather than assumed compatibility.

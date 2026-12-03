@@ -56,6 +56,14 @@ The path can be the template repository root or its `templates/` directory.
 envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository
 ```
 
+To run TPL-11 against a separate template, pass the instance, the template, and the rule:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
+```
+
+The instance supplies `current_env`. The template is where the literals are read. Reports stay in the instance.
+
 The long options are `--instance-repo` and `--template-repo`.
 Template context does not render Jinja, download artifacts, or run a separate template check.
 
@@ -75,7 +83,11 @@ A key that is not a rule ID is rejected, and the command exits with code 2 befor
 envgene-linter check -r INT-2
 envgene-linter check -r PLACE-1,PLACE-2
 envgene-linter check -r PLACE-1 -r PLACE-2
+envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
 ```
+
+For TPL-11, `-i` is the instance and `-t` is the template.
+One repository that contains both `environments/` and `templates/` needs only its own path.
 
 A named rule runs even when its build flag is off. `NAME-1`, `NAME-3`, and `NAME-4` are off in this build.
 Naming one of them runs it for that command and does not change the build flags.
