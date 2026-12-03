@@ -3,7 +3,7 @@
 # Forks and other refs are build-only: validate, test, artifact upload; no PyPI upload.
 # Required repository secret: PYPI_API_TOKEN.
 # Required for version sync on a protected branch: vars GH_BUMP_VERSION_APP_ID, secret GH_BUMP_VERSION_APP_KEY.
-# Operator notes: modules/envgene-linter/docs/releasing.md
+# Operator notes: supplementary-tools/envgene-linter/docs/releasing.md
 # Helper scripts: .github/scripts/pypi/
 
 name: "Publish to PyPI: qubership-envgene-linter"
@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 env:
-  PROJECT_DIR: modules/envgene-linter
+  PROJECT_DIR: supplementary-tools/envgene-linter
   PACKAGE_NAME: qubership-envgene-linter
   CLI_NAME: envgene-linter
   UPSTREAM_REPO: Netcracker/qubership-envgene
