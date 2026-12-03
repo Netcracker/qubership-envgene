@@ -47,16 +47,16 @@ The user-facing categories below define what is in scope. The file selector impl
 - **Cloud Passport credentials** - the credentials file paired with a Cloud Passport in
   [Cloud Passport processing](/docs/features/cloud-passport-processing.md).
 - **App-deployer credentials** - the credentials file paired with an app deployer.
-- **Effective Set output credential files** - `credentials.yaml` and `collision-credentials.yaml` under an
-  environment's `effective-set/` tree.
+- **Effective Set output credential files** - `credentials.yaml`, `collision-credentials.yaml`, and
+  `custom-params.yaml` under an environment's `effective-set/` tree.
 
 ### File selector
 
 The selector matches a credential file when either of these rules applies:
 
 - **Filename**: the basename without extension matches the regular expression
-  `^credentials$|^creds$|-(credentials|creds)($|-)`. Covers `credentials`, `creds`,
-  `<prefix>-credentials`, `<prefix>-credentials-<suffix>`, and `<prefix>-creds`.
+  `^credentials$|^creds$|^custom-params$|-(credentials|creds)($|-)`. Covers `credentials`, `creds`,
+  `custom-params`, `<prefix>-credentials`, `<prefix>-credentials-<suffix>`, and `<prefix>-creds`.
 - **Folder**: any `.yml` or `.yaml` file under a `Credentials/` or `credentials/` folder, regardless of
   the file's own name.
 
@@ -175,10 +175,11 @@ The rule applies to each entry independently.
 
 ### Effective Set level
 
-Applies to Effective Set output files matched by the selector: `credentials.yaml` and
-`collision-credentials.yaml`.
+Applies to Effective Set output files matched by the selector: `credentials.yaml`,
+`collision-credentials.yaml`, and `custom-params.yaml`.
 
-The file structure is a flat key-value map. A value takes one of three shapes:
+The file structure is a flat key-value map, except `custom-params.yaml`, which carries the decomposed root,
+`global`, and per-service structure. The rule classifies each leaf value, which takes one of three shapes:
 
 - A scalar literal string (secret material).
 - ESO reference - see [Parameter with ESO reference](/docs/features/external-creds.md#parameter-with-eso-reference).
