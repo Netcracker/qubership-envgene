@@ -85,8 +85,11 @@ def test_unreadable_template_is_visible_in_both_reports(tmp_path):
 
     assert result.exit_code == 0, result.output
     data = json.loads((tmp_path / 'envgene-linter-report.json').read_text())
-    assert len(data) == 2
-    assert all('cannot read template source' in item['issue'] for item in data)
+    by_rule = {item['rule_id']: item for item in data}
+    assert set(by_rule) == {'TPL-4', 'TPL-6', 'TPL-11'}
+    assert by_rule['TPL-4']['issue'] == 'Check skipped: cannot read template source.'
+    assert by_rule['TPL-6']['issue'] == 'Check skipped: cannot read template source.'
+    assert by_rule['TPL-11']['issue'] == 'Check skipped: cannot read source as UTF-8.'
     assert all(item['files'] == ['templates/invalid-encoding.j2:1:1'] for item in data)
     html = (tmp_path / 'envgene-linter-report.html').read_text()
     assert 'Incomplete checks' in html
