@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "BUSINESS_FLAG"
+  ],
+  "properties": {
+    "BUSINESS_FLAG": {
+      "type": "boolean",
+      "description": "Enables the sample behavior",
+      "default": false
+    },
+    "CPU_REQUEST": {
+      "type": "string",
+      "internal": true,
+      "envSpecific": true
+    },
+    "nested": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
