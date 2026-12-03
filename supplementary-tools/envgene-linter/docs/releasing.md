@@ -56,7 +56,8 @@ A new release is required to update the description on PyPI.
    Finalize the version heading and remove any unreleased marker before building the release.
    PyPI preserves the description uploaded with that version.
 5. Choose a new version, such as `0.0.3`. The GitHub Actions workflow sets it in the build
-   and synchronizes `pyproject.toml` after publication. For a manual build, set the version before building.
+   and synchronizes `pyproject.toml` and `.github/release-drafter-config.yml` after publication.
+   For a manual build, set the version before building.
    PyPI does not allow replacing an uploaded distribution with another file of the same name.
 
 ## Build and check locally
@@ -106,7 +107,8 @@ test only. The repository secret `PYPI_API_TOKEN` supplies the PyPI token.
 
 The workflow runs the test suite, builds the sdist and wheel, checks the
 archive allowlist, smoke-tests `envgene-linter`, uploads both files to PyPI,
-and commits the release version back to `pyproject.toml` when it differs.
+and commits the release version back to `pyproject.toml` and
+`.github/release-drafter-config.yml` when either file differs.
 
 Workflow file:
 [envgene-linter-pypi-publish.yaml](/.github/workflows/envgene-linter-pypi-publish.yaml).
