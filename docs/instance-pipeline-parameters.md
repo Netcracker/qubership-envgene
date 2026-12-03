@@ -1048,6 +1048,7 @@ See details in [Troubleshooting artifacts](/docs/features/troubleshooting-artifa
 
 **Example**: `ALWAYS`
 
+
 ### `ENVGENE_LOG_LEVEL`
 
 **Description**: Defines the logging level for EnvGene components executed in the Instance EnvGene pipeline.
@@ -1110,7 +1111,7 @@ Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 ### `METRICS_COLLECTOR_PARENT_ID`
 
 **Description**: Parent activity event ID (`parentid`). A parent pipeline passes the `id` of its own
-activity event. When the variable is empty, EnvGene sends an empty string.
+activity event. When the variable is empty, EnvGene omits `parentid`.
 
 Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 

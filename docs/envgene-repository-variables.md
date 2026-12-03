@@ -21,8 +21,6 @@
     - [`SSL_CERTIFICATES_BUNDLE`](#ssl_certificates_bundle)
     - [`DOBP_METRICS_COLLECTOR_URL`](#DOBP_METRICS_COLLECTOR_URL)
     - [`METRICS_COLLECTOR_SSL_VERIFY`](#metrics_collector_ssl_verify)
-    - [`METRICS_COLLECTOR_TRACE_ID`](#metrics_collector_trace_id)
-    - [`METRICS_COLLECTOR_PARENT_ID`](#metrics_collector_parent_id)
   - [Template EnvGene Repository](#template-envgene-repository)
     - [`DOCKER_REGISTRY` (in template repository)](#docker_registry-in-template-repository)
   - [Discovery EnvGene Repository](#discovery-envgene-repository)
