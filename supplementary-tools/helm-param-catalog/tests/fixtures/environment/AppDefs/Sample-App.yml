@@ -1,0 +1,4 @@
+name: Sample-App
+registryName: sample-registry
+groupId: com.example.sample.deployment-descriptor
+artifactId: deployment-artifacts
