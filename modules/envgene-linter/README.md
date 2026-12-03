@@ -104,6 +104,12 @@ To review ParameterSets with their local template sources, supply both paths:
 envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository
 ```
 
+To compare `current_env` values with a separate template, pass both repository paths and select TPL-11:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
+```
+
 Every successful check writes both reports and adds their filenames to the checked repository's `.gitignore`.
 See [HTML reports](#html-reports) and [JSON reports](#json-reports) for details.
 
@@ -203,7 +209,15 @@ envgene-linter check -r PLACE-1
 envgene-linter check -r PLACE-1,PLACE-2
 envgene-linter check -r PLACE-1 -r PLACE-2
 envgene-linter check -r NAME-1
+envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
 ```
+
+TPL-11 reads `current_env` values from the instance and literals from the template.
+`-i`, or the positional path, is the instance. `-t` is the template repository root, or its `templates/` directory.
+The reports are written in the instance.
+A repository that already contains `environments/` and `templates/` needs only that one path.
+A template repository with no `environments/` still runs TPL-11.
+Without instance values, it reports a literal on a known parameter name.
 
 `NAME-1`, `NAME-3`, and `NAME-4` are off in the current build.
 Naming one of them runs it for that command and does not change the build flags.

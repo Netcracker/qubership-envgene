@@ -15,7 +15,16 @@ Generated output stays outside the walk.
 `environments/` is not scanned for literals.
 The check reads each environment and builds the `current_env` scalars that generation fills in
 `scripts/build_env/templates/env_config.yml.j2`.
-Pass `--template-repo` when those template files live in another repository.
+When the instance and the template are separate repositories, pass both paths:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
+```
+
+`-i` is the instance. It supplies the `current_env` values.
+`-t` is the template repository root, or its `templates/` directory.
+The reports are written in the instance.
+A repository that already contains `environments/` and `templates/` needs only that one path.
 A template repository with no `environments/` directory still runs TPL-11.
 TPL-1, TPL-4, TPL-6, and TPL-11 are the checks that run on that repository.
 

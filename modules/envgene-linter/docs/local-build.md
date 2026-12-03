@@ -109,6 +109,14 @@ To include local template sources in PLACE-12 recommendations, supply both paths
 envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository
 ```
 
+To run TPL-11 against a separate template, pass both paths and the rule:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
+```
+
+`-i` is the instance and supplies `current_env`. `-t` is the template. Reports stay in the instance.
+
 The long options are `--instance-repo` and `--template-repo`.
 To run one or more rules, pass `-r` / `--rule`. Repeat the option or separate IDs with commas.
 A named rule runs even when its build flag is off. Without `-r`, every enabled rule runs.
