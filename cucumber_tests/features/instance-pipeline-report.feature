@@ -3,16 +3,8 @@ Feature: Instance pipeline report
   I want one stage-structured report for each Instance pipeline run
   So that I can follow every job of the run in one report
 
-  # BDD owns the cross-process CI paths. Unit tests own precise CLI branches, field
-  # sources, and status matrices where they run the same production seam. The owners:
-  # no deploy job: scripts/tests/pipeline/test_metrics_collector_cli.py::test_lifecycle_without_sync.
-  # sync success: scripts/tests/pipeline/test_metrics_collector_cli.py::test_sync_job_end_nests_deploy_report.
-  # sync failure: scripts/tests/pipeline/test_metrics_collector_cli.py::test_sync_job_end_failed_keeps_deploy_report.
-  # sync cancellation: scripts/tests/pipeline/test_metrics_collector_cli.py::test_cancelled_sync_rolls_pipeline_to_cancelled.
-  # missing deploy report: scripts/tests/pipeline/test_metrics_collector_cli.py::test_sync_job_end_without_deploy_report.
-  # parameter sources and values: test_lifecycle_with_sync, test_empty_inputs_are_defaults_or_omitted,
-  # and test_cluster_and_environment_names_build_env_names.
-  # multi-environment and the collector toggle: this feature.
+  # These scenarios cover the cross-process CI path end to end. The per-branch CLI cases, field sources
+  # and status matrices for the same seam live in the collector unit tests.
   Background:
     Given a Metrics Collector records the activity events
 
