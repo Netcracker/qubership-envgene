@@ -55,6 +55,7 @@ Most instance rules inspect **connected sources**: files selected by supported r
 The [connection algorithm](/modules/envgene-linter/docs/algorithms/connections.md) defines selection and precedence.
 INT-4 also catalogs recognized unconnected candidates.
 TPL-1, TPL-4, TPL-6, and TPL-11 select sources without instance bindings.
+TPL-11 also reads `current_env` values from environments when the repository has them.
 The [object reference](/docs/envgene-objects.md) defines the object types named in the tables.
 
 All checks follow the [authored configuration scope](/modules/envgene-linter/docs/algorithms/source-scope.md).

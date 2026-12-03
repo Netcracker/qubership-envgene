@@ -38,7 +38,7 @@ def main() -> None:
     "-t",
     "--template-repo",
     type=click.Path(exists=True, file_okay=False, path_type=Path),
-    help="Compare PLACE-12 candidates with local template sources (repository root or templates directory).",
+    help="Compare PLACE-12 and TPL-11 with local template sources (repository root or templates directory).",
 )
 @click.option(
     "--helm-parameter-catalog",

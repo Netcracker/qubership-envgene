@@ -117,7 +117,8 @@ Supplying both forms is an error, even if the paths are equal.
 Without either form, the linter checks the current directory. It does not search parent directories.
 Paths may be absolute or relative to your current working directory. Quote paths containing spaces.
 
-The optional `-t PATH` or `--template-repo PATH` supplies local template context for PLACE-12 recommendations.
+The optional `-t PATH` or `--template-repo PATH` supplies local template context for PLACE-12
+recommendations and for TPL-11 `current_env` comparisons.
 It accepts the template repository root or its `templates/` directory.
 Both reports remain in the checked repository. The template source does not receive a separate check or report.
 
@@ -168,7 +169,7 @@ envgene-linter check [OPTIONS] [REPO]
 |---------------------------------|----------------------------------------------------------------------|
 | `REPO`                          | Optional checked repository root.                                    |
 | `-i, --instance-repo PATH`      | Instance repository to check instead of `REPO`.                      |
-| `-t, --template-repo PATH`      | Optional local template source for PLACE-12 recommendations.         |
+| `-t, --template-repo PATH`      | Optional local template source for PLACE-12 and TPL-11.              |
 | `-r, --rule RULE`               | Run only these rules. Repeat the option or separate IDs with commas. |
 | `--helm-parameter-catalog PATH` | Optional directory of ready Helm parameter catalogs for PLACE-13.    |
 | `--console`                     | Also print findings in the terminal. Both files are still generated. |
@@ -499,6 +500,8 @@ TPL-4 reviews source protection without proving that an input is absent. TPL-6 d
 TPL-6 compatibility checks also inspect potential legacy expressions in configuration YAML.
 TPL-11 checks `templates/` and `configuration/` for a literal environment, cloud, or cluster name.
 It also checks a literal cluster host or port.
+When the repository has environments, the literal must equal a `current_env` value from those environments.
+Pass `--template-repo` to read the template from another repository.
 A value that already reads the generation context stays silent.
 Root GSF/CI `description_template*.yml` or `.yaml` files are excluded.
 Unknown rendering contexts within the checked configuration receive Review rather than assumed compatibility.

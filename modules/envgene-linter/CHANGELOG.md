@@ -22,6 +22,10 @@
 - Add TPL-11, enabled by default. A literal stays out of a template parameter EnvGene already derives:
   the environment, cloud, and cluster names, and a cluster host or port.
   Read that value from the generation context instead.
+- TPL-11 reads `current_env` from each environment and reports a template literal that repeats one of those values.
+  Generation in `env_config.yml.j2` decides the value.
+  Pass `--template-repo` when the template is a separate repository.
+  Calculator macros stay out of this check.
 - TPL-11 runs on a template repository, including one that has no `environments/` directory.
 - No configuration migration is required. The command does not modify configuration files.
 
