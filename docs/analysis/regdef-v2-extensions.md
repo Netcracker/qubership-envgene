@@ -398,6 +398,10 @@ authConfig:
     azureACRName: string
     # Optional. Target resource for ACR. `provider: azure` only.
     azureACRResource: string
+    # Optional. Azure DevOps organization. Used for `azureService: artifacts`.
+    azureOrganization: string
+    # Optional. Azure DevOps project. Used for `azureService: artifacts`.
+    azureProject: string
     # Optional. Token-request params (grant and scope). `authMethod: oauth2` only.
     azureOAuth2Params:
       <key>: <value>

@@ -14,34 +14,17 @@ and the RegDef v2 analysis linked below, not restated here. The behavior that us
   - [regdef.schema.json](/schemas/regdef.schema.json)
   - [regdef-v2-extensions.md](/docs/analysis/regdef-v2-extensions.md)
   - [regdef-v2-extended.schema.json](/docs/analysis/regdef-v2-extensions/regdef-v2-extended.schema.json)
-- **client** - the opened appregdef-client over a backend, returned by `open_defs` (Git) or `connect`
-  (service). One object with the defs-store operations.
-  See [library/interface-spec.md](library/interface-spec.md).
-- **Application** - the runtime join of an AppDef and its RegDef, reused from artifact-searcher's
-  - [`Application` model](/modules/artifact-searcher/artifact_searcher/utils/models.py) and carrying the full
-    AppDef attributes. This is what `resolve` returns.
-- **Artifact** - the artifacts_finder coordinates of the DD or SD, the `groupId`, `artifactId`, `version`,
-  and `extension`.
-- **ArtifactProvider** - a configured artifacts_finder provider, its type, repositories, and credentials.
-- **REGISTRY_CREDENTIALS** - the consumer CI/CD variable holding the registry secrets, keyed by `credId`.
-  The caller passes it into `create_provider`, the capability never stores it.
+- **REGISTRY_CREDENTIALS** - the consumer CI/CD variable holding the registry secrets, keyed by registry
+  name then the `credId` an `accessRoles` entry names. Its values are vals references or literals, resolved
+  at download time, never stored in the defs.
   - [description](/docs/analysis/regdef-v2-extensions.md#ext2--the-registry_credentials-variable)
-- **DD and SD** - the deployment descriptor (`dd.json`) and the solution descriptor (`sd.yaml`) the
-  coordinates point to.
 
 ## Repository layout
 
 A dedicated defs repository, separate from the instance repositories, is the source of truth. The defs are
-flat, one
-file per def, with the schemas alongside.
+flat, one file per def.
 
 ```text
-schemas/
-  application-definition/
-    v1.schema.json
-  registry-definition/
-    v1.schema.json
-    v2.schema.json
 AppDefs/
   <app-name>.yaml           # one AppDef per file
 RegDefs/
@@ -55,22 +38,6 @@ RegDefs/
 - zero secrets in the repository, `credId` references only, no encryption.
 - zone folders are deferred. There is one default zone today, and the layout stays flat until multizone
   lands.
-
-## Schema and validation
-
-The schemas live in the repository, so validation is versioned with the data and decoupled from a code
-release.
-
-- each def carries a `kind` (`ApplicationDefinition`, `RegistryDefinition`), and a RegDef also carries its
-  `version` (absent for v1, `"2.0"` for v2). The validator maps `(kind, version)` to
-  `schemas/<kind-in-kebab>/<major>.schema.json`.
-- the service and the library validate each def against that committed schema, not a schema baked into the
-  code. A new def shape ships as a schema commit, with no code release.
-- within a major, changes are additive-only, new optional fields, so an older reader still validates a
-  newer def. A breaking change bumps the major, a new `<major>.schema.json` file plus a migration.
-- each schema pins its JSON Schema draft in `$schema`, so the validator behaves the same everywhere.
-- behavior stays in code. The schema validates the shape, while the mapping of a RegDef to a provider and
-  its auth is code, so a new auth method needs a code change, not only a schema.
 
 ## Naming conventions
 

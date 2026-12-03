@@ -17,8 +17,7 @@
       - [create\_provider](#create_provider)
     - [Repository-order strategy, open](#repository-order-strategy-open)
 
-This specifies the `appregdef-client` library at the contract level, as the first version
-(`qubership_pipelines_common_library.v2.appregdef_client`) implements it, kept high-level. The object shapes
+This specifies the `appregdef-client` library at the contract level. The object shapes
 are in [data-model-and-layout.md](../model.md). The API is a preview, so it may change.
 
 ## Overview and scope
