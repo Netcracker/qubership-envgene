@@ -1,6 +1,7 @@
 import os
 import re
 import time
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import getenv, path
 from typing import Callable
@@ -32,6 +33,15 @@ EXTRACT_FUNCTIONS = {
 def get_configured_encryption_type():
     return get_crypt_backend(), get_crypt()
 
+reported_crypt_disabled = set()
+report_lock = threading.Lock()
+
+def report_crypt_disabled_once(mode):
+    with report_lock:
+        if mode in reported_crypt_disabled:
+            return
+        reported_crypt_disabled.add(mode)
+    logger.info(f"'crypt' is set to 'false', skipping {mode}.")
 
 def decrypt_file(file_path, *, secret_key=None, in_place=True, public_key=None, crypt_backend=None,
                  ignore_is_crypt=False,
@@ -53,7 +63,7 @@ def decrypt_file(file_path, *, secret_key=None, in_place=True, public_key=None, 
     if not ignore_is_crypt and not is_crypt:
         if encrypted:
             raise ValueError(f'Parameter crypt is set to false in config, but this cred file is encrypted: {file_path}')
-        logger.info("'crypt' is set to 'false', skipping decryption")
+        report_crypt_disabled_once('decryption')
         if load_result:
             return openYaml(file_path)
         return None
@@ -83,7 +93,7 @@ def encrypt_file(file_path, *, secret_key=None, in_place=True, public_key=None, 
     if not ignore_is_crypt and not is_crypt:
         if encrypted:
             raise ValueError(f'Parameter crypt is set to false in config, but this cred file is encrypted: {file_path}')
-        logger.info("'crypt' is set to 'false', skipping encryption")
+        report_crypt_disabled_once('encryption')
         if load_result:
             return openYaml(file_path)
         return None    
@@ -142,7 +152,7 @@ def decrypt_bytes(data: bytes, file_path, *, secret_key=None, ignore_is_crypt=Fa
     if not ignore_is_crypt and not is_crypt:
         if encrypted:
             raise ValueError(f'Parameter crypt is set to false in config, but this cred file is encrypted: {file_path}')
-        logger.info("'crypt' is set to 'false', skipping decryption")
+        report_crypt_disabled_once('decryption')
         return content
     if not encrypted:
         logger.warning(f'File is not encrypted. Path: {file_path}')
@@ -158,7 +168,7 @@ def encrypt_bytes(data: bytes, file_path, *, old_data: bytes = None, validate=Tr
         logger.debug(f'File is empty, skipping encryption. Path: {file_path}')
         return data
     if not get_crypt():
-        logger.info("'crypt' is set to 'false', skipping encryption")
+        report_crypt_disabled_once('encryption')
         return data
     content = readYaml(text)
     should_encrypt, encrypted_regex = encryption_rule(content, file_path, validate)
