@@ -33,7 +33,7 @@ A run sends three event types:
 
 Every event carries an `EnvGeneInstancePipelineReport` in `data` - the instance-pipeline report of the
 run, filled in so far. It groups the work into per-job stages, so a reader sees which job each result
-belongs to: the env-prepare stage with its step results, and the deploy stage with the deploy outcome.
+belongs to: the env-prepare stage with its step results, and the `sync` (deploy) stage with the deploy outcome.
 Each pipeline parameter in the report names its source, whether it arrived as an input or was filled from
 a default. The report carries the start time, finish time, and duration at the pipeline and the stage
 level, and names the user who started the pipeline. The tool version is carried on the event in

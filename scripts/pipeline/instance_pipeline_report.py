@@ -1,8 +1,8 @@
 """The EnvGeneInstancePipelineReport v2 that every Metrics Collector event carries in `data`.
 
 The report lives in one state file that the jobs of a pipeline share. Each job hook loads it, updates its own
-stage, saves it, and sends it. This module must import only the standard library and `pipeline.metrics_collector_activity`,
-because the client runs in the sync image without envgenehelper.
+stage, saves it, and sends it. This module must import only the standard library, `pipeline.metrics_collector_activity`,
+and `pipeline.parameter_names`, because the client runs in the sync image without envgenehelper.
 """
 from __future__ import annotations
 
@@ -15,14 +15,15 @@ from pathlib import Path
 from typing import Any
 
 from pipeline.metrics_collector_activity import completion_root
+from pipeline.parameter_names import METRICS_TRACE_ID_PARAMETER, SENSITIVE_PARAMETERS
 
 REPORT_KIND = "EnvGeneInstancePipelineReport"
 REPORT_API_VERSION = "v2"
 REPORT_FILE_NAME = "instance-pipeline-report.json"
 ENV_PREPARE = "env-prepare"
 SYNC = "sync"
-# Secrets never enter the report. The trace id is the event's traceid, not a pipeline parameter.
-EXCLUDED_PARAMETERS = {"CRED_ROTATION_PAYLOAD", "ENV_INVENTORY_CONTENT", "METRICS_COLLECTOR_TRACE_ID"}
+# The trace id is the event's traceid, not a pipeline parameter.
+EXCLUDED_PARAMETERS = SENSITIVE_PARAMETERS | {METRICS_TRACE_ID_PARAMETER}
 
 
 def now() -> str:
@@ -39,7 +40,7 @@ def _duration(started_at: str | None, finished_at: str) -> str | None:
     try:
         start = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
         finish = datetime.fromisoformat(finished_at.replace("Z", "+00:00"))
-    except (AttributeError, ValueError):
+    except (AttributeError, TypeError, ValueError):
         return None
     return format_duration(max(0, round((finish - start).total_seconds())))
 

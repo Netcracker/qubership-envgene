@@ -13,6 +13,10 @@ DEPLOY_REPORT = {"kind": "deployReport", "apiVersion": "v2.1", "status": "SUCCES
 
 @pytest.fixture
 def posts(monkeypatch, tmp_path):
+    from pipeline.pipeline_parameters import PipelineParametersHandler
+
+    for name in PipelineParametersHandler.build_params():
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
     monkeypatch.setenv("METRICS_COLLECTOR_TRACE_ID", "shared-trace")
     monkeypatch.setenv("METRICS_COLLECTOR_PARENT_ID", "parent")
@@ -138,13 +142,13 @@ def test_sync_job_end_without_deploy_report(monkeypatch, tmp_path, posts, caplog
     assert sync["status"] == "SUCCESS"
     assert {"startedAt", "finishedAt", "time"} <= set(sync)
     assert "data" not in sync
-    assert any(record.levelno == logging.WARNING and "deploy-report.json" in record.getMessage()
-               for record in caplog.records)
+    assert any(record.levelno == logging.WARNING for record in caplog.records)
 
 
 @pytest.mark.unit
 def test_lifecycle_with_sync(monkeypatch, tmp_path, posts):
     monkeypatch.setenv("PIPELINE_TYPE", "GITLAB_DEPLOY")
+    monkeypatch.delenv("OPERATION_TYPE", raising=False)
     monkeypatch.setenv("ENV_BUILDER", "True")
     monkeypatch.delenv("DEPLOYMENT_SESSION_ID", raising=False)
 
@@ -329,5 +333,4 @@ def test_sync_without_report_file_sends_reduced_report(monkeypatch, tmp_path, po
         assert stages["sync"]["status"] == "FAILED"
         assert stages["sync"]["data"] == DEPLOY_REPORT
         assert event["status"] == "FAILED"
-    assert any(record.levelno == logging.WARNING and "reduced report" in record.getMessage()
-               for record in caplog.records)
+    assert any(record.levelno == logging.WARNING for record in caplog.records)

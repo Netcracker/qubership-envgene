@@ -52,7 +52,8 @@ def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch,
     client = job1 / ".metrics-collector-client"
     (client / "pipeline").mkdir(parents=True)
     source = Path(__file__).resolve().parents[2] / "pipeline"
-    for name in ("__init__", "metrics_collector_activity", "metrics_collector_cli", "instance_pipeline_report"):
+    for name in ("__init__", "metrics_collector_activity", "metrics_collector_cli", "instance_pipeline_report",
+                 "parameter_names"):
         shutil.copy2(source / f"{name}.py", client / "pipeline" / f"{name}.py")
     # The schemas travel with the client, so the sync job validates the report too.
     (client / "schemas").mkdir()

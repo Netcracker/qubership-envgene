@@ -12,8 +12,7 @@ Feature: Instance pipeline report
   # missing deploy report: scripts/tests/pipeline/test_metrics_collector_cli.py::test_sync_job_end_without_deploy_report.
   # parameter sources and values: test_lifecycle_with_sync, test_empty_inputs_are_defaults_or_omitted,
   # and test_cluster_and_environment_names_build_env_names.
-  # multi-environment: scripts/tests/pipeline/test_metrics_collector_cli.py::test_multi_env_job_start_writes_nothing_and_posts_nothing.
-  # collector disabled: scripts/tests/pipeline/test_metrics_collector_cli.py::test_disabled_collector_posts_nothing.
+  # multi-environment and the collector toggle: this feature.
   Background:
     Given a Metrics Collector records the activity events
 

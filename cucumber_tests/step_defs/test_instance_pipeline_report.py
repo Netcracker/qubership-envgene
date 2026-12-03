@@ -7,6 +7,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from cucumber_tests.shared_steps.common_steps import *  # noqa: F401,F403
 from cucumber_tests.shared_steps.unified_pipeline_steps import *  # noqa: F401,F403
+from cucumber_tests.step_defs.bgd_sub_flows_steps import *  # noqa: F401,F403
 
 
 scenarios("../features/instance-pipeline-report.feature")

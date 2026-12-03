@@ -66,8 +66,8 @@ into this file, and `job-end` sends them.
 
 The `sync` image does not carry EnvGene. The template copies the client into `.metrics-collector-client/`:
 `pipeline/__init__.py`, `pipeline/metrics_collector_activity.py`, `pipeline/metrics_collector_cli.py`,
-`pipeline/instance_pipeline_report.py`, and `schemas/instance-pipeline-report.schema.json` with
-`schemas/env-prepare-report.schema.json`. The client needs `requests` and `cloudevents`, and validates with
+`pipeline/instance_pipeline_report.py`, `pipeline/parameter_names.py`, and
+`schemas/instance-pipeline-report.schema.json` with `schemas/env-prepare-report.schema.json`. The client needs `requests` and `cloudevents`, and validates with
 `jsonschema` when it is installed.
 
 ## Request body mapping
@@ -142,8 +142,9 @@ never reports `SKIPPED`.
 | `kind` | Yes      | `INPUT_VAR` when the value arrived as a pipeline input, `DEFAULT_VAR` otherwise |
 | `name` | No       | Reserved. EnvGene does not set it                                               |
 
-`config` lists every non-empty pipeline parameter except `CRED_ROTATION_PAYLOAD` and
-`ENV_INVENTORY_CONTENT`. An empty value counts as not passed: the parameter is reported with its default as
+`config` lists every non-empty pipeline parameter except `CRED_ROTATION_PAYLOAD`,
+`ENV_INVENTORY_CONTENT` and `METRICS_COLLECTOR_TRACE_ID`; the trace id is the event `traceid`, not a
+pipeline parameter. An empty value counts as not passed: the parameter is reported with its default as
 `DEFAULT_VAR`, or omitted when it has no default.
 
 `value` is the value before EnvGene normalizes it. An `INPUT_VAR` value is the string the user passed, for
@@ -233,7 +234,8 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
 
    4. EnvGene sets `data.config` from non-empty pipeline parameters. Each entry carries its `source`:
       `INPUT_VAR` when the value arrived as a pipeline input, `DEFAULT_VAR` when it was filled from a
-      default. EnvGene omits `CRED_ROTATION_PAYLOAD` and `ENV_INVENTORY_CONTENT`. Every event of the run,
+       default. EnvGene omits `CRED_ROTATION_PAYLOAD`, `ENV_INVENTORY_CONTENT` and
+       `METRICS_COLLECTOR_TRACE_ID`. Every event of the run,
       including `start`, carries the full `config`. EnvGene reads the values from the job environment
       before it normalizes them. See [`data.config` item fields](#dataconfig-item-fields).
 
@@ -372,7 +374,8 @@ The report carries the value before the plugin ran.
 
 JSON examples shorten the env-prepare stage's `steps` and `data.config`. A real event lists every
 registered step, then `copy_env_artifact`. Every event puts every non-empty pipeline parameter into
-`config` except `CRED_ROTATION_PAYLOAD` and `ENV_INVENTORY_CONTENT`. The examples below keep only
+`config` except `CRED_ROTATION_PAYLOAD`, `ENV_INVENTORY_CONTENT` and `METRICS_COLLECTOR_TRACE_ID`.
+The examples below keep only
 `OPERATION_TYPE` and `GENERATE_EFFECTIVE_SET`.
 
 ### Pipeline with one job `env-prepare`

@@ -20,6 +20,7 @@ from envgenehelper.sd_helper import calculate_merge_mode
 from envgenehelper.models import PipelineType, TemplateVersionUpdateMode, OperationType, BgdOperation, \
     DeltaDeployType, ExternalCredentialProvisioning
 from envgenehelper.plugin_engine import PluginEngine
+from pipeline.parameter_names import METRICS_TRACE_ID_PARAMETER, SENSITIVE_PARAMETERS
 
 JOB_ENV_EXPORTS = (
     "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "LOCAL_APPDEFS_PATH", "LOCAL_REGDEFS_PATH", "LOCAL_PUBREG_FILE")
@@ -30,8 +31,7 @@ class PipelineParametersHandler(BaseModel):
 
     params: dict
     internal_params: dict
-    sensitive_params: list[str] = Field(
-        default_factory=lambda: ["CRED_ROTATION_PAYLOAD", "ENV_INVENTORY_CONTENT"])
+    sensitive_params: list[str] = Field(default_factory=lambda: list(SENSITIVE_PARAMETERS))
     full_env_name: str
     cluster_name: str
     env_name: str
@@ -232,4 +232,4 @@ def snapshot_inputs() -> dict[str, str]:
         logger.warning("Failed to read the pipeline parameters for the Metrics Collector report.", exc_info=True)
         return {}
     return {name: value for name in names
-            if name != "METRICS_COLLECTOR_TRACE_ID" and (value := os.getenv(name))}
+            if name != METRICS_TRACE_ID_PARAMETER and (value := os.getenv(name))}

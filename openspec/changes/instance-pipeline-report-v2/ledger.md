@@ -51,3 +51,4 @@
 | 2026-12-03 08:15 | implement | - | - | BDD skills now require OpenSpec scenario mapping and measure unit-test sufficiency by production seam, public inputs, observable THEN assertions, relevant boundaries, and revert failure |
 | 2026-12-03 08:23 | implement | `PYTHONPATH=".;./scripts;./modules/envgene;./modules/envgene-shared;./modules/dpg/src" python -m pytest --noconftest scripts/tests/pipeline/test_instance_pipeline_report.py scripts/tests/pipeline/test_metrics_collector_cli.py` | 0 | 65 passed after moving precise checks to CLI unit tests |
 | 2026-12-03 08:23 | implement | - | - | BDD reduced to cross-process paths; skills now require one primary owner per delta scenario and no redundant layer duplication |
+| 2026-12-03 09:23 | review | - | - | review not ready by envgene-reviewer @ 033e3959 + working tree, 1 critical, 6 important, 8 minor |
