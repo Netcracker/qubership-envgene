@@ -52,3 +52,7 @@
 | 2026-12-03 08:23 | implement | `PYTHONPATH=".;./scripts;./modules/envgene;./modules/envgene-shared;./modules/dpg/src" python -m pytest --noconftest scripts/tests/pipeline/test_instance_pipeline_report.py scripts/tests/pipeline/test_metrics_collector_cli.py` | 0 | 65 passed after moving precise checks to CLI unit tests |
 | 2026-12-03 08:23 | implement | - | - | BDD reduced to cross-process paths; skills now require one primary owner per delta scenario and no redundant layer duplication |
 | 2026-12-03 09:23 | review | - | - | review not ready by envgene-reviewer @ 033e3959 + working tree, 1 critical, 6 important, 8 minor |
+| 2026-12-03 09:29 | review | - | - | fixed critical BDD step import, important docs/portability/log-text findings, and selected minor findings @ 485e93d5 |
+| 2026-12-03 09:29 | verify | `PYTHONPATH=".;./scripts;./modules/envgene;./modules/envgene-shared;./modules/dpg/src" python -m pytest --noconftest scripts/tests/pipeline/test_instance_pipeline_report.py scripts/tests/pipeline/test_metrics_collector_cli.py scripts/tests/pipeline/test_metrics_collector_portable.py` | 0 | 66 passed @ 485e93d5 |
+| 2026-12-03 09:29 | verify | - | - | full `scripts/tests/` and BDD not run locally: Windows `fcntl`, missing `pytest_bdd`, no Docker |
+| 2026-12-03 09:29 | verify | - | - | lint: not run: no docker |
