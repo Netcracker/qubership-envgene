@@ -161,8 +161,12 @@ def test_lifecycle_with_sync(monkeypatch, tmp_path, posts):
         ["env-prepare"], ["env-prepare"], ["env-prepare", "sync"], ["env-prepare", "sync"],
     ]
     config = {entry["name"]: entry for entry in posts[0]["data"]["config"]}
+    assert all(event["data"]["kind"] == "EnvGeneInstancePipelineReport" for event in posts)
+    assert all(event["data"]["apiVersion"] == "v2" for event in posts)
     assert config["ENV_BUILDER"]["value"] == "True"
+    assert config["ENV_BUILDER"]["source"] == {"kind": "INPUT_VAR"}
     assert config["PIPELINE_TYPE"]["source"] == {"kind": "INPUT_VAR"}
+    assert config["OPERATION_TYPE"]["source"] == {"kind": "DEFAULT_VAR"}
     assert "DEPLOYMENT_SESSION_ID" not in config
     assert posts[-1]["data"]["config"] == posts[0]["data"]["config"]
     assert [event["status"] for event in posts] == ["IN_PROGRESS", "IN_PROGRESS", "IN_PROGRESS", "SUCCESS"]
@@ -191,6 +195,32 @@ def test_cluster_and_environment_names_build_env_names(monkeypatch, posts):
     config = {entry["name"]: entry for entry in posts[0]["data"]["config"]}
     assert config["ENV_NAMES"] == {"name": "ENV_NAMES", "value": "cluster-01/dev", "source": {"kind": "DEFAULT_VAR"}}
     assert config["CLUSTER_NAME"]["source"] == {"kind": "INPUT_VAR"}
+
+
+@pytest.mark.unit
+def test_cancelled_sync_rolls_pipeline_to_cancelled(monkeypatch, tmp_path, posts):
+    _env_prepare_report()
+
+    _run_sync(monkeypatch, tmp_path, "canceled", {**DEPLOY_REPORT, "status": "CANCELLED"})
+
+    sync = _stages(posts[-1])["sync"]
+    assert sync["status"] == "CANCELLED"
+    assert posts[-1]["status"] == posts[-1]["data"]["status"] == "CANCELLED"
+
+
+@pytest.mark.unit
+def test_empty_inputs_are_defaults_or_omitted(monkeypatch, posts):
+    monkeypatch.setenv("PIPELINE_TYPE", "")
+    monkeypatch.setenv("PROFILE", "")
+    monkeypatch.setenv("SD_VERSION", "")
+
+    assert main(["job-start", "--job", "env-prepare"]) == 0
+
+    config = {entry["name"]: entry for entry in posts[0]["data"]["config"]}
+    assert config["PIPELINE_TYPE"] == {"name": "PIPELINE_TYPE", "value": "LEGACY",
+                                       "source": {"kind": "DEFAULT_VAR"}}
+    assert "PROFILE" not in config
+    assert "SD_VERSION" not in config
 
 
 @pytest.mark.unit
