@@ -43,7 +43,7 @@
     - [`GH_ADDITIONAL_PARAMS`](#gh_additional_params)
     - [`SAVE_ARTIFACTS_STRATEGY`](#save_artifacts_strategy)
     - [`ENVGENE_LOG_LEVEL`](#envgene_log_level)
-    - [`DOBP_METRICS_COLLECTOR_URL`](#DOBP_METRICS_COLLECTOR_URL)
+    - [`DOBP_METRICS_COLLECTOR_URL`](#dobp_metrics_collector_url)
     - [`METRICS_COLLECTOR_SSL_VERIFY`](#metrics_collector_ssl_verify)
     - [`METRICS_COLLECTOR_TRACE_ID`](#metrics_collector_trace_id)
     - [`METRICS_COLLECTOR_PARENT_ID`](#metrics_collector_parent_id)
@@ -596,15 +596,20 @@ EnvGene passes the value unchanged to the Calculator CLI via `--custom-params`. 
 CLI](/docs/features/calculator-cli.md) for how Custom Params are applied to the Effective Set.
 
 A `deployment` override is laid out at the root, in the `global` block, and per-service, the same as a deployment
-parameter, so it applies inside each service. Custom Params override deployment and runtime parameters. They do not
-override image or artifact metadata such as `docker_tag`, `docker_registry`, or `image`, which come from the
-Application's SBOM.
+parameter, so it applies inside each service.
+
+A `pipeline` override is written flat to the pipeline context, merged over the `e2eParameters` values with the highest
+priority. Because Custom Params are treated as sensitive, a `pipeline` override is written to the pipeline context
+`credentials.yaml`.
+
+Custom Params override deployment, runtime, and pipeline parameters. They do not override image or artifact metadata
+such as `docker_tag`, `docker_registry`, or `image`, which come from the Application's SBOM.
 
 **Format**: A map conforming to the [schema](/schemas/custom-params.schema.json). See
 [Parameter value formats](#parameter-value-formats).
 
 Two modes are supported. The modes are **mutually exclusive** - a payload that contains both a top-level
-`deployment`/`runtime` key and a `namespaces` key is rejected with a validation error.
+`deployment`/`runtime`/`pipeline` key and a `namespaces` key is rejected with a validation error.
 
 **Global mode** - parameters applied to every namespace.
 
@@ -615,10 +620,14 @@ deployment:
 runtime:
   <key>: <value>
   '...': '...'
+pipeline:
+  <key>: <value>
+  '...': '...'
 ```
 
 **Namespace-scoped mode** - parameters applied only to specific namespaces. If a namespace listed in the payload does
-not exist in the environment, the Calculator raises a validation error.
+not exist in the environment, the Calculator raises a validation error. The `pipeline` section is not available in
+this mode - the pipeline context is not namespace-scoped, so it has no per-namespace form.
 
 ```yaml
 namespaces:
@@ -635,8 +644,8 @@ namespaces:
 >
 > 1. `<value>` can be complex, i.e. a map or a list
 > 2. All keys are optional
-> Passing both a top-level `deployment`/`runtime` key and a `namespaces` key in the same payload causes a validation
-> error. The Calculator will fail before writing any Effective Set output.
+> 3. Passing both a top-level `deployment`/`runtime`/`pipeline` key and a `namespaces` key in the same payload causes a
+> validation error.
 
 **Default Value**: None
 
