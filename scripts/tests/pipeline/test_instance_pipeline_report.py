@@ -248,6 +248,26 @@ def test_finish_report_sets_rollup(monkeypatch):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(("pipeline_type", "operation_type", "bgd_operation", "expected"), [
+    ("GITLAB_DEPLOY", "DEPLOY", None, True),
+    ("gitlab_deploy", "deploy", None, True),
+    ("GITLAB_DEPLOY", "BGD", "warmup", True),
+    ("LEGACY", "DEPLOY", None, False),
+    ("GITLAB_DEPLOY", "CLEAN", None, False),
+    ("GITLAB_DEPLOY", "BGD", "promote", False),
+    ("GITLAB_DEPLOY", "BGD", "commit", False),
+    ("GITLAB_DEPLOY", "BGD", "rollback", False),
+])
+def test_sync_scheduled_matches_internal_gitlab_deploy_rule(pipeline_type, operation_type, bgd_operation, expected):
+    params = {"PIPELINE_TYPE": pipeline_type, "OPERATION_TYPE": operation_type}
+    if bgd_operation is not None:
+        params["BGD_OPERATION"] = bgd_operation
+    report = report_module.new_report(report_module.config_entries(params, params))
+
+    assert report_module.sync_scheduled(report) is expected
+
+
+@pytest.mark.unit
 def test_schema_examples_validate():
     schema = json.loads((SCHEMAS_DIR / "instance-pipeline-report.schema.json").read_text(encoding="utf-8"))
     stage_schema = json.loads((SCHEMAS_DIR / "env-prepare-report.schema.json").read_text(encoding="utf-8"))

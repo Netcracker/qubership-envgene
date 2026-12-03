@@ -56,3 +56,7 @@
 | 2026-12-03 09:29 | verify | `PYTHONPATH=".;./scripts;./modules/envgene;./modules/envgene-shared;./modules/dpg/src" python -m pytest --noconftest scripts/tests/pipeline/test_instance_pipeline_report.py scripts/tests/pipeline/test_metrics_collector_cli.py scripts/tests/pipeline/test_metrics_collector_portable.py` | 0 | 66 passed @ 485e93d5 |
 | 2026-12-03 09:29 | verify | - | - | full `scripts/tests/` and BDD not run locally: Windows `fcntl`, missing `pytest_bdd`, no Docker |
 | 2026-12-03 09:29 | verify | - | - | lint: not run: no docker |
+| 2026-12-03 10:59 | implement | - | - | decision: GitHub instance flow is not the source of truth for sync scheduling; v2 `sync_scheduled()` aligns with internal GitLab template behavior (miyamuraga, chat) |
+| 2026-12-03 10:59 | verify | `PYTHONPATH=".;./scripts;./modules/envgene;./modules/envgene-shared;./modules/dpg/src" python -m pytest --noconftest scripts/tests/pipeline/test_instance_pipeline_report.py scripts/tests/pipeline/test_metrics_collector_cli.py -q --no-header` | 0 | 77 passed after narrowing sync_scheduled |
+| 2026-12-03 10:59 | verify | - | - | full `scripts/tests/` and BDD not run locally: Windows `fcntl`, missing `pytest_bdd`, no Docker |
+| 2026-12-03 10:59 | verify | - | - | lint: not run: no docker |

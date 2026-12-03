@@ -176,10 +176,10 @@ Stage `status` values: `NOT_STARTED`, `IN_PROGRESS`, `SUCCESS`, `FAILED`, `CANCE
 is not scheduled, otherwise its terminal outcome. The terminal outcome comes from `CI_JOB_STATUS` in
 `after_script`. When `CI_JOB_STATUS` is absent or not terminal, the stage is `UNKNOWN`.
 
-The `sync` job is scheduled when `PIPELINE_TYPE` is `GITLAB_DEPLOY` and `OPERATION_TYPE` is not `CLEAN`.
-EnvGene evaluates the same condition in env-prepare to decide whether the run ends there. When the run does
-not schedule `sync`, the sync stage is `SKIPPED`. When the run schedules `sync` and env-prepare fails, so
-`sync` never starts, the sync stage is `NOT_STARTED`.
+The `sync` job is scheduled by the internal GitLab CI template when `PIPELINE_TYPE` is `GITLAB_DEPLOY` and the
+run is `DEPLOY`, or `BGD` with `BGD_OPERATION` `warmup`. EnvGene evaluates the same condition in env-prepare to
+decide whether the run ends there. When the run does not schedule `sync`, the sync stage is `SKIPPED`. When the
+run schedules `sync` and env-prepare fails, so `sync` never starts, the sync stage is `NOT_STARTED`.
 
 ### `stage.data`
 

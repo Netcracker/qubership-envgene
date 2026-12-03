@@ -41,9 +41,9 @@
   yields a success sync stage carrying the deploy report.
 - [x] 5.2 Present the sync stage as skipped when the run does not schedule the deploy job, and as
   not-started when env-prepare fails before a scheduled deploy job, with no deploy content. Env-prepare
-  decides whether the deploy job is scheduled with the CI rule: `PIPELINE_TYPE` is `GITLAB_DEPLOY` and
-  `OPERATION_TYPE` is not `CLEAN`. Verify: both `Sync stage is present when the deploy job does not run`
-  scenarios.
+  decides whether the deploy job is scheduled with the internal GitLab CI rule: `PIPELINE_TYPE` is
+  `GITLAB_DEPLOY` and the run is `DEPLOY`, or `BGD` with `BGD_OPERATION` `warmup`. Verify: both
+  `Sync stage is present when the deploy job does not run` scenarios.
 - [x] 5.4 Send the stop event with a sync stage without deploy content when the deploy report is missing or
   unreadable. Verify: the `The deploy report is missing` scenario.
 - [x] 5.3 Report a failed sync stage that still carries the deploy report when the deploy job fails, and

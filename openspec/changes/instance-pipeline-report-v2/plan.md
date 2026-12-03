@@ -31,8 +31,9 @@ ghcr.io/super-linter/super-linter:slim-v8.7.0`
   `DEFAULT_VAR`.
 - When the user does not pass `DEPLOYMENT_SESSION_ID`, `start` omits it and the later events carry it as
   `DEFAULT_VAR`.
-- The sync scheduling rule matches the CI rule: `PIPELINE_TYPE` is `GITLAB_DEPLOY` and `OPERATION_TYPE` is not
-  `CLEAN`, compared without case.
+- The sync scheduling rule matches the internal GitLab CI template: `PIPELINE_TYPE` is `GITLAB_DEPLOY` and
+  the run is `DEPLOY`, or `BGD` with `BGD_OPERATION` `warmup`, compared without case. The GitHub instance
+  workflow is not the source of truth for this rule.
 - Sync stage: `SKIPPED` when the run does not schedule sync, `NOT_STARTED` when env-prepare fails before a
   scheduled sync, no `data` in both. A missing or unreadable deploy report leaves the stage without `data`, and
   `stop` is still sent.
@@ -216,12 +217,13 @@ its stages"
 "Env-prepare fails before a scheduled deploy job"
 
 - [ ] 5.2.1 Write the failing tests `test_env_prepare_end_without_sync_sends_stop_with_skipped`
-  (`PIPELINE_TYPE` `LEGACY`, and `GITLAB_DEPLOY` with `OPERATION_TYPE` `clean`),
+  (`PIPELINE_TYPE` `LEGACY`, `GITLAB_DEPLOY` with `OPERATION_TYPE` `clean`, and `GITLAB_DEPLOY` with
+  `OPERATION_TYPE` `BGD` and non-warmup `BGD_OPERATION` values),
   `test_env_prepare_end_with_sync_sends_running`, and
   `test_env_prepare_failure_before_sync_sends_stop_with_not_started`.
 - [ ] 5.2.2 Run; expect FAIL.
-- [ ] 5.2.3 Minimal code: `sync_scheduled()` reads `PIPELINE_TYPE` and `OPERATION_TYPE` from the report
-  `config`. `job-end --job env-prepare` sends `running` when sync is scheduled and env-prepare did not fail
+- [ ] 5.2.3 Minimal code: `sync_scheduled()` reads `PIPELINE_TYPE`, `OPERATION_TYPE`, and `BGD_OPERATION` from
+  the report `config`. `job-end --job env-prepare` sends `running` when sync is scheduled and env-prepare did not fail
   or cancel. Otherwise it adds the sync stage as `SKIPPED` or `NOT_STARTED` and sends `stop`.
 - [ ] 5.2.4 Run; expect PASS; all tests; no new failures.
 - [ ] 5.2.5 Tick `5.2`; commit `feat: Report a sync stage that does not run`.

@@ -163,6 +163,13 @@ def set_stage_data(report: dict[str, Any], name: str, data: dict[str, Any]) -> N
 
 
 def sync_scheduled(report: dict[str, Any]) -> bool:
-    """The CI rule that schedules the sync job: PIPELINE_TYPE GITLAB_DEPLOY and OPERATION_TYPE not CLEAN."""
+    """The internal GitLab CI rule that schedules the sync job: DEPLOY, or BGD warmup."""
     config = {entry["name"]: str(entry["value"]).strip().upper() for entry in report.get("config", [])}
-    return config.get("PIPELINE_TYPE") == "GITLAB_DEPLOY" and config.get("OPERATION_TYPE", "DEPLOY") != "CLEAN"
+    operation_type = config.get("OPERATION_TYPE", "DEPLOY")
+    return (
+        config.get("PIPELINE_TYPE") == "GITLAB_DEPLOY"
+        and (
+            operation_type == "DEPLOY"
+            or (operation_type == "BGD" and config.get("BGD_OPERATION") == "WARMUP")
+        )
+    )

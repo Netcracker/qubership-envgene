@@ -37,9 +37,12 @@ def posts(monkeypatch, tmp_path):
     return calls
 
 
-def _env_prepare_report(pipeline_type="GITLAB_DEPLOY", operation_type="DEPLOY"):
+def _env_prepare_report(pipeline_type="GITLAB_DEPLOY", operation_type="DEPLOY", bgd_operation=None):
     """The report file as env-prepare leaves it for the sync job."""
-    config = report_module.config_entries({}, {"PIPELINE_TYPE": pipeline_type, "OPERATION_TYPE": operation_type})
+    config_params = {"PIPELINE_TYPE": pipeline_type, "OPERATION_TYPE": operation_type}
+    if bgd_operation is not None:
+        config_params["BGD_OPERATION"] = bgd_operation
+    config = report_module.config_entries({}, config_params)
     report = report_module.new_report(config)
     report_module.start_stage(report, "env-prepare")
     report_module.finish_stage(report, "env-prepare", "SUCCESS",
@@ -77,9 +80,19 @@ def test_sync_job_end_nests_deploy_report(monkeypatch, tmp_path, posts):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(("pipeline_type", "operation_type"), [("LEGACY", "DEPLOY"), ("GITLAB_DEPLOY", "clean")])
-def test_env_prepare_end_without_sync_sends_stop_with_skipped(monkeypatch, posts, pipeline_type, operation_type):
-    report = _env_prepare_report(pipeline_type, operation_type)
+@pytest.mark.parametrize(
+    ("pipeline_type", "operation_type", "bgd_operation"),
+    [
+        ("LEGACY", "DEPLOY", None),
+        ("GITLAB_DEPLOY", "clean", None),
+        ("GITLAB_DEPLOY", "BGD", "promote"),
+        ("GITLAB_DEPLOY", "BGD", "commit"),
+        ("GITLAB_DEPLOY", "BGD", "rollback"),
+    ],
+)
+def test_env_prepare_end_without_sync_sends_stop_with_skipped(monkeypatch, posts, pipeline_type, operation_type,
+                                                              bgd_operation):
+    report = _env_prepare_report(pipeline_type, operation_type, bgd_operation)
     report_module.start_stage(report, "env-prepare")
     report_module.save_report(report)
     monkeypatch.setenv("CI_JOB_STATUS", "success")
@@ -92,8 +105,12 @@ def test_env_prepare_end_without_sync_sends_stop_with_skipped(monkeypatch, posts
 
 
 @pytest.mark.unit
-def test_env_prepare_end_with_sync_sends_running(monkeypatch, posts):
-    _env_prepare_report("gitlab_deploy", "DEPLOY")
+@pytest.mark.parametrize(
+    ("pipeline_type", "operation_type", "bgd_operation"),
+    [("gitlab_deploy", "DEPLOY", None), ("gitlab_deploy", "BGD", "warmup")],
+)
+def test_env_prepare_end_with_sync_sends_running(monkeypatch, posts, pipeline_type, operation_type, bgd_operation):
+    _env_prepare_report(pipeline_type, operation_type, bgd_operation)
     monkeypatch.setenv("CI_JOB_STATUS", "success")
 
     assert main(["job-end", "--job", "env-prepare"]) == 0

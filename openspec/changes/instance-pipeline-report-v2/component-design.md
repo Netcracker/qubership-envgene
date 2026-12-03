@@ -11,7 +11,7 @@
 | Status rollup without pipeline `SKIPPED` | task 3.1 | `instance_pipeline_report.py` | tracked | `MetricsCollectorActivity.send_stop()` rolls up and still returns `SKIPPED` |
 | Report v2 identity and schema | tasks 4.1, 4.2 | `instance_pipeline_report.py`, `schemas/instance-pipeline-report.schema.json` | tracked | the schema exists at 9d7bb148, the code still emits `EnvGenePipelineReport` v1 |
 | Sync stage with the deploy report | task 5.1 | `metrics_collector_cli.py` (`job-end` in sync) | new-in-repo | `Envgene.yml` uploads `deploy-report.json` from the project root, no code reads it |
-| Sync stage `SKIPPED` or `NOT_STARTED` | task 5.2 | `metrics_collector_cli.py` (`job-end` in env-prepare) | new-in-repo | the scheduling rule is in `Envgene.yml`: `PIPELINE_TYPE == 'GITLAB_DEPLOY' && OPERATION_TYPE != 'CLEAN'` |
+| Sync stage `SKIPPED` or `NOT_STARTED` | task 5.2 | `metrics_collector_cli.py` (`job-end` in env-prepare) | new-in-repo | the scheduling rule is the internal GitLab template rule: `PIPELINE_TYPE == 'GITLAB_DEPLOY' && (OPERATION_TYPE == 'DEPLOY' || (OPERATION_TYPE == 'BGD' && BGD_OPERATION == 'warmup'))` |
 | Failed sync stage keeps the deploy report | task 5.3 | `metrics_collector_cli.py` | new-in-repo | as task 5.1 |
 | Sync stage without the deploy report | task 5.4 | `metrics_collector_cli.py` | new-in-repo | as task 5.1 |
 | Event lifecycle | task 6.1 | `metrics_collector_cli.py`, `orchestrator.py::run_single_env_pipeline()` | tracked | the orchestrator sends an extra `running` before the steps, the hooks send `start`, `running`, `stop` |
@@ -107,8 +107,9 @@ The design gate row is in `ledger.md`.
   `job-start` and at the start of `dispatch()` before `prepare_job()`. `METRICS_COLLECTOR_TRACE_ID` is not a
   parameter. `CRED_ROTATION_PAYLOAD` and `ENV_INVENTORY_CONTENT` never enter the report.
 - An empty value is not passed. A parameter without a value and without a default is omitted.
-- The sync scheduling rule matches the CI rule: `PIPELINE_TYPE` is `GITLAB_DEPLOY` and `OPERATION_TYPE` is
-  not `CLEAN`, compared without case.
+- The sync scheduling rule matches the internal GitLab CI template: `PIPELINE_TYPE` is `GITLAB_DEPLOY` and
+  the run is `DEPLOY`, or `BGD` with `BGD_OPERATION` `warmup`, compared without case. The GitHub instance
+  workflow is not the source of truth for this rule.
 - A multi-environment run creates no report file and sends no events.
 - An event over 1 MiB is not sent and is logged, as in v1.
 - `env-prepare-report.json` keeps its current content. The report reuses the same step list.
