@@ -11,7 +11,7 @@
 | Status rollup without pipeline `SKIPPED` | task 3.1 | `instance_pipeline_report.py` | tracked | `MetricsCollectorActivity.send_stop()` rolls up and still returns `SKIPPED` |
 | Report v2 identity and schema | tasks 4.1, 4.2 | `instance_pipeline_report.py`, `schemas/instance-pipeline-report.schema.json` | tracked | the schema exists at 9d7bb148, the code still emits `EnvGenePipelineReport` v1 |
 | Sync stage with the deploy report | task 5.1 | `metrics_collector_cli.py` (`job-end` in sync) | new-in-repo | `Envgene.yml` uploads `deploy-report.json` from the project root, no code reads it |
-| Sync stage `SKIPPED` or `NOT_STARTED` | task 5.2 | `metrics_collector_cli.py` (`job-end` in env-prepare) | new-in-repo | the scheduling rule is the internal GitLab template rule: `PIPELINE_TYPE == 'GITLAB_DEPLOY' && (OPERATION_TYPE == 'DEPLOY' || (OPERATION_TYPE == 'BGD' && BGD_OPERATION == 'warmup'))` |
+| Sync stage `SKIPPED` or `NOT_STARTED` | task 5.2 | `metrics_collector_cli.py` (`job-end` in env-prepare) | new-in-repo | the scheduling rule is the internal GitLab template rule: `GITLAB_DEPLOY` with `DEPLOY`, or `BGD` with `BGD_OPERATION` `warmup` |
 | Failed sync stage keeps the deploy report | task 5.3 | `metrics_collector_cli.py` | new-in-repo | as task 5.1 |
 | Sync stage without the deploy report | task 5.4 | `metrics_collector_cli.py` | new-in-repo | as task 5.1 |
 | Event lifecycle | task 6.1 | `metrics_collector_cli.py`, `orchestrator.py::run_single_env_pipeline()` | tracked | the orchestrator sends an extra `running` before the steps, the hooks send `start`, `running`, `stop` |
@@ -88,7 +88,8 @@ The design gate row is in `ledger.md`.
 
 - The parameter fixes on `feat/instance-pipeline-report-v2` (`PIPELINE_TYPE`, `SD_REPO_MERGE_MODE`,
   `CLUSTER_NAME` and `ENVIRONMENT_NAME`) land with this change, before the report code.
-- The `EnvPrepareReport` code is in `main` (#1981). Its ADR-0013 and change are in PR #1968.
+- The `EnvPrepareReport` code is in `main` (#1981). Its env-prepare-report-artifact ADR and change are in
+  PR #1968.
 - The CI template change (task 6.3) ships together with the image that carries this code: the template
   calls `job-start` and `job-end`, which the old image does not have.
 

@@ -15,7 +15,8 @@ Instance pipeline report:
 - The report gains a **stage** level between the pipeline and its steps. Each pipeline job becomes one
   stage with its own frame - name, the job id and URL, status, start and finish time, and duration - and
   its own content. The env-prepare stage carries the env-prepare step list - the `EnvPrepareReport` that the
-  env-prepare-report-artifact change defines (ADR-0013). The sync stage carries the deploy result.
+  env-prepare-report-artifact change defines (`Publish the env_prepare step report as a standalone job
+  artifact`, PR #1968). The sync stage carries the deploy result.
   **BREAKING** - the report's top level changes from a flat step list to a stage list.
 - Each reported parameter gains its **source** - whether it arrived as a pipeline input or was filled from
   a default - so a reader sees how every value was set.
@@ -66,7 +67,8 @@ None. No specs exist under `openspec/specs/` yet, so no existing requirement cha
   shape to the v2 stage shape. Event ingestion is unaffected because the payload is schemaless.
 - **Objects**: a new instance-pipeline report object (v2) with stage and step sub-objects and a
   per-parameter source. The deployer's deploy report is referenced, not defined here.
-- **Depends on the env-prepare-report-artifact change** (ADR-0013): that change defines the
+- **Depends on the env-prepare-report-artifact change** (`Publish the env_prepare step report as a standalone job
+  artifact`, PR #1968): that change defines the
   `EnvPrepareReport` object and its schema, which this change reuses as the env-prepare stage content
   without redefining. It must land first - this change builds the pipeline report on top of it.
 - **Pipeline steps**: env-prepare, which produces its stage and the growing report, and the sync (deploy)
