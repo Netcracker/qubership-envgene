@@ -170,6 +170,76 @@ def test_solution_descriptor_yml_is_checked(tmp_path):
     )
 
 
+def test_each_environment_uses_its_own_application_version(tmp_path):
+    catalog = tmp_path / "catalog"
+    catalog.mkdir()
+    (catalog / "cloud-core-old.yaml").write_text(
+        "application:\n  name: Cloud-Core\n  version: old\nsupportedParameters:\n  - RETENTION\n",
+        encoding="utf-8",
+    )
+    (catalog / "cloud-core-new.yaml").write_text(
+        "application:\n  name: Cloud-Core\n  version: new\nsupportedParameters: []\n",
+        encoding="utf-8",
+    )
+    for name, version in (("old-env", "old"), ("new-env", "new")):
+        inventory = tmp_path / "environments" / "demo-cluster" / name / "Inventory"
+        descriptor = inventory / "solution-descriptor"
+        parameters = inventory / "parameters"
+        descriptor.mkdir(parents=True)
+        parameters.mkdir()
+        (inventory / "env_definition.yml").write_text(
+            f"inventory:\n  environmentName: {name}\n"
+            "envTemplate:\n  name: composite\n"
+            "  envSpecificParamsets:\n    cloud:\n      - cloud-deploy\n",
+            encoding="utf-8",
+        )
+        (descriptor / "sd.yaml").write_text(
+            f"applications:\n  - version: Cloud-Core:{version}\n    deployPostfix: core\n",
+            encoding="utf-8",
+        )
+        (parameters / "cloud-deploy.yml").write_text(
+            "name: cloud-deploy\nparameters:\n  RETENTION: 7\n",
+            encoding="utf-8",
+        )
+    result = run_check(tmp_path, helm_parameter_catalog=catalog)
+    found = {(item.scope, item.key) for item in result.findings if item.rule == "PLACE-13"}
+    assert ("demo-cluster/new-env", "RETENTION") in found
+    assert ("demo-cluster/old-env", "RETENTION") not in found
+
+
+def test_headerless_descriptor_and_delta_are_passed_to_the_catalog(tmp_path, monkeypatch):
+    inventory = tmp_path / "environments" / "demo-cluster" / "demo-env" / "Inventory"
+    descriptor = inventory / "solution-descriptor"
+    descriptor.mkdir(parents=True)
+    (inventory / "env_definition.yml").write_text(
+        "inventory:\n  environmentName: demo-env\nenvTemplate:\n  name: composite\n",
+        encoding="utf-8",
+    )
+    (descriptor / "sd.yaml").write_text(
+        "applications:\n  - version: sample-alpha:1.0.2\n    deployPostfix: records\n",
+        encoding="utf-8",
+    )
+    (descriptor / "delta_sd.yaml").write_text(
+        "applications:\n  - version: sample-beta:1.0.2\n    deployPostfix: records\n",
+        encoding="utf-8",
+    )
+    seen = {}
+
+    def fake_generate(descriptors, output, cache, appdefs, regdefs):
+        seen["descriptors"] = [path.name for path in descriptors]
+        (output / "sample-alpha.yaml").write_text(
+            "application:\n  name: sample-alpha\nsupportedParameters: []\n",
+            encoding="utf-8",
+        )
+        return [output / "sample-alpha.yaml"]
+
+    monkeypatch.setattr("envgene_linter.helm_catalog._generate_catalogs", fake_generate)
+    result = run_check(tmp_path)
+    assert seen["descriptors"] == ["delta_sd.yaml", "sd.yaml"]
+    assert "PLACE-13" not in result.not_applicable_rules
+    assert not any(item.rule == "PLACE-13" for item in result.skipped_checks)
+
+
 def test_found_solution_descriptor_builds_a_catalog_without_the_flag(tmp_path, monkeypatch):
     inventory = tmp_path / "environments" / "demo-cluster" / "demo-env" / "Inventory"
     descriptor = inventory / "solution-descriptor"

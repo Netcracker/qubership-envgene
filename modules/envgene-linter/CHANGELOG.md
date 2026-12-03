@@ -16,6 +16,9 @@
 
 ## 1.2.0
 
+- Read `applications[].version` and `deployPostfix` from a solution descriptor and a delta solution descriptor.
+  The files are `.yaml` and `.yml`. The schema version is not used.
+- Keep the application version named in each environment. Different versions of one application are separate Helm catalogs.
 - Add TPL-11, enabled by default. A literal stays out of a template parameter EnvGene already derives:
   the environment, cloud, and cluster names, and a cluster host or port.
   Read that value from the generation context instead.

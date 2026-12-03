@@ -16,13 +16,13 @@ from typing import Any, Mapping, Sequence
 
 import yaml
 
+from ..solution_descriptor import SolutionDescriptorReadError, read_applications
 from . import app_ver_helper
 from .helpers.artifactory_downloader import ArtifactDownloadError
 
 
 CATALOG_SCHEMA_VERSION = 1
 GENERATOR_NAME = "generate_helm_parameter_catalog.py"
-SUPPORTED_SD_VERSIONS = {"2.1", "2.2"}
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[3] / "artifacts" / "helm-parameter-catalog"
 DEFAULT_CACHE_DIR = Path(__file__).resolve().parents[3] / "tmp" / "helm-parameter-catalog"
 
@@ -78,20 +78,6 @@ def load_yaml(path: Path) -> dict[str, Any]:
     return data
 
 
-def parse_app_version(value: Any, source: Path) -> tuple[str, str]:
-    if not isinstance(value, str) or ":" not in value:
-        raise CatalogError(
-            f"Invalid applications[].version in {source}: expected App:Ver, got {value!r}"
-        )
-    name, version = value.split(":", 1)
-    name, version = name.strip(), version.strip()
-    if not name or not version:
-        raise CatalogError(f"Invalid App:Ver value {value!r} in {source}")
-    if "/" in name or "\\" in name or name in {".", ".."}:
-        raise CatalogError(f"Application name is unsafe for an output filename: {name!r}")
-    return name, version
-
-
 def parse_solution_descriptor(path: Path) -> list[ApplicationRequest]:
     return parse_solution_descriptors([path])
 
@@ -99,45 +85,34 @@ def parse_solution_descriptor(path: Path) -> list[ApplicationRequest]:
 def parse_solution_descriptors(paths: Sequence[Path]) -> list[ApplicationRequest]:
     if not paths:
         raise CatalogError("At least one Solution Descriptor is required")
-    grouped: dict[str, tuple[str, set[str], list[Path]]] = {}
+    grouped: dict[tuple[str, str], tuple[set[str], list[Path]]] = {}
     for path in paths:
         resolved = path.resolve()
         if not resolved.is_file():
             raise CatalogError(f"Solution Descriptor does not exist: {resolved}")
         data = load_yaml(resolved)
-        sd_version = str(data.get("version", ""))
-        if sd_version not in SUPPORTED_SD_VERSIONS:
-            raise CatalogError(
-                f"Unsupported Solution Descriptor version {sd_version!r} in {resolved}; "
-                f"expected one of {sorted(SUPPORTED_SD_VERSIONS)}"
-            )
-        applications = data.get("applications")
-        if not isinstance(applications, list) or not applications:
+        try:
+            applications = read_applications(data, resolved)
+        except SolutionDescriptorReadError as exc:
+            raise CatalogError(f"{exc.reason} in {resolved}") from exc
+        if not applications:
             raise CatalogError(f"No applications list found in {resolved}")
         for item in applications:
-            if not isinstance(item, dict):
-                raise CatalogError(f"Invalid application entry in {resolved}: {item!r}")
-            name, version = parse_app_version(item.get("version"), resolved)
-            postfix = item.get("deployPostfix")
-            postfixes = {str(postfix)} if postfix is not None else set()
-            if name in grouped:
-                existing_version, existing_postfixes, existing_sources = grouped[name]
-                if existing_version != version:
-                    raise CatalogError(
-                        f"Application {name!r} occurs with versions {existing_version!r} "
-                        f"and {version!r}; version-independent catalog filenames are ambiguous"
-                    )
+            if "/" in item.name or "\\" in item.name or item.name in {".", ".."}:
+                raise CatalogError(f"Application name is unsafe for an output filename: {item.name!r}")
+            key = (item.name, item.version)
+            postfixes = {item.deploy_postfix} if item.deploy_postfix is not None else set()
+            if key in grouped:
+                existing_postfixes, existing_sources = grouped[key]
                 existing_postfixes.update(postfixes)
                 if resolved not in existing_sources:
                     existing_sources.append(resolved)
             else:
-                grouped[name] = (version, postfixes, [resolved])
+                grouped[key] = (postfixes, [resolved])
 
     return [
-        ApplicationRequest(
-            name, version, tuple(sorted(postfixes)), tuple(sources)
-        )
-        for name, (version, postfixes, sources) in sorted(grouped.items())
+        ApplicationRequest(name, version, tuple(sorted(postfixes)), tuple(sources))
+        for (name, version), (postfixes, sources) in sorted(grouped.items())
     ]
 
 
@@ -582,14 +557,26 @@ def write_catalog(catalog: Mapping[str, Any], output_path: Path) -> None:
     output_path.write_text(content, encoding="utf-8")
 
 
+def _version_token(version: str) -> str:
+    return hashlib.sha256(version.encode("utf-8")).hexdigest()[:12]
+
+
+def _catalog_directory(request: ApplicationRequest, repeated_names: set[str]) -> str:
+    """Keep one output directory per application, and separate directories per version."""
+    if request.name not in repeated_names:
+        return request.name
+    return f"{request.name}--{_version_token(request.version)}"
+
+
 def download_resource_profiles(
     request: ApplicationRequest,
     chart_paths: Sequence[Path],
     output_dir: Path,
     resource_profile: str | None,
+    directory_name: str | None = None,
 ) -> tuple[list[Path], list[str]]:
     """Copy all, or one requested, profiles from downloaded Helm chart archives."""
-    destination_root = output_dir.resolve() / request.name / "resource-profiles"
+    destination_root = output_dir.resolve() / (directory_name or request.name) / "resource-profiles"
     shutil.rmtree(destination_root, ignore_errors=True)
     written: list[Path] = []
     missing: list[str] = []
@@ -639,9 +626,10 @@ def download_chart_default_values(
     request: ApplicationRequest,
     chart_paths: Sequence[Path],
     output_dir: Path,
+    directory_name: str | None = None,
 ) -> list[Path]:
     """Copy default values.yaml files from downloaded Helm chart archives."""
-    destination_root = output_dir.resolve() / request.name / "default-values"
+    destination_root = output_dir.resolve() / (directory_name or request.name) / "default-values"
     shutil.rmtree(destination_root, ignore_errors=True)
     written: list[Path] = []
     for chart_path in chart_paths:
@@ -716,14 +704,20 @@ def generate_catalogs(
         raise CatalogError(f"Resource profile name is unsafe: {resource_profile!r}")
     descriptors = normalize_descriptor_paths(sd_paths)
     requests = parse_solution_descriptors(descriptors)
+    repeated_names = {
+        name
+        for name in {request.name for request in requests}
+        if sum(item.name == name for item in requests) > 1
+    }
     written: list[Path] = []
     index_applications: list[dict[str, Any]] = []
     for request in requests:
+        directory_name = _catalog_directory(request, repeated_names)
         resolved_appdefs, resolved_regdefs = default_definition_dirs(
             request.primary_descriptor, appdefs_dir, regdefs_dir
         )
         coordinates = resolve_coordinates(request, resolved_appdefs, resolved_regdefs)
-        app_cache = cache_dir.resolve() / request.name
+        app_cache = cache_dir.resolve() / request.name / _version_token(request.version)
         resolved_appdef = write_resolved_appdef(
             coordinates, app_cache / "resolved-appdef.yml"
         )
@@ -745,15 +739,15 @@ def generate_catalogs(
         )
         try:
             resource_profiles, missing_resource_profiles = download_resource_profiles(
-                request, [Path(path) for path in chart_paths], output_dir, resource_profile
+                request, [Path(path) for path in chart_paths], output_dir, resource_profile, directory_name
             )
         except CatalogError as exc:
             resource_profiles, missing_resource_profiles = [], []
             print(f"  Resource profiles unavailable: {exc}")
         default_values = download_chart_default_values(
-            request, [Path(path) for path in chart_paths], output_dir
+            request, [Path(path) for path in chart_paths], output_dir, directory_name
         )
-        output_path = output_dir.resolve() / f"{request.name}.yaml"
+        output_path = output_dir.resolve() / f"{directory_name}.yaml"
         write_catalog(catalog, output_path)
         written.append(output_path)
         index_applications.append(
