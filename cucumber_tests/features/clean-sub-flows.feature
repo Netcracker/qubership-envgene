@@ -23,7 +23,7 @@ Feature: CLEAN sub-flows
     And the pipeline step "git_commit" has status "SUCCESS"
     And the deploy plan is empty
     And the namespace definitions are unchanged
-    And the reduced deploy plan and namespace map are committed
+    And the reduced deploy plan is committed without the namespace map
 
   Scenario Outline: CLEAN selected namespaces reduces only their deployment plan entries
     Given the environment has deployed namespaces
@@ -34,7 +34,7 @@ Feature: CLEAN sub-flows
     And the deploy plan contains 1 entry
     And the deploy plan contains an entry for namespace "test-env-bss-origin"
     And the namespace definitions are unchanged
-    And the reduced deploy plan and namespace map are committed
+    And the reduced deploy plan is committed without the namespace map
 
     Examples:
       | separator       |
@@ -51,7 +51,7 @@ Feature: CLEAN sub-flows
     And the BG state files are origin "active" and peer "idle"
     And the deploy plan contains 2 entries
     And the deploy plan does not contain an entry for namespace "test-env-bss-origin"
-    And the reduced deploy plan and namespace map are committed
+    And the reduced deploy plan is committed without the namespace map
 
   Scenario: CLEAN warns for a namespace missing from the deploy plan
     Given the environment has deployed namespaces
@@ -68,8 +68,49 @@ Feature: CLEAN sub-flows
     When the unified pipeline orchestrator runs
     Then the pipeline fails
     And the pipeline step "cleanup" has status "FAILED"
-    And the pipeline log contains "Namespace 'does-not-exist' is absent from namespace-map.yml"
+    And the pipeline log contains "Namespace 'does-not-exist' is absent from the environment instance"
     And the existing effective set is unchanged
+    And the deploy plan contains 3 entries
+
+  # Regression: an image before #2012 never committed namespace-map.yml, so CLEAN failed with
+  # "Namespace '<name>' is absent from namespace-map.yml". CLEAN validates NAMESPACE_NAMES against the
+  # environment instance of the last deploy and does not use the namespace map at all.
+  Scenario: CLEAN of an environment without a committed namespace map cleans the selected namespace
+    Given the environment has deployed namespaces
+    And the pipeline parameter "NAMESPACE_NAMES" is set to "test-env-core"
+    When the unified pipeline orchestrator runs
+    Then the orchestrator completes successfully
+    And the pipeline step "deploy_postfix_namespace_map" has status "SKIPPED"
+    And the pipeline step "cleanup" has status "SUCCESS"
+    And the deploy plan contains 2 entries
+    And the deploy plan does not contain an entry for namespace "test-env-core"
+    And the reduced deploy plan is committed without the namespace map
+
+  Scenario: CLEAN ignores a stale namespace map that lacks the selected namespace
+    Given the environment has deployed namespaces
+    And the namespace map lists only "test-env-core"
+    And the pipeline parameter "NAMESPACE_NAMES" is set to "test-env-bss-origin"
+    When the unified pipeline orchestrator runs
+    Then the orchestrator completes successfully
+    And the deploy plan contains 2 entries
+    And the deploy plan does not contain an entry for namespace "test-env-bss-origin"
+
+  Scenario: CLEAN cleans a deployed namespace that the template no longer has
+    Given the environment has deployed namespaces
+    And the namespace "test-env-legacy" is deployed but absent from the template
+    And the pipeline parameter "NAMESPACE_NAMES" is set to "test-env-legacy"
+    When the unified pipeline orchestrator runs
+    Then the orchestrator completes successfully
+    And the deploy plan contains 3 entries
+    And the deploy plan does not contain an entry for namespace "test-env-legacy"
+
+  Scenario: CLEAN rejects a namespace of an environment with no deployed namespaces
+    Given the environment has no namespace definitions
+    And the pipeline parameter "NAMESPACE_NAMES" is set to "test-env-core"
+    When the unified pipeline orchestrator runs
+    Then the pipeline fails
+    And the pipeline step "cleanup" has status "FAILED"
+    And the pipeline log contains "Namespace 'test-env-core' is absent from the environment instance"
     And the deploy plan contains 3 entries
 
   Scenario: CLEAN a whole environment without a Blue-Green Domain
@@ -90,7 +131,7 @@ Feature: CLEAN sub-flows
     And the existing effective set is unchanged
     And the deploy plan contains 1 entry
     And the deploy plan contains an entry for namespace "test-env-bss"
-    And the reduced deploy plan and namespace map are committed
+    And the reduced deploy plan is committed without the namespace map
 
   Scenario: CLEAN preserves SBOM files
     Given the environment has deployed namespaces

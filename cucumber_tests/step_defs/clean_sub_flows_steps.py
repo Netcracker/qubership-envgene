@@ -28,9 +28,8 @@ def given_deployed_namespaces(workspace: EnvGeneWorkspace):
         else:
             namespace_map[postfix] = name
     if any(isinstance(entry, dict) for entry in namespace_map.values()):
-        namespace_map["controller"] = f"{workspace.env_name}-controller"
-        namespaces.add(namespace_map["controller"])
-    (env_dir / "Inventory" / "namespace-map.yml").write_text(yaml.safe_dump(namespace_map), encoding="utf-8")
+        namespaces.add(f"{workspace.env_name}-controller")
+    # No namespace-map.yml: CLEAN validates against these namespace definitions, not the map.
     workspace.namespace_definitions_before = {}
     for namespace in namespaces:
         folder = namespace.removeprefix(f"{workspace.env_name}-")
@@ -73,16 +72,44 @@ def then_namespace_definitions_unchanged(workspace: EnvGeneWorkspace):
         assert path.read_bytes() == content, f"Namespace definition changed: {path}"
 
 
-@then('the reduced deploy plan and namespace map are committed')
-def then_cleanup_inputs_committed(workspace: EnvGeneWorkspace):
+@then('the reduced deploy plan is committed without the namespace map')
+def then_cleanup_plan_committed(workspace: EnvGeneWorkspace):
     match = re.search(r"Created hidden commit ([0-9a-f]+)", workspace.stdout + workspace.stderr)
     assert match, f"No inventory commit was created.\n{workspace.stdout}\n{workspace.stderr}"
+    env_dir = workspace.environments_dir / workspace.cluster_name / workspace.env_name
     with Repo(workspace.base_dir) as repo:
         inventory = repo.commit(match[1]).tree / f"environments/{workspace.cluster_name}/{workspace.env_name}/Inventory"
-        for name in ("deploy-plan.yml", "namespace-map.yml"):
-            expected = workspace.get_yaml(workspace.environments_dir / workspace.cluster_name / workspace.env_name / "Inventory" / name)
-            actual = yaml.safe_load((inventory / name).data_stream.read())
-            assert actual == expected, f"Committed {name} differs from the cleanup result"
+        actual = yaml.safe_load((inventory / "deploy-plan.yml").data_stream.read())
+        assert actual == workspace.get_yaml(env_dir / "Inventory" / "deploy-plan.yml"), \
+            "Committed deploy-plan.yml differs from the cleanup result"
+        assert "namespace-map.yml" not in [blob.name for blob in inventory.blobs], \
+            "namespace-map.yml must not be committed"
+    workspace.assert_file_not_exists(env_dir / "Inventory" / "namespace-map.yml")
+
+
+@given(parsers.parse('the namespace map lists only "{namespace}"'))
+def given_stale_namespace_map(workspace: EnvGeneWorkspace, namespace: str):
+    env_dir = workspace.builder.get_env_dir(workspace.cluster_name, workspace.env_name)
+    (env_dir / "Inventory" / "namespace-map.yml").write_text(yaml.safe_dump({"core": namespace}), encoding="utf-8")
+
+
+@given(parsers.parse('the namespace "{namespace}" is deployed but absent from the template'))
+def given_namespace_absent_from_template(workspace: EnvGeneWorkspace, namespace: str):
+    env_dir = workspace.builder.get_env_dir(workspace.cluster_name, workspace.env_name)
+    folder = namespace.removeprefix(f"{workspace.env_name}-")
+    definition = env_dir / "Namespaces" / folder / "namespace.yml"
+    definition.parent.mkdir(parents=True, exist_ok=True)
+    definition.write_text(yaml.safe_dump({"name": namespace}), encoding="utf-8")
+    entries = _load_deploy_plan(workspace)
+    entries.append({"version": "app1:1.0", "deployPostfix": folder, "namespace": namespace, "wave": 0,
+                    "generationType": "UniqForApp", "generationId": ""})
+    (env_dir / "Inventory" / "deploy-plan.yml").write_text(yaml.safe_dump(entries, sort_keys=False), encoding="utf-8")
+
+
+@given('the environment has no namespace definitions')
+def given_no_namespace_definitions(workspace: EnvGeneWorkspace):
+    env_dir = workspace.builder.get_env_dir(workspace.cluster_name, workspace.env_name)
+    assert not (env_dir / "Namespaces").exists(), "Test data must not contain namespace definitions"
 
 
 def _load_deploy_plan(workspace: EnvGeneWorkspace) -> list:
