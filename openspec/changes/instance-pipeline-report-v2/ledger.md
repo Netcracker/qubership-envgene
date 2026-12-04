@@ -77,3 +77,6 @@
 | 2026-12-04 11:00 | review | - | - | review ready with fixes by envgene-reviewer @ 8da1e92f, 0 critical, 3 important, 2 minor |
 | 2026-12-04 11:00 | review | - | - | I-1 CMDB_import step unreachable without the plugin: read `CMDB_IMPORT` in `build_params()` chosen by miyamuraga |
 | 2026-12-04 11:10 | verify | `CI_PROJECT_DIR=$PWD PYTHONPATH=".;./scripts;./modules/envgene;./modules/envgene-shared;./modules/dpg/src;./modules/artifact-searcher" python -m pytest --noconftest --continue-on-collection-errors scripts/tests/pipeline -q --no-header` | 1 | 2 failed, 138 passed, 3 errors @ 109725f9; same 2 failures and 3 collection errors as baseline 7a06ca04, no new failures |
+| 2026-12-04 11:40 | verify | - | - | commits after 109725f9 up to 239f251a change only Markdown; the verify row @ 109725f9 holds |
+| 2026-12-04 11:40 | verify | - | - | lint: not run: no docker |
+| 2026-12-04 11:40 | review | - | - | review ready by envgene-reviewer @ 239f251a, 0 critical, 0 important, 2 minor (verify row SHA, CMDB_IMPORT now in every report config as DEFAULT_VAR `False`: noted for the PR) |
