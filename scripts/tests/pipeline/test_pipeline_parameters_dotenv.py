@@ -175,6 +175,22 @@ class TestNoParametersPlugin:
                 pipeline_params["PROFILE"] = "plugin"
 
         monkeypatch.setattr("pipeline.pipeline_parameters.PluginEngine", Plugin, raising=False)
+        monkeypatch.setattr("envgenehelper.plugin_engine.PluginEngine", Plugin)
+        monkeypatch.setattr("envgenehelper.plugin_engine.engine_core.PluginEngine", Plugin)
         monkeypatch.setenv("PROFILE", "prod")
 
         assert PipelineParametersHandler.build_params()["PROFILE"] == "prod"
+
+
+class TestCmdbImportParameter:
+    @pytest.mark.unit
+    def test_cmdb_import_parameter_is_read(self, monkeypatch):
+        monkeypatch.setenv("CMDB_IMPORT", "true")
+
+        assert PipelineParametersHandler.build_params()["CMDB_IMPORT"] is True
+
+    @pytest.mark.unit
+    def test_cmdb_import_parameter_defaults_to_false(self, monkeypatch):
+        monkeypatch.delenv("CMDB_IMPORT", raising=False)
+
+        assert PipelineParametersHandler.build_params()["CMDB_IMPORT"] is False
