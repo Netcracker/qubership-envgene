@@ -20,9 +20,9 @@
 - [x] 2.3 Remove the `pipe_parameters` plugin call from `build_params()`, so no plugin changes a parameter
   after EnvGene reads it. The plugin engine and the other plugins stay. Verify: `build_params()` returns
   the environment values when a `pipe_parameters` plugin would change them.
-- [x] 2.4 Read `CMDB_IMPORT` in `build_params()`, defaulting to `false`, so the `CMDB_import` step still runs
-  without the plugin that set it. Verify: `build_params()` returns `true` when `CMDB_IMPORT` is `true`, and
-  `false` when it is unset.
+- [x] 2.4 Read `CMDB_IMPORT`, `CMDB_IMPORT_APP_DEFS` and `CMDB_IMPORT_REG_DEFS` in `build_params()`, each
+  defaulting to `false`, so the CMDB import still gets them without the plugin that set them. Verify:
+  `build_params()` returns `true` for each flag set to `true`, and `false` when it is unset.
 
 ## 3. Status model
 

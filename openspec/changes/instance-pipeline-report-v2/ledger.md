@@ -86,3 +86,6 @@
 | 2026-12-04 12:10 | docs | `npx markdownlint-cli2 --config .github/linters/.markdown-lint.yml AGENTS.md docs/adr/0014-prefer-gitlab-instance-pipeline-conditions-over-github.md docs/envgene-pipelines.md docs/features/metrics-collector-events.md docs/glossary.md docs/technical-design/metrics-collector-activity.md github_workflows/instance-repo-pipeline/.github/README.md schemas/AGENTS.md` | 0 | 0 issues @ 5ff781cd |
 | 2026-12-04 12:10 | docs | - | - | lint: not run: no docker |
 | 2026-12-04 12:10 | docs | - | - | gate: docs check passes @ 5ff781cd |
+| 2026-12-04 13:00 | implement | - | - | decision: of the internal plugin's parameters, `CMDB_IMPORT_APP_DEFS` and `CMDB_IMPORT_REG_DEFS` move to `build_params()` like `CMDB_IMPORT`; `DELTA_DEPLOY` keeps its default `NONE`; the `GITLAB_RUNNER_TAG_NAME` default `NETCRACKER` does not move (miyamuraga, chat) |
+| 2026-12-04 13:00 | verify | `CI_PROJECT_DIR=$PWD PYTHONPATH=".;./scripts;./modules/envgene;./modules/envgene-shared;./modules/dpg/src;./modules/artifact-searcher" python -m pytest --noconftest --continue-on-collection-errors scripts/tests/pipeline -q --no-header` | 1 | 2 failed, 142 passed, 3 errors @ 612f26eb; same 2 failures and 3 collection errors as baseline 7a06ca04, no new failures |
+| 2026-12-04 13:00 | verify | - | - | lint: not run: no docker |

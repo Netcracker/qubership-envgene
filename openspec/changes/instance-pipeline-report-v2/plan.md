@@ -162,10 +162,11 @@ source"
 `scripts/tests/pipeline/test_pipeline_parameters_dotenv.py`
 **Interfaces:** `build_params()` returns the `CMDB_IMPORT` key
 
-- [ ] 2.4.1 Write the failing tests `test_cmdb_import_parameter_is_read` and
-  `test_cmdb_import_parameter_defaults_to_false`.
+- [ ] 2.4.1 Write the failing tests `test_cmdb_import_parameter_is_read`,
+  `test_cmdb_import_parameter_defaults_to_false` and the same pair for `CMDB_IMPORT_APP_DEFS` and
+  `CMDB_IMPORT_REG_DEFS`.
 - [ ] 2.4.2 Run; expect FAIL.
-- [ ] 2.4.3 Minimal code: `'CMDB_IMPORT': to_bool(getenv("CMDB_IMPORT"))` in `build_params()`.
+- [ ] 2.4.3 Minimal code: the three flags read with `to_bool(getenv(...))` in `build_params()`.
 - [ ] 2.4.4 Run; expect PASS; all tests; no new failures.
 - [ ] 2.4.5 Tick `2.4`; commit `feat: Read CMDB_IMPORT as a pipeline parameter`.
 
