@@ -112,13 +112,13 @@ stages.
 | ------------ | -------- | ------- | ----------------------- | -------------------- | ------ | -------------------------------------------- |
 | `kind`       | Yes      | Yes     | Yes                     | Yes                  | Yes    | Constant `EnvGeneInstancePipelineReport`     |
 | `apiVersion` | Yes      | Yes     | Yes                     | Yes                  | Yes    | Constant `v2`                                |
-| `url`        | No       | Yes     | Yes                     | Yes                  | Yes    | `CI_PIPELINE_URL`                            |
+| `url`        | Yes      | Yes     | Yes                     | Yes                  | Yes    | `CI_PIPELINE_URL`                            |
 | `status`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | Rollup of stage statuses                     |
 | `startedAt`  | Yes      | Yes     | Yes                     | Yes                  | Yes    | Run start, RFC 3339 UTC                      |
 | `finishedAt` | No       | No      | No                      | No                   | Yes    | Last `job-end`, RFC 3339 UTC. Approximate    |
 | `time`       | No       | No      | No                      | No                   | Yes    | Pipeline duration in `H:MM:SS`               |
-| `user`       | No       | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_LOGIN`                          |
-| `email`      | No       | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_EMAIL`                          |
+| `user`       | Yes      | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_LOGIN`                          |
+| `email`      | Yes      | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_EMAIL`                          |
 | `config`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | See [`data.config`](#dataconfig-item-fields) |
 | `stages`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | See [`data.stages`](#datastages-item-fields) |
 
@@ -126,6 +126,9 @@ stages.
 is `FAILED` when any stage failed, else `CANCELLED` when any stage was cancelled, else `UNKNOWN` when any
 stage is unknown, else `SUCCESS`. Skipped and not-started stages do not affect the rollup. The pipeline
 never reports `SKIPPED`.
+
+`url`, `user`, and `email` are always present. When the CI variable is not set, the value is an empty
+string.
 
 ### `data.config` item fields
 
@@ -273,8 +276,8 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
       one result per registered step in fixed run order: `get_passport`, `credential_rotation`,
       `change_bg_state`, `warmup`, `env_inventory_generation`, `set_template_version`, `appregdef_render`,
       `regdefv2_adapter`, `deploy_postfix_namespace_map`, `process_sd`, `migrate_sd_to_deploy_plan`,
-      `process_deployment_plan`, `env_build`, `generate_effective_set`, `git_commit`, `CMDB_import`. It
-      then records `copy_env_artifact`. For each step, the Instance pipeline records `name`, `status`
+      `process_deployment_plan`, `env_build`, `generate_effective_set`, `git_commit`, `CMDB_import`,
+      `argo_dpg_extension`. It then records `copy_env_artifact`. For each step, the Instance pipeline records `name`, `status`
       (`SUCCESS`, `FAILED`, or `SKIPPED`), and `time` when the step ran.
 
    4. EnvGene recomputes `data.status` from the stage rollup and mirrors it to the envelope `status`.

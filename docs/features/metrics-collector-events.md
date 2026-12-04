@@ -26,8 +26,9 @@ request examples are in [Metrics Collector activity](/docs/technical-design/metr
 A run sends three event types:
 
 - `type: start` with `status: IN_PROGRESS` when the run begins.
-- `type: running` as the env-prepare job finishes, carrying the report with that job's stage filled, and
-   again as the deploy job begins, marking its stage in progress.
+- `type: running` when a deploy job follows env-prepare: once as the env-prepare job finishes, carrying
+   the report with that job's stage filled, and again as the deploy job begins, marking its stage in
+   progress. A run with no deploy job, or one whose env-prepare job fails or is cancelled, goes from `start` to `stop`.
 - `type: stop` when the run finishes, with a terminal status such as `SUCCESS` or `FAILED`. It carries
    the whole report - every stage with its results - so the stop event stands on its own.
 
