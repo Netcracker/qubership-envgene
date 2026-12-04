@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: InventoryExportSchema
+metadata:
+  objectType: ParameterSet
+  name: bss-tuning
+  source: ref-cluster/ref-env
+spec:
+  version:
+    _rule: keep
+  name:
+    _rule: keep
+  parameters:
+    replicas:
+      _rule: keep
+      _description: "Number of replicas, common to the model"
+    timeout:
+      _rule: keep
+      _description: "Request timeout in seconds, common to the model"
+    apiUrl:
+      _rule: require
+      _description: "Public API URL of the environment"
+  applications:
+    - appName: cloud-integration-platform
+      parameters:
+        DEFAULT_SECRET_ENABLED:
+          _rule: require
+          _description: "Enable the default secret: true or false"
+        LOG_LEVEL:
+          _rule: keep
+          _description: "Log level of the application"

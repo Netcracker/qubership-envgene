@@ -1,0 +1,16 @@
+version: 1
+name: "bss-tuning"
+parameters:
+  # Number of replicas, common to the model
+  replicas: 2
+  # Request timeout in seconds, common to the model
+  timeout: 30
+  # Public API URL of the environment
+  apiUrl: "https://bss.new-env.target.example.com/api"
+applications:
+  - appName: "cloud-integration-platform"
+    parameters:
+      # Enable the default secret: true or false
+      DEFAULT_SECRET_ENABLED: "envgeneNullValue"
+      # Log level of the application
+      LOG_LEVEL: "INFO"

@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: InventoryValues
+metadata:
+  objectType: ParameterSet
+  name: bss-tuning
+spec:
+  version: envgeneNullValue
+  name: envgeneNullValue
+  parameters:
+    # Number of replicas, common to the model
+    replicas: 5
+    # Request timeout in seconds, common to the model
+    timeout: envgeneNullValue
+    # Public API URL of the environment
+    apiUrl: https://bss.new-env.target.example.com/api
+  applications:
+    - appName: cloud-integration-platform
+      parameters:
+        # Enable the default secret: true or false
+        DEFAULT_SECRET_ENABLED: envgeneNullValue
+        # Log level of the application
+        LOG_LEVEL: envgeneNullValue
