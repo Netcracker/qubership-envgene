@@ -1,67 +1,261 @@
 import json
+import logging
+import uuid
 from types import SimpleNamespace
 
-import pytest, uuid
+import pytest
 
+from pipeline import instance_pipeline_report as report_module
 from pipeline.metrics_collector_cli import main
-from pipeline.metrics_collector_activity import MetricsCollectorActivity
+
+DEPLOY_REPORT = {"kind": "deployReport", "apiVersion": "v2.1", "status": "SUCCESS"}
 
 
-@pytest.mark.parametrize(
-    ("args", "job_status", "event_type", "status"),
-    [
-        (["start"], "running", "start", "IN_PROGRESS"),
-        (["running"], "running", "running", "IN_PROGRESS"),
-        (["running", "--status", "FAILED"], "failed", "running", "FAILED"),
-        (["stop"], "success", "stop", "SUCCESS"),
-        (["stop"], "failed", "stop", "FAILED"),
-        (["stop"], "canceled", "stop", "CANCELLED"),
-        (["stop"], "skipped", "stop", "SKIPPED"),
-        (["stop"], "", "stop", "UNKNOWN"),
-        (["stop", "--status", "FAILED"], "success", "stop", "FAILED"),
-    ],
-)
-def test_hook_events(monkeypatch, args, job_status, event_type, status):
+@pytest.fixture
+def posts(monkeypatch, tmp_path):
+    from pipeline.pipeline_parameters import PipelineParametersHandler
+
+    for name in PipelineParametersHandler.build_params():
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
     monkeypatch.setenv("METRICS_COLLECTOR_TRACE_ID", "shared-trace")
     monkeypatch.setenv("METRICS_COLLECTOR_PARENT_ID", "parent")
-    monkeypatch.setenv("CI_JOB_NAME", "sync")
-    monkeypatch.setenv("CI_JOB_ID", "job-123")
-    monkeypatch.setenv("CI_JOB_STATUS", job_status)
-    monkeypatch.setenv("PIPELINE_TYPE", "GITLAB_DEPLOY")
-    monkeypatch.delenv("ENV_NAMES", raising=False)
+    monkeypatch.setenv("CI_PROJECT_DIR", str(tmp_path))
+    monkeypatch.setenv("CI_PIPELINE_ID", "987654")
+    monkeypatch.setenv("CI_PROJECT_ID", "12345")
+    monkeypatch.setenv("CI_PIPELINE_CREATED_AT", "2026-06-12T14:00:00Z")
+    monkeypatch.setenv("CI_JOB_ID", "5550001")
+    monkeypatch.setenv("CI_JOB_STARTED_AT", "2026-06-12T14:00:05Z")
+    monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01")
+    monkeypatch.delenv("METRICS_COLLECTOR_RESULTS_ROOT", raising=False)
+    monkeypatch.delenv("CI_JOB_STATUS", raising=False)
     calls = []
     monkeypatch.setattr(
         "pipeline.metrics_collector_activity.requests.post",
         lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
     )
-    assert main(args) == 0
-    event = calls[0]
-    assert event["type"] == event_type
-    assert event["status"] == status
-    assert event["traceid"] == "shared-trace"
-    assert event["parentid"] == "parent"
-    assert event["technicalname"] == "envgene-instance-pipeline:sync"
-    assert event["datacontenttype"] == "application/json"
-    assert event["subject"] == event["jobid"]
-    assert event["data"]["kind"] == "EnvGenePipelineReport"
-    assert event["data"]["apiVersion"] == "v1"
-    assert {item["name"]: item["value"] for item in event["data"]["config"]} == {
-        "PIPELINE_TYPE": "GITLAB_DEPLOY",
-    }
-    assert "steps" not in event["data"]
+    return calls
 
 
-def test_disabled_hooks_do_not_post(monkeypatch, capsys):
-    monkeypatch.delenv("DOBP_METRICS_COLLECTOR_URL", raising=False)
-    def unexpected_post(*args, **kwargs):
-        pytest.fail("Disabled integration must not POST")
-    monkeypatch.setattr("pipeline.metrics_collector_activity.requests.post", unexpected_post)
-    for event in ("trace-id", "start", "running", "stop"):
-        assert main([event]) == 0
-    assert capsys.readouterr().out == ""
+def _env_prepare_report(pipeline_type="GITLAB_DEPLOY", operation_type="DEPLOY", bgd_operation=None):
+    """The report file as env-prepare leaves it for the sync job."""
+    config_params = {"PIPELINE_TYPE": pipeline_type, "OPERATION_TYPE": operation_type}
+    if bgd_operation is not None:
+        config_params["BGD_OPERATION"] = bgd_operation
+    config = report_module.config_entries({}, config_params)
+    report = report_module.new_report(config)
+    report_module.start_stage(report, "env-prepare")
+    report_module.finish_stage(report, "env-prepare", "SUCCESS",
+                               data={"kind": "EnvPrepareReport", "apiVersion": "v1", "steps": []})
+    report_module.save_report(report)
+    return report
 
 
+def _run_sync(monkeypatch, tmp_path, job_status, deploy_report=DEPLOY_REPORT):
+    monkeypatch.setenv("CI_JOB_ID", "5550002")
+    if deploy_report is not None:
+        (tmp_path / "deploy-report.json").write_text(
+            deploy_report if isinstance(deploy_report, str) else json.dumps(deploy_report), encoding="utf-8")
+    assert main(["job-start", "--job", "sync"]) == 0
+    monkeypatch.setenv("CI_JOB_STATUS", job_status)
+    assert main(["job-end", "--job", "sync"]) == 0
+
+
+def _stages(event):
+    return {stage["name"]: stage for stage in event["data"]["stages"]}
+
+
+@pytest.mark.unit
+def test_sync_job_end_nests_deploy_report(monkeypatch, tmp_path, posts):
+    _env_prepare_report()
+
+    _run_sync(monkeypatch, tmp_path, "success")
+
+    assert [event["type"] for event in posts] == ["running", "stop"]
+    sync = _stages(posts[-1])["sync"]
+    assert sync["status"] == "SUCCESS"
+    assert sync["data"] == DEPLOY_REPORT
+    assert sync["id"] == "5550002"
+    assert posts[-1]["status"] == posts[-1]["data"]["status"] == "SUCCESS"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("pipeline_type", "operation_type", "bgd_operation"),
+    [
+        ("LEGACY", "DEPLOY", None),
+        ("GITLAB_DEPLOY", "clean", None),
+        ("GITLAB_DEPLOY", "BGD", "promote"),
+        ("GITLAB_DEPLOY", "BGD", "commit"),
+        ("GITLAB_DEPLOY", "BGD", "rollback"),
+    ],
+)
+def test_env_prepare_end_without_sync_sends_stop_with_skipped(monkeypatch, posts, pipeline_type, operation_type,
+                                                              bgd_operation):
+    report = _env_prepare_report(pipeline_type, operation_type, bgd_operation)
+    report_module.start_stage(report, "env-prepare")
+    report_module.save_report(report)
+    monkeypatch.setenv("CI_JOB_STATUS", "success")
+
+    assert main(["job-end", "--job", "env-prepare"]) == 0
+
+    assert [event["type"] for event in posts] == ["stop"]
+    assert _stages(posts[0])["sync"] == {"name": "sync", "status": "SKIPPED"}
+    assert posts[0]["status"] == "SUCCESS"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("pipeline_type", "operation_type", "bgd_operation"),
+    [("gitlab_deploy", "DEPLOY", None), ("gitlab_deploy", "BGD", "warmup")],
+)
+def test_env_prepare_end_with_sync_sends_running(monkeypatch, posts, pipeline_type, operation_type, bgd_operation):
+    _env_prepare_report(pipeline_type, operation_type, bgd_operation)
+    monkeypatch.setenv("CI_JOB_STATUS", "success")
+
+    assert main(["job-end", "--job", "env-prepare"]) == 0
+
+    assert [event["type"] for event in posts] == ["running"]
+    assert posts[0]["status"] == "IN_PROGRESS"
+    assert list(_stages(posts[0])) == ["env-prepare"]
+
+
+@pytest.mark.unit
+def test_env_prepare_failure_before_sync_sends_stop_with_not_started(monkeypatch, posts):
+    _env_prepare_report()
+    monkeypatch.setenv("CI_JOB_STATUS", "failed")
+
+    assert main(["job-end", "--job", "env-prepare"]) == 0
+
+    assert [event["type"] for event in posts] == ["stop"]
+    stages = _stages(posts[0])
+    assert stages["env-prepare"]["status"] == "FAILED"
+    assert stages["sync"] == {"name": "sync", "status": "NOT_STARTED"}
+    assert posts[0]["status"] == "FAILED"
+
+
+@pytest.mark.unit
+def test_sync_job_end_failed_keeps_deploy_report(monkeypatch, tmp_path, posts):
+    _env_prepare_report()
+
+    _run_sync(monkeypatch, tmp_path, "failed", {**DEPLOY_REPORT, "status": "FAILED"})
+
+    sync = _stages(posts[-1])["sync"]
+    assert sync["status"] == "FAILED"
+    assert sync["data"]["status"] == "FAILED"
+    assert posts[-1]["status"] == posts[-1]["data"]["status"] == "FAILED"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("deploy_report", [None, "{not json", "[1, 2]"])
+def test_sync_job_end_without_deploy_report(monkeypatch, tmp_path, posts, caplog, deploy_report):
+    _env_prepare_report()
+
+    with caplog.at_level(logging.WARNING):
+        _run_sync(monkeypatch, tmp_path, "success", deploy_report)
+
+    assert posts[-1]["type"] == "stop"
+    sync = _stages(posts[-1])["sync"]
+    assert sync["status"] == "SUCCESS"
+    assert {"startedAt", "finishedAt", "time"} <= set(sync)
+    assert "data" not in sync
+    assert any(record.levelno == logging.WARNING for record in caplog.records)
+
+
+@pytest.mark.unit
+def test_lifecycle_with_sync(monkeypatch, tmp_path, posts):
+    monkeypatch.setenv("PIPELINE_TYPE", "GITLAB_DEPLOY")
+    monkeypatch.delenv("OPERATION_TYPE", raising=False)
+    monkeypatch.setenv("ENV_BUILDER", "True")
+    monkeypatch.delenv("DEPLOYMENT_SESSION_ID", raising=False)
+
+    assert main(["job-start", "--job", "env-prepare"]) == 0
+    monkeypatch.setenv("CI_JOB_STATUS", "success")
+    assert main(["job-end", "--job", "env-prepare"]) == 0
+    monkeypatch.delenv("CI_JOB_STATUS")
+    _run_sync(monkeypatch, tmp_path, "success")
+
+    assert [event["type"] for event in posts] == ["start", "running", "running", "stop"]
+    assert {event["traceid"] for event in posts} == {"shared-trace"}
+    assert {event["parentid"] for event in posts} == {"parent"}
+    assert [list(_stages(event)) for event in posts] == [
+        ["env-prepare"], ["env-prepare"], ["env-prepare", "sync"], ["env-prepare", "sync"],
+    ]
+    config = {entry["name"]: entry for entry in posts[0]["data"]["config"]}
+    assert all(event["data"]["kind"] == "EnvGeneInstancePipelineReport" for event in posts)
+    assert all(event["data"]["apiVersion"] == "v2" for event in posts)
+    assert config["ENV_BUILDER"]["value"] == "True"
+    assert config["ENV_BUILDER"]["source"] == {"kind": "INPUT_VAR"}
+    assert config["PIPELINE_TYPE"]["source"] == {"kind": "INPUT_VAR"}
+    assert config["OPERATION_TYPE"]["source"] == {"kind": "DEFAULT_VAR"}
+    assert "DEPLOYMENT_SESSION_ID" not in config
+    assert posts[-1]["data"]["config"] == posts[0]["data"]["config"]
+    assert [event["status"] for event in posts] == ["IN_PROGRESS", "IN_PROGRESS", "IN_PROGRESS", "SUCCESS"]
+
+
+@pytest.mark.unit
+def test_lifecycle_without_sync(monkeypatch, posts):
+    monkeypatch.setenv("PIPELINE_TYPE", "LEGACY")
+
+    assert main(["job-start", "--job", "env-prepare"]) == 0
+    monkeypatch.setenv("CI_JOB_STATUS", "success")
+    assert main(["job-end", "--job", "env-prepare"]) == 0
+
+    assert [event["type"] for event in posts] == ["start", "stop"]
+    assert _stages(posts[-1])["sync"]["status"] == "SKIPPED"
+
+
+@pytest.mark.unit
+def test_cluster_and_environment_names_build_env_names(monkeypatch, posts):
+    monkeypatch.delenv("ENV_NAMES")
+    monkeypatch.setenv("CLUSTER_NAME", "cluster-01")
+    monkeypatch.setenv("ENVIRONMENT_NAME", "dev")
+
+    assert main(["job-start", "--job", "env-prepare"]) == 0
+
+    config = {entry["name"]: entry for entry in posts[0]["data"]["config"]}
+    assert config["ENV_NAMES"] == {"name": "ENV_NAMES", "value": "cluster-01/dev", "source": {"kind": "DEFAULT_VAR"}}
+    assert config["CLUSTER_NAME"]["source"] == {"kind": "INPUT_VAR"}
+
+
+@pytest.mark.unit
+def test_cancelled_sync_rolls_pipeline_to_cancelled(monkeypatch, tmp_path, posts):
+    _env_prepare_report()
+
+    _run_sync(monkeypatch, tmp_path, "canceled", {**DEPLOY_REPORT, "status": "CANCELLED"})
+
+    sync = _stages(posts[-1])["sync"]
+    assert sync["status"] == "CANCELLED"
+    assert posts[-1]["status"] == posts[-1]["data"]["status"] == "CANCELLED"
+
+
+@pytest.mark.unit
+def test_empty_inputs_are_defaults_or_omitted(monkeypatch, posts):
+    monkeypatch.setenv("PIPELINE_TYPE", "")
+    monkeypatch.setenv("PROFILE", "")
+    monkeypatch.setenv("SD_VERSION", "")
+
+    assert main(["job-start", "--job", "env-prepare"]) == 0
+
+    config = {entry["name"]: entry for entry in posts[0]["data"]["config"]}
+    assert config["PIPELINE_TYPE"] == {"name": "PIPELINE_TYPE", "value": "LEGACY",
+                                       "source": {"kind": "DEFAULT_VAR"}}
+    assert "PROFILE" not in config
+    assert "SD_VERSION" not in config
+
+
+@pytest.mark.unit
+def test_stop_is_sent_once_per_job(monkeypatch, posts):
+    _env_prepare_report("LEGACY")
+    monkeypatch.setenv("CI_JOB_STATUS", "success")
+
+    assert main(["job-end", "--job", "env-prepare"]) == 0
+    assert main(["job-end", "--job", "env-prepare"]) == 0
+
+    assert [event["type"] for event in posts] == ["stop"]
+
+
+@pytest.mark.unit
 def test_trace_id_can_be_exported_and_reused(monkeypatch, capsys):
     monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
     monkeypatch.delenv("METRICS_COLLECTOR_TRACE_ID", raising=False)
@@ -73,358 +267,87 @@ def test_trace_id_can_be_exported_and_reused(monkeypatch, capsys):
     assert capsys.readouterr().out.strip() == trace_id
 
 
-@pytest.mark.parametrize(
-    ("pipeline_status", "job_status", "expected"),
-    [("FAILED", "success", "FAILED"), ("SKIPPED", "success", "SKIPPED"),
-     ("SUCCESS", "failed", "FAILED"), ("SUCCESS", "canceled", "CANCELLED"),
-     ("SUCCESS", "success", "SUCCESS"), ("CANCELLED", "failed", "FAILED"),
-     ("UNKNOWN", "success", "UNKNOWN")],
-)
-def test_stop_uses_recorded_pipeline_results(monkeypatch, pipeline_status, job_status, expected):
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("CI_JOB_ID", "job-123")
-    monkeypatch.setenv("METRICS_COLLECTOR_TRACE_ID", "shared-trace")
-    monkeypatch.setenv("CI_JOB_STATUS", job_status)
-    monkeypatch.setenv("CI_JOB_ID", "job-123")
-    ctx = SimpleNamespace(params={"ENV_NAMES": "cluster/env", "SECRET": "redacted"},
-                          sensitive_params=["SECRET"])
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
-    MetricsCollectorActivity(ctx).record_completion(
-        pipeline_status, [SimpleNamespace(name="env_build", status=pipeline_status, duration_ms=123)],
-    )
-    assert calls == []
-    assert main(["stop"]) == 0
-    assert len(calls) == 1
-    assert calls[0]["type"] == "stop"
-    assert calls[0]["status"] == expected
-    expected_step = {"name": "env_build", "status": pipeline_status}
-    if pipeline_status != "SKIPPED":
-        expected_step["time"] = "0:00:00"
-    assert calls[0]["data"]["steps"] == [expected_step]
-    config = {item["name"]: item["value"] for item in calls[0]["data"]["config"]}
-    assert "SECRET" not in config
+@pytest.mark.unit
+def test_multi_env_job_start_writes_nothing_and_posts_nothing(monkeypatch, posts):
+    monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01,cluster-01/env-02")
+    monkeypatch.setenv("PIPELINE_TYPE", "LEGACY")
 
-
-def test_stop_aggregates_child_results_from_shared_directory(monkeypatch, tmp_path):
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("CI_JOB_ID", "job-123")
-    monkeypatch.setenv("METRICS_COLLECTOR_TRACE_ID", "shared-trace")
+    assert main(["job-start", "--job", "env-prepare"]) == 0
     monkeypatch.setenv("CI_JOB_STATUS", "success")
-    monkeypatch.setenv("METRICS_COLLECTOR_RESULTS_ROOT", str(tmp_path))
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
-    for environment, status in [("cluster/one", "SUCCESS"), ("cluster/two", "FAILED")]:
-        monkeypatch.setenv("CI_PROJECT_DIR", str(tmp_path / environment))
-        ctx = SimpleNamespace(params={"ENV_NAMES": environment}, sensitive_params=[])
-        MetricsCollectorActivity(ctx).record_completion(
-            status, [SimpleNamespace(name="env_build", status=status, duration_ms=10)],
-        )
-    monkeypatch.setenv("CI_PROJECT_DIR", str(tmp_path))
-    assert main(["stop"]) == 0
-    assert len(calls) == 1
-    assert calls[0]["status"] == "FAILED"
-    assert {step["environment"] for step in calls[0]["data"]["steps"]} == {"cluster/one", "cluster/two"}
+    assert main(["job-end", "--job", "env-prepare"]) == 0
+
+    assert posts == []
+    assert report_module.load_report() is None
 
 
-def test_stop_ignores_results_from_another_job(monkeypatch):
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("METRICS_COLLECTOR_TRACE_ID", "shared-trace")
-    monkeypatch.setenv("CI_JOB_ID", "previous-job")
-    ctx = SimpleNamespace(params={}, sensitive_params=[])
-    MetricsCollectorActivity(ctx).record_completion("FAILED", [])
-    monkeypatch.setenv("CI_JOB_ID", "current-job")
-    monkeypatch.setenv("CI_JOB_STATUS", "success")
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
-    assert main(["stop"]) == 0
-    assert calls[0]["status"] == "SUCCESS"
-    assert "steps" not in calls[0]["data"]
+@pytest.mark.unit
+def test_disabled_collector_posts_nothing(monkeypatch, tmp_path, posts, capsys):
+    monkeypatch.delenv("DOBP_METRICS_COLLECTOR_URL")
+    (tmp_path / "deploy-report.json").write_text(json.dumps(DEPLOY_REPORT), encoding="utf-8")
+
+    for command in (["trace-id"], ["job-start", "--job", "env-prepare"], ["job-end", "--job", "env-prepare"],
+                    ["job-start", "--job", "sync"], ["job-end", "--job", "sync"]):
+        assert main(command) == 0
+
+    assert posts == []
+    assert capsys.readouterr().out == ""
+    assert not (tmp_path / ".metrics-collector-client").exists()
 
 
-@pytest.mark.parametrize("failure", [None, "execute", "copy"])
-def test_orchestrator_completion_is_sent_only_by_stop_hook(monkeypatch, failure):
-    from unittest.mock import Mock
-    pytest.importorskip("ruyaml")
-    from pipeline import orchestrator
+def _fail_post(failure):
+    def post(*args, **kwargs):
+        if failure == "connection":
+            import requests
+            raise requests.ConnectionError("collector unavailable")
+        return SimpleNamespace(ok=False, status_code=500, text="internal error")
+    return post
 
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("CI_JOB_ID", "job-123")
-    monkeypatch.setenv("METRICS_COLLECTOR_TRACE_ID", "shared-trace")
-    monkeypatch.setenv("CI_JOB_STATUS", "success")
-    monkeypatch.setenv("ENVGENE_FAN_OUT_CHILD", "1")
-    ctx = Mock(params={"ENV_NAMES": "cluster/env"}, sensitive_params=[], work_dir=".")
-    monkeypatch.setattr(orchestrator.PipelineParametersHandler, "from_env", lambda: ctx)
-    for cls in orchestrator.PipelineStep.__subclasses__():
-        monkeypatch.setattr(cls, "should_run", lambda self, ctx: False)
-    monkeypatch.setattr(orchestrator.GitCommitStep, "should_run", lambda self, ctx: True)
 
-    def execute(self, ctx):
-        if failure == "execute":
-            raise RuntimeError("step failed")
-
-    def copy(ctx):
-        if failure == "copy":
-            raise RuntimeError("copy failed")
-
-    monkeypatch.setattr(orchestrator.GitCommitStep, "execute", execute)
-    monkeypatch.setattr(orchestrator, "copy_env_artifact", copy)
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
-    if failure == "execute":
-        with pytest.raises(RuntimeError, match="step failed"):
-            orchestrator.run_single_env_pipeline()
+@pytest.mark.unit
+@pytest.mark.parametrize("failure", ["http-500", "connection", "unreadable-state", "unwritable-state"])
+@pytest.mark.parametrize("command", [["job-start", "--job", "env-prepare"], ["job-end", "--job", "env-prepare"],
+                                     ["job-start", "--job", "sync"], ["job-end", "--job", "sync"]])
+def test_commands_exit_zero_on_collector_error(monkeypatch, posts, caplog, failure, command):
+    monkeypatch.setenv("PIPELINE_TYPE", "GITLAB_DEPLOY")
+    _env_prepare_report()
+    if failure in ("http-500", "connection"):
+        monkeypatch.setattr("pipeline.metrics_collector_activity.requests.post", _fail_post(failure))
+    elif failure == "unreadable-state":
+        report_module.report_path().write_text("{not json", encoding="utf-8")
     else:
-        orchestrator.run_single_env_pipeline()
-    assert [(event["type"], event["status"]) for event in calls] == [
-        ("running", "IN_PROGRESS"), ("running", "FAILED" if failure else "SUCCESS"),
-    ]
-    assert "steps" in calls[1]["data"]
-    assert main(["stop"]) == 0
-    assert len(calls) == 3
-    assert calls[2]["type"] == "stop"
-    assert calls[2]["status"] == ("FAILED" if failure else "SUCCESS")
-    steps = {step["name"]: step for step in calls[2]["data"]["steps"]}
-    assert steps["git_commit"]["status"] == ("FAILED" if failure == "execute" else "SUCCESS")
-    assert steps["copy_env_artifact"]["status"] == ("FAILED" if failure == "copy" else "SUCCESS")
-    assert steps["env_build"]["status"] == "SKIPPED"
+        def unwritable(report):
+            raise PermissionError("state directory is read-only")
+        monkeypatch.setattr(report_module, "save_report", unwritable)
+
+    with caplog.at_level(logging.WARNING):
+        assert main(command) == 0
+
+    if failure == "unreadable-state" and command == ["job-start", "--job", "env-prepare"]:
+        # job-start of env-prepare does not read the old file: it starts a new report over it.
+        assert report_module.load_report()["stages"][0]["status"] == "IN_PROGRESS"
+        return
+    assert any(record.levelno == logging.WARNING for record in caplog.records)
 
 
-def test_explicit_stop_status_keeps_steps_and_cleans_reports(monkeypatch, tmp_path):
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("CI_JOB_ID", "job-123")
-    ctx = SimpleNamespace(params={"ENV_NAMES": "cluster/env"}, sensitive_params=[])
-    activity = MetricsCollectorActivity(ctx)
-    activity.record_completion("SUCCESS", [SimpleNamespace(name="env_build", status="SUCCESS", duration_ms=10)])
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
+@pytest.mark.unit
+@pytest.mark.parametrize("command", ["job-start", "job-end"])
+def test_sync_without_report_file_sends_reduced_report(monkeypatch, tmp_path, posts, caplog, command):
+    monkeypatch.setenv("CI_JOB_ID", "5550002")
+    monkeypatch.setenv("CI_JOB_STATUS", "failed")
+    (tmp_path / "deploy-report.json").write_text(json.dumps(DEPLOY_REPORT), encoding="utf-8")
 
-    assert main(["stop", "--status", "FAILED"]) == 0
+    with caplog.at_level(logging.WARNING):
+        assert main([command, "--job", "sync"]) == 0
 
-    assert calls[0]["status"] == "FAILED"
-    assert calls[0]["data"]["steps"][0]["name"] == "env_build"
-    assert activity._completion_directory().exists()
-
-
-@pytest.mark.parametrize("job2_status", ["success", "failed", "canceled"])
-@pytest.mark.parametrize("job1_stop", [False, True])
-def test_two_job_pipeline_flow_with_artifact_handoff(monkeypatch, tmp_path, job2_status, job1_stop):
-    import shutil
-
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("CI_PIPELINE_ID", "pipeline-1")
-    monkeypatch.setenv("CI_PROJECT_ID", "project-1")
-    monkeypatch.setenv("CI_JOB_ID", "job-1")
-    monkeypatch.setenv("PIPELINE_TYPE", "GITLAB_DEPLOY")
-    monkeypatch.setenv("OPERATION_TYPE", "DEPLOY")
-    monkeypatch.delenv("METRICS_COLLECTOR_TRACE_ID", raising=False)
-    monkeypatch.delenv("METRICS_COLLECTOR_RESULTS_ROOT", raising=False)
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
-    assert main(["start"]) == 0
-    trace_id = calls[0]["traceid"]
-    ctx = SimpleNamespace(
-        params={"ENV_NAMES": "cluster/env", "SD_VERSION": "release-1", "ENV_BUILDER": False,
-                "CRED_ROTATION_PAYLOAD": "secret"},
-        sensitive_params=["CRED_ROTATION_PAYLOAD"],
-    )
-    activity = MetricsCollectorActivity(ctx)
-    activity.send_running()
-    results = [SimpleNamespace(name="env_build", status="SUCCESS", duration_ms=10)]
-    activity.record_completion("SUCCESS", results)
-    activity.send_running(results=results)
-    monkeypatch.setenv("CI_JOB_STATUS", "success")
-    assert main(["running"]) == 0
-    assert activity._completion_directory().exists()
-    assert not activity._delivery_receipt().exists()
-
-    if job1_stop:
-        assert main(["stop"]) == 0
-        assert main(["stop"]) == 0
-        assert main(["running"]) == 0
-        assert activity._delivery_receipt().exists()
-        assert list(activity._completion_directory().glob("*.json"))
-
-    # Simulate downloading J1's artifacts into J2's separate checkout.
-    job2_root = tmp_path / "job2"
-    shutil.copytree(tmp_path / ".metrics-collector-client", job2_root / ".metrics-collector-client")
-    monkeypatch.setenv("CI_PROJECT_DIR", str(job2_root))
-    monkeypatch.setenv("CI_JOB_ID", "job-2")
-    monkeypatch.setenv("CI_JOB_STATUS", "running")
-    monkeypatch.delenv("METRICS_COLLECTOR_TRACE_ID")
-    assert main(["running"]) == 0
-    monkeypatch.setenv("CI_JOB_STATUS", job2_status)
-    assert main(["stop"]) == 0
-    assert main(["stop"]) == 0
-    assert main(["running"]) == 0
-
-    expected_types = ["start", "running", "running", "running"]
-    if job1_stop:
-        expected_types.append("stop")
-    assert [event["type"] for event in calls] == expected_types + ["running", "stop"]
-    assert {event["traceid"] for event in calls} == {trace_id}
-    assert all(event["status"] == "IN_PROGRESS" for event in calls if event["type"] != "stop")
-    assert calls[-1]["status"] == {"success": "SUCCESS", "failed": "FAILED", "canceled": "CANCELLED"}[job2_status]
-    progress = next(event for event in calls if event["type"] == "running" and "steps" in event["data"])
-    assert progress["data"]["steps"] == [{"name": "env_build", "status": "SUCCESS", "time": "0:00:00"}]
-    for event in calls[-2:]:
-        assert "steps" not in event["data"]
-        assert {item["name"]: item["value"] for item in event["data"]["config"]} == {
-            "ENV_NAMES": "cluster/env", "SD_VERSION": "release-1", "ENV_BUILDER": "False",
-        }
-    assert MetricsCollectorActivity(ctx)._completion_directory().exists()
-
-
-@pytest.mark.parametrize("outcome", ["FAILED", "CANCELLED", "UNKNOWN"])
-def test_running_preserves_outcome_until_hook_requests_stop(monkeypatch, outcome):
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("CI_PIPELINE_ID", "pipeline-1")
-    monkeypatch.setenv("CI_JOB_ID", "job-1")
-    monkeypatch.setenv("CI_JOB_STATUS", "success")
-    monkeypatch.setenv("PIPELINE_TYPE", "GITLAB_DEPLOY")
-    monkeypatch.setenv("OPERATION_TYPE", "DEPLOY")
-    ctx = SimpleNamespace(params={}, sensitive_params=[])
-    activity = MetricsCollectorActivity(ctx)
-    activity.record_completion(outcome, [])
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
-
-    assert main(["running"]) == 0
-
-    assert len(calls) == 1
-    assert calls[0]["type"] == "running"
-    assert calls[0]["status"] == "IN_PROGRESS"
-    assert activity._completion_directory().exists()
-    assert not activity._delivery_receipt().exists()
-
-    assert main(["stop"]) == 0
-
-    assert calls[1]["type"] == "stop"
-    assert calls[1]["status"] == outcome
-    assert activity._completion_directory().exists()
-
-
-def test_reports_from_different_jobs_are_not_overwritten(monkeypatch):
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("CI_PIPELINE_ID", "pipeline-1")
-    ctx = SimpleNamespace(params={"ENV_NAMES": "cluster/env"}, sensitive_params=[])
-    for job_id in ("job-1", "job-2"):
-        monkeypatch.setenv("CI_JOB_ID", job_id)
-        MetricsCollectorActivity(ctx).record_completion(
-            "SUCCESS", [SimpleNamespace(name="env_build", status="SUCCESS", duration_ms=10)],
-        )
-    monkeypatch.setenv("CI_JOB_STATUS", "success")
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
-
-    assert main(["stop"]) == 0
-
-    assert calls[0]["data"]["steps"] == [{"name": "env_build", "status": "SUCCESS", "time": "0:00:00"}]
-
-
-def test_pipeline_results_are_isolated_from_other_pipelines(monkeypatch):
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("CI_JOB_ID", "job-123")
-    monkeypatch.setenv("CI_PIPELINE_ID", "previous-pipeline")
-    ctx = SimpleNamespace(params={}, sensitive_params=[])
-    previous = MetricsCollectorActivity(ctx)
-    previous.record_completion("FAILED", [])
-    previous_directory = previous._completion_directory()
-    monkeypatch.setenv("CI_PIPELINE_ID", "current-pipeline")
-    monkeypatch.setenv("CI_JOB_STATUS", "success")
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
-
-    assert main(["stop"]) == 0
-
-    assert calls[0]["status"] == "SUCCESS"
-    assert "steps" not in calls[0]["data"]
-    assert previous_directory.exists()
-
-
-def test_stop_from_fresh_shell_and_different_directory_is_not_repeated(monkeypatch, tmp_path):
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("CI_JOB_ID", "123")
-    monkeypatch.setenv("METRICS_COLLECTOR_TRACE_ID", "original-trace")
-    monkeypatch.setenv("METRICS_COLLECTOR_PARENT_ID", "original-parent")
-    ctx = SimpleNamespace(params={"ENV_NAMES": "cluster/env"}, sensitive_params=[])
-    activity = MetricsCollectorActivity(ctx)
-    activity.record_completion("FAILED", [])
-    elsewhere = tmp_path / "elsewhere"
-    elsewhere.mkdir()
-    monkeypatch.chdir(elsewhere)
-    monkeypatch.delenv("METRICS_COLLECTOR_TRACE_ID")
-    monkeypatch.delenv("METRICS_COLLECTOR_PARENT_ID")
-    monkeypatch.setenv("CI_JOB_STATUS", "success")
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
-
-    assert main(["stop"]) == 0
-    monkeypatch.delenv("METRICS_COLLECTOR_TRACE_ID")
-    assert main(["stop"]) == 0
-
-    assert len(calls) == 1
-    assert calls[0]["status"] == "FAILED"
-    assert calls[0]["traceid"] == "original-trace"
-    assert calls[0]["parentid"] == "original-parent"
-    assert activity._completion_directory().exists()
-
-
-def test_start_collects_params_without_building_pipeline_context(monkeypatch):
-    from pipeline.pipeline_parameters import PipelineParametersHandler
-
-    monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com")
-    monkeypatch.setenv("METRICS_COLLECTOR_TRACE_ID", "shared-trace")
-    monkeypatch.setenv("CI_JOB_ID", "job-123")
-    monkeypatch.setenv("ENV_NAMES", "cluster/env-1\ncluster/env-2")
-    monkeypatch.setenv("PIPELINE_TYPE", "GITLAB_DEPLOY")
-    monkeypatch.setenv("CRED_ROTATION_PAYLOAD", "secret")
-    monkeypatch.delenv("ENV_BUILDER", raising=False)
-    monkeypatch.setattr(PipelineParametersHandler, "from_env",
-                        classmethod(lambda cls: pytest.fail("start must not build the pipeline context")))
-    calls = []
-    monkeypatch.setattr(
-        "pipeline.metrics_collector_activity.requests.post",
-        lambda *args, **kwargs: calls.append(json.loads(kwargs["data"])) or SimpleNamespace(ok=True),
-    )
-    import os
-    before = dict(os.environ)
-
-    assert main(["start"]) == 0
-
-    assert dict(os.environ) == before
-    config = {item["name"]: item["value"] for item in calls[0]["data"]["config"]}
-    assert config["ENV_NAMES"] == "cluster/env-1\ncluster/env-2"
-    assert config["PIPELINE_TYPE"] == "GITLAB_DEPLOY"
-    assert config["ENV_BUILDER"] == "False"  # default from the canonical parser, not just two params
-    assert "CRED_ROTATION_PAYLOAD" not in config
+    event = posts[0]
+    assert event["type"] == ("running" if command == "job-start" else "stop")
+    assert event["data"]["config"] == []
+    stages = _stages(event)
+    assert list(stages) == ["env-prepare", "sync"]
+    assert stages["env-prepare"] == {"name": "env-prepare", "status": "UNKNOWN"}
+    assert stages["sync"]["id"] == "5550002"
+    if command == "job-end":
+        assert stages["sync"]["status"] == "FAILED"
+        assert stages["sync"]["data"] == DEPLOY_REPORT
+        assert event["status"] == "FAILED"
+    assert any(record.levelno == logging.WARNING for record in caplog.records)

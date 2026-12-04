@@ -77,6 +77,22 @@ Verification rules - each of these cost a wrong claim once:
 ## Phase 2 - completeness matrix
 
 Enumerate the documented variations (use case x action x place x mode ...) and map them to scenarios.
+When the PR changes an OpenSpec delta, enumerate every `#### Scenario:` heading in that delta as a matrix
+row. Each delta scenario is covered by a BDD scenario, or by a named unit test that is sufficient for the
+same observable contract. Sufficiency is measured: the unit test runs the production entry point or command,
+uses the same public inputs, asserts every observable `THEN` result and error handling, does not mock a
+boundary that the scenario owns, and fails when the delta behavior is reverted. Each delta scenario needs
+one primary owner, chosen by the thinnest sufficient layer: BDD for cross-process/CI/filesystem/HTTP risks,
+unit for precise branch, status, parameter-source, and payload-field matrices. Redundant duplication is a
+finding when it masks missing coverage or keeps two suites busy while spec scenarios remain uncovered. A
+task checkbox, a helper unit test, or a broader event-sequence test does not silently cover the delta
+scenario.
+
+When the behaviour spans several jobs, components or integration calls, include the sunny and rainy day
+paths in that matrix: the successful end-to-end path plus each documented failure or degraded path, such
+as an early job failing, a later job failing, an optional downstream artifact missing, or an observability
+endpoint rejecting an event. A feature file that covers only a degenerate single-component path is
+incomplete unless a sufficient unit test or a named harness limit owns each omitted path.
 Uncovered documented variations become `missing` rows. Code branches absent from the docs go to the
 divergence list for maintainer triage - they are not automatically test gaps. Cross-check where the
 uncovered zone overlaps the doc-vs-code disagreement zone: that overlap is the highest-value gap, because

@@ -61,6 +61,7 @@ class DeltaDeployType(CaseInsensitiveEnum):
     DIFF = "DIFF"
 
 class PipelineType(CaseInsensitiveEnum):
+    LEGACY = "LEGACY"
     GITLAB_DEPLOY = "GITLAB_DEPLOY"
 
 

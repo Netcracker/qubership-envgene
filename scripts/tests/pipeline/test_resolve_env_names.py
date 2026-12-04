@@ -84,6 +84,14 @@ class TestResolveEnvNames:
         assert resolve_env_names() == ["cluster-01/env-01", "cluster-02/env-02"]
 
     @pytest.mark.unit
+    @pytest.mark.parametrize("pipeline_type", ["LEGACY", "legacy"])
+    def test_allows_multi_env_for_legacy(self, monkeypatch, pipeline_type):
+        monkeypatch.setenv("PIPELINE_TYPE", pipeline_type)
+        monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01,cluster-02/env-02")
+
+        assert resolve_env_names() == ["cluster-01/env-01", "cluster-02/env-02"]
+
+    @pytest.mark.unit
     def test_rejects_multi_env_for_gitlab_deploy(self, monkeypatch):
         monkeypatch.setenv("PIPELINE_TYPE", "GITLAB_DEPLOY")
         monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01,cluster-02/env-02")

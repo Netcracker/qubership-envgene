@@ -61,6 +61,14 @@ This branch runs all pipeline jobs as **one consolidated job** (`scripts/pipelin
 - **Effective Set** → `effective-set/{topology,pipeline,deployment,runtime,cleanup}/` — final YAML for deployers.
 - **Solution Descriptor (SD)** - list of `application:version` + `deployPostfix` entries driving ES generation. Merge modes: `basic-merge`, `basic-exclusion-merge`, `replace`.
 
+### Instance pipeline CI precedence
+
+Instance pipeline CI behavior is defined by the current GitLab delivery template. The public GitHub
+instance workflow may lag behind and is not the source of truth for runtime scheduling rules. If a GitHub
+workflow condition and the GitLab template condition differ, follow the GitLab template and record the
+divergence. `sync_scheduled()` follows the GitLab `sync` rule, not the GitHub workflow rule. See
+[ADR-0014](/docs/adr/0014-prefer-gitlab-instance-pipeline-conditions-over-github.md).
+
 ### Key Environment Variables (runtime)
 
 - `CI_PROJECT_DIR` — root of the instance repository

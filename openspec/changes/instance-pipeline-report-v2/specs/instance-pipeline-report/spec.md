@@ -1,0 +1,140 @@
+# Spec Delta
+
+## Purpose
+
+This capability defines the structured report the EnvGene instance pipeline emits to the Metrics Collector -
+its pipeline, stage, and step levels, the source of each reported parameter, the pipeline and stage timings,
+the status model and its rollup, and how the report is emitted across a run.
+
+## ADDED Requirements
+
+### Requirement: Report groups steps under per-job stages
+
+The report SHALL carry a list of stages, one per pipeline job, where each stage has a frame - its name, the
+job id and URL, status, start time, finish time, and duration - and its own content, and the env-prepare
+job's steps appear as the content of the env-prepare stage rather than at the top of the report.
+
+#### Scenario: A run with env-prepare and deploy
+
+- **WHEN** the pipeline runs env-prepare and the deploy job and the report is emitted
+- **THEN** the report carries an env-prepare stage and a sync stage, each with its frame, and the
+  env-prepare stage carries the step list
+
+### Requirement: Each reported parameter carries its source
+
+Each parameter in the report SHALL carry a source that names whether the value arrived as a pipeline input
+or was filled from a default.
+
+#### Scenario: A parameter set by a pipeline input
+
+- **WHEN** a reported parameter was set by a pipeline input
+- **THEN** its entry in the report names the source as a pipeline input
+
+#### Scenario: A parameter filled from a default
+
+- **WHEN** a reported parameter was not set by an input and was filled from a default
+- **THEN** its entry in the report names the source as a default
+
+#### Scenario: A parameter passed with an empty value
+
+- **WHEN** a pipeline input arrives with an empty value
+- **THEN** the report treats it as not passed - it carries the default as a default-sourced value, or omits
+  the parameter when it has no default
+
+#### Scenario: A default computed from other parameters
+
+- **WHEN** a parameter was not passed and the pipeline computed its value from other parameters
+- **THEN** its entry names the source as a default, and the parameters it was computed from appear as
+  their own entries
+
+### Requirement: Each reported parameter carries the value before normalization
+
+Each passed parameter in the report SHALL carry the value as the user passed it, before the pipeline
+normalizes it.
+
+#### Scenario: A flag passed in a non-canonical form
+
+- **WHEN** the user passes a flag as `True`
+- **THEN** the report carries `True` for that parameter, not the normalized `true`
+
+### Requirement: Report carries pipeline and stage timings
+
+The report SHALL carry a start time, a finish time, and a duration at the pipeline level and at each stage,
+alongside the per-step durations the report already carries.
+
+#### Scenario: A completed run
+
+- **WHEN** the pipeline has completed and the stop report is emitted
+- **THEN** the report carries a start time, finish time, and duration at the pipeline level and at each
+  stage
+
+### Requirement: Pipeline status is the rollup of its stages
+
+The pipeline status SHALL be the rollup of its stage statuses - failed when any stage failed, otherwise
+cancelled when any stage was cancelled, otherwise unknown when any stage is unknown, otherwise success -
+with skipped and not-started stages not affecting the result, and the event status SHALL mirror the
+pipeline status. The pipeline SHALL NOT report a skipped status.
+
+#### Scenario: A stage failed
+
+- **WHEN** any stage in the run has a failed status
+- **THEN** the pipeline status and the event status are failed
+
+#### Scenario: A stage was cancelled and none failed
+
+- **WHEN** a stage was cancelled and no stage failed
+- **THEN** the pipeline status and the event status are cancelled
+
+#### Scenario: A stage is skipped and the rest succeeded
+
+- **WHEN** one stage is skipped and every other stage succeeded
+- **THEN** the pipeline status and the event status are success
+
+### Requirement: Report is emitted as a growing payload across the run
+
+The report SHALL be emitted as start, running, and stop events that each carry the whole report filled so
+far, starting at the first job and stopping at the last job.
+
+#### Scenario: A run with a deploy job
+
+- **WHEN** the pipeline runs env-prepare followed by the deploy job
+- **THEN** a start event is emitted as env-prepare begins, a running event as env-prepare finishes, a
+  running event as the deploy job begins, and a stop event as the deploy job finishes, each carrying the
+  whole report filled so far
+
+#### Scenario: A run with no deploy job
+
+- **WHEN** the pipeline runs env-prepare and no deploy job is scheduled
+- **THEN** a start event is emitted as env-prepare begins and a stop event as env-prepare finishes, with no
+  running event
+
+### Requirement: Report identifies itself as the instance-pipeline report at version two
+
+The report SHALL identify itself as the instance-pipeline report at version two, and SHALL be carried as
+schemaless event data so the collector accepts the event unchanged.
+
+#### Scenario: A report is emitted
+
+- **WHEN** any report event is emitted
+- **THEN** the report names itself as the instance-pipeline report at version two and the collector accepts
+  the event
+
+### Requirement: The report covers a single-environment run only
+
+The pipeline SHALL produce the report for a single-environment run, and SHALL produce no report and emit
+no report events for a multi-environment fan-out run.
+
+#### Scenario: A multi-environment run
+
+- **WHEN** the pipeline runs over several environments in one run
+- **THEN** the pipeline produces no report and emits no report events
+
+### Requirement: Reporting is gated by the collector toggle
+
+The pipeline SHALL emit report events only when the Metrics Collector is enabled, and SHALL emit nothing
+when it is not.
+
+#### Scenario: The collector is not enabled
+
+- **WHEN** the Metrics Collector is not enabled for the run
+- **THEN** the pipeline emits no report events
