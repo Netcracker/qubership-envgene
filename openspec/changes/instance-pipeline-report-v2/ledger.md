@@ -90,3 +90,9 @@
 | 2026-12-04 13:00 | verify | `CI_PROJECT_DIR=$PWD PYTHONPATH=".;./scripts;./modules/envgene;./modules/envgene-shared;./modules/dpg/src;./modules/artifact-searcher" python -m pytest --noconftest --continue-on-collection-errors scripts/tests/pipeline -q --no-header` | 1 | 2 failed, 142 passed, 3 errors @ 612f26eb; same 2 failures and 3 collection errors as baseline 7a06ca04, no new failures |
 | 2026-12-04 13:00 | verify | - | - | lint: not run: no docker |
 | 2026-12-04 13:20 | review | - | - | review ready by envgene-reviewer @ 21dad93a, 0 critical, 0 important, 3 minor; plan 2.4 names and proposal wrap fixed, later commits change only OpenSpec Markdown so the verify row @ 612f26eb holds |
+| 2026-12-04 13:40 | docs | - | - | note: outside this change, `docs/instance-pipeline-parameters.md:279` says `CMDB_IMPORT` is processed at `GITLAB_DEPLOY` too, while `orchestrator.py:343` and `Envgene.yml:195` act on it only outside `GITLAB_DEPLOY`; the condition stays, the doc line is a separate fix (miyamuraga, chat) |
+| 2026-12-04 13:40 | review | - | - | gate: review confirmed by miyamuraga @ c227f22c; envgene-reviewer ready, 0 critical, 0 important, 3 minor |
+| 2026-12-04 13:40 | docs | - | - | coverage: 13 rows (3 to write, 6 already updated, 0 not here, 4 no doc needed), range a3976a62..c227f22c |
+| 2026-12-04 13:40 | docs | - | - | 4 files updated; reviewing-docs: pass; discrepancy-audit: 1 contradiction (plugin-changed values, settled by the plugin removal: code moved), 1 unverifiable (the report hand-off in the CI template outside this repository) @ c227f22c |
+| 2026-12-04 13:40 | docs | - | - | lint: not run: no docker |
+| 2026-12-04 13:40 | docs | - | - | gate: docs check passes @ c227f22c |
