@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: InventoryValues
+metadata:
+  objectType: Environment Inventory
+  name: env_definition
+spec:
+  inventory:
+    # Name of the Environment. If not specified, derived from the parent folder name
+    environmentName: envgeneNullValue
+    # Name of the Tenant for the Environment
+    tenantName: envgeneNullValue
+    # Name of the Cloud for the Environment
+    cloudName: envgeneNullValue
+    # URL of the Cluster as specified in kubeconfig
+    clusterUrl: https://api.target-cluster.example.com:6443
+    # Version of the No-CMDB deployment architecture: v1 or v2
+    noCmdbVersion: v2
+    # Environment description
+    description: envgeneNullValue
+    # Environment owners
+    owners: envgeneNullValue
+    config:
+      # If true, during CMDB import credentials IDs are updated with the environment name
+      updateCredIdsWithEnvName: envgeneNullValue
+      # If true, during CMDB import resource profile override names are updated with the environment name
+      updateRPOverrideNameWithEnvName: envgeneNullValue
+      # If true, environment-specific Resource Profile Overrides are merged with those from the Environment Template
+      mergeEnvSpecificResourceProfiles: envgeneNullValue
+  envTemplate:
+    # Name of the template in the Environment Template artifact
+    name: bss-template
+    # Template artifact in application:version notation
+    artifact: bss-template:25.2.0
+    # Additional variables available during template rendering
+    additionalTemplateVariables:
+      # Base domain of the environment
+      domain: new-env.target.example.com
+    # Environment specific deployment parameter sets by namespace
+    envSpecificParamsets:
+      bss: envgeneNullValue
+    # Environment specific resource profile overrides. Not supported
+    envSpecificResourceProfiles:
+      bss: envgeneNullValue
+    # Credentials files that override generated credentials
+    sharedMasterCredentialFiles: envgeneNullValue
+    # Files with parameters merged with additionalTemplateVariables
+    sharedTemplateVariables: envgeneNullValue

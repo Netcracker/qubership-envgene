@@ -1,0 +1,26 @@
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+packages = [{include = "inventory_template_cli", from = "src"}]
+
+[project]
+name = "qubership-inventory-template-cli"
+version = "0.1.0"
+description = "Qubership EnvGene CLI that exports an Inventory Template from a reference environment and creates or updates target environments from it."
+readme = {file = "README.md", content-type = "text/markdown"}
+requires-python = "~=3.12"
+authors = [
+  {name = "Qubership"},
+]
+maintainers = [
+  {name = "Qubership"},
+]
+dependencies = [
+  "ruamel.yaml==0.18.17",
+  "jsonschema==4.24.1",
+]
+
+[project.scripts]
+inventory-template = "inventory_template_cli.__main__:main"

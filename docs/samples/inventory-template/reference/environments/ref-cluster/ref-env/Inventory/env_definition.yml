@@ -1,0 +1,27 @@
+inventory:
+  environmentName: ref-env
+  tenantName: Applications
+  cloudName: ref-cluster
+  clusterUrl: https://api.ref-cluster.example.com:6443
+  noCmdbVersion: v2
+  description: Reference environment of the BSS model
+  owners: bss-team
+  config:
+    updateCredIdsWithEnvName: false
+    updateRPOverrideNameWithEnvName: false
+    mergeEnvSpecificResourceProfiles: true
+envTemplate:
+  name: bss-template
+  artifact: bss-template:25.1.3
+  additionalTemplateVariables:
+    domain: ref.example.com
+  envSpecificParamsets:
+    bss:
+      - bss-db
+      - bss-tuning
+  envSpecificResourceProfiles:
+    bss: bss-ref-profile
+  sharedMasterCredentialFiles:
+    - bss-creds
+  sharedTemplateVariables:
+    - site-vars

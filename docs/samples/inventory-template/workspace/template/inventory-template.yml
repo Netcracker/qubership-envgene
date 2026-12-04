@@ -1,0 +1,81 @@
+apiVersion: "v1"
+kind: "InventoryTemplate"
+metadata:
+  name: "ref-env"
+  source: "ref-cluster/ref-env@unknown"
+  generatedAt: "2026-12-04T07:20:28Z"
+spec:
+  envDefinition:
+    content:
+      inventory:
+        # URL of the Cluster as specified in kubeconfig
+        clusterUrl: "envgeneNullValue"
+        # Version of the No-CMDB deployment architecture: v1 or v2
+        noCmdbVersion: "envgeneNullValue"
+      envTemplate:
+        # Name of the template in the Environment Template artifact
+        name: "envgeneNullValue"
+        # Template artifact in application:version notation
+        artifact: "envgeneNullValue"
+        # Additional variables available during template rendering
+        additionalTemplateVariables:
+          # Base domain of the environment
+          domain: "envgeneNullValue"
+        # Environment specific deployment parameter sets by namespace
+        envSpecificParamsets:
+          bss:
+            - "bss-db"
+            - "bss-tuning"
+        # Credentials files that override generated credentials
+        sharedMasterCredentialFiles:
+          - "bss-creds"
+        # Files with parameters merged with additionalTemplateVariables
+        sharedTemplateVariables:
+          - "site-vars"
+  paramSets:
+    - name: "bss-db"
+      place: "cluster"
+      content:
+        version: 1
+        name: "bss-db"
+        parameters:
+          # Database host of the cluster
+          DB_HOST: "envgeneNullValue"
+          # Database connection pool size
+          DB_POOL: 50
+    - name: "bss-tuning"
+      place: "env"
+      content:
+        version: 1
+        name: "bss-tuning"
+        parameters:
+          # Number of replicas, common to the model
+          replicas: 2
+          # Request timeout in seconds, common to the model
+          timeout: 30
+          # Public API URL of the environment
+          apiUrl: "envgeneNullValue"
+        applications:
+          - appName: "cloud-integration-platform"
+            parameters:
+              # Enable the default secret: true or false
+              DEFAULT_SECRET_ENABLED: "envgeneNullValue"
+              # Log level of the application
+              LOG_LEVEL: "INFO"
+  credentials:
+    - name: "bss-creds"
+      place: "env"
+      content:
+        db-admin:
+          type: "usernamePassword"
+          data:
+            # Database administrator login
+            username: "envgeneNullValue"
+            # Database administrator password
+            password: "envgeneNullValue"
+  sharedTemplateVariables:
+    - name: "site-vars"
+      place: "site"
+      content:
+        # Domain of the site
+        SITE_DOMAIN: "envgeneNullValue"

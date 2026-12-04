@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: InventoryExportSchema
+metadata:
+  objectType: ParameterSet
+  name: bss-db
+  source: ref-cluster/ref-env
+spec:
+  version:
+    _rule: keep
+  name:
+    _rule: keep
+  parameters:
+    DB_HOST:
+      _rule: require
+      _description: "Database host of the cluster"
+    DB_POOL:
+      _rule: keep
+      _description: "Database connection pool size"
