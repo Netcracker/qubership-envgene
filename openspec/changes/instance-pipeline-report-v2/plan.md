@@ -143,6 +143,19 @@ source"
 - [ ] 2.2.4 Run; expect PASS; all tests; no new failures.
 - [ ] 2.2.5 Tick `2.2`; commit `feat: Report pipeline parameters before normalization`.
 
+## Task 2.3: No parameters plugin
+
+**Files:** modify `scripts/pipeline/pipeline_parameters.py`; test
+`scripts/tests/pipeline/test_pipeline_parameters_dotenv.py`
+**Interfaces:** `build_params() -> dict` no longer runs `/module/scripts/plugins/pipe_parameters`
+
+- [ ] 2.3.1 Write the failing test `test_build_params_runs_no_pipe_parameters_plugin`: a `PluginEngine`
+  stand-in that loads a module and sets `PROFILE` to `plugin`; `build_params()` still returns `prod`.
+- [ ] 2.3.2 Run; expect FAIL.
+- [ ] 2.3.3 Minimal code: delete the plugin call and the unused `PluginEngine` import.
+- [ ] 2.3.4 Run; expect PASS; all tests; no new failures.
+- [ ] 2.3.5 Tick `2.3`; commit `feat: Remove the pipe_parameters plugin hook`.
+
 ## Task 3.1: Status rollup
 
 **Files:** modify `scripts/pipeline/instance_pipeline_report.py`; test `test_instance_pipeline_report.py`
