@@ -7,6 +7,7 @@ from pathlib import Path
 
 from ruyaml import CommentedMap
 
+from envgene_shared.crypto import crypt as crypt_module
 from envgene_shared.crypto.crypt import decrypt_file, encrypt_file, is_encrypted, _parallel_cred_op
 from envgene_shared.utils.file_utils import check_file_exists, writeToFile
 from envgene_shared.utils.yaml_utils import openYaml
@@ -211,3 +212,39 @@ def test_encrypt_file_scenarios(crypt_kwargs, effective_set_setup):
     assert full_yaml['api_key'] != "plain-literal-text-token"
     assert full_yaml['db_password'] != "plain-password-123"
 
+def test_crypt_disabled_message_logged_once_per_mode(tmp_path):
+    cred_paths = []
+    for index in range(5):
+        cred_path = tmp_path / f"credentials-{index}.yml"
+        writeToFile(str(cred_path), TEST_CONTENT)
+        cred_paths.append(str(cred_path))
+
+    crypt_module.reported_crypt_disabled.clear()
+    try:
+        with patch.object(crypt_module.logger, 'info') as info_mock:
+            for path in cred_paths:
+                encrypt_file(path, is_crypt=False)
+                decrypt_file(path, is_crypt=False)
+        messages = [call.args[0] for call in info_mock.call_args_list]
+        assert messages.count("'crypt' is set to 'false', skipping encryption.") == 1
+        assert messages.count("'crypt' is set to 'false', skipping decryption.") == 1
+    finally:
+        crypt_module.reported_crypt_disabled.clear()
+        
+def test_crypt_disabled_message_logged_once_across_threads(tmp_path):
+    cred_paths = []
+    for index in range(20):
+        cred_path = tmp_path / f"credentials-{index}.yml"
+        writeToFile(str(cred_path), TEST_CONTENT)
+        cred_paths.append(str(cred_path))
+
+    crypt_module.reported_crypt_disabled.clear()
+    try:
+        with patch.object(crypt_module.logger, 'info') as info_mock:
+            _parallel_cred_op(cred_paths, encrypt_file, crypt_backend='SOPS', is_crypt=False)
+            _parallel_cred_op(cred_paths, decrypt_file, crypt_backend='SOPS', is_crypt=False)
+        messages = [call.args[0] for call in info_mock.call_args_list]
+        assert messages.count("'crypt' is set to 'false', skipping encryption.") == 1
+        assert messages.count("'crypt' is set to 'false', skipping decryption.") == 1
+    finally:
+        crypt_module.reported_crypt_disabled.clear()
