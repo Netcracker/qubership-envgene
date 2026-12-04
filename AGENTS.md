@@ -42,6 +42,7 @@ This branch runs all pipeline jobs as **one consolidated job** (`scripts/pipelin
 | `modules/envgene/` | `envgenehelper` pip package — core Python library shared by all modules |
 | `modules/artifact-searcher/` | `artifact_searcher` pip package — async Maven artifact URL resolver (multi-cloud auth) |
 | `modules/external-cred-provision/` | `external-cred-provision` pip package — provisions external credentials into secret stores; `src`-layout, console script `external-cred-provision` |
+| `supplementary-tools/envgene-linter/` | `qubership-envgene-linter` package, kept apart from the pipeline modules |
 | `build_effective_set_generator/` | Java/Maven multi-module project (Quarkus CLI) — the Effective Set generator engine, invoked from `scripts/effective_set/` via `scripts/utils/run_effective_set_cli.sh` |
 | `build_envgene/` | Docker image build context (`build_envgene/build/Dockerfile`) — no longer holds Python scripts, see `scripts/` above |
 | `schemas/` | JSON schemas for all EnvGene objects (validated at runtime) |
@@ -258,8 +259,6 @@ Keep in the same commit:
 **One focused goal per PR.**
 
 - PR description states the problem, the decision, and trade-offs.
-- Target size: under 500 lines of changed prose for docs PRs, under 400 lines for code PRs.
-  Larger changes belong in a stack of dependent PRs (mention the order in each description).
 - Refactor PRs go separately from feature PRs. Rule additions go separately from
   rule-application PRs.
 - Do not include unrelated cleanup. File a follow-up issue instead.

@@ -348,7 +348,9 @@ public class CmdbCliTest {
                 "--custom-params", "@config.json");
 
         assertEquals(0, exitCode);
-        assertTrue(Files.exists(outputPath.resolve("deployment/pg/.cleaned")));
+        assertFalse(Files.exists(outputPath.resolve("deployment/pg/.cleaned")));
+        assertFalse(Files.exists(outputPath.resolve("runtime/pg/.cleaned")));
+        assertFalse(Files.exists(outputPath.resolve("cleanup")));
         Path postgresAppDir = outputPath.resolve("deployment/pg/postgres");
         if (Files.isDirectory(postgresAppDir)) {
             assertTrue(FileUtils.listFiles(postgresAppDir.toFile(), null, true).isEmpty(),
@@ -456,6 +458,29 @@ public class CmdbCliTest {
         writeProfile(envsPath, "ns-over", "prod");
 
         assertEquals(Map.of("BASELINE_MEMORY", "prod-mem", "REPLICAS", 5, "OVERRIDE_CPU", "700m"),
+                profileParams(generateProfileEs(tempDir, envsPath)));
+    }
+
+    @Test
+    void testApplicationBaselineReachesEffectiveSet(@TempDir Path tempDir) throws Exception {
+        Path envsPath = prepareProfileEnv(tempDir);
+        setObjectProfile(envsPath, NS_FILE, "ns-over", "dev");
+        Path profiles = envsPath.resolve("cluster-01/pl-02/Profiles");
+        Files.createDirectories(profiles);
+        Files.writeString(profiles.resolve("ns-over.yml"), """
+                name: "ns-over"
+                baseline: "dev"
+                applications:
+                  - name: "vals-app"
+                    baseline: "prod"
+                    services:
+                      - name: "alertmanager"
+                        parameters:
+                          - name: "REPLICAS"
+                            value: 5
+                """);
+
+        assertEquals(Map.of("BASELINE_MEMORY", "prod-mem", "REPLICAS", 5),
                 profileParams(generateProfileEs(tempDir, envsPath)));
     }
 

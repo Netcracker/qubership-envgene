@@ -470,6 +470,8 @@ Triggers:
 - (`OPERATION_TYPE: DEPLOY` or `OPERATION_TYPE: CLEAN`) and
 - (`PIPELINE_TYPE: GITLAB_DEPLOY` or (`PIPELINE_TYPE: LEGACY` and `ENV_BUILDER: true`))
 
+When `PROFILE` is set and the step is skipped, log a warning that `PROFILE` has no effect.
+
 Functions:
 
 1. `generate_composite_structure`
@@ -520,7 +522,13 @@ Functions:
     - output:
       - fully rendered env instance
       - updated env_definition
+      - `Inventory/resource_profiles/<deploy-postfix>-profile-override.yml` when `PROFILE` is set
     - actions:
+      - `apply_run_profile`: when `PROFILE` is set and `OPERATION_TYPE: DEPLOY`, after the Namespaces are rendered,
+        write `<deploy-postfix>-profile-override.yml` for the applications of the delta deployment plan, or of the
+        deployment plan when the delta names none, and record it in
+        `envTemplate.generatedProfileDefaults.<namespace-folder-name>`
+      - apply the `generatedProfileDefaults` override on top of the resource profile of each Namespace
       - `.generate_tenant_file`
       - `.generate_cloud_file`
       - `process_cloud_passport`: merge cloud_passport into the rendered `cloud.yml`

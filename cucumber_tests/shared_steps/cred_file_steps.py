@@ -1,3 +1,5 @@
+import re
+import shutil
 import subprocess
 
 import yaml
@@ -8,6 +10,7 @@ from cucumber_tests.shared_steps.calculator_cli_steps import _find_app_file
 from cucumber_tests.shared_steps.unified_pipeline_steps import set_pipeline_parameter
 from envgene_shared.crypto.sops_handler import is_encrypted_SOPS_text
 from envgene_shared.utils.file_utils import is_cred_file
+from envgenehelper.git_helper import GitRepoManager
 
 
 def _cred_files(workspace: EnvGeneWorkspace):
@@ -209,3 +212,72 @@ def cred_file_default_and_added_age_recipients(workspace: EnvGeneWorkspace, path
     expected = {TEST_AGE_PUBLIC_KEY, TEST_AGE_EXTRA_PUBLIC_KEY}
     actual = _sops_age_recipients(workspace.base_dir / path)
     assert actual == expected, f"{path}: AGE recipients are {sorted(actual)}, expected {sorted(expected)}"
+
+
+@then(parsers.parse('the cred file "{path}" has only the default AGE recipient'))
+def cred_file_only_default_age_recipient(workspace: EnvGeneWorkspace, path: str):
+    actual = _sops_age_recipients(workspace.base_dir / path)
+    assert actual == {TEST_AGE_PUBLIC_KEY}, f"{path}: AGE recipients are {sorted(actual)}"
+
+
+def _git(directory, *arguments):
+    return subprocess.run(["git", *arguments], cwd=directory, check=True, capture_output=True, text=True).stdout.strip()
+
+
+@given(parsers.parse('the environment "{source_env}" is copied to "{target_env}"'))
+def copy_environment(workspace: EnvGeneWorkspace, source_env: str, target_env: str):
+    cluster_dir = workspace.environments_dir / workspace.cluster_name
+    shutil.copytree(cluster_dir / source_env, cluster_dir / target_env)
+    definition_path = cluster_dir / target_env / "Inventory" / "env_definition.yml"
+    definition = yaml.safe_load(definition_path.read_text(encoding="utf-8"))
+    definition["inventory"]["environmentName"] = target_env
+    definition_path.write_text(yaml.safe_dump(definition), encoding="utf-8")
+
+
+@given("the workspace is committed to a local Git remote")
+def commit_workspace_to_local_remote(workspace: EnvGeneWorkspace, monkeypatch):
+    for ci_variable in ("GITHUB_ACTIONS", "GITLAB_CI"):
+        monkeypatch.delenv(ci_variable, raising=False)
+    monkeypatch.setenv("IS_LOCAL_DEV_TEST_ENVGENE", "true")
+    workspace.write_config()
+    workspace.git_remote = workspace.base_dir.parent / f"{workspace.base_dir.name}-remote.git"
+    _git(workspace.base_dir, "init", "-b", "local")
+    _git(workspace.base_dir.parent, "init", "--bare", "-b", "local", str(workspace.git_remote))
+    workspace.git_manager = GitRepoManager(workspace.base_dir)
+    workspace.git_manager.configure()
+    remote_url = workspace.git_manager._resolve_remote_url()
+    _git(workspace.base_dir, "config", f"url.{workspace.git_remote.as_uri()}.insteadOf", remote_url)
+    _git(workspace.base_dir, "remote", "add", "origin", remote_url)
+    _git(workspace.base_dir, "add", "--all")
+    _git(workspace.base_dir, "commit", "-m", "Initial state")
+    _git(workspace.base_dir, "push", "origin", "local")
+
+
+@when(parsers.parse('the pipeline runs for "{first_env}" and "{second_env}" from the same commit'))
+def run_pipeline_for_environments_from_same_commit(workspace: EnvGeneWorkspace, first_env: str, second_env: str):
+    workspace.run_commits = []
+    for env_name in (first_env, second_env):
+        workspace.env_name = env_name
+        workspace.run_pipeline(extra_env=workspace.extra_env)
+        workspace.assert_success(f"Pipeline failed for {env_name}")
+        created_commit = re.search(r"Created hidden commit ([0-9a-f]{40})", workspace.stdout + workspace.stderr)
+        assert created_commit, f"No commit for {env_name}.\nSTDOUT: {workspace.stdout}\nSTDERR: {workspace.stderr}"
+        workspace.run_commits.append(created_commit.group(1))
+        _git(workspace.base_dir, "reset", "--hard", "local")
+        _git(workspace.base_dir, "clean", "-fdq")
+    parents = {_git(workspace.base_dir, "rev-parse", f"{commit}^") for commit in workspace.run_commits}
+    assert parents == {_git(workspace.base_dir, "rev-parse", "local")}, f"Runs started from commits {parents}"
+
+
+@when("the commits of both runs are cherry-picked and pushed one after another")
+def push_run_commits(workspace: EnvGeneWorkspace, monkeypatch):
+    monkeypatch.setenv("IS_LOCAL_DEV_TEST_ENVGENE", "false")
+    for commit in workspace.run_commits:
+        workspace.git_manager._cherry_pick_and_push(commit)
+
+
+@then("the Git remote has the commits of both runs")
+def remote_has_run_commits(workspace: EnvGeneWorkspace):
+    pushed = _git(workspace.git_remote, "log", "--format=%s", "local").splitlines()
+    assert len(pushed) == len(workspace.run_commits) + 1, f"Commits in the Git remote: {pushed}"
+    assert _git(workspace.base_dir, "rev-parse", "HEAD") == _git(workspace.git_remote, "rev-parse", "local")

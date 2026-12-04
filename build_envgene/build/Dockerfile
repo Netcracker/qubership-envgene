@@ -46,10 +46,10 @@ ARG RUN_JAVA_VERSION=1.3.8
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache \
-    'libcrypto3=3.5.9-r1' \
-    'libssl3=3.5.9-r1' \
-    'openssl=3.5.9-r1' \
-    'openssl-dev=3.5.9-r1' \
+    'libcrypto3=3.5.10-r0' \
+    'libssl3=3.5.10-r0' \
+    'openssl=3.5.10-r0' \
+    'openssl-dev=3.5.10-r0' \
     'libffi=3.8.2-r0' \
     'libffi-dev=3.8.2-r0' \
     'python3-dev=3.12.16-r0' \
@@ -137,9 +137,9 @@ ENV LANG='en_US.UTF-8' \
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache \
-    'libcrypto3=3.5.9-r1' \
-    'libssl3=3.5.9-r1' \
-    'openssl=3.5.9-r1' \
+    'libcrypto3=3.5.10-r0' \
+    'libssl3=3.5.10-r0' \
+    'openssl=3.5.10-r0' \
     'libffi=3.8.2-r0' \
     'libgcc=15.2.0-r2'
 

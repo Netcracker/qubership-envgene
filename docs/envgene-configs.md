@@ -165,8 +165,15 @@ envTemplate:
   # Any other key fails Environment Instance generation.
   # See [Namespace folder name generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
   # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green role suffixes.
-  # Values are the names of resource profile files without extension located in the `resource_profiles` directory
+  # Values are the names of resource profile files without extension located in the `resource_profiles` directory.
+  # A value is one name. A list matches no file, and the schema rejects it.
   envSpecificResourceProfiles: hashmap
+  # Written by the env_build step of a run that sets PROFILE, not by the author of this file.
+  # Keys are namespace folder names, values are the names of the overrides the run generated,
+  # one per deploy postfix and named <deploy-postfix>-profile-override.
+  # Such an override is the last layer of its Namespace: it wins over the override of the Namespace and over
+  # the template override, wherever those two keys sit in this file.
+  generatedProfileDefaults: hashmap
   # Optional
   # Array of filenames in a 'credentials' folder that will override generated and defined for instance credentials
   # File must contain a set of credential objects

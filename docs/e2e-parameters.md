@@ -251,8 +251,10 @@ fails.
 ## `DCL_CONFIG_SOPS_DCL2ARGO_AGE_PUBLIC_KEY`
 
 **Description**: Public key of a key pair that Argo CD owns. When set, EnvGene encrypts the Effective Set for
-this key in addition to `PUBLIC_AGE_KEYS`, so Argo CD can decrypt it. Set it per Cloud. If it is missing or
-empty, EnvGene encrypts for `PUBLIC_AGE_KEYS` only. Ignored when `crypt` is `false`. The private half,
+this key in addition to `PUBLIC_AGE_KEYS`, so Argo CD can decrypt it. Set it per Cloud. EnvGene adds it
+only to the credential files of the running environment, including the Effective Set. It does not add it to the
+credential files that the cluster or the whole repository shares. If it is missing or empty, EnvGene encrypts for
+`PUBLIC_AGE_KEYS` only. Ignored when `crypt` is `false`. The private half,
 `DCL_CONFIG_SOPS_DCL2ARGO_AGE_PRIVATE_KEY`, is held on the Argo CD side and is not an EnvGene parameter. For how
 EnvGene applies this key and why it uses a separate key pair, see
 [Letting Argo CD decrypt the Effective Set](/docs/features/credential-encryption.md#letting-argo-cd-decrypt-the-effective-set)
