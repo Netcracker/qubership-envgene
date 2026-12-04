@@ -230,6 +230,36 @@ public class CmdbCliTest {
     }
 
     @Test
+    void testGenerateEffectiveSetRejectsPipelineKeyInNamespaceCustomParams(@TempDir Path tempDir) throws Exception {
+        assertNotEquals(0, executeWithCustomParams(tempDir,
+                "@namespace-custom-param/pipeline-in-namespace.json"));
+    }
+
+    @Test
+    void testGenerateEffectiveSetRejectsTopLevelPipelineWithNamespaces(@TempDir Path tempDir) throws Exception {
+        assertNotEquals(0, executeWithCustomParams(tempDir,
+                "@namespace-custom-param/pipeline-with-namespaces.json"));
+    }
+
+    private int executeWithCustomParams(Path tempDir, String customParams) throws Exception {
+        Path envsPath = FileTestUtils.resource("environments");
+        System.setIn(new ByteArrayInputStream(Files.readAllBytes(
+                envsPath.resolve("cluster-01/pl-01/Credentials/credentials.yml"))));
+        return new CommandLine(cli).execute(
+                "--env-id", "cluster-01/pl-01",
+                "--envs-path", envsPath.toString(),
+                "--sboms-path", FileTestUtils.resource("sboms").toString(),
+                "--deploy-plan-path", FileTestUtils.resource(
+                        "environments/cluster-01/pl-01/Inventory/deploy-plan.yml").toString(),
+                "--registries", FileTestUtils.resource("configuration/registry.yml").toString(),
+                "--output", tempDir.resolve("effective-set").toString(),
+                "--effective-set-version", "v2.0",
+                "--extra_params", "DEPLOYMENT_SESSION_ID=6d5a6ce9-0b55-429d-8877-f7a88dae3d9c",
+                "--custom-params", customParams
+        );
+    }
+
+    @Test
     void testGenerateEffectiveSetForExternalCred(@TempDir Path tempDir) throws Exception {
         Path envsPath = FileTestUtils.resource("environments");
         Path sbomsPath = FileTestUtils.resource("sboms");
@@ -751,6 +781,7 @@ public class CmdbCliTest {
 
     private void resetSharedData(SharedData sharedData) {
         if (sharedData != null) {
+            sharedData.setCustomPipelineParamMap(Collections.emptyMap());
             sharedData.setNamespaceScopedCustomParams(false);
             sharedData.setCustomDeployParamMap(Collections.emptyMap());
             sharedData.setCustomRuntimeParamMap(Collections.emptyMap());
