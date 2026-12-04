@@ -113,7 +113,6 @@ Python packages, `modules/`:
   `docs/technical-design/instance-pipeline/steps/warmup.md`, `docs/features/effective-set-generation.md`
 - `modules/envgene/` - the feature that uses the changed helper, then `docs/envgene-objects.md`,
   `docs/envgene-configs.md`
-- `modules/envgene-linter/` - `modules/envgene-linter/README.md`, `modules/envgene-linter/docs/`
 - `modules/envgene-shared/` - the feature that uses the changed helper
   - `envgene_shared/crypto/` - `docs/features/credential-encryption.md`, `docs/how-to/credential-encryption.md`,
     `docs/features/external-creds.md`, `docs/how-to/configure-secret-store.md`,
@@ -135,6 +134,9 @@ Repository root:
 - `github_workflows/` - `github_workflows/instance-repo-pipeline/.github/README.md`, `docs/envgene-pipelines.md`
 - `.github/` - `docs/dev/docker-build-workflow.md`, `docs/dev/sync-github-workflow.md`,
   `docs/dev/sync-github-folder-workflow.md`
+- `supplementary-tools/` - the `README.md` of each tool: `supplementary-tools/envgene-linter/README.md` with
+  `supplementary-tools/envgene-linter/docs/`, `supplementary-tools/envgene-local/README.md`,
+  `supplementary-tools/es-compare/README.md`, `supplementary-tools/helm-param-catalog/README.md`
 - `examples/` - `examples/external-bdd/README.md`
 - `devtools/` - `devtools/readme.md`
 - `.apm/` - `docs/internal/README.md`
@@ -174,6 +176,7 @@ Every documentation file of this repository, by folder, with its title.
 - [0010-download-app-chart-for-sbom-generation.md](/docs/adr/0010-download-app-chart-for-sbom-generation.md) - ADR-0010: Download the app chart for SBOM generation instead of the DD ZIP
 - [0011-generate-cleanup-context-only-in-no-cmdb-v1.md](/docs/adr/0011-generate-cleanup-context-only-in-no-cmdb-v1.md) - ADR-0011: Generate the cleanup context only in No-CMDB v1
 - [0012-select-artifact-coordinate-source.md](/docs/adr/0012-select-artifact-coordinate-source.md) - ADR-0012: Select the source of truth for application artifact coordinates
+- [0013-select-resource-profile-baseline-per-application-at-deployment.md](/docs/adr/0013-select-resource-profile-baseline-per-application-at-deployment.md) - ADR-0013: Select the resource profile baseline per application at deployment
 - [0014-source-application-sbom-from-dd-and-chart.md](/docs/adr/0014-source-application-sbom-from-dd-and-chart.md) - ADR-0014: Source the application SBOM from the DD and the application chart
 - [0015-write-service-map-once-in-compact-deploy-descriptor.md](/docs/adr/0015-write-service-map-once-in-compact-deploy-descriptor.md) - ADR-0015: Write the service map once in a compact deploy descriptor
 
@@ -350,6 +353,7 @@ Every documentation file of this repository, by folder, with its title.
 - [cloud-passport-discovery.md](/docs/use-cases/cloud-passport-discovery.md) - Cloud Passport discovery use cases
 - [cmdb-import.md](/docs/use-cases/cmdb-import.md) - CMDB import use cases
 - [credential-rotation.md](/docs/use-cases/credential-rotation.md) - Credential Rotation Use Cases
+- [deployment-profile.md](/docs/use-cases/deployment-profile.md) - Deployment profile use cases
 - [e2e-scenarios.md](/docs/use-cases/e2e-scenarios.md) - EnvGene end-to-end flows
 - [envgene-null-value-validation.md](/docs/use-cases/envgene-null-value-validation.md) - envgeneNullValue validation use cases
 - [environment-instance-generation.md](/docs/use-cases/environment-instance-generation.md) - Environment Instance Generation Use Cases
