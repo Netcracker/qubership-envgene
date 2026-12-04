@@ -74,6 +74,7 @@ None. No specs exist under `openspec/specs/` yet, so no existing requirement cha
 - **Pipeline steps**: env-prepare, which produces its stage and the growing report, and the sync (deploy)
   job, which contributes its stage from the deploy report.
 - **Breaking for image builders**: `build_params()` no longer runs a `pipe_parameters` plugin. A parameter
-  such a plugin set must be passed as a pipeline parameter. `CMDB_IMPORT`, `CMDB_IMPORT_APP_DEFS` and `CMDB_IMPORT_REG_DEFS` are now read as pipeline parameters.
+  such a plugin set must be passed as a pipeline parameter. `CMDB_IMPORT`, `CMDB_IMPORT_APP_DEFS` and
+  `CMDB_IMPORT_REG_DEFS` are now read as pipeline parameters.
 - **Docs**: a new reference for the instance-pipeline report and its stage and step levels, plus glossary
   entries for the report and its levels.
