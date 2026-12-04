@@ -110,6 +110,9 @@ archive allowlist, smoke-tests `envgene-linter`, uploads both files to PyPI,
 and commits the release version back to `pyproject.toml` and
 `.github/release-drafter-config.yml` when either file differs.
 
+If other commits land on that branch during publication, the sync rebases the version commit onto the current tip
+and pushes again. The push is not forced.
+
 Workflow file:
 [envgene-linter-pypi-publish.yaml](/.github/workflows/envgene-linter-pypi-publish.yaml).
 

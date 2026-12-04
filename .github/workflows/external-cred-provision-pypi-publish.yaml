@@ -509,7 +509,7 @@ jobs:
           fi
 
           git commit -m "chore: bump ${PACKAGE_NAME} version to ${VERSION}"
-          git push origin "HEAD:${{ github.ref_name }}"
+          bash "${PYPI_SCRIPTS_DIR}/push_version_sync.sh" origin "${{ github.ref_name }}"
           echo "committed=true" >> "${GITHUB_OUTPUT}"
           echo "commit_sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
           echo "OK: repository version synced to ${VERSION}."
