@@ -370,9 +370,6 @@ than the values GitLab shows. A later change can make the env-prepare stage exac
 env-prepare has finished, and `job-start` in `sync` can read its `finished_at` and `duration` from the GitLab
 jobs API. The `sync` stage and a run without `sync` stay approximate, because no job runs after the last one.
 
-**Plugin-changed parameters.** A `pipe_parameters` plugin can change a parameter after EnvGene reads it.
-The report carries the value before the plugin ran.
-
 ## Examples
 
 JSON examples shorten the env-prepare stage's `steps` and `data.config`. A real event lists every
