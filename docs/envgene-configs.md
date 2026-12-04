@@ -165,8 +165,15 @@ envTemplate:
   # Any other key fails Environment Instance generation.
   # See [Namespace folder name generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
   # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green role suffixes.
-  # Values are the names of resource profile files without extension located in the `resource_profiles` directory
+  # Values are the names of resource profile files without extension located in the `resource_profiles` directory.
+  # A value is one name. A list matches no file, and the schema rejects it.
   envSpecificResourceProfiles: hashmap
+  # Written by the env_build step of a run that sets PROFILE, not by the author of this file.
+  # Keys are namespace folder names, values are the names of the overrides the run generated,
+  # one per deploy postfix and named <deploy-postfix>-profile-override.
+  # Such an override is the last layer of its Namespace: it wins over the override of the Namespace and over
+  # the template override, wherever those two keys sit in this file.
+  generatedProfileDefaults: hashmap
   # Optional
   # Array of filenames in a 'credentials' folder that will override generated and defined for instance credentials
   # File must contain a set of credential objects
@@ -374,13 +381,6 @@ crypt_backend: enum [`SOPS`]
 # `true` - Artifact Definition is discovered from a CMDB system (discovery procedure is not part of EnvGene Core). Discovery result is saved in repository
 # `auto` - Artifact Definitions are first searched in repository, if not found - discovered from CMDB. Discovery result is saved in repository
 artifact_definitions_discovery_mode: enum [`auto`, `true`, `false`]
-# Optional. Default value - `auto`
-# Defines the auto-discovery mode for Application and Registry Definitions
-# Used by EnvGene extensions (not part of EnvGene Core) that implement integration with various CMDB systems
-# `local` - Only repository-located Application and Registry Definitions are used for application:version resolution
-# `cmdb` - Application and Registry Definitions are discovered from a CMDB system (discovery procedure is not part of EnvGene Core). Discovery result is saved in repository
-# `auto` - Definitions are first searched in repository, if not found - discovered from CMDB. Discovery result is saved in repository
-app_reg_def_mode: enum [`auto`, `cmdb`, `local`]
 # Optional. Default value - `auto`
 # Selects the source of truth for an application artifact coordinates (its Helm chart URL and its container image URL)
 # Used by both SBOM generation and the deploy side

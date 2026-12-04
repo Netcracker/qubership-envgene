@@ -5,6 +5,29 @@ Component ID: envgene
 This document contains guidelines and rules for AI coding assistants working with this repository.
 Claude Code reads it through `.claude/CLAUDE.md`, which imports this file.
 
+## Skills and agents installation
+
+The skills and the agent of this repository are source under `.apm/skills/` and `.apm/agents/`. The
+`apm.yml` at the repository root makes this repository an APM package, so another repository can install
+them as a dependency instead of copying them.
+
+The harness folders are generated and are not committed. Install once after a fresh clone, and again
+after a change to `apm.yml`:
+
+```bash
+pip install apm-cli
+apm install --target claude,cursor,opencode,agent-skills
+```
+
+The command deploys the skills to `.claude/skills/`, `.agents/skills/`, `.opencode/skills/` and the Cursor
+rules, and the agent to `.claude/agents/`. Paths like `.claude/skills/writing-style/` in this document
+mean those deployed copies. `.apm/skills/writing-style/` is the same file in the source tree.
+
+Thirteen skills carry the `envgene-` prefix. They are the component flow of EnvGene and the overrides of
+the flow slots. The other eight are the generic authoring and review crafts, and they keep their
+unsuffixed names on purpose: they are reusable in any component and are not slots of this one. Do not
+rename them to add the prefix.
+
 ## Repository overview
 
 EnvGene is a Git-native tool that generates and versions cloud environment configurations from Jinja2 templates. It bridges a **Template Repository** (Jinja templates) and an **Instance Repository** (per-environment generated YAML + credentials) to produce an **Effective Set** consumed by ArgoCD/deployers.
@@ -19,23 +42,24 @@ This branch runs all pipeline jobs as **one consolidated job** (`scripts/pipelin
 | `modules/envgene/` | `envgenehelper` pip package — core Python library shared by all modules |
 | `modules/artifact-searcher/` | `artifact_searcher` pip package — async Maven artifact URL resolver (multi-cloud auth) |
 | `modules/external-cred-provision/` | `external-cred-provision` pip package — provisions external credentials into secret stores; `src`-layout, console script `external-cred-provision` |
+| `supplementary-tools/envgene-linter/` | `qubership-envgene-linter` package, kept apart from the pipeline modules |
 | `build_effective_set_generator/` | Java/Maven multi-module project (Quarkus CLI) — the Effective Set generator engine, invoked from `scripts/effective_set/` via `scripts/utils/run_effective_set_cli.sh` |
 | `build_envgene/` | Docker image build context (`build_envgene/build/Dockerfile`) — no longer holds Python scripts, see `scripts/` above |
 | `schemas/` | JSON schemas for all EnvGene objects (validated at runtime) |
 | `docs/` | Comprehensive documentation — start with `docs/envgene-objects.md` and `docs/envgene-configs.md` |
 
-**Removed from `main` in this branch** (no directory exists here for these; superseded by the single-job consolidation): the standalone `base_modules/`, top-level `creds_rotation/`, and `python/integration/` modules were dissolved into `envgenehelper`/`scripts/utils/`/`scripts/cloud_passport/` (credential rotation moved to `scripts/creds_rotation/` — see `scripts/CLAUDE.md`); `python/jschon-sort/` is now an external pip dependency (`jschon-tools`), not local source (see `modules/envgene/CLAUDE.md`). `python/` (main's name for the directory below) was renamed to `modules/` in this branch — same pip packages as before, just a clearer top-level name.
+**Removed from `main` in this branch** (no directory exists here for these; superseded by the single-job consolidation): the standalone `base_modules/`, top-level `creds_rotation/`, and `python/integration/` modules were dissolved into `envgenehelper`/`scripts/utils/`/`scripts/cloud_passport/` (credential rotation moved to `scripts/creds_rotation/` — see `scripts/AGENTS.md`); `python/jschon-sort/` is now an external pip dependency (`jschon-tools`), not local source (see `modules/envgene/AGENTS.md`). `python/` (main's name for the directory below) was renamed to `modules/` in this branch — same pip packages as before, just a clearer top-level name.
 
 ### Python module layout
 
-`modules/envgene`, `modules/envgene-shared`, `modules/artifact-searcher`, `modules/external-cred-provision` are ordinary pip packages (`pyproject.toml` + `[build-system]`), installed editable (`pip install -e`) in dev/CI and plain (`pip install`) in the Docker image — see each `pyproject.toml`'s `[project] version`, which is a required-by-setuptools formality, not a tracked release version. None of them are ever published anywhere (no PyPI, no internal registry) — `pip install -e`/`pip install <dir>` only registers the package into the local `site-packages`, nothing leaves the machine. `scripts/` itself is not a package; it's resolved purely via `PYTHONPATH` (see `scripts/CLAUDE.md`). Directory-vs-package-name note: `modules/envgene` contains package `envgenehelper`; `modules/envgene-shared` contains package `envgene_shared`; `modules/artifact-searcher` contains package `artifact_searcher`; `modules/external-cred-provision/src` contains package `external_cred_provision`.
+`modules/envgene`, `modules/envgene-shared`, `modules/artifact-searcher`, `modules/external-cred-provision` are ordinary pip packages (`pyproject.toml` + `[build-system]`), installed editable (`pip install -e`) in dev/CI and plain (`pip install`) in the Docker image — see each `pyproject.toml`'s `[project] version`, which is a required-by-setuptools formality, not a tracked release version. None of them are ever published anywhere (no PyPI, no internal registry) — `pip install -e`/`pip install <dir>` only registers the package into the local `site-packages`, nothing leaves the machine. `scripts/` itself is not a package; it's resolved purely via `PYTHONPATH` (see `scripts/AGENTS.md`). Directory-vs-package-name note: `modules/envgene` contains package `envgenehelper`; `modules/envgene-shared` contains package `envgene_shared`; `modules/artifact-searcher` contains package `artifact_searcher`; `modules/external-cred-provision/src` contains package `external_cred_provision`.
 
 ### Core Concepts
 
 - **Template Repository** → Jinja2 templates for Tenant/Cloud/Namespace/Application objects, ParameterSets, ResourceProfiles, Registry/Application Definitions.
 - **Instance Repository** → `environments/<cluster>/<env>/` tree: `Inventory/env_definition.yml`, `Namespaces/`, `Credentials/credentials.yml`, `Inventory/solution-descriptor/sd.yaml`.
 - **Effective Set** → `effective-set/{topology,pipeline,deployment,runtime,cleanup}/` — final YAML for deployers.
-- **Solution Descriptor (SD)** — list of `application:version` + `deployPostfix` entries driving ES generation. Merge modes: `basic-merge`, `extended-merge`, `basic-exclusion-merge`, `replace`.
+- **Solution Descriptor (SD)** - list of `application:version` + `deployPostfix` entries driving ES generation. Merge modes: `basic-merge`, `basic-exclusion-merge`, `replace`.
 
 ### Key Environment Variables (runtime)
 
@@ -51,12 +75,27 @@ This branch runs all pipeline jobs as **one consolidated job** (`scripts/pipelin
 
 All credential files (matching `*credentials*.yml`, `*creds*.yml` in `Credentials/` or `configuration/`) are encrypted at rest. SOPS is the only encryption backend (`crypt_backend: SOPS` in `configuration/config.yml`). Fernet is used only to decrypt cloud discovery creds with the discovery project's `SECRET_KEY`. The `type` field is never encrypted.
 
+### Glossary and module context
+
+When a word has several meanings, check its senses in the glossary: @docs/glossary.md
+
+Each module keeps its own `AGENTS.md` with the rules for that module. It loads when you work in the module:
+`scripts/`, `scripts/creds_rotation/`, `modules/envgene/`, `modules/envgene-shared/`, `modules/artifact-searcher/`,
+`schemas/`, `build_envgene/`, `build_effective_set_generator/`.
+
 ## Change flow
+
+### Entry rule
+
+No code change without an open OpenSpec change. The behaviour of EnvGene is specified in
+`openspec/changes/<id>/` while a change is open, and in `openspec/specs/` once it is archived. A pull
+request that changes behaviour names the change folder it implements, and its code starts only after
+that change passed the propose and design gates.
 
 The stage order and its gates are defined in the `envgene-orchestration` skill. Two rules apply to every agent:
 
 - Implement does not start without the propose and design gate rows in `ledger.md`.
-- The design (`openspec/changes/<id>/design.md`) is the one design artifact of a change. It defines every contract ID it lists, and the plan covers each of them.
+- The component design (`openspec/changes/<id>/component-design.md`) is the one design artifact the component writes. An upstream `design.md` is read-only input. The component design defines every contract ID it lists, and the plan covers each of them.
 
 ## Code review
 
@@ -220,8 +259,6 @@ Keep in the same commit:
 **One focused goal per PR.**
 
 - PR description states the problem, the decision, and trade-offs.
-- Target size: under 500 lines of changed prose for docs PRs, under 400 lines for code PRs.
-  Larger changes belong in a stack of dependent PRs (mention the order in each description).
 - Refactor PRs go separately from feature PRs. Rule additions go separately from
   rule-application PRs.
 - Do not include unrelated cleanup. File a follow-up issue instead.

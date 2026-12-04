@@ -36,10 +36,15 @@ from envgenehelper.models import TemplateVersionUpdateMode, OperationType
 from git_commit.git_commit import git_commit
 from inventory.env_inventory_generation import run_inventory_generation
 from pipeline.multi_env_runner import run_multi_env_pipeline
-from pipeline.metrics_collector_activity import MetricsCollectorActivity, resolve_trace_id
+from pipeline.metrics_collector_activity import MetricsCollectorActivity, resolve_trace_id, serialize_step_results
 from pipeline.pipeline_parameters import PipelineParametersHandler
 from pipeline.resolve_env_names import build_resolved_variables, resolve_env_names
-from publish_artifacts.publish_artifacts import copy_env_artifact, finalize_artifacts, artifacts_output_root
+from publish_artifacts.publish_artifacts import (
+    artifacts_output_root,
+    copy_env_artifact,
+    finalize_artifacts,
+    write_env_prepare_report,
+)
 from envgenehelper.deploy_plan_adapter import adapt_sd_to_deploy_plan, EnvgeneDeployPlan
 from sd.process_sd import handle_sd
 from utils.handle_certs import configure_git_server_trust, install_certificates
@@ -228,7 +233,7 @@ class AppregdefRenderStep(PipelineStep):
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
         if ctx.is_gitlab_deploy():
-            return True
+            return not ctx.is_clean()
         return bool(ctx.params.get('ENV_BUILDER') or ctx.params.get('SD_VERSION') or ctx.params.get('SD_DATA'))
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
@@ -242,7 +247,7 @@ class RegdefV2AdapterStep(PipelineStep):
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
         if ctx.is_gitlab_deploy():
-            return ctx.is_deploy_or_clean() or ctx.is_bgd_warmup()
+            return OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY or ctx.is_bgd_warmup()
         return (ctx.has_sd_input() or bool(ctx.params.get("GENERATE_EFFECTIVE_SET"))) and bool(ctx.params.get('ENV_BUILDER'))
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
@@ -255,7 +260,9 @@ class DeployPostfixNamespaceMapStep(PipelineStep):
         return "deploy_postfix_namespace_map"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        return ctx.is_gitlab_deploy() and ctx.is_deploy_or_clean()
+        # CLEAN does not render namespaces, so it keeps the namespace-map.yml already in the
+        # instance repository and validates NAMESPACE_NAMES against it.
+        return ctx.is_gitlab_deploy() and OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
         ctx.namespace_by_deploy_postfix = compute_namespace_map()
@@ -267,13 +274,10 @@ class ProcessDeploymentPlanStep(PipelineStep):
         return "process_deployment_plan"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        return ctx.is_gitlab_deploy() and ctx.is_deploy_or_clean()
+        return ctx.is_gitlab_deploy() and OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
-        if OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.CLEAN:
-            reduce_deployment_plan(ctx)
-        else:
-            merge_deployment_plan(ctx)
+        merge_deployment_plan(ctx)
 
 
 class EnvBuildStep(PipelineStep):
@@ -283,8 +287,12 @@ class EnvBuildStep(PipelineStep):
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
         if ctx.is_gitlab_deploy():
-            return ctx.is_deploy_or_clean()
-        return bool(ctx.params.get('ENV_BUILDER'))
+            will_run = OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
+        else:
+            will_run = bool(ctx.params.get('ENV_BUILDER'))
+        if not will_run and ctx.params.get('PROFILE'):
+            logger.warning("'PROFILE' is set but env_build is not running - PROFILE has no effect here")
+        return will_run
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
         env_dir = get_current_env_dir_from_env_vars()
@@ -300,9 +308,14 @@ class GenerateEffectiveSetStep(PipelineStep):
         return "generate_effective_set"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        will_run = bool(ctx.params.get('GENERATE_EFFECTIVE_SET')) or (
-                ctx.is_gitlab_deploy() and (ctx.is_deploy_or_clean() or ctx.is_bgd_warmup())
-        )
+        if ctx.is_gitlab_deploy():
+            will_run = not ctx.is_clean() and (
+                bool(ctx.params.get('GENERATE_EFFECTIVE_SET'))
+                or OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
+                or ctx.is_bgd_warmup()
+            )
+        else:
+            will_run = bool(ctx.params.get('GENERATE_EFFECTIVE_SET'))
         if not will_run and ctx.params.get('CUSTOM_PARAMS'):
             logger.warning(
                 "'CUSTOM_PARAMS' is set but generate_effective_set is not running - CUSTOM_PARAMS has no effect here")
@@ -320,6 +333,18 @@ class GenerateEffectiveSetStep(PipelineStep):
         else:
             run_legacy_sd_effective_set(ctx)
         merge_pipeline_age_key_into_public_keys(get_current_env_dir_from_env_vars() / ES_DIR_NAME)
+
+
+class CleanupStep(PipelineStep):
+    @property
+    def name(self) -> str:
+        return "cleanup"
+
+    def should_run(self, ctx: PipelineParametersHandler) -> bool:
+        return ctx.is_gitlab_deploy() and ctx.is_clean()
+
+    def execute(self, ctx: PipelineParametersHandler) -> None:
+        reduce_deployment_plan(ctx)
 
 
 class GitCommitStep(PipelineStep):
@@ -374,12 +399,28 @@ def _run_step(step: PipelineStep, ctx: PipelineParametersHandler, results: list[
                 banner(end_text), step.name, CustomFormatter.BLUE, _STATUS_COLOR.get(status, ""))
             logger.info(end_banner)
 
+class ArgoDpgExtensionStep(PipelineStep):
+    def __init__(self) -> None:
+        self.extension = PluginEngine(plugins_dir='/module/scripts/plugins/argo_dpg')
+
+    @property
+    def name(self) -> str:
+        return "argo_dpg_extension"
+
+    def should_run(self, ctx: PipelineParametersHandler) -> bool:
+        return bool(self.extension.modules) and ctx.is_gitlab_deploy() and (
+            ctx.is_deploy_or_clean() or ctx.is_bgd_warmup()
+        )
+
+    def execute(self, ctx: PipelineParametersHandler) -> None:
+        self.extension.run()
+
 
 @extra_creds_scope()
 def run_single_env_pipeline() -> None:
     logging.basicConfig(level=getenv("ENVGENE_LOG_LEVEL", "INFO").upper())
 
-    if os.getenv("METRICS_COLLECTOR_URL", "").strip():
+    if os.getenv("DOBP_METRICS_COLLECTOR_URL", "").strip():
         resolve_trace_id()
     ctx = PipelineParametersHandler.from_env()
     ctx.log_pipeline_params()
@@ -401,8 +442,9 @@ def run_single_env_pipeline() -> None:
         ProcessDeploymentPlanStep(),
         EnvBuildStep(),
         GenerateEffectiveSetStep(),
+        CleanupStep(),
     ]
-    final_steps: list[PipelineStep] = [GitCommitStep(), CMDB_import()]
+    final_steps: list[PipelineStep] = [GitCommitStep(), CMDB_import(), ArgoDpgExtensionStep()]
 
     results: list[StepResult] = []
     metrics = MetricsCollectorActivity(ctx)
@@ -441,6 +483,11 @@ def run_single_env_pipeline() -> None:
             recorded = {result.name: result for result in results}
             metrics_results = [recorded.get(step.name, StepResult(step.name, StepStatus.SKIPPED)) for step in steps + final_steps]
             metrics_results.append(recorded["copy_env_artifact"])
+            if not os.getenv("ENVGENE_FAN_OUT_CHILD"):
+                write_env_prepare_report(
+                    artifacts_output_root(ctx.work_dir),
+                    serialize_step_results(metrics_results),
+                )
             metrics.record_completion(str(terminal_status), metrics_results)
             if os.getenv("ENVGENE_FAN_OUT_CHILD"):
                 metrics.send_running(str(terminal_status), results=metrics_results)
@@ -475,21 +522,25 @@ def dispatch() -> int:
 
     # main process
     env_names = prepare_job()
+    pipeline_status = 0
     try:
         if len(env_names) == 1:
             run_single_env_pipeline()
-            return 0
-
-        os.environ["ENV_NAMES"] = env_names[0]
-        if os.getenv("METRICS_COLLECTOR_URL", "").strip():
-            resolve_trace_id()
-        handler = PipelineParametersHandler.from_env()
-        handler.write_dotenv(exclude_keys={"ENV_NAMES"})
-
-        return run_multi_env_pipeline(env_names)
+        else:
+            os.environ["ENV_NAMES"] = env_names[0]
+            if os.getenv("DOBP_METRICS_COLLECTOR_URL", "").strip():
+                resolve_trace_id()
+            handler = PipelineParametersHandler.from_env()
+            handler.write_dotenv(exclude_keys={"ENV_NAMES"})
+            pipeline_status = run_multi_env_pipeline(env_names)
     finally:
         work_dir = Path(getenv("CI_PROJECT_DIR"))
         finalize_artifacts(artifacts_output_root(work_dir), get_artifact_size_limit_mb())
+
+    if pipeline_status != 0:
+        return pipeline_status
+
+    return 0
 
 
 def _format_duration(duration_ms: int | None) -> str:
