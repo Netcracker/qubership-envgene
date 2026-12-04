@@ -66,9 +66,9 @@ into this file, and `job-end` sends them.
 
 The `sync` image does not carry EnvGene. The template copies the client into `.metrics-collector-client/`:
 `pipeline/__init__.py`, `pipeline/metrics_collector_activity.py`, `pipeline/metrics_collector_cli.py`,
-`pipeline/instance_pipeline_report.py`, `pipeline/parameter_names.py`, and
-`schemas/instance-pipeline-report.schema.json` with `schemas/env-prepare-report.schema.json`. The client needs `requests` and `cloudevents`, and validates with
-`jsonschema` when it is installed.
+`pipeline/instance_pipeline_report.py`, `pipeline/parameter_names.py`,
+`schemas/instance-pipeline-report.schema.json`, and `schemas/env-prepare-report.schema.json`. The client
+needs `requests` and `cloudevents`, and validates with `jsonschema` when it is installed.
 
 ## Request body mapping
 
@@ -146,7 +146,7 @@ string.
 | `name` | No       | Reserved. EnvGene does not set it                                               |
 
 `config` lists every non-empty pipeline parameter except `CRED_ROTATION_PAYLOAD`,
-`ENV_INVENTORY_CONTENT` and `METRICS_COLLECTOR_TRACE_ID`; the trace id is the event `traceid`, not a
+`ENV_INVENTORY_CONTENT`, and `METRICS_COLLECTOR_TRACE_ID`. The trace ID is the event `traceid`, not a
 pipeline parameter. An empty value counts as not passed: the parameter is reported with its default as
 `DEFAULT_VAR`, or omitted when it has no default.
 
@@ -237,10 +237,10 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
 
    4. EnvGene sets `data.config` from non-empty pipeline parameters. Each entry carries its `source`:
       `INPUT_VAR` when the value arrived as a pipeline input, `DEFAULT_VAR` when it was filled from a
-       default. EnvGene omits `CRED_ROTATION_PAYLOAD`, `ENV_INVENTORY_CONTENT` and
-       `METRICS_COLLECTOR_TRACE_ID`. Every event of the run,
-      including `start`, carries the full `config`. EnvGene reads the values from the job environment
-      before it normalizes them. See [`data.config` item fields](#dataconfig-item-fields).
+      default. EnvGene omits `CRED_ROTATION_PAYLOAD`, `ENV_INVENTORY_CONTENT`, and
+      `METRICS_COLLECTOR_TRACE_ID`. Every event of the run, including `start`, carries the full `config`.
+      EnvGene reads the values from the job environment before it normalizes them. See
+      [`data.config` item fields](#dataconfig-item-fields).
 
    5. EnvGene sets `data.stages` to the stages known so far. Each stage carries its frame - `name`, `id`
       from `CI_JOB_ID`, `url` from `CI_JOB_URL`, `status` from `CI_JOB_STATUS`, `startedAt` from
@@ -277,8 +277,8 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
       `change_bg_state`, `warmup`, `env_inventory_generation`, `set_template_version`, `appregdef_render`,
       `regdefv2_adapter`, `deploy_postfix_namespace_map`, `process_sd`, `migrate_sd_to_deploy_plan`,
       `process_deployment_plan`, `env_build`, `generate_effective_set`, `git_commit`, `CMDB_import`,
-      `argo_dpg_extension`. It then records `copy_env_artifact`. For each step, the Instance pipeline records `name`, `status`
-      (`SUCCESS`, `FAILED`, or `SKIPPED`), and `time` when the step ran.
+      `argo_dpg_extension`. It then records `copy_env_artifact`. For each step, the Instance pipeline
+      records `name`, `status` (`SUCCESS`, `FAILED`, or `SKIPPED`), and `time` when the step ran.
 
    4. EnvGene recomputes `data.status` from the stage rollup and mirrors it to the envelope `status`.
 
@@ -304,8 +304,8 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
 7. **Send `stop` event**
 
    1. EnvGene sends `type: stop` from `job-end` in the last job's `after_script` when the run finishes.
-      With a `sync` job, the last job is `sync`. With no `sync` job, the last job is `env-prepare` and the run goes `start` then `stop`,
-      with no `running` event.
+      With a `sync` job, the last job is `sync`. With no `sync` job, the last job is `env-prepare` and the
+      run goes `start` then `stop`, with no `running` event.
 
    2. EnvGene fills the stage `data` for the finished job. For the `sync` job, EnvGene reads the deploy
       report and nests it under the sync stage `data`. When the `sync` job is not scheduled, the sync
@@ -377,9 +377,8 @@ The report carries the value before the plugin ran.
 
 JSON examples shorten the env-prepare stage's `steps` and `data.config`. A real event lists every
 registered step, then `copy_env_artifact`. Every event puts every non-empty pipeline parameter into
-`config` except `CRED_ROTATION_PAYLOAD`, `ENV_INVENTORY_CONTENT` and `METRICS_COLLECTOR_TRACE_ID`.
-The examples below keep only
-`OPERATION_TYPE` and `GENERATE_EFFECTIVE_SET`.
+`config` except `CRED_ROTATION_PAYLOAD`, `ENV_INVENTORY_CONTENT`, and `METRICS_COLLECTOR_TRACE_ID`.
+The examples below keep only `OPERATION_TYPE` and `GENERATE_EFFECTIVE_SET`.
 
 ### Pipeline with one job `env-prepare`
 
