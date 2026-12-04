@@ -80,3 +80,9 @@
 | 2026-12-04 11:40 | verify | - | - | commits after 109725f9 up to 239f251a change only Markdown; the verify row @ 109725f9 holds |
 | 2026-12-04 11:40 | verify | - | - | lint: not run: no docker |
 | 2026-12-04 11:40 | review | - | - | review ready by envgene-reviewer @ 239f251a, 0 critical, 0 important, 2 minor (verify row SHA, CMDB_IMPORT now in every report config as DEFAULT_VAR `False`: noted for the PR) |
+| 2026-12-04 12:10 | review | - | - | gate: review confirmed by miyamuraga @ 5ff781cd; envgene-reviewer ready, 0 critical, 0 important, 2 minor |
+| 2026-12-04 12:10 | docs | - | - | coverage: 12 rows (3 to write, 6 already updated, 0 not here, 3 no doc needed), range a3976a62..5ff781cd |
+| 2026-12-04 12:10 | docs | - | - | 4 files updated; reviewing-docs: pass; discrepancy-audit: 1 contradiction (plugin-changed values, settled by the plugin removal: code moved), 1 unverifiable (the report hand-off in the CI template outside this repository) @ 5ff781cd |
+| 2026-12-04 12:10 | docs | `npx markdownlint-cli2 --config .github/linters/.markdown-lint.yml AGENTS.md docs/adr/0014-prefer-gitlab-instance-pipeline-conditions-over-github.md docs/envgene-pipelines.md docs/features/metrics-collector-events.md docs/glossary.md docs/technical-design/metrics-collector-activity.md github_workflows/instance-repo-pipeline/.github/README.md schemas/AGENTS.md` | 0 | 0 issues @ 5ff781cd |
+| 2026-12-04 12:10 | docs | - | - | lint: not run: no docker |
+| 2026-12-04 12:10 | docs | - | - | gate: docs check passes @ 5ff781cd |
