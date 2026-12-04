@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.2.3](#123)
 - [1.2.2](#122)
 - [1.2.1](#121)
 - [1.2.0](#120)
@@ -15,6 +16,13 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.3
+
+- Save the Helm parameter catalog YAML next to the HTML and JSON reports.
+  The directory is `envgene-linter-helm-parameter-catalog`. It holds `index.yaml` and one file per application version.
+  A later check with no catalog removes that directory. Its name is added to `.gitignore`.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.2
 

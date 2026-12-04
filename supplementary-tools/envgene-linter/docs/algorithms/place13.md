@@ -31,7 +31,9 @@ Reports list it in that same place.
 1. **Choose the catalog**
 
    1. Use `--helm-parameter-catalog` when it is set.
-   2. Otherwise, when at least one `Inventory/solution-descriptor/*.{yaml,yml}` exists, download the Helm charts named by those descriptors and build a temporary catalog.
+   2. Otherwise, when at least one `Inventory/solution-descriptor/*.{yaml,yml}` exists,
+      download the Helm charts named by those descriptors and build the catalog.
+      The catalog YAML is saved beside the HTML and JSON reports, in `envgene-linter-helm-parameter-catalog`.
       `sd.yaml`, `sd.yml`, `delta_sd.yaml`, and `delta_sd.yml` are read, along with any other `.yaml` or `.yml` file in that directory.
       Each application is `applications[].version` in `App:Ver` form and its `deployPostfix`.
       The schema version is not used.
