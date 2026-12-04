@@ -156,6 +156,19 @@ source"
 - [ ] 2.3.4 Run; expect PASS; all tests; no new failures.
 - [ ] 2.3.5 Tick `2.3`; commit `feat: Remove the pipe_parameters plugin hook`.
 
+## Task 2.4: `CMDB_IMPORT` without the plugin
+
+**Files:** modify `scripts/pipeline/pipeline_parameters.py`; test
+`scripts/tests/pipeline/test_pipeline_parameters_dotenv.py`
+**Interfaces:** `build_params()` returns the `CMDB_IMPORT` key
+
+- [ ] 2.4.1 Write the failing tests `test_cmdb_import_parameter_is_read` and
+  `test_cmdb_import_parameter_defaults_to_false`.
+- [ ] 2.4.2 Run; expect FAIL.
+- [ ] 2.4.3 Minimal code: `'CMDB_IMPORT': to_bool(getenv("CMDB_IMPORT"))` in `build_params()`.
+- [ ] 2.4.4 Run; expect PASS; all tests; no new failures.
+- [ ] 2.4.5 Tick `2.4`; commit `feat: Read CMDB_IMPORT as a pipeline parameter`.
+
 ## Task 3.1: Status rollup
 
 **Files:** modify `scripts/pipeline/instance_pipeline_report.py`; test `test_instance_pipeline_report.py`

@@ -8,6 +8,7 @@
 | Pipeline and stage timings | task 1.2 | `instance_pipeline_report.py` | new-in-repo | v1 carries only per-step `time` from `serialize_step_results()` |
 | Parameter source, empty value, computed default | task 2.1 | `instance_pipeline_report.py`, `pipeline_parameters.py::build_params()`, `resolve_env_names.py` | new-in-repo | v1 `_event_data()` lists `ctx.params` without `source` |
 | Values before normalization | task 2.2 | `metrics_collector_cli.py`, `orchestrator.py::dispatch()` | new-in-repo | `build_params()` normalizes, `from_env()` writes the normalized values back to `os.environ` |
+| No parameters plugin | tasks 2.3, 2.4 | `pipeline_parameters.py::build_params()` | tracked | `build_params()` runs the `pipe_parameters` plugin, which also set `CMDB_IMPORT` |
 | Status rollup without pipeline `SKIPPED` | task 3.1 | `instance_pipeline_report.py` | tracked | `MetricsCollectorActivity.send_stop()` rolls up and still returns `SKIPPED` |
 | Report v2 identity and schema | tasks 4.1, 4.2 | `instance_pipeline_report.py`, `schemas/instance-pipeline-report.schema.json` | tracked | the schema exists at 9d7bb148, the code still emits `EnvGenePipelineReport` v1 |
 | Sync stage with the deploy report | task 5.1 | `metrics_collector_cli.py` (`job-end` in sync) | new-in-repo | `Envgene.yml` uploads `deploy-report.json` from the project root, no code reads it |
@@ -107,6 +108,9 @@ The design gate row is in `ledger.md`.
 - `config` values are read from the job environment before `build_params()` normalizes them, in
   `job-start` and at the start of `dispatch()` before `prepare_job()`. `METRICS_COLLECTOR_TRACE_ID` is not a
   parameter. `CRED_ROTATION_PAYLOAD` and `ENV_INVENTORY_CONTENT` never enter the report.
+- No plugin changes a parameter after EnvGene reads it: `build_params()` does not run the
+  `pipe_parameters` plugin. `CMDB_IMPORT` is read as a pipeline parameter. The plugin engine and the other
+  plugins stay.
 - An empty value is not passed. A parameter without a value and without a default is omitted.
 - The sync scheduling rule matches the internal GitLab CI template: `PIPELINE_TYPE` is `GITLAB_DEPLOY` and
   the run is `DEPLOY`, or `BGD` with `BGD_OPERATION` `warmup`, compared without case. The GitHub instance
