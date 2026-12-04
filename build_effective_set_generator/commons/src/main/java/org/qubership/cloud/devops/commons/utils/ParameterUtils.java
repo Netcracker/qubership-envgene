@@ -107,6 +107,18 @@ public class ParameterUtils {
                 .build();
     }
 
+    public static void mergeCustomIntoSecured(Map<String, Object> plainParams,
+                                              Map<String, Object> securedParams,
+                                              Map<String, Object> customParams) {
+        if (MapUtils.isEmpty(customParams)) {
+            return;
+        }
+        customParams.forEach((key, value) -> {
+            plainParams.remove(key);
+            securedParams.put(key, value);
+        });
+    }
+
     public static void splitBgDomainParams(Map<String, Object> bgDomainMap,
                                            Map<String, Object> bgDomainSecureMap,
                                            Map<String, Object> bgDomainParamsMap) {
