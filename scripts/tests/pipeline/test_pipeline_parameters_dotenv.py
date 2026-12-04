@@ -194,3 +194,17 @@ class TestCmdbImportParameter:
         monkeypatch.delenv("CMDB_IMPORT", raising=False)
 
         assert PipelineParametersHandler.build_params()["CMDB_IMPORT"] is False
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize("name", ["CMDB_IMPORT_APP_DEFS", "CMDB_IMPORT_REG_DEFS"])
+    def test_cmdb_import_definition_flags_are_read(self, monkeypatch, name):
+        monkeypatch.setenv(name, "true")
+
+        assert PipelineParametersHandler.build_params()[name] is True
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize("name", ["CMDB_IMPORT_APP_DEFS", "CMDB_IMPORT_REG_DEFS"])
+    def test_cmdb_import_definition_flags_default_to_false(self, monkeypatch, name):
+        monkeypatch.delenv(name, raising=False)
+
+        assert PipelineParametersHandler.build_params()[name] is False

@@ -69,6 +69,8 @@ class PipelineParametersHandler(BaseModel):
             'GET_PASSPORT': to_bool(getenv("GET_PASSPORT")),
             'GENERATE_EFFECTIVE_SET': to_bool(getenv("GENERATE_EFFECTIVE_SET")),
             'CMDB_IMPORT': to_bool(getenv("CMDB_IMPORT")),
+            'CMDB_IMPORT_APP_DEFS': to_bool(getenv("CMDB_IMPORT_APP_DEFS")),
+            'CMDB_IMPORT_REG_DEFS': to_bool(getenv("CMDB_IMPORT_REG_DEFS")),
             'ENV_TEMPLATE_VERSION': getenv("ENV_TEMPLATE_VERSION", ""),
             'CI_COMMIT_REF_NAME': getenv("CI_COMMIT_REF_NAME", ""),
             "SD_VERSION": getenv("SD_VERSION"),
