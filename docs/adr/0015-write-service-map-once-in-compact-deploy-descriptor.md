@@ -1,4 +1,4 @@
-# ADR-0014: Write the service map once in a compact deploy descriptor
+# ADR-0015: Write the service map once in a compact deploy descriptor
 
 Status: Proposed
 

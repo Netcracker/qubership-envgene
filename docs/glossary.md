@@ -207,7 +207,7 @@ in the name of a field, and has more than one meaning.
 
 ### Deployment Descriptor
 
-1. **DD JSON** - component list of an application, ADR-0003, ADR-0013. See [SBOM
+1. **DD JSON** - component list of an application, ADR-0003, ADR-0014. See [SBOM
    Generation](/docs/features/sbom-generation.md).
 2. **DD ZIP part** - no longer downloaded, ADR-0010. See
    [ADR-0010](/docs/adr/0010-download-app-chart-for-sbom-generation.md).

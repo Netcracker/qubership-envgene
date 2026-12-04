@@ -174,8 +174,8 @@ Every documentation file of this repository, by folder, with its title.
 - [0010-download-app-chart-for-sbom-generation.md](/docs/adr/0010-download-app-chart-for-sbom-generation.md) - ADR-0010: Download the app chart for SBOM generation instead of the DD ZIP
 - [0011-generate-cleanup-context-only-in-no-cmdb-v1.md](/docs/adr/0011-generate-cleanup-context-only-in-no-cmdb-v1.md) - ADR-0011: Generate the cleanup context only in No-CMDB v1
 - [0012-select-artifact-coordinate-source.md](/docs/adr/0012-select-artifact-coordinate-source.md) - ADR-0012: Select the source of truth for application artifact coordinates
-- [0013-source-application-sbom-from-dd-and-chart.md](/docs/adr/0013-source-application-sbom-from-dd-and-chart.md) - ADR-0013: Source the application SBOM from the DD and the application chart
-- [0014-write-service-map-once-in-compact-deploy-descriptor.md](/docs/adr/0014-write-service-map-once-in-compact-deploy-descriptor.md) - ADR-0014: Write the service map once in a compact deploy descriptor
+- [0014-source-application-sbom-from-dd-and-chart.md](/docs/adr/0014-source-application-sbom-from-dd-and-chart.md) - ADR-0014: Source the application SBOM from the DD and the application chart
+- [0015-write-service-map-once-in-compact-deploy-descriptor.md](/docs/adr/0015-write-service-map-once-in-compact-deploy-descriptor.md) - ADR-0015: Write the service map once in a compact deploy descriptor
 
 ### `docs/analysis/`
 
