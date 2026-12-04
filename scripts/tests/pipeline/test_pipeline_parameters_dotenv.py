@@ -160,3 +160,21 @@ class TestSnapshotInputs:
         assert "PIPELINE_TYPE" not in inputs
         assert "METRICS_COLLECTOR_TRACE_ID" not in inputs
         assert "NOT_A_PIPELINE_PARAMETER" not in inputs
+
+
+class TestNoParametersPlugin:
+    @pytest.mark.unit
+    def test_build_params_runs_no_pipe_parameters_plugin(self, monkeypatch):
+        class Plugin:
+            modules = ["main"]
+
+            def __init__(self, plugins_dir):
+                pass
+
+            def run(self, pipeline_params):
+                pipeline_params["PROFILE"] = "plugin"
+
+        monkeypatch.setattr("pipeline.pipeline_parameters.PluginEngine", Plugin, raising=False)
+        monkeypatch.setenv("PROFILE", "prod")
+
+        assert PipelineParametersHandler.build_params()["PROFILE"] == "prod"

@@ -19,7 +19,6 @@ from envgenehelper.effective_set_helper import GenerationMode, PartialMergeMode,
 from envgenehelper.sd_helper import calculate_merge_mode
 from envgenehelper.models import PipelineType, TemplateVersionUpdateMode, OperationType, BgdOperation, \
     DeltaDeployType, ExternalCredentialProvisioning
-from envgenehelper.plugin_engine import PluginEngine
 from pipeline.parameter_names import METRICS_TRACE_ID_PARAMETER, SENSITIVE_PARAMETERS
 
 JOB_ENV_EXPORTS = (
@@ -111,10 +110,6 @@ class PipelineParametersHandler(BaseModel):
             "METRICS_COLLECTOR_PARENT_ID": getenv("METRICS_COLLECTOR_PARENT_ID", ""),
             "METRICS_COLLECTOR_TRACE_ID": getenv("METRICS_COLLECTOR_TRACE_ID", ""),
         }
-
-        pipe_param_plugin = PluginEngine(plugins_dir='/module/scripts/plugins/pipe_parameters')
-        if pipe_param_plugin.modules:
-            pipe_param_plugin.run(pipeline_params=params)
 
         for k, v in params.items():
             try:
