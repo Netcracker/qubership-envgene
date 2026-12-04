@@ -53,6 +53,8 @@ class CheckResult:
     not_applicable_rules: tuple[str, ...] = ()
     skipped_checks: list[SkippedCheck] = field(default_factory=list)
     execution_errors: list[ExecutionError] = field(default_factory=list)
+    helm_parameter_catalog: Path | None = None
+    discard_helm_parameter_catalog: bool = False
 
 
 def run_check(
@@ -117,8 +119,11 @@ def _run_check(
     full = {env.full_name: compute(index, env, ALL_LAYERS) for env in index.environments}
     lower = {env.full_name: compute(index, env, LOWER_LAYERS) for env in index.environments}
     site = {env.full_name: compute(index, env, SITE_LAYERS) for env in index.environments}
+    generated_catalog = False
     if helm_parameter_catalog is None and "PLACE-13" not in disabled:
         helm_parameter_catalog = catalog_from_instance(index)
+        generated_catalog = helm_parameter_catalog is not None
+    report_catalog = helm_parameter_catalog if "PLACE-13" not in disabled else None
     checks = [
         ("PLACE-4", check_place4, (index, connections)),
         ("PLACE-13", check_place13, (index, full, connections, helm_parameter_catalog)),
@@ -175,4 +180,6 @@ def _run_check(
         findings=findings, skipped=index.skipped, disabled_rules=disabled,
         not_applicable_rules=inactive, skipped_checks=index.skipped_checks,
         execution_errors=list(index.execution_errors),
+        helm_parameter_catalog=report_catalog,
+        discard_helm_parameter_catalog=generated_catalog,
     )

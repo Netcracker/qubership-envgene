@@ -11,6 +11,10 @@ from .model import RepoIndex
 from .solution_descriptor import descriptor_paths
 
 
+CATALOG_REPORT_DIRNAME = "envgene-linter-helm-parameter-catalog"
+_CATALOG_SUFFIXES = {".yaml", ".yml"}
+
+
 def solution_descriptor_paths(index: RepoIndex) -> list[Path]:
     paths: list[Path] = []
     for env in index.environments:
@@ -44,7 +48,41 @@ def catalog_from_instance(index: RepoIndex) -> Path | None:
         _discard(output)
         _discard(cache)
         return None
+    _discard(cache)
     return output
+
+
+def publish_catalog(source: Path | None, root: Path) -> Path | None:
+    """Copy catalog YAML files next to the check reports. Remove a stale copy when this run has none."""
+    destination = (root / CATALOG_REPORT_DIRNAME).resolve()
+    if source is None or not source.is_dir():
+        _discard(destination)
+        return None
+    source = source.resolve()
+    if source == destination:
+        return destination
+    files = sorted(
+        path for path in source.iterdir() if path.is_file() and path.suffix in _CATALOG_SUFFIXES
+    )
+    if not files:
+        _discard(destination)
+        return None
+    staging = destination.with_name(f".{destination.name}.tmp")
+    _discard(staging)
+    staging.mkdir(parents=True)
+    try:
+        for path in files:
+            shutil.copy2(path, staging / path.name)
+        _discard(destination)
+        staging.rename(destination)
+    except Exception:
+        _discard(staging)
+        raise
+    return destination
+
+
+def release_temporary_catalog(path: Path | None) -> None:
+    _discard(path)
 
 
 def _discard(path: Path | None) -> None:
