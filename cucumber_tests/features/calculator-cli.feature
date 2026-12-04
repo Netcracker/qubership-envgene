@@ -204,7 +204,24 @@ Feature: Calculator CLI
     When the unified pipeline orchestrator runs
     Then the effective set is generated successfully
     And the collision-credentials.yaml for application "test-app" contains key "web"
-    
+
+  # why: the pipeline section of CUSTOM_PARAMS is routed into the pipeline context. Custom Params
+  # are treated as sensitive, so the key lands in pipeline/credentials.yaml only. 
+  Scenario: UC-CC-CP-10: CUSTOM_PARAMS Injected into Pipeline Context Credentials
+    Given the workspace is initialized with test data from "e2e/uc_cc_cp_1"
+    And the pipeline parameter "CUSTOM_PARAMS" is set to "{\"pipeline\":{\"pipeline_key\":\"from-custom\"}}"
+    When the unified pipeline orchestrator runs
+    Then the effective set is generated successfully
+    And the effective set pipeline credentials contain "pipeline_key: from-custom"
+    And the effective set pipeline parameters do not contain "pipeline_key"
+
+  Scenario: UC-CC-CP-11: CUSTOM_PARAMS with Pipeline Key under a Namespace Fails
+    Given the workspace is initialized with test data from "e2e/uc_cc_cp_3"
+    And the pipeline parameter "CUSTOM_PARAMS" is set to "{\"namespaces\":{\"core\":{\"pipeline\":{\"key\":\"val\"}}}}"
+    When the unified pipeline orchestrator runs
+    Then the pipeline fails
+    And the pipeline log shows "CUSTOM_PARAMS namespaces.core cannot contain 'pipeline'; it is only allowed at the top level"
+
 
   # ── Generation ID Types (UC-CC-GI-*) ─────────────────────────────────────────
 
