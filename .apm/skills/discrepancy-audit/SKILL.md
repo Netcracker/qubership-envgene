@@ -32,6 +32,9 @@ Explicit only: `/discrepancy-audit`. Do not auto-fire. Do not fire on a general 
 a doc editing task, a single factual question about an identifier, or a PR review not explicitly
 directed at this skill.
 
+One caller counts as explicit: step 8 of `envgene-documentation`, the docs stage of a change. There the
+corpus is the documents of its coverage table and the code and schema of the change, not the whole topic.
+
 ## Five phases
 
 1. **Scope resolution** - turn the topic into a concrete corpus: docs, code entry points, and schemas.

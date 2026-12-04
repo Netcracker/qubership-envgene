@@ -139,7 +139,13 @@ Never create `docs/README.md`. The documentation index was split into `docs/publ
 8. **Audit (optional, after implement).** Run the `discrepancy-audit` skill when the diff changes a
    documented behaviour, configuration, or schema. The audit reconciles the docs with the code and schema and
    reports a verdict per statement. Skip it when every row of the coverage table is `not here` or
-   `no doc needed`, and say so in the ledger.
+   `no doc needed`, and say so in the ledger. Calling the audit from this step is the explicit request its
+   trigger rule asks for: the docs stage starts it, the person does not type `/discrepancy-audit`.
+
+   The audit corpus is the documents of the coverage table and the code and schema of the diff, nothing
+   wider. A statement that was already wrong before the change, in a document or code the change does not
+   touch, stays out of the change: no edit and no ledger row. Report it to the person at most once, as a
+   candidate for a separate issue.
 9. **Settle each contradiction with the person.** The audit only reports. It never edits a doc and never picks
    the side. For every statement it marks as contradicting the code or the schema, and for all behaviour from
    step 2 that the approved artifacts do not cover, stop and ask which side moves. Record the answer as a
