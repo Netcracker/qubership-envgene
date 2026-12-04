@@ -281,6 +281,24 @@ def effective_set_runtime_credentials_contain(workspace: EnvGeneWorkspace, key_v
     )
 
 
+@then(parsers.parse('the effective set pipeline credentials contain "{key_value}"'))
+def effective_set_pipeline_credentials_contain(workspace: EnvGeneWorkspace, key_value: str) -> None:
+    path = _es_root(workspace) / "pipeline" / "credentials.yaml"
+    assert key_value in workspace.get_decrypted_text(path), (
+        f"'{key_value}' not found in {path}.\n"
+        f"STDOUT: {workspace.stdout}\nSTDERR: {workspace.stderr}"
+    )
+
+
+@then(parsers.parse('the effective set pipeline parameters do not contain "{key_value}"'))
+def effective_set_pipeline_params_do_not_contain(workspace: EnvGeneWorkspace, key_value: str) -> None:
+    path = _es_root(workspace) / "pipeline" / "parameters.yaml"
+    workspace.assert_file_exists(path)
+    assert key_value not in path.read_text(encoding="utf-8"), (
+        f"'{key_value}' unexpectedly found in {path}"
+    )
+
+
 @then(parsers.parse('the effective set runtime parameters contain "{key_value}"'))
 def effective_set_runtime_params_contain(workspace: EnvGeneWorkspace, key_value: str) -> None:
     es_dir = _es_root(workspace) / "runtime"
