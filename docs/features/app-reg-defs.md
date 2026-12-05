@@ -9,6 +9,7 @@
   - [Processing](#processing)
   - [Output layout](#output-layout)
     - [Placement modes](#placement-modes)
+    - [Per-environment specialization](#per-environment-specialization)
   - [Consumers](#consumers)
     - [EnvGene](#envgene)
     - [External systems](#external-systems)
@@ -37,8 +38,10 @@ Effective definitions live in the root-level folders of the instance repository:
 ```
 
 Depending on the [placement mode](#placement-modes), EnvGene also maintains the per-environment folders
-`/environments/<cluster>/<env>/AppDefs/` and `/environments/<cluster>/<env>/RegDefs/`, which hold the
-definitions of the current build rather than a copy of the root-level content.
+`/environments/<cluster>/<env>/AppDefs/` and `/environments/<cluster>/<env>/RegDefs/`. Those folders are the
+specialization layer: they hold the definitions rendered for that environment, which is where environments that render
+different content for the same definition name keep their separate versions. The default `root` mode does not maintain
+them, see [Per-environment specialization](#per-environment-specialization).
 
 EnvGene assembles effective definitions from two sources:
 
@@ -132,31 +135,80 @@ and definition override flow in the same repository.
 
 For each environment, the `app_reg_def_process` stage:
 
-1. Renders templates and validates the result (see [Templates](#templates)).
-2. Merges the render output into the root-level folders. Files with the same name are overwritten. Other files are
-   kept.
-3. Deletes the per-environment folders. In [`dual` placement mode](#placement-modes), recreates them as an exact copy
-   of the render output.
-4. Copies definition overrides into the root-level folders, and in `dual` mode also into the per-environment folders.
+1. Renders templates and validates the result (see [Templates](#templates)). Definitions are rendered with the current
+   environment context, so two environments can produce different content for the same definition name.
+2. Merges the render output into the root-level folders in `root` and `dual` mode. Files with the same name are
+   overwritten. Other files are kept.
+3. Deletes the per-environment folders. In `env` and `dual` mode, recreates them as an exact copy of the render
+   output.
+4. In `env` mode, removes the definitions of the current run from the root-level folders by filename, so a location the
+   mode does not publish to keeps no outdated copy. The stage does not remove the root-level folders themselves, which
+   every environment of the repository shares.
+5. Copies definition overrides into the folders the mode writes: the root-level folders in `root` and `dual`, the
+   per-environment folders in `env` and `dual`.
 
 ## Output layout
 
-The root-level folders hold the effective definitions and are committed to the instance repository. Because they are
-merged into and never cleaned (see [Processing](#processing)), a definition whose template was removed persists at the
-root level until deleted manually. This applies in both placement modes.
+The root-level folders are one repository-level location with no environment dimension. In `root` and `dual` mode they
+hold the effective definitions and are committed to the instance repository. Because the stage merges into them and
+keeps files it does not write (see [Processing](#processing)), a definition whose template was removed persists at the
+root level until deleted manually.
 
-In `dual` mode the per-environment folders always mirror the current render output plus definition overrides, so
-deletions are propagated there.
+The per-environment folders are the specialization layer: they hold the definitions rendered for that environment,
+which is where two environments that render different content for one definition name keep their separate versions.
+
+In `env` and `dual` mode the per-environment folders always mirror the current render output plus definition overrides,
+so deletions are propagated there. In `env` mode the same propagation applies to the root-level folders: each run
+removes its own definitions from them by filename, so a folder a repository no longer uses does not keep an outdated
+copy.
 
 ### Placement modes
 
 The `app_reg_defs_placement` attribute in [`config.yml`](/docs/envgene-configs.md#configyml) selects the placement
-mode. It is set at the repository level and applies to all environments.
+mode. It is set at the repository level and applies to all environments. The value is matched exactly, so use
+lowercase. Any other value fails configuration validation.
 
-- **`dual` (default)** - root-level folders plus per-environment compatibility copies. The mode exists for backward
-  compatibility only and is planned to be removed in a future EnvGene release together with the per-environment
-  folders. Migrate consumers to the root-level folders and switch to `root`.
-- **`root`** - root-level folders only. No per-environment copies are maintained.
+- **`root` (default)** - root-level folders only. No per-environment folders are maintained, and pre-existing ones are
+  removed on each run.
+- **`env`** - per-environment folders only, so each environment publishes its own specialization as its complete
+  definition set. The root-level folders are not written, and the definitions of the current run are removed from them
+  by filename, so they hold no outdated copy of this environment's definitions.
+- **`dual`** - root-level folders plus per-environment folders. Use it where definitions are specialized per
+  environment while an existing consumer still reads the root-level folders. Set it explicitly, because an absent
+  attribute resolves to `root` and removes the per-environment folders. Under this mode the per-environment copy is the
+  one the environment resolves, so where two environments specialize one definition name the root-level copy holds the
+  rendering written last.
+
+A repository that specializes a definition across environments, or whose consumers still read the per-environment
+folders, sets the attribute explicitly:
+
+```yaml
+app_reg_defs_placement: dual
+```
+
+Under any other mode those folders stay unwritten or are removed, and a consumer that reads definitions there stops
+finding them.
+
+### Per-environment specialization
+
+Definitions are rendered with the environment context, and a multi-site repository holds a separate Registry Definition
+set per site (see [Registry Definition V2 extensions](/docs/analysis/regdef-v2-extensions.md)). Two environments of one
+repository can therefore render different content for the same definition name. The per-environment folders keep both
+versions, one per environment, which is why `env` mode exists: it publishes that specialization as the environment's
+complete definition set.
+
+The root-level folders have no environment dimension, so they cannot keep both versions. Under `root` mode two
+environments that render `common-app` differently write the same `appdefs/common-app.yml`, and the last run wins.
+
+| Repository | Correct mode |
+| --- | --- |
+| Every environment renders identical content for each definition name | `root` |
+| Environments specialize one or more definition names, and a consumer still reads the root-level folders | `dual` |
+| Environments specialize one or more definition names, and consumers read the per-environment folders | `env` |
+
+The default `root` is therefore correct for a repository that does not specialize. A repository that specializes a name
+across environments must set `env` or `dual` explicitly, or one environment silently receives another environment's
+rendering of that definition.
 
 ## Consumers
 
@@ -171,8 +223,11 @@ EnvGene resolves `application:version` references through the definitions in two
 For how EnvGene searches the registries and resolves the version to download an artifact, see
 [Artifact Resolution](/docs/features/artifact-resolution.md).
 
-Resolution reads the root-level folders first and falls back to the per-environment folders. The fallback exists for
-backward compatibility only: all consumers must migrate to the root-level folders.
+Both operations run inside the instance pipeline, so each reads the one folder the pipeline computed for the placement
+mode: the root-level folders in `root` mode, the per-environment folders in `env` and `dual` mode. Reading the
+per-environment folders in `dual` mode is what makes the specialized content win over a root file another environment
+wrote last. Neither operation reads `app_reg_defs_placement` itself. The pipeline passes the selected folder to the
+deployment plan generator through `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH`.
 
 Under [`artifact_coordinate_source: regdef`](/docs/envgene-configs.md#configyml) the RegDef is the authoritative source
 of the deployed chart and image coordinates instead of the DD embedded ones. See
@@ -187,8 +242,15 @@ of the deployed chart and image coordinates instead of the DD embedded ones. See
 
 ### External systems
 
-External systems read the root-level folders from the instance repository, via Git API or repository checkout. Legacy
-consumers that depend on the per-environment layout are served by `dual` mode.
+External systems read the definitions from the instance repository, via Git API or repository checkout. Such a consumer
+cannot know the placement mode, so it resolves a definition by one fixed order in every mode: the per-environment
+folders first, then the root-level folders as the fallback. The fallback is reliable because each mode clears the
+folders it does not publish to, so neither location holds an outdated copy.
+
+Switching a repository from `root` to `env` needs every environment rebuilt in one run. Until an environment is
+rebuilt it has no per-environment folders, and the root copy of a shared definition name is removed as soon as the
+first environment that produces it is rebuilt. Rebuild every environment, or delete the root entries by name after the
+rebuild, before an external consumer resolves definitions for all of them.
 
 ### Import into external CMDB systems
 
@@ -220,6 +282,8 @@ For example:
 
 ## See also
 
+- [ADR-0013](/docs/adr/0013-resolve-definitions-from-the-placement-mode.md) - why each mode clears the location it
+  does not own, and why an environment resolves its own specialization.
 - [Add Application or Registry Definitions to the template repository](/docs/how-to/app-reg-defs-add-to-template.md) -
   how-to for authoring definition templates.
 - [Add an Application or Registry Definition without a template](/docs/how-to/app-reg-defs-add-without-template.md) -
