@@ -466,12 +466,21 @@ def select_schema_member(
 
 
 def services_from_dd(dd: Mapping[str, Any], source: Path) -> list[str]:
+    """Chart service names from a Deployment Descriptor.
+
+    An entry with ``image_type`` ``image`` is a container image. It has no Helm
+    chart and no ``values.schema.json``, so the catalog does not look for one.
+    """
     services = dd.get("services")
     if not isinstance(services, list):
         return []
     names: list[str] = []
     for service in services:
-        if not isinstance(service, Mapping) or not service.get("service_name"):
+        if not isinstance(service, Mapping):
+            raise CatalogError(f"Invalid service entry in Deployment Descriptor {source}")
+        if service.get("image_type") == "image":
+            continue
+        if not service.get("service_name"):
             raise CatalogError(f"Invalid service entry in Deployment Descriptor {source}")
         names.append(str(service["service_name"]))
     return sorted(dict.fromkeys(names))
@@ -504,7 +513,11 @@ def build_catalog(
     chart_paths: Sequence[Path],
 ) -> dict[str, Any]:
     dd = decode_json(dd_path.read_bytes(), str(dd_path))
+    listed_services = dd.get("services")
     service_names = services_from_dd(dd, dd_path)
+    # An empty or missing services list still reads every schema in the chart.
+    # A list that contains only container images is not that case.
+    chart_services_declared = isinstance(listed_services, list) and bool(listed_services)
     service_catalogs: list[dict[str, Any]] = []
     unresolved: list[dict[str, str]] = []
     union: dict[str, set[str]] = {}
@@ -536,7 +549,7 @@ def build_catalog(
                         "parameters": parameters,
                     }
                 )
-            if not service_names:
+            if not service_names and not chart_services_declared:
                 root_schemas = [
                     member
                     for member in members

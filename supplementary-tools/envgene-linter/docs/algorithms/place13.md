@@ -37,6 +37,9 @@ Reports list it in that same place.
       `sd.yaml`, `sd.yml`, `delta_sd.yaml`, and `delta_sd.yml` are read, along with any other `.yaml` or `.yml` file in that directory.
       Each application is `applications[].version` in `App:Ver` form and its `deployPostfix`.
       The schema version is not used.
+      A `services[]` entry with `image_type` set to `image` is a container image.
+      The catalog does not look for its `values.schema.json` and does not list it as unresolved.
+      An entry with `image_type` `service`, and an entry with no `image_type`, are still matched to a schema.
       An environment is checked against the application version named in its own descriptor.
       Another environment may deploy a different version of the same application, and that version has its own catalog.
       GitHub Packages uses `GITHUB_TOKEN` or `GH_TOKEN` with `read:packages`. The token is not written into the report.

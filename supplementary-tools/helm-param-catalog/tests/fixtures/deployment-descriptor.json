@@ -16,7 +16,12 @@
       "service_name": "missing-service"
     },
     {
-      "service_name": "sample-service"
+      "service_name": "sample-service",
+      "image_type": "service"
+    },
+    {
+      "service_name": "helper-image",
+      "image_type": "image"
     }
   ],
   "charts": [
