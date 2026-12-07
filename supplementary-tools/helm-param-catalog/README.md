@@ -48,6 +48,8 @@ extracted from the charts. Each catalog holds:
   `internal`, and `envSpecific`.
 - `unresolvedServices`: services whose `values.schema.json` was not found. A partial unresolved set makes
   `supportedParameters` incomplete for that application.
+- `services[]` entries with `image_type` `image` are container images. The catalog does not match them to a
+  schema and does not list them in `unresolvedServices`.
 
 ## Constraints
 
