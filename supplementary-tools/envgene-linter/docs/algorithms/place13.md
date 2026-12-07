@@ -55,6 +55,10 @@ Reports list it in that same place.
    A key marked `internal` or `envSpecific` is silent.
    A key every reached application accepts is silent.
    Credential macros are compared as text.
+   Parameters blocked because a reached application has a service with no `values.schema.json` join one Review
+   for the whole repository. The card names each such application, the services without a schema, and the
+   parameters that reach it. It does not repeat each parameter value. A parameter whose application is absent
+   from the catalog stays a separate Review.
 
 ## Result
 

@@ -125,6 +125,14 @@ def _chip(value: str) -> str:
 
 
 def _file_html(item: Finding, root: Path) -> str:
+    if item.key == "missing-schema":
+        counts: dict[str, int] = {}
+        for loc in item.file_locations():
+            text = relative_path(loc.path, root)
+            counts[text] = counts.get(text, 0) + 1
+        return "<br>\n".join(
+            f'<span class="file">{html.escape(path)} ({count})</span>' for path, count in counts.items()
+        )
     lines = []
     for loc in item.file_locations():
         text = f"{relative_path(loc.path, root)}:{loc.line}:{loc.column}"

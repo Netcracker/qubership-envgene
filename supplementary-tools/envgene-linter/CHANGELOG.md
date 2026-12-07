@@ -23,6 +23,9 @@
 - Skip Deployment Descriptor entries whose `image_type` is `image` when building the Helm parameter catalog.
   Those entries are container images and have no `values.schema.json`.
   A missing schema on a Helm service is still unresolved.
+- Report parameters blocked by a missing `values.schema.json` as one Review.
+  The card names each application, the services without a schema, and the parameters that reach it.
+  It does not repeat each parameter value.
 - No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.3

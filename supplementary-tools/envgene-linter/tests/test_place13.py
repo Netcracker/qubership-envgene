@@ -31,7 +31,7 @@ def test_fixture_covers_each_place13_outcome():
         ("demo-cluster/demo-env", "config.path", Action.REVIEW, "cloud-deploy.yml"),
         ("demo-cluster/demo-env", "legacyFlag", Action.REVIEW, "cloud-deploy.yml"),
         ("demo-cluster/demo-env, demo-cluster/other-env", "role", Action.REVIEW, "shared-deploy.yml"),
-        ("demo-cluster/demo-env", "role", Action.REVIEW, "gamma-deploy.yml"),
+        ("demo-cluster/demo-env", "missing-schema", Action.REVIEW, "gamma-deploy.yml"),
     }
     assert not any(item.key in {"replicaCount", "traceToken", "CLOUD_API_HOST"} for item in findings)
 
@@ -64,19 +64,28 @@ def test_shared_review_names_environments_and_the_local_owner():
 
 def test_missing_schema_names_the_service_and_does_not_name_the_rule():
     findings = _findings(ROOT / "instance")
-    item = next(item for item in findings if item.path.name == "gamma-deploy.yml")
+    grouped = [item for item in findings if item.key == "missing-schema"]
+    assert len(grouped) == 1
+    item = grouped[0]
+    assert item.path.name == "gamma-deploy.yml"
+    assert "PLACE-13 cannot judge these 2 parameters." in item.message
     assert (
-        "**role** is set here. The Helm chart for **sample-gamma** includes **sample-notes**, "
-        "and that service has no values.schema.json."
+        "- **sample-gamma** includes **sample-notes**, "
+        "and that service has no values.schema.json. "
+        "2 parameters, including **note** and **role**."
     ) in item.message
-    assert "Value: **gamma**" in item.message
+    assert "Value:" not in item.message
     assert "(application)" not in item.message
     assert "(service)" not in item.message
     assert "PLACE-13" not in item.hint
-    assert (
-        "Add values.schema.json for **sample-notes** to the Helm chart, "
+    assert item.hint == (
+        "Add values.schema.json for the services named above, "
         "rebuild the Helm parameter catalog, and run the check again."
-    ) in item.hint
+    )
+    page = render_html([item], ROOT / "instance")
+    assert "gamma-deploy.yml (2)" in page
+    assert "note" in page
+    assert "**" not in page
 
 
 def test_priority_conflict_names_both_places_and_values():
