@@ -16,8 +16,6 @@
 
 package org.qubership.cloud.devops.commons.service.interfaces;
 
-import org.qubership.cloud.devops.commons.pojo.applications.dto.ApplicationDTO;
-import org.qubership.cloud.devops.commons.pojo.applications.dto.ApplicationLinkDTO;
 import org.qubership.cloud.devops.commons.pojo.applications.model.Application;
 
 public interface ApplicationService {
