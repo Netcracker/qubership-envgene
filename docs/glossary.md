@@ -125,6 +125,7 @@ Proposed.
 - **Resource Profile Override** - see [Resource Profile Override](/docs/envgene-objects.md#resource-profile-override).
 - **Runtime Parameter Context** - see [Runtime Parameter
   Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
+- **SBOM Cache** - see [SBOM Storage and Retention](/docs/features/sbom.md#sbom-storage-and-retention).
 - **SD** - see [Solution Descriptor](/docs/envgene-objects.md#solution-descriptor).
 - **SD Merge Mode** - see [SD merge](/docs/features/sd-processing.md#sd-merge).
 - **Secret Store** - see [Secret Store](/docs/envgene-objects.md#secret-store).

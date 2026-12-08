@@ -9,6 +9,7 @@
       - [Application SBOM](#application-sbom)
       - [Environment Template SBOM](#environment-template-sbom)
   - [SBOM Storage and Retention](#sbom-storage-and-retention)
+    - [Disabling the SBOM cache](#disabling-the-sbom-cache)
     - [SBOM directory layout](#sbom-directory-layout)
   - [Use Cases](#use-cases)
   - [Affection map](#affection-map)
@@ -61,6 +62,21 @@ Generated SBOM files are cached in the `/sboms/` directory of the Instance Repos
 
 To manage repository size, EnvGene provides automatic SBOM retention. See
 [SBOM Retention](/docs/features/sbom-retention.md) for configuration details.
+
+### Disabling the SBOM cache
+
+A cached SBOM carries the container-image registry addresses of its application's components, and those
+addresses differ per zone. When one Instance Repository spans several zones, an environment in a second zone
+finds a cached SBOM present, skips regeneration, and inherits the first zone's addresses. Set
+`sbom_cache.enabled` to `false` in [`config.yml`](/docs/envgene-configs.md#configyml) to turn caching off for
+the whole repository.
+
+With caching disabled, SBOM generation regenerates the SBOM for every application in the deploy plan on each
+run, uses the regenerated SBOMs for Effective Set generation, and removes the entire `/sboms/` directory from
+the Instance Repository, so no cache is committed. The removal happens even when there is nothing to generate.
+[SBOM retention](/docs/features/sbom-retention.md) then has no effect, because nothing is persisted for it to
+clean. Caching is on by default. Turning it off trades the cache for regeneration on every run, which depends
+on the registry being reachable each run. See [ADR-0013](/docs/adr/0013-toggle-sbom-generation-caching.md).
 
 ### SBOM directory layout
 

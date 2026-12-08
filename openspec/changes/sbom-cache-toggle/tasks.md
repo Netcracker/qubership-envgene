@@ -29,5 +29,5 @@ still to do.
 
 ## 4. Documentation
 
-- [ ] 4.1 Document `sbom_cache.enabled` in the EnvGene configuration reference.
-- [ ] 4.2 Document the no-cache behavior and its interaction with SBOM retention in the SBOM feature docs.
+- [x] 4.1 Document `sbom_cache.enabled` in the EnvGene configuration reference.
+- [x] 4.2 Document the no-cache behavior and its interaction with SBOM retention in the SBOM feature docs.
