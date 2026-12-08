@@ -1,6 +1,7 @@
 # sbom-generation-caching Specification
 
 ## Purpose
+
 This capability defines whether SBOM generation stores its output as the `/sboms/` cache in the Instance
 Repository, governed by the instance-global `sbom_cache.enabled` configuration, so a repository that spans
 several zones can turn caching off and avoid reusing one zone's registry addresses in another.
