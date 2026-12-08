@@ -77,5 +77,5 @@ relies on.
 
 ## More information
 
-- Specs: [sbom-generation-caching](../../openspec/changes/sbom-cache-toggle/specs/sbom-generation-caching/spec.md)
-- Proposal: [sbom-cache-toggle](../../openspec/changes/sbom-cache-toggle/proposal.md)
+- Specs: [sbom-generation-caching](../../openspec/changes/archive/2026-12-08-sbom-cache-toggle/specs/sbom-generation-caching/spec.md)
+- Proposal: [sbom-cache-toggle](../../openspec/changes/archive/2026-12-08-sbom-cache-toggle/proposal.md)
