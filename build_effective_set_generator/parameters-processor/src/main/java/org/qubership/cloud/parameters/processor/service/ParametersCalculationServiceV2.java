@@ -223,7 +223,6 @@ public class ParametersCalculationServiceV2 {
             prepareCustomTechSecureParams(parameterBundle, finalSecuredParams);
             parameterBundle.setConfigServerParams(inSecuredParamsAsObject);
         } else if (parameterType == ParameterType.CLEANUP) {
-            finalSecuredParams.put(K8S_TOKEN, inSecuredParamsAsObject.remove(K8S_TOKEN));
             parameterBundle.setCleanupSecureParameters(finalSecuredParams);
             parameterBundle.setCleanupParameters(inSecuredParamsAsObject);
         }
