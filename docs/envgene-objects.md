@@ -3080,7 +3080,7 @@ rawConfig:
 
 ### Application Definition
 
-This object describes application artifact parameters - artifact ID, group ID and pointer to [Registry Definition](#registry-definition)
+This object describes an application's artifact coordinates - artifact ID, group ID and a pointer to its [Registry Definition](#registry-definition) - together with application-level deploy parameters and deploy metadata.
 
 It is used by **external systems** to convert the `application:version` format of an artifact template into the registry and Maven artifact parameters required to download it.
 
@@ -3094,8 +3094,20 @@ Application Definitions can also be supplied as definition overrides at `/config
 
 ```yaml
 # Optional
-# Free-form metadata map. Structure is not specified.
-metadata: hashmap
+# Metadata map. Keys beyond those documented below are permitted and passed through.
+metadata:
+  # Optional
+  # Helm release name strategy. Carried through; not consumed by EnvGene
+  helmReleaseNameStrategy: string
+  # Optional
+  # Deploy name uniqueness strategy. One of `UniqForApp`, `UniqForVersion`, `UniqForRun`. Default `UniqForApp`
+  netcracker.com/argo-app-generation-type: string
+  # Optional
+  # ArgoCD Application sync options, as a semicolon-separated string (for example `ServerSideDiff=true`)
+  argocd.argoproj.io/sync-options: string
+  # Optional
+  # ArgoCD Application compare options, as a semicolon-separated string
+  argocd.argoproj.io/compare-options: string
 # Mandatory
 # Name of the artifact application. This corresponds to the `application` part in the `application:version` notation.
 name: string
@@ -3133,6 +3145,8 @@ supportParallelDeploy: false
 deployParameters: {}
 technicalConfigurationParameters: {}
 solutionDescriptor: false
+metadata:
+  netcracker.com/argo-app-generation-type: UniqForApp
 ```
 
 [Application Definition JSON schema](/schemas/appdef.schema.json)
