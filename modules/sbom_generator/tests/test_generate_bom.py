@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from aioresponses import aioresponses
 from artifact_searcher.artifact import version_to_folder_name
-from artifact_searcher.utils.models import (
+from envgenehelper.registry_models import (
     AuthConfig, Application, Credentials, DockerConfig, FileExtension, HelmAppConfig, HelmAppConfigV2, MavenConfig,
     MavenConfigV2, Provider, Registry, RegistryV2,
 )

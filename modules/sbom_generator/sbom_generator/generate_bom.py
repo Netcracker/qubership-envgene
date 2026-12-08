@@ -8,7 +8,8 @@ from pathlib import Path
 import jschon
 import jschon_tools
 import jsonschema
-from artifact_searcher.utils.models import Application, ArtifactDownload, Registry, parse_registry
+from artifact_searcher.utils.models import ArtifactDownload
+from envgenehelper.registry_models import Application, Registry, parse_registry
 from cyclonedx.model import Property, HashType, HashAlgorithm
 from cyclonedx.model.bom import Bom, BomMetaData
 from cyclonedx.model.component import Component, ComponentType

@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 from artifact_searcher import artifact
-from artifact_searcher.utils.models import FileExtension, Credentials, Registry, Application
+from envgenehelper.registry_models import FileExtension, Credentials, Registry, Application
 from build_env.render_config_env import render_obj_by_context, Context
 from envgenehelper import getEnvDefinition, fetch_cred_value, getAppDefinitionPath
 from envgenehelper import openYaml, getenv_with_error, logger, get_or_create_nested_yaml_attribute

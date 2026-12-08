@@ -4,7 +4,7 @@ from pathlib import Path
 
 import envgenehelper as helper
 from artifact_searcher import artifact
-from artifact_searcher.utils import models as artifact_models
+from envgenehelper import registry_models
 from build_env.namespace_render import compute_namespace_map
 from envgenehelper.business_helper import get_version
 from envgene_shared.utils.collections_utils import split_multi_value_param
@@ -215,7 +215,7 @@ def download_sd_by_appver(app_name: str, version: str, plugins: PluginEngine, ct
     return artifact.download_json_content(artifact_info.source_url, auth_headers=auth_headers)
 
 
-def get_appdef_for_app(appver: str, plugins: PluginEngine, ctx) -> artifact_models.Application:
+def get_appdef_for_app(appver: str, plugins: PluginEngine, ctx) -> registry_models.Application:
     app_name, _ = get_version(appver)
     results = plugins.run(appver=appver, ctx=ctx)
     for result in results:
@@ -226,6 +226,6 @@ def get_appdef_for_app(appver: str, plugins: PluginEngine, ctx) -> artifact_mode
     app_def_path = identify_yaml_extension(f"{app_defs_path}/{app_name}")
     app_dict = helper.openYaml(app_def_path, safe_load=True)
     reg_def_path = identify_yaml_extension(f"{reg_defs_path}/{app_dict['registryName']}")
-    app_dict['registry'] = artifact_models.parse_registry(helper.openYaml(reg_def_path, safe_load=True))
-    app_def = artifact_models.Application.model_validate(app_dict)
+    app_dict['registry'] = registry_models.parse_registry(helper.openYaml(reg_def_path, safe_load=True))
+    app_def = registry_models.Application.model_validate(app_dict)
     return app_def

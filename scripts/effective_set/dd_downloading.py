@@ -5,7 +5,8 @@ from pathlib import Path
 
 import envgenehelper as helper
 from artifact_searcher import artifact
-from artifact_searcher.utils.models import ArtifactDownload, ArtifactSource, FileExtension
+from artifact_searcher.utils.models import ArtifactDownload, ArtifactSource
+from envgenehelper.registry_models import FileExtension
 from envgenehelper.business_helper import get_app_artifacts_dir, get_version
 from envgenehelper.models import ArtifactCoordinateSource
 from envgenehelper.file_helper import unpack_archive

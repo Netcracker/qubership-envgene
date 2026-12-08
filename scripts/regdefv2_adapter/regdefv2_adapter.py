@@ -1,6 +1,6 @@
 import os
 
-from artifact_searcher.auth_resolver import (
+from envgenehelper.registry_auth import (
     AUTH_METHOD_ANONYMOUS, AUTH_METHOD_SECRET, AUTH_METHOD_SERVICE_ACCOUNT, CRED_FIELD_PASSWORD, CRED_FIELD_SECRET, CRED_FIELD_USERNAME,
 )
 

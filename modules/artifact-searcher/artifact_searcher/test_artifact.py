@@ -6,13 +6,14 @@ from aiohttp import web
 from unittest.mock import patch, Mock
 
 os.environ["DEFAULT_REQUEST_TIMEOUT"] = "0.2"  # for test cases to run quicker
-from artifact_searcher.utils import models
+from envgenehelper import registry_models as models
 from artifact_searcher.artifact import check_artifact_async
 from artifact_searcher.artifact import check_artifact
 from artifact_searcher.artifact import resolve_snapshot_version_async
 from artifact_searcher.artifact import _retry_with_nexus_url
 from artifact_searcher.artifact import get_repos
-from artifact_searcher.utils.models import FileExtension, Provider, Repo, RepoType
+from artifact_searcher.utils.models import Repo, RepoType
+from envgenehelper.registry_models import FileExtension, Provider
 
 TEST_REPO = "https://repo.example.com/repository/"
 GROUP_ID = "com.example"
@@ -191,7 +192,7 @@ async def test_resolve_snapshot_version(aiohttp_server, index_path, monkeypatch)
             if url == status_url:
                 return MockResponse(200)
 
-        monkeypatch.setattr("artifact_searcher.utils.models.requests.get", mock_get)
+        monkeypatch.setattr("envgenehelper.registry_models.requests.get", mock_get)
 
     mvn_cfg = models.MavenConfig(
         target_snapshot="repo",

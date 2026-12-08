@@ -26,6 +26,8 @@ from .models import (
     CredentialEntryModel, CredentialsMapModel, EnvDefinitionModel, TemplateDescriptorModel,
     CredentialMode, SCHEMA_TO_MODEL
 )
+from .registry_models import Registry, RegistryV2, Application, AuthConfig, Provider, FileExtension, parse_registry
+from .registry_auth import resolve_v2_auth_headers
 from .current_env_instance_store import CurrentEnvInstanceStore, current_env_instance_store, open_current_env_instance_store
 from .external_credential_helper import resolve_external_credential_reference, resolve_external_credential_data, extract_external_cred, is_external_credential_reference, detect_credential_mode
 from .logger import logger, CustomFormatter, log_section, colorize, banner, colorize_segment
