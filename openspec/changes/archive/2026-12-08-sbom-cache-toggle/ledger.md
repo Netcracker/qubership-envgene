@@ -17,3 +17,9 @@
 | 2026-12-08 16:20 | docs | `openspec validate sbom-cache-toggle --strict --no-interactive` | 0 | valid |
 | 2026-12-08 16:20 | docs | - | - | 4 files updated (envgene-configs.md sbom_cache block, sbom.md "Disabling the SBOM cache", sbom-retention.md no-op note, glossary.md SBOM Cache term); discrepancy-audit: 0 contradictions (10 claims MATCH against code and schema) |
 | 2026-12-08 16:20 | review | - | - | gate: review confirmed by popoveugene (chat); envgene-reviewer ready, 0 critical, 0 important, 0 minor |
+| 2026-12-08 16:25 | verify | super-linter slim-v8.7.0 (RUN_LOCAL, FILTER_REGEX_INCLUDE on the 4 changed docs) | 0 | lint: MARKDOWN, NATURAL_LANGUAGE, SPELL_CODESPELL, GITLEAKS, merge-markers all pass @ a75290e5e; the Checkov/Prisma guidelines call failed on no network, not a lint finding; lychee not run locally (CI runs the full set on the PR) |
+| 2026-12-08 16:25 | docs | - | - | gate: docs check passes @ a75290e5e; reviewing-docs no open findings (reviewed by popoveugene, docs owner), discrepancy-audit 0 contradictions, lint exit 0 |
+| 2026-12-08 16:25 | finish | `git push origin sbom-cache-toggle-consolidated:feature/sbom_cache_toggle` | 0 | fast-forward 8469eade1..a75290e5e, no force; PR #1987 now carries the spec, ADR-0013, glossary, code, docs and flow artifacts |
+| 2026-12-08 16:31 | archive | `openspec archive sbom-cache-toggle -y` | 0 | change moved to openspec/changes/archive/2026-12-08-sbom-cache-toggle/; spec applied to openspec/specs/sbom-generation-caching/spec.md (+4 requirements) |
+| 2026-12-08 16:31 | archive | `openspec validate --all --strict --no-interactive` | 0 | 2 passed, 0 failed on the archive working tree over a75290e5e |
+| 2026-12-08 16:31 | archive | - | - | gate: archived as the last commit of PR #1987; openspec validate --all --strict exit 0; the merge is a person's and gets posted to the PR |
