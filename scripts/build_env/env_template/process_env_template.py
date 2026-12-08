@@ -110,7 +110,8 @@ def render_creds() -> dict:
     context = Context()
     context.env_vars.update(dict(os.environ))
     rendered = render_obj_by_context(cred_config, context)
-    logger.info("Credentials rendered successfully")
+    if rendered:
+        logger.info("Credentials rendered successfully")
     return rendered
 
 
