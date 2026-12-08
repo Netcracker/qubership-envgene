@@ -30,6 +30,7 @@
   - [`NON_PUB_REG_SECRET`](#non_pub_reg_secret)
   - [`DCL_GIT_URL`](#dcl_git_url)
   - [`DCL_GIT_BRANCH`](#dcl_git_branch)
+  - [`DCL_ROOTAPP_CREATE`](#dcl_rootapp_create)
   - [`DCL_CONFIG_GITLAB_USER`](#dcl_config_gitlab_user)
   - [`DCL_CONFIG_GITLAB_TOKEN`](#dcl_config_gitlab_token)
   - [`DCL_CONFIG_SOPS_DCL2ARGO_AGE_PUBLIC_KEY`](#dcl_config_sops_dcl2argo_age_public_key)
@@ -235,6 +236,20 @@ fails.
 **Description**: Target branch in the external GitLab repository. Defaults to `master` when not set.
 
 **Consumer**: Effective Set external export (`argocd-dpg`)
+
+## `DCL_ROOTAPP_CREATE`
+
+**Description**: Selects how EnvGene creates the Argo CD Applications of the environment. When it is `true`, EnvGene
+creates or updates a root Application that syncs the ApplicationSets from the external GitLab repository. When it is
+`false`, EnvGene does not create the root Application. It deletes an existing one without cascade, then applies the
+ApplicationSets and the `defaultsslcertificate` Secrets directly. Direct apply requires `applytype` to be `argocd`,
+which is the default. The root Application is created in the namespace from `DCL_ROOTAPP_NAMESPACE`, `devops-toolkit`
+by default. That namespace must exist in the cluster. Otherwise the step fails with
+`namespaces "devops-toolkit" not found`. Set `false` for a cluster that has no such namespace. Defaults to `true`.
+
+**Consumer**: Effective Set external export (`argocd-dpg`)
+
+**Example**: `false`
 
 ## `DCL_CONFIG_GITLAB_USER`
 
