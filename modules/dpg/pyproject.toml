@@ -5,7 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12.1"
 dependencies = [
-  "qubership_pipelines_common_library==2.0.14",
+  "qubership_pipelines_common_library==2.1.1",
   "pydantic==2.13.2",
   "packaging==26.2",
   "uuid6>=2025.0.1",
