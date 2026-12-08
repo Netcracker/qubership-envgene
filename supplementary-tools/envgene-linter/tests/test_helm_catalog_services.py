@@ -126,3 +126,80 @@ def test_empty_services_list_still_reads_every_schema(tmp_path: Path) -> None:
     assert [item["serviceName"] for item in catalog["services"]] == ["seaweedfs"]
     assert catalog["unresolvedServices"] == []
     assert "master.data.storageClass" in catalog["supportedParameters"]
+
+
+def test_dependency_schema_keys_use_the_parent_values_prefix(tmp_path: Path) -> None:
+    root = tmp_path / "chart"
+    (root / "sample").mkdir(parents=True)
+    (root / "sample" / "charts" / "site-manager").mkdir(parents=True)
+    (root / "sample" / "charts" / "renamed").mkdir(parents=True)
+    (root / "sample" / "values.schema.json").write_text(
+        json.dumps(
+            {
+                "type": "object",
+                "properties": {
+                    "database": {"type": "object", "properties": {"enabled": {"type": "boolean"}}},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "sample" / "charts" / "site-manager" / "values.schema.json").write_text(
+        json.dumps(
+            {
+                "type": "object",
+                "properties": {
+                    "siteManager": {
+                        "type": "object",
+                        "properties": {
+                            "clusterRoleBinding": {
+                                "type": "object",
+                                "properties": {"install": {"type": "boolean", "default": True}},
+                            }
+                        },
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "sample" / "charts" / "renamed" / "values.schema.json").write_text(
+        json.dumps({"type": "object", "properties": {"flag": {"type": "boolean"}}}),
+        encoding="utf-8",
+    )
+    (root / "sample" / "Chart.yaml").write_text(
+        "apiVersion: v2\n"
+        "name: sample\n"
+        "version: 0.1.0\n"
+        "dependencies:\n"
+        "- name: site-manager\n"
+        "  repository: file://charts/site-manager\n"
+        "  version: 0.1.0\n"
+        "- name: renamed\n"
+        "  alias: worker\n"
+        "  version: 0.1.0\n"
+        "- name: missing\n"
+        "  version: 0.1.0\n",
+        encoding="utf-8",
+    )
+    chart = tmp_path / "sample.tgz"
+    with tarfile.open(chart, "w:gz") as archive:
+        for path in (root / "sample").rglob("*"):
+            if path.is_file():
+                archive.add(path, arcname=path.relative_to(root).as_posix())
+    descriptor = tmp_path / "deployment-descriptor.json"
+    _descriptor(descriptor, [{"service_name": "sample", "image_type": "service"}])
+    catalog = build_catalog(
+        ApplicationRequest("sample", "1.0.0", ("sample",)),
+        _coordinates(),
+        descriptor,
+        [chart],
+    )
+
+    assert catalog["unresolvedServices"] == []
+    assert "database.enabled" in catalog["supportedParameters"]
+    assert "site-manager.siteManager.clusterRoleBinding.install" in catalog["supportedParameters"]
+    assert "siteManager.clusterRoleBinding.install" not in catalog["supportedParameters"]
+    assert "worker.flag" in catalog["supportedParameters"]
+    assert "renamed.flag" not in catalog["supportedParameters"]
+    assert "missing" not in {item["serviceName"] for item in catalog["services"]}

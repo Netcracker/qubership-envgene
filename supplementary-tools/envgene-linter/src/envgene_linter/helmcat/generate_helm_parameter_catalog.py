@@ -408,6 +408,123 @@ def select_schema_member(
     return None
 
 
+def parent_chart_yaml(members: Sequence[str]) -> str | None:
+    """Return the packaged chart's Chart.yaml, not a subchart copy."""
+    charts = [member for member in members if Path(member).name == "Chart.yaml"]
+    if not charts:
+        return None
+    depth = min(member.count("/") for member in charts)
+    found = [member for member in charts if member.count("/") == depth]
+    if len(found) > 1:
+        raise CatalogError("Multiple Chart.yaml files found at the chart root")
+    return found[0]
+
+
+def chart_dependencies(document: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+    """Return (values prefix, chart name, file repository) for direct dependencies.
+
+    The values prefix is the dependency alias when one is set, otherwise the chart name.
+    """
+    dependencies = document.get("dependencies")
+    if not isinstance(dependencies, list):
+        return []
+    found: list[tuple[str, str, str]] = []
+    for item in dependencies:
+        if not isinstance(item, Mapping):
+            continue
+        name = item.get("name")
+        if not isinstance(name, str) or not _safe_chart_name(name):
+            continue
+        alias = item.get("alias")
+        prefix = alias if isinstance(alias, str) and alias else name
+        if not _safe_chart_name(prefix):
+            continue
+        repository = item.get("repository")
+        found.append((prefix, name, repository if isinstance(repository, str) else ""))
+    return found
+
+
+def dependency_schema_member(
+    members: Sequence[str], parent_chart_yaml: str, chart_name: str, repository: str
+) -> str | None:
+    """Find values.schema.json for one dependency packaged inside the parent chart."""
+    parent = Path(parent_chart_yaml).parent
+    relatives: list[str] = []
+    if repository.startswith("file://"):
+        relative = repository[len("file://"):].lstrip("/")
+        if relative and _safe_relative_path(relative):
+            relatives.append(relative)
+    relatives.append(f"charts/{chart_name}")
+    seen: set[str] = set()
+    for relative in relatives:
+        if relative in seen:
+            continue
+        seen.add(relative)
+        candidate = (parent / relative / "values.schema.json").as_posix()
+        matches = [member for member in members if member.rstrip("/") == candidate]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise CatalogError(f"Multiple values.schema.json files found for dependency {chart_name}")
+    return None
+
+
+def prefix_parameters(parameters: Sequence[Mapping[str, Any]], prefix: str) -> list[dict[str, Any]]:
+    """Prefix schema keys with the Helm dependency name used in parent values."""
+    prefixed: list[dict[str, Any]] = []
+    for parameter in parameters:
+        item = dict(parameter)
+        item["key"] = f"{prefix}.{parameter['key']}"
+        prefixed.append(item)
+    return prefixed
+
+
+def _safe_chart_name(name: str) -> bool:
+    return bool(name) and name not in {".", ".."} and "/" not in name and "\\" not in name
+
+
+def _safe_relative_path(relative: str) -> bool:
+    return ".." not in Path(relative).parts
+
+
+def _add_dependency_parameters(
+    kind: str,
+    archive: Any,
+    members: Sequence[str],
+    chart_path: Path,
+    service_catalogs: list[dict[str, Any]],
+    union: dict[str, set[str]],
+) -> None:
+    chart_yaml = parent_chart_yaml(members)
+    if chart_yaml is None:
+        return
+    try:
+        document = yaml.safe_load(read_archive_member(kind, archive, chart_yaml))
+    except yaml.YAMLError as exc:
+        raise CatalogError(f"Cannot read {chart_yaml}: {exc}") from exc
+    if not isinstance(document, Mapping):
+        return
+    for prefix, chart_name, repository in chart_dependencies(document):
+        schema_member = dependency_schema_member(members, chart_yaml, chart_name, repository)
+        if schema_member is None:
+            continue
+        schema = decode_json(
+            read_archive_member(kind, archive, schema_member),
+            f"{chart_path}!/{schema_member}",
+        )
+        parameters = prefix_parameters(flatten_schema(schema), prefix)
+        for parameter in parameters:
+            union.setdefault(parameter["key"], set()).add(prefix)
+        service_catalogs.append(
+            {
+                "serviceName": prefix,
+                "chartArchive": chart_path.name,
+                "schemaPath": schema_member,
+                "parameters": parameters,
+            }
+        )
+
+
 def services_from_dd(dd: Mapping[str, Any], source: Path) -> list[str]:
     """Chart service names from a Deployment Descriptor.
 
@@ -516,6 +633,9 @@ def build_catalog(
                             "parameters": parameters,
                         }
                     )
+            _add_dependency_parameters(
+                kind, archive, members, chart_path, service_catalogs, union
+            )
         finally:
             archive.close()
 

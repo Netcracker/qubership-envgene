@@ -29,6 +29,10 @@ from ..yaml_values import equal
 from ..yamlio import YamlReadError, load
 
 RULE = "PLACE-13"
+_DOWNLOAD_MARKERS = (
+    "Cannot download deployment artifacts",
+    "No Helm charts downloaded",
+)
 
 
 @dataclass(frozen=True)
@@ -106,6 +110,27 @@ class _SchemaGap:
     apps: tuple[_GapApp, ...]
 
 
+@dataclass(frozen=True)
+class _ArtifactFailure:
+    name: str
+    version: str
+    source: Path
+
+
+@dataclass(frozen=True)
+class _Unaccepted:
+    env: EnvModel
+    leaf: object
+
+
+@dataclass(frozen=True)
+class _AbsentApp:
+    env: EnvModel
+    leaf: object
+    names: tuple[str, ...]
+    deployed: tuple[DeployedApp, ...]
+
+
 def check(
     index: RepoIndex,
     full: dict[str, EnvEffective],
@@ -115,46 +140,84 @@ def check(
     if catalog_dir is None:
         return []
     catalogs = _load_catalogs(index, catalog_dir)
-    failed = _failed_applications(index, catalog_dir)
+    failed, downloads = _failed_applications(index, catalog_dir)
+    download_names = frozenset(item.name for item in downloads)
+    download_keys = {(item.name, item.version) for item in downloads}
+    sources: dict[tuple[str, str], list[Path]] = {}
+    for item in downloads:
+        _remember_source(sources, item.name, item.version, item.source)
     findings: list[Finding] = []
     shared: list[_SharedView] = []
     schema_gaps: list[_SchemaGap] = []
+    unaccepted: list[_Unaccepted] = []
+    absent: list[_AbsentApp] = []
     for env in index.environments:
+        deployed_all = _deployed_apps(index, env)
+        if deployed_all and download_keys:
+            for app in deployed_all:
+                if (app.name, app.version) in download_keys:
+                    _remember_source(sources, app.name, app.version, app.source)
         if env.full_name not in full:
             continue
-        deployed = _without_failed(_deployed_apps(index, env), failed)
-        local, views, gaps = _environment_findings(
-            index, env, full[env.full_name], connections, catalogs, deployed
+        deployed = _without_failed(deployed_all, failed)
+        local, views, gaps, rejected, missing = _environment_findings(
+            index, env, full[env.full_name], connections, catalogs, deployed, download_names
         )
         findings.extend(local)
         shared.extend(views)
         schema_gaps.extend(gaps)
+        unaccepted.extend(rejected)
+        absent.extend(missing)
     findings.extend(_combine_shared(shared, connections))
     grouped = _group_schema_gaps(schema_gaps)
     if grouped is not None:
         findings.append(grouped)
+    download_card = _group_download_failures(downloads, sources)
+    if download_card is not None:
+        findings.append(download_card)
+    findings.extend(_group_unaccepted(unaccepted))
+    findings.extend(_group_absent(absent, catalogs))
     return sorted(findings, key=lambda item: (item.path.as_posix(), item.line, item.key, item.scope))
 
 
-def _failed_applications(index: RepoIndex, catalog_dir: Path) -> set[tuple[str, str]]:
+def _failed_applications(
+    index: RepoIndex, catalog_dir: Path
+) -> tuple[set[tuple[str, str]], tuple[_ArtifactFailure, ...]]:
     path = catalog_dir / FAILED_APPLICATIONS
     if not path.is_file():
-        return set()
+        return set(), ()
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
-        return set()
+        return set(), ()
     failed: set[tuple[str, str]] = set()
+    downloads: list[_ArtifactFailure] = []
     for line in text.splitlines():
         name, version, source, reason = (line.split("\t", 3) + ["", "", "", ""])[:4]
         if not name or not version:
             continue
         failed.add((name, version))
+        origin = Path(source) if source else path
+        if _download_failure(reason):
+            downloads.append(_ArtifactFailure(name, version, origin))
+            continue
         skip_check(
-            index, RULE, Path(source) if source else path,
+            index, RULE, origin,
             f"cannot load {name}:{version}: {reason or 'artifact was not loaded'}",
         )
-    return failed
+    return failed, tuple(downloads)
+
+
+def _download_failure(reason: str) -> bool:
+    return any(marker in reason for marker in _DOWNLOAD_MARKERS)
+
+
+def _remember_source(sources: dict[tuple[str, str], list[Path]], name: str, version: str, path: Path) -> None:
+    resolved = path.resolve()
+    bucket = sources.setdefault((name, version), [])
+    if any(item.resolve() == resolved for item in bucket):
+        return
+    bucket.append(path)
 
 
 def _without_failed(
@@ -163,6 +226,181 @@ def _without_failed(
     if deployed is None or not failed:
         return deployed
     return [app for app in deployed if (app.name, app.version) not in failed]
+
+
+def _without_downloaded(affected: list[str], deployed: list[DeployedApp], download_names: frozenset[str]) -> list[str]:
+    if not download_names:
+        return affected
+    present = {app.name for app in deployed}
+    return [name for name in affected if name not in download_names or name in present]
+
+
+def _group_download_failures(
+    failures: tuple[_ArtifactFailure, ...], sources: dict[tuple[str, str], list[Path]]
+) -> Finding | None:
+    if not failures:
+        return None
+    apps = sorted({f"{item.name}:{item.version}" for item in failures})
+    paths: list[Path] = []
+    seen: set[Path] = set()
+    for key in sorted(sources):
+        for path in sources[key]:
+            resolved = path.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            paths.append(path)
+    paths.sort(key=lambda item: item.as_posix())
+    if not paths:
+        paths = [failures[0].source]
+    locations = tuple(Location(path, 1, 1) for path in paths)
+    envs = sorted({name for path in paths if (name := _env_from_path(path))})
+    noun = "application" if len(apps) == 1 else "applications"
+    pronoun = "Its" if len(apps) == 1 else "Their"
+    hint = (
+        "Check that this artifact is published, then run the check again."
+        if len(apps) == 1
+        else "Check that these artifacts are published, then run the check again."
+    )
+    bullets = "\n".join(f"- {app}" for app in apps)
+    message = (
+        f"Could not download deployment artifacts for the following {noun}:\n"
+        "\n"
+        f"{bullets}\n"
+        "\n"
+        f"{pronoun} parameters were not compared with a Helm schema."
+    )
+    return Finding(
+        rule=RULE,
+        severity=Severity.WARNING,
+        issue_type=IssueType.WARNING,
+        action=Action.REVIEW,
+        path=locations[0].path,
+        line=locations[0].line,
+        column=locations[0].column,
+        key="artifact-download",
+        scope=", ".join(envs),
+        message=message,
+        hint=hint,
+        locations=locations,
+    )
+
+
+def _env_from_path(path: Path) -> str | None:
+    parts = path.parts
+    if "environments" not in parts:
+        return None
+    index = parts.index("environments")
+    if index + 2 >= len(parts):
+        return None
+    return f"{parts[index + 1]}/{parts[index + 2]}"
+
+
+def _group_unaccepted(items: list[_Unaccepted]) -> list[Finding]:
+    return _group_file_items(
+        items,
+        lambda item: item.leaf.provenance.file.path.resolve(),
+        lambda item, unique: _delete_finding(item.env, item.leaf),
+        _unaccepted_card,
+    )
+
+
+def _group_absent(items: list[_AbsentApp], catalogs: _Catalogs) -> list[Finding]:
+    def alone(item: _AbsentApp, _unique: list[_AbsentApp]) -> Finding:
+        return _unresolved_finding(item.env, item.leaf, list(item.names), catalogs, list(item.deployed))
+
+    return _group_file_items(
+        items,
+        lambda item: (item.leaf.provenance.file.path.resolve(), item.names),
+        alone,
+        _absent_card,
+    )
+
+
+def _group_file_items(items, identity, alone, grouped) -> list[Finding]:
+    groups: dict = {}
+    for item in items:
+        groups.setdefault(identity(item), []).append(item)
+    findings = []
+    for grouped_items in groups.values():
+        unique = _unique_parameter_items(grouped_items)
+        if len(unique) == 1:
+            findings.append(alone(unique[0], unique))
+            continue
+        findings.append(grouped(unique))
+    return findings
+
+
+def _unique_parameter_items(items):
+    seen: set[str] = set()
+    unique = []
+    ordered = sorted(items, key=lambda item: (*item.leaf.provenance.position, item.leaf.key, item.env.full_name))
+    for item in ordered:
+        if item.leaf.key in seen:
+            continue
+        seen.add(item.leaf.key)
+        unique.append(item)
+    return unique
+
+
+def _unaccepted_card(items: list[_Unaccepted]) -> Finding:
+    keys, locations, anchor = _parameter_card_parts(items)
+    bullets = "\n".join(f"- {key}" for key in keys)
+    return _file_card(
+        items,
+        anchor,
+        locations,
+        "unaccepted",
+        f"No application accepts these {len(keys)} parameters:\n\n{bullets}",
+        "Remove these parameters from this file, or leave them if they should stay.",
+    )
+
+
+def _absent_card(items: list[_AbsentApp]) -> Finding:
+    keys, locations, anchor = _parameter_card_parts(items)
+    names = items[0].names
+    if len(names) == 1:
+        target = f"{names[0]}, which is not in the Helm parameter catalog"
+        hint = "Add the missing application to the Helm parameter catalog and run the check again."
+    else:
+        target = f"{_join(names)}, which are not in the Helm parameter catalog"
+        hint = "Add the missing applications to the Helm parameter catalog and run the check again."
+    bullets = "\n".join(f"- {key}" for key in keys)
+    return _file_card(
+        items,
+        anchor,
+        locations,
+        "absent-catalog",
+        f"These {len(keys)} parameters reach {target}:\n\n{bullets}",
+        hint,
+    )
+
+
+def _parameter_card_parts(items) -> tuple[list[str], tuple[Location, ...], Location]:
+    by_key = {}
+    for item in items:
+        by_key.setdefault(item.leaf.key, item)
+    keys = sorted(by_key)
+    locations = tuple(_location(by_key[key].leaf) for key in keys)
+    anchor = min(locations, key=lambda loc: (loc.path.as_posix(), loc.line, loc.column))
+    return keys, locations, anchor
+
+
+def _file_card(items, anchor: Location, locations: tuple[Location, ...], key: str, message: str, hint: str) -> Finding:
+    return Finding(
+        rule=RULE,
+        severity=Severity.WARNING,
+        issue_type=IssueType.WARNING,
+        action=Action.REVIEW,
+        path=anchor.path,
+        line=anchor.line,
+        column=anchor.column,
+        key=key,
+        scope=", ".join(sorted({item.env.full_name for item in items})),
+        message=message,
+        hint=hint,
+        locations=locations,
+    )
 
 
 def _load_catalogs(index: RepoIndex, catalog_dir: Path) -> _Catalogs:
@@ -250,10 +488,13 @@ def _environment_findings(
     connections: Connections,
     catalogs: _Catalogs,
     deployed: list[DeployedApp] | None,
-) -> tuple[list[Finding], list[_SharedView], list[_SchemaGap]]:
+    download_names: frozenset[str] = frozenset(),
+) -> tuple[list[Finding], list[_SharedView], list[_SchemaGap], list[_Unaccepted], list[_AbsentApp]]:
     findings: list[Finding] = []
     shared: list[_SharedView] = []
     schema_gaps: list[_SchemaGap] = []
+    unaccepted: list[_Unaccepted] = []
+    absent: list[_AbsentApp] = []
     for scope, leaves in effective.scopes.items():
         if scope.category is not Category.DEPLOY:
             continue
@@ -267,15 +508,20 @@ def _environment_findings(
             if affected is None:
                 continue
             result = _judge(
-                index, env, effective, scope, level, leaf, affected, deployed or [], catalogs, connections
+                index, env, effective, scope, level, leaf, affected, deployed or [], catalogs, connections,
+                download_names,
             )
             if isinstance(result, _SharedView):
                 shared.append(result)
             elif isinstance(result, _SchemaGap):
                 schema_gaps.append(result)
+            elif isinstance(result, _Unaccepted):
+                unaccepted.append(result)
+            elif isinstance(result, _AbsentApp):
+                absent.append(result)
             elif result is not None:
                 findings.append(result)
-    return findings, shared, schema_gaps
+    return findings, shared, schema_gaps, unaccepted, absent
 
 
 def _level(scope: Scope) -> str | None:
@@ -314,7 +560,9 @@ def _judge(
     deployed: list[DeployedApp],
     catalogs: _Catalogs,
     connections: Connections,
-) -> Finding | _SharedView | _SchemaGap | None:
+    download_names: frozenset[str] = frozenset(),
+) -> Finding | _SharedView | _SchemaGap | _Unaccepted | _AbsentApp | None:
+    affected = _without_downloaded(affected, deployed, download_names)
     if not affected:
         return None
     key = leaf.key
@@ -324,7 +572,7 @@ def _judge(
         gap = _schema_gap(env, leaf, names, catalogs, deployed or [])
         if gap is not None:
             return gap
-        return _unresolved_finding(env, leaf, names, catalogs, deployed or [])
+        return _AbsentApp(env, leaf, tuple(sorted(names)), tuple(deployed or []))
     if any(item == "skip" for item in verdicts):
         return None
     consumers = [name for name, item in zip(affected, verdicts) if item == "yes"]
@@ -334,7 +582,7 @@ def _judge(
     if not consumers:
         if shared:
             return _shared_view(env, scope, leaf, key, level, consumers, affected, deployed)
-        return _delete_finding(env, leaf)
+        return _Unaccepted(env, leaf)
     if shared:
         return _shared_view(env, scope, leaf, key, level, consumers, affected, deployed)
     conflicts = _priority_conflicts(effective, scope, leaf)

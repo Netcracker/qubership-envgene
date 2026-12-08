@@ -8,6 +8,7 @@ from click.testing import CliRunner
 from envgene_linter.cli import main
 from envgene_linter.engine import run_check
 from envgene_linter.html_report import render_html
+from envgene_linter.model import Action
 from envgene_linter.report import render, render_json
 
 SD = "version: '2.1'\ntype: solutionDeploy\napplications:\n  - version: '{version}'\n"
@@ -215,6 +216,160 @@ def test_keyboard_interrupt_still_stops_the_run(repo, all_rules_enabled, monkeyp
     monkeypatch.setattr("envgene_linter.helm_catalog._generate_catalogs", fail)
     with pytest.raises(KeyboardInterrupt):
         run_check(repo.root)
+
+
+def _application_parameters(repo, env: str, name: str, apps: dict[str, dict[str, str]]) -> None:
+    directory = repo.root / "environments" / "cluster-a" / env / "Inventory" / "parameters"
+    directory.mkdir(parents=True, exist_ok=True)
+    lines = [f"name: {name}", "parameters: {}", "applications:"]
+    for app, params in apps.items():
+        lines.append(f"  - appName: {app}")
+        lines.append("    parameters:")
+        for key, value in params.items():
+            lines.append(f"      {key}: {value}")
+    (directory / f"{name}.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _solution_descriptor(repo, env: str, versions: list[str]) -> None:
+    directory = repo.root / "environments" / "cluster-a" / env / "Inventory" / "solution-descriptor"
+    directory.mkdir(parents=True, exist_ok=True)
+    body = ["version: '2.1'", "type: solutionDeploy", "applications:"]
+    body.extend(f"  - version: {version}" for version in versions)
+    (directory / "sd.yaml").write_text("\n".join(body) + "\n", encoding="utf-8")
+
+
+def _catalog_request(request, output_dir, *_args, **_kwargs):
+    from envgene_linter.helmcat.generate_helm_parameter_catalog import CatalogError
+
+    if request.name in {"sample-alpha", "sample-gamma"}:
+        raise CatalogError(
+            "Cannot download deployment artifacts for "
+            f"{request.app_version}: json artifact is not found in release, staging, or snapshot repositories"
+        )
+    path = output_dir / f"{request.name}.yaml"
+    path.write_text(
+        f"application:\n  name: {request.name}\n  version: {request.version}\nsupportedParameters: []\n",
+        encoding="utf-8",
+    )
+    return path, {"name": request.name, "version": request.version}
+
+
+def test_download_failure_is_one_review_and_skips_that_application(repo, all_rules_enabled, monkeypatch):
+    repo.env("cluster-a", "env-a", deploy={"cloud": ["datahub-deploy"]})
+    _solution_descriptor(repo, "env-a", ["sample-alpha:1.0.2", "sample-beta:2.0.0"])
+    _application_parameters(
+        repo, "env-a", "datahub-deploy",
+        {
+            "sample-alpha": {"sparkOperator.jobNamespace": "spark-apps"},
+            "sample-beta": {"kept.key": "value"},
+        },
+    )
+    monkeypatch.setattr(
+        "envgene_linter.helmcat.generate_helm_parameter_catalog._catalog_request",
+        _catalog_request,
+    )
+    result = run_check(repo.root, rules=("PLACE-13",))
+    download = [item for item in result.findings if item.key == "artifact-download"]
+
+    assert result.execution_errors == []
+    assert not any("cannot load" in note for note in result.skipped)
+    assert len(download) == 1
+    item = download[0]
+    assert item.action is Action.REVIEW
+    assert item.scope == "cluster-a/env-a"
+    assert "for the following application:" in item.message
+    assert "- sample-alpha:1.0.2" in item.message
+    assert "Its parameters were not compared with a Helm schema." in item.message
+    assert item.hint == "Check that this artifact is published, then run the check again."
+    assert item.path.name == "sd.yaml"
+    assert not any(finding.key == "sparkOperator.jobNamespace" for finding in result.findings)
+    assert not any("not in the Helm parameter catalog" in finding.message for finding in result.findings)
+    kept = next(finding for finding in result.findings if finding.key == "kept.key")
+    assert "No application accepts **kept.key**." in kept.message
+    page = render_html(download, repo.root)
+    assert "environments/cluster-a/env-a/Inventory/solution-descriptor/sd.yaml:1:1" in page
+
+
+def test_download_failures_share_one_review(repo, all_rules_enabled, monkeypatch):
+    repo.env("cluster-a", "env-a", deploy={"cloud": ["datahub-deploy"]})
+    repo.env("cluster-a", "env-b", deploy={"cloud": ["gamma-deploy"]})
+    _solution_descriptor(repo, "env-a", ["sample-alpha:1.0.2", "sample-beta:2.0.0"])
+    _solution_descriptor(repo, "env-b", ["sample-gamma:3.0.0"])
+    _application_parameters(
+        repo, "env-a", "datahub-deploy",
+        {"sample-alpha": {"sparkOperator.jobNamespace": "spark-apps"}},
+    )
+    _application_parameters(repo, "env-b", "gamma-deploy", {"sample-gamma": {"role": "later"}})
+    monkeypatch.setattr(
+        "envgene_linter.helmcat.generate_helm_parameter_catalog._catalog_request",
+        _catalog_request,
+    )
+    result = run_check(repo.root, rules=("PLACE-13",))
+    download = [item for item in result.findings if item.key == "artifact-download"]
+
+    assert not any("cannot load" in note for note in result.skipped)
+    assert len(download) == 1
+    item = download[0]
+    assert item.scope == "cluster-a/env-a, cluster-a/env-b"
+    assert "for the following applications:" in item.message
+    assert "- sample-alpha:1.0.2" in item.message
+    assert "- sample-gamma:3.0.0" in item.message
+    assert "Their parameters were not compared with a Helm schema." in item.message
+    assert item.hint == "Check that these artifacts are published, then run the check again."
+    assert len(item.file_locations()) == 2
+    page = render_html(download, repo.root)
+    assert "environments/cluster-a/env-a/Inventory/solution-descriptor/sd.yaml:1:1" in page
+    assert "environments/cluster-a/env-b/Inventory/solution-descriptor/sd.yaml:1:1" in page
+    assert not any(finding.key in {"sparkOperator.jobNamespace", "role"} for finding in result.findings)
+
+
+def test_parameters_in_one_file_share_a_review(repo, all_rules_enabled, monkeypatch):
+    repo.env("cluster-a", "env-a", deploy={"cloud": ["env-specific-param"]})
+    _solution_descriptor(repo, "env-a", ["sample-beta:2.0.0"])
+    directory = repo.root / "environments/cluster-a/env-a/Inventory/parameters"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "env-specific-param.yml").write_text(
+        "name: env-specific-param\n"
+        "parameters:\n"
+        "  DB_PORT: \"5432\"\n"
+        "  DB_USER: dbuser\n"
+        "applications:\n"
+        "  - appName: sample-reports\n"
+        "    parameters:\n"
+        "      IDP_URL: https://idp.example\n"
+        "      STORAGE_BUCKET: bucket\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "envgene_linter.helmcat.generate_helm_parameter_catalog._catalog_request",
+        _catalog_request,
+    )
+    result = run_check(repo.root, rules=("PLACE-13",))
+    unaccepted = [item for item in result.findings if item.key == "unaccepted"]
+    absent = [item for item in result.findings if item.key == "absent-catalog"]
+
+    assert len(unaccepted) == 1
+    assert unaccepted[0].scope == "cluster-a/env-a"
+    assert unaccepted[0].message == (
+        "No application accepts these 2 parameters:\n"
+        "\n"
+        "- DB_PORT\n"
+        "- DB_USER"
+    )
+    assert "Value:" not in unaccepted[0].message
+    assert unaccepted[0].hint == "Remove these parameters from this file, or leave them if they should stay."
+    assert len(absent) == 1
+    assert absent[0].message == (
+        "These 2 parameters reach sample-reports, which is not in the Helm parameter catalog:\n"
+        "\n"
+        "- IDP_URL\n"
+        "- STORAGE_BUCKET"
+    )
+    assert "Value:" not in absent[0].message
+    assert absent[0].hint == "Add the missing application to the Helm parameter catalog and run the check again."
+    assert not any(item.key in {"DB_PORT", "DB_USER", "IDP_URL", "STORAGE_BUCKET"} for item in result.findings)
+    page = render_html([*unaccepted, *absent], repo.root)
+    assert page.count("environments/cluster-a/env-a/Inventory/parameters/env-specific-param.yml (2)") == 2
 
 
 def test_one_application_version_failure_keeps_the_other(repo, all_rules_enabled, monkeypatch):

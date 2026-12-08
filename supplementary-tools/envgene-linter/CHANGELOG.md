@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.2.5](#125)
 - [1.2.4](#124)
 - [1.2.3](#123)
 - [1.2.2](#122)
@@ -17,6 +18,20 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.5
+
+- Accept a parent parameter that sets a value on a direct Helm dependency.
+  The catalog reads that dependency's `values.schema.json` from the parent `Chart.yaml`.
+  It prefixes those keys with the dependency name, or with its alias when the dependency has one.
+- Report deployment artifacts that could not be downloaded as one Review.
+  The card names each application version and the solution descriptors that name it.
+  Parameters for those applications are not compared with a Helm schema.
+- Group parameters in one file that no application accepts into one Review.
+  Group parameters in one file that reach an application absent from the catalog into one Review.
+  A file with one such parameter keeps a Review for that parameter.
+  The grouped card lists the parameter names and does not repeat their values.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.4
 
