@@ -51,6 +51,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static org.qubership.cloud.devops.commons.utils.constant.ApplicationConstants.SECURED_KEYS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -120,6 +121,7 @@ public class CmdbCliTest {
         Path expected = FileTestUtils.resource("environments/cluster-01/pl-01/effective-set");
 
         FileTestUtils.compareFolders(expected, outputPath, returnedCredentials());
+        assertNoSecuredKeysInPlainParameterFiles(outputPath);
         assertCredentialFilesNotOnDisk(outputPath);
     }
 
@@ -388,8 +390,43 @@ public class CmdbCliTest {
         assertTrue(Files.exists(outputPath.resolve("cleanup/monitoring-origin/parameters.yaml")));
         assertTrue(Files.exists(outputPath.resolve("cleanup/empty/parameters.yaml")));
         assertTrue(Files.readString(outputPath.resolve("cleanup/mapping.yaml")).contains("pl-01-empty"));
+        String outputPrefix = outputPath.toString().replace('\\', '/');
+        assertFalse(Files.readString(outputPath.resolve("cleanup/pg/parameters.yaml"))
+                        .contains("CONSUL_ADMIN_TOKEN:"),
+                "CONSUL_ADMIN_TOKEN must not be emitted to cleanup parameters");
+        JsonNode cleanupCredentials = returnedCredentials().get(outputPrefix + "/cleanup/pg/credentials.yaml");
+        assertTrue(cleanupCredentials != null && cleanupCredentials.has("CONSUL_ADMIN_TOKEN"),
+                "CONSUL_ADMIN_TOKEN must be emitted to cleanup credentials");
+        assertTrue(cleanupCredentials.has("K8S_TOKEN"),
+                "K8S_TOKEN must be emitted to cleanup credentials");
+        assertEquals("token-placeholder-123", cleanupCredentials.get("CONSUL_ADMIN_TOKEN").asText());
+        assertEquals("token-placeholder-123", cleanupCredentials.get("K8S_TOKEN").asText());
         assertFalse(Files.exists(outputPath.resolve("deployment/empty/.cleaned")));
         assertFalse(Files.exists(outputPath.resolve("runtime/empty/.cleaned")));
+    }
+
+    private void assertNoSecuredKeysInPlainParameterFiles(Path outputPath) throws Exception {
+        try (Stream<Path> files = Files.walk(outputPath)) {
+            for (Path file : (Iterable<Path>) files
+                    .filter(path -> path.getFileName().toString().equals("parameters.yaml"))::iterator) {
+                assertNoSecuredKeys(new ObjectMapper(new YAMLFactory()).readTree(file.toFile()), file);
+            }
+        }
+    }
+
+    private void assertNoSecuredKeys(JsonNode node, Path file) {
+        if (node == null || node.isValueNode()) {
+            return;
+        }
+        if (node.isObject()) {
+            node.fields().forEachRemaining(entry -> {
+                assertFalse(SECURED_KEYS.contains(entry.getKey()),
+                        () -> "Sensitive key '" + entry.getKey() + "' found in " + file);
+                assertNoSecuredKeys(entry.getValue(), file);
+            });
+        } else {
+            node.forEach(child -> assertNoSecuredKeys(child, file));
+        }
     }
 
     @Test

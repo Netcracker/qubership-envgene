@@ -173,12 +173,12 @@ public class CloudMap extends DynamicMap {
                         String token = vault.auth()
                                 .loginByAppRole(vaultAppRole.getPath(), vaultAppRole.getRoleId(), vaultAppRole.getSecretId())
                                 .getAuthClientToken();
-                        map.put("VAULT_TOKEN", token);
+                        map.put("VAULT_TOKEN", securedParameter(token, cloudOrigin));
                     } catch (VaultException e) {
-                        map.putIfAbsent("VAULT_TOKEN", "");
+                        map.putIfAbsent("VAULT_TOKEN", securedParameter("", cloudOrigin));
                     }
                 } else {
-                    map.putIfAbsent("VAULT_TOKEN", "");
+                    map.putIfAbsent("VAULT_TOKEN", securedParameter("", cloudOrigin));
                 }
             }
         }
@@ -192,9 +192,10 @@ public class CloudMap extends DynamicMap {
                 if (cred instanceof ExternalCredentials) {
                     map.put("CONSUL_ADMIN_TOKEN", buildCredentialRefMap(consul.getTokenSecret(), (ExternalCredentials) cred, "", cloudOrigin));
                 } else if (cred instanceof StringCredentials) {
-                    map.putIfAbsent("CONSUL_ADMIN_TOKEN", ((StringCredentials) cred).getSecret());
+                    map.putIfAbsent("CONSUL_ADMIN_TOKEN",
+                            securedParameter(((StringCredentials) cred).getSecret(), cloudOrigin));
                 } else {
-                    map.putIfAbsent("CONSUL_ADMIN_TOKEN", "");
+                    map.putIfAbsent("CONSUL_ADMIN_TOKEN", securedParameter("", cloudOrigin));
                 }
             }
         }
