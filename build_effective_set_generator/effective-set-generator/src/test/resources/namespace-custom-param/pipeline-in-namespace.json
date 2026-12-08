@@ -1,0 +1,9 @@
+{
+  "namespaces": {
+    "pg": {
+      "pipeline": {
+        "DISABLE_CRD": "true"
+      }
+    }
+  }
+}

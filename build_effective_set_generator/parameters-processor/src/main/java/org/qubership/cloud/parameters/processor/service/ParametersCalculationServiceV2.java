@@ -63,8 +63,9 @@ public class ParametersCalculationServiceV2 {
                 customParams, extCredEntities);
     }
 
-    public ParameterBundle getCliE2EParameter(String tenantName, String cloudName, ExtCredEntities extCredEntities) {
-        return getE2EParameterBundle(tenantName, cloudName, extCredEntities);
+    public ParameterBundle getCliE2EParameter(String tenantName, String cloudName, ExtCredEntities extCredEntities,
+                                              Map<String, Object> customPipelineParams) {
+        return getE2EParameterBundle(tenantName, cloudName, extCredEntities, customPipelineParams);
     }
 
     public ParameterBundle getCleanupParameterBundle(String tenantName, String cloudName, String namespaceName,
@@ -96,8 +97,13 @@ public class ParametersCalculationServiceV2 {
         if (MapUtils.isNotEmpty(parameters.getDeployParams()) && parameters.getDeployParams().containsKey(PER_SERVICE_DEPLOY_PARAMS)) {
             processPerServiceParams(parameters, parameterBundle);
         }
+        boolean compactLayout = false;
+        if (MapUtils.isNotEmpty(parameters.getDeployParams())) {
+            Parameter deployContextLayout = parameters.getDeployParams().remove(DEPLOY_CONTEXT_LAYOUT);
+            compactLayout = deployContextLayout != null && "compact".equals(deployContextLayout.getValue());
+        }
         if (MapUtils.isNotEmpty(parameters.getDeployParams()) && parameters.getDeployParams().containsKey(DEPLOY_DESC)) {
-            processDeploymentDescriptorParams(parameters, parameterBundle);
+            processDeploymentDescriptorParams(parameters, parameterBundle, compactLayout);
         }
         Map<String, Object> collisionCustomDeployParams = Collections.emptyMap();
         if (customParams != null && MapUtils.isNotEmpty(customParams.getAllParams())) {
@@ -138,7 +144,7 @@ public class ParametersCalculationServiceV2 {
         parameters.getDeployParams().remove(PER_SERVICE_DEPLOY_PARAMS);
     }
 
-    private static void processDeploymentDescriptorParams(Params parameters, ParameterBundle parameterBundle) {
+    private static void processDeploymentDescriptorParams(Params parameters, ParameterBundle parameterBundle, boolean compactLayout) {
         Parameter commParameter = parameters.getDeployParams().get(COMMON_DEPLOY_DESC);
         if (commParameter.getValue() == null) {
             parameters.getDeployParams().remove(COMMON_DEPLOY_DESC);
@@ -161,18 +167,24 @@ public class ParametersCalculationServiceV2 {
         Map<String, Object> deployDescParamMap = new LinkedHashMap<>();
         deployDescParamMap.put("deployDescriptor", deployDescParams);
 
-        Map<String, Object> globalMap = new HashMap<>();
-        globalMap.put("global", deployDescParamMap);
-        globalMap.entrySet().stream().forEach(entry -> finalDeployDescMap.put(entry.getKey(), entry.getValue()));
+        if (compactLayout) {
+            finalDeployDescMap.put("global", deployDescParamMap);
+            deployDescParams.keySet().forEach(serviceName -> finalDeployDescMap.put(serviceName, commonParamMap));
+            finalDeployDescMap.putAll(commonParamMap);
+        } else {
+            Map<String, Object> globalMap = new HashMap<>();
+            globalMap.put("global", deployDescParamMap);
+            globalMap.entrySet().stream().forEach(entry -> finalDeployDescMap.put(entry.getKey(), entry.getValue()));
 
-        Map<String, Object> serviceParamsMap = new LinkedHashMap<>();
-        commonParamMap.entrySet().stream().forEach(entry -> serviceParamsMap.put(entry.getKey(), entry.getValue()));
-        serviceParamsMap.put("deployDescriptor", deployDescParamMap.get("deployDescriptor"));
-        serviceParamsMap.put("global", finalDeployDescMap.get("global"));
+            Map<String, Object> serviceParamsMap = new LinkedHashMap<>();
+            commonParamMap.entrySet().stream().forEach(entry -> serviceParamsMap.put(entry.getKey(), entry.getValue()));
+            serviceParamsMap.put("deployDescriptor", deployDescParamMap.get("deployDescriptor"));
+            serviceParamsMap.put("global", finalDeployDescMap.get("global"));
 
-        deployDescParamMap.entrySet().stream().forEach(entry -> finalDeployDescMap.put(entry.getKey(), entry.getValue()));
-        deployDescParams.entrySet().stream().forEach(entry -> finalDeployDescMap.put(entry.getKey(), serviceParamsMap));
-        commonParamMap.entrySet().stream().forEach(entry -> finalDeployDescMap.put(entry.getKey(), entry.getValue()));
+            deployDescParamMap.entrySet().stream().forEach(entry -> finalDeployDescMap.put(entry.getKey(), entry.getValue()));
+            deployDescParams.entrySet().stream().forEach(entry -> finalDeployDescMap.put(entry.getKey(), serviceParamsMap));
+            commonParamMap.entrySet().stream().forEach(entry -> finalDeployDescMap.put(entry.getKey(), entry.getValue()));
+        }
 
 
         parameterBundle.setDeployDescParams(finalDeployDescMap);
@@ -180,9 +192,11 @@ public class ParametersCalculationServiceV2 {
         parameters.getDeployParams().remove(COMMON_DEPLOY_DESC);
     }
 
-    private ParameterBundle getE2EParameterBundle(String tenantName, String cloudName, ExtCredEntities extCredEntities) {
+    private ParameterBundle getE2EParameterBundle(String tenantName, String cloudName, ExtCredEntities extCredEntities,
+                                                  Map<String, Object> customPipelineParams) {
         Params parameters = parametersProcessor.processE2EParameters(tenantName, cloudName, null, null, null, null);
         ParameterBundle parameterBundle = ParameterBundle.builder().build();
+        parameterBundle.setCustomPipelineParameters(customPipelineParams);
         prepareSecureInsecureParams(parameters.getE2eParams(), parameterBundle, ParameterType.E2E, extCredEntities);
         return parameterBundle;
     }
@@ -191,7 +205,9 @@ public class ParametersCalculationServiceV2 {
             , ParameterType parameterType, ExtCredEntities extCredEntities) {
         Map<String, Parameter> securedParams = new TreeMap<>();
         Map<String, Parameter> inSecuredParams = new TreeMap<>();
-        if (MapUtils.isEmpty(parameters) && MapUtils.isEmpty(parameterBundle.getCustomTechParameters())) {
+        if (MapUtils.isEmpty(parameters)
+                && MapUtils.isEmpty(parameterBundle.getCustomTechParameters())
+                && MapUtils.isEmpty(parameterBundle.getCustomPipelineParameters())) {
             LOGGER.debug("No Parameters found. Check if the input values are correct");
             return;
         }
@@ -204,29 +220,21 @@ public class ParametersCalculationServiceV2 {
         Map<String, Object> finalSecuredParams = ParametersProcessor.convertParameterMapToObject(securedParams);
         Map<String, Object> inSecuredParamsAsObject = ParametersProcessor.convertParameterMapToObject(inSecuredParams);
         if (parameterType == ParameterType.E2E) {
-            parameterBundle.setSecuredE2eParams(finalSecuredParams);
+            ParameterUtils.mergeCustomIntoSecured(inSecuredParamsAsObject, finalSecuredParams,
+                    parameterBundle.getCustomPipelineParameters());
+            parameterBundle.setSecuredE2eParams(new TreeMap<>(finalSecuredParams));
             parameterBundle.setE2eParams(inSecuredParamsAsObject);
         } else if (parameterType == ParameterType.DEPLOY) {
             handleDeployParameters(parameterBundle, finalSecuredParams, inSecuredParamsAsObject, extCredEntities);
         } else if (parameterType == ParameterType.TECHNICAL) {
-            prepareCustomTechSecureParams(parameterBundle, finalSecuredParams);
+            ParameterUtils.mergeCustomIntoSecured(inSecuredParamsAsObject, finalSecuredParams,
+                    parameterBundle.getCustomTechParameters());
+            parameterBundle.setSecuredConfigParams(new TreeMap<>(finalSecuredParams));
             parameterBundle.setConfigServerParams(inSecuredParamsAsObject);
         } else if (parameterType == ParameterType.CLEANUP) {
             finalSecuredParams.put(K8S_TOKEN, inSecuredParamsAsObject.remove(K8S_TOKEN));
             parameterBundle.setCleanupSecureParameters(finalSecuredParams);
             parameterBundle.setCleanupParameters(inSecuredParamsAsObject);
-        }
-    }
-
-    private static void prepareCustomTechSecureParams(ParameterBundle parameterBundle, Map<String, Object> finalSecuredParams) {
-        if (MapUtils.isEmpty(parameterBundle.getCustomTechParameters())) {
-            return;
-        }
-        Map<String, Object> customTechParams = ParametersProcessor.convertParameterMapToObject(parameterBundle.getCustomTechParameters());
-        if (MapUtils.isEmpty(finalSecuredParams)) {
-            parameterBundle.setSecuredConfigParams(new TreeMap<>(customTechParams));
-        } else {
-            parameterBundle.getSecuredConfigParams().putAll(customTechParams);
         }
     }
 

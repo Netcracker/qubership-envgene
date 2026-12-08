@@ -43,7 +43,7 @@
     - [`GH_ADDITIONAL_PARAMS`](#gh_additional_params)
     - [`SAVE_ARTIFACTS_STRATEGY`](#save_artifacts_strategy)
     - [`ENVGENE_LOG_LEVEL`](#envgene_log_level)
-    - [`METRICS_COLLECTOR_URL`](#metrics_collector_url)
+    - [`DOBP_METRICS_COLLECTOR_URL`](#DOBP_METRICS_COLLECTOR_URL)
     - [`METRICS_COLLECTOR_SSL_VERIFY`](#metrics_collector_ssl_verify)
     - [`METRICS_COLLECTOR_TRACE_ID`](#metrics_collector_trace_id)
     - [`METRICS_COLLECTOR_PARENT_ID`](#metrics_collector_parent_id)
@@ -376,12 +376,15 @@ template artifact version that was actually applied in this run, for example:
 ### `PROFILE`
 
 **Description**: The name of a [Resource Profile](/docs/how-to/configure-resource-profiles.md) baseline. The
-`env_build` step writes one `Inventory/resource_profiles/<deploy-postfix>-profile-override.yml` per deploy postfix,
-which sets this baseline for every application the run deploys, and records that override in
-`envTemplate.generatedProfileDefaults` under the folder name of every Namespace the run deploys. The generated override
-is the last layer of its Namespace, so this baseline wins over the baseline of the overrides under it, and an
-application that does not define the named baseline keeps the baseline it had. The origin and the peer Namespace of a
-Blue-Green pair share one such file and get one entry each.
+`env_build` step writes this baseline for every application the run deploys to
+`Inventory/resource_profiles/<deploy-postfix>-profile-override.yml`, one file per deploy postfix. It records each file
+in `envTemplate.generatedProfileDefaults` under the folder name of every Namespace the run deploys. The generated
+override is the last layer of its Namespace, so its baseline wins over the baseline of the other overrides. The origin
+and the peer Namespace of a Blue-Green pair share one file and get one entry each.
+
+If a service has no baseline with this name, the Effective Set generator uses the
+[baseline of the profile](/docs/features/resource-profile.md#baseline-resolution-within-the-active-side) and emits a
+warning.
 
 **Default Value**: None. An absent or empty value has no effect, and so has any value in a run that does not deploy.
 
@@ -1063,10 +1066,10 @@ This variable is passed to the pipeline and is supported by EnvGene Python and J
 
 **Mandatory**: No
 
-### `METRICS_COLLECTOR_URL`
+### `DOBP_METRICS_COLLECTOR_URL`
 
 **Description**: Base URL of Metrics Collector Service. When this variable is set, the Instance pipeline
-sends CloudEvents activity to `{METRICS_COLLECTOR_URL}/api/v1/activity`. When it is empty or absent,
+sends CloudEvents activity to `{DOBP_METRICS_COLLECTOR_URL}/api/v1/activity`. When it is empty or absent,
 EnvGene skips those requests and the pipeline run continues. See
 [Metrics Collector activity](/docs/technical-design/metrics-collector-activity.md).
 
@@ -1095,7 +1098,7 @@ Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 
 **Description**: Correlation ID for Metrics Collector activity events (`traceid`). A parent pipeline can
 pass this value so EnvGene events join the parent deployment session. When it is empty and
-`METRICS_COLLECTOR_URL` is set, EnvGene generates a UUID v4 for the run. All events in that run share
+`DOBP_METRICS_COLLECTOR_URL` is set, EnvGene generates a UUID v4 for the run. All events in that run share
 it.
 
 Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.

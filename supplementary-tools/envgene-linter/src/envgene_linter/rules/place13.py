@@ -1,0 +1,1171 @@
+"""PLACE-13: a deploy parameter stays where every reached application accepts it."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..connections import Connections
+from ..diagnostics import skip_check
+from ..helmcat.generate_helm_parameter_catalog import FAILED_APPLICATIONS
+from ..effective import EnvEffective
+from ..model import (
+    Action,
+    Category,
+    EnvModel,
+    Finding,
+    IssueType,
+    Location,
+    RepoIndex,
+    Scope,
+    Severity,
+)
+from ..paramset_sources import source_files
+from ..passport import TABLE
+from ..solution_descriptor import SolutionDescriptorReadError, descriptor_paths, read_applications
+from ..yaml_values import equal
+from ..yamlio import YamlReadError, load
+
+RULE = "PLACE-13"
+_DOWNLOAD_MARKERS = (
+    "Cannot download deployment artifacts",
+    "No Helm charts downloaded",
+)
+
+
+@dataclass(frozen=True)
+class AppCatalog:
+    exact: frozenset[str]
+    open_maps: frozenset[str]
+    internal: frozenset[str]
+    unresolved: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class DeployedApp:
+    name: str
+    version: str
+    postfix: str | None
+    source: Path
+
+
+class _Catalogs:
+    """Helm catalogs keyed by the application version deployed in an environment."""
+
+    def __init__(self) -> None:
+        self._by_version: dict[tuple[str, str], AppCatalog] = {}
+        self._plain: dict[str, AppCatalog] = {}
+
+    def add(self, name: str, version: str, catalog: AppCatalog) -> None:
+        if version:
+            self._by_version[(name, version)] = catalog
+        else:
+            self._plain[name] = catalog
+
+    def matching(self, name: str, deployed: Sequence[DeployedApp]) -> list[AppCatalog | None]:
+        versions = sorted({app.version for app in deployed if app.name == name and app.version})
+        if versions:
+            return [self._get(name, version) for version in versions]
+        versioned = [catalog for (app_name, _), catalog in self._by_version.items() if app_name == name]
+        if len(versioned) == 1:
+            return versioned
+        if versioned:
+            return [None]
+        return [self._plain.get(name)]
+
+    def _get(self, name: str, version: str) -> AppCatalog | None:
+        found = self._by_version.get((name, version))
+        if found is not None:
+            return found
+        if any(key[0] == name for key in self._by_version):
+            return None
+        return self._plain.get(name)
+
+
+@dataclass
+class _SharedView:
+    env_name: str
+    scope: Scope
+    leaf: object
+    key: str
+    level: str
+    consumers: tuple[str, ...]
+    affected: tuple[str, ...]
+    deployed: tuple[DeployedApp, ...]
+
+
+@dataclass(frozen=True)
+class _GapApp:
+    name: str
+    sd_paths: tuple[str, ...]
+    services: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _SchemaGap:
+    env_name: str
+    leaf: object
+    apps: tuple[_GapApp, ...]
+
+
+@dataclass(frozen=True)
+class _ArtifactFailure:
+    name: str
+    version: str
+    source: Path
+
+
+@dataclass(frozen=True)
+class _Unaccepted:
+    env: EnvModel
+    leaf: object
+
+
+@dataclass(frozen=True)
+class _AbsentApp:
+    env: EnvModel
+    leaf: object
+    names: tuple[str, ...]
+    deployed: tuple[DeployedApp, ...]
+
+
+def check(
+    index: RepoIndex,
+    full: dict[str, EnvEffective],
+    connections: Connections,
+    catalog_dir: Path | None,
+) -> list[Finding]:
+    if catalog_dir is None:
+        return []
+    catalogs = _load_catalogs(index, catalog_dir)
+    failed, downloads = _failed_applications(index, catalog_dir)
+    download_names = frozenset(item.name for item in downloads)
+    download_keys = {(item.name, item.version) for item in downloads}
+    sources: dict[tuple[str, str], list[Path]] = {}
+    for item in downloads:
+        _remember_source(sources, item.name, item.version, item.source)
+    findings: list[Finding] = []
+    shared: list[_SharedView] = []
+    schema_gaps: list[_SchemaGap] = []
+    unaccepted: list[_Unaccepted] = []
+    absent: list[_AbsentApp] = []
+    for env in index.environments:
+        deployed_all = _deployed_apps(index, env)
+        if deployed_all and download_keys:
+            for app in deployed_all:
+                if (app.name, app.version) in download_keys:
+                    _remember_source(sources, app.name, app.version, app.source)
+        if env.full_name not in full:
+            continue
+        deployed = _without_failed(deployed_all, failed)
+        local, views, gaps, rejected, missing = _environment_findings(
+            index, env, full[env.full_name], connections, catalogs, deployed, download_names
+        )
+        findings.extend(local)
+        shared.extend(views)
+        schema_gaps.extend(gaps)
+        unaccepted.extend(rejected)
+        absent.extend(missing)
+    findings.extend(_combine_shared(shared, connections))
+    grouped = _group_schema_gaps(schema_gaps)
+    if grouped is not None:
+        findings.append(grouped)
+    download_card = _group_download_failures(downloads, sources)
+    if download_card is not None:
+        findings.append(download_card)
+    findings.extend(_group_unaccepted(unaccepted))
+    findings.extend(_group_absent(absent, catalogs))
+    return sorted(findings, key=lambda item: (item.path.as_posix(), item.line, item.key, item.scope))
+
+
+def _failed_applications(
+    index: RepoIndex, catalog_dir: Path
+) -> tuple[set[tuple[str, str]], tuple[_ArtifactFailure, ...]]:
+    path = catalog_dir / FAILED_APPLICATIONS
+    if not path.is_file():
+        return set(), ()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return set(), ()
+    failed: set[tuple[str, str]] = set()
+    downloads: list[_ArtifactFailure] = []
+    for line in text.splitlines():
+        name, version, source, reason = (line.split("\t", 3) + ["", "", "", ""])[:4]
+        if not name or not version:
+            continue
+        failed.add((name, version))
+        origin = Path(source) if source else path
+        if _download_failure(reason):
+            downloads.append(_ArtifactFailure(name, version, origin))
+            continue
+        skip_check(
+            index, RULE, origin,
+            f"cannot load {name}:{version}: {reason or 'artifact was not loaded'}",
+        )
+    return failed, tuple(downloads)
+
+
+def _download_failure(reason: str) -> bool:
+    return any(marker in reason for marker in _DOWNLOAD_MARKERS)
+
+
+def _remember_source(sources: dict[tuple[str, str], list[Path]], name: str, version: str, path: Path) -> None:
+    resolved = path.resolve()
+    bucket = sources.setdefault((name, version), [])
+    if any(item.resolve() == resolved for item in bucket):
+        return
+    bucket.append(path)
+
+
+def _without_failed(
+    deployed: list[DeployedApp] | None, failed: set[tuple[str, str]]
+) -> list[DeployedApp] | None:
+    if deployed is None or not failed:
+        return deployed
+    return [app for app in deployed if (app.name, app.version) not in failed]
+
+
+def _without_downloaded(affected: list[str], deployed: list[DeployedApp], download_names: frozenset[str]) -> list[str]:
+    if not download_names:
+        return affected
+    present = {app.name for app in deployed}
+    return [name for name in affected if name not in download_names or name in present]
+
+
+def _group_download_failures(
+    failures: tuple[_ArtifactFailure, ...], sources: dict[tuple[str, str], list[Path]]
+) -> Finding | None:
+    if not failures:
+        return None
+    apps = sorted({f"{item.name}:{item.version}" for item in failures})
+    paths: list[Path] = []
+    seen: set[Path] = set()
+    for key in sorted(sources):
+        for path in sources[key]:
+            resolved = path.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            paths.append(path)
+    paths.sort(key=lambda item: item.as_posix())
+    if not paths:
+        paths = [failures[0].source]
+    locations = tuple(Location(path, 1, 1) for path in paths)
+    envs = sorted({name for path in paths if (name := _env_from_path(path))})
+    noun = "application" if len(apps) == 1 else "applications"
+    pronoun = "Its" if len(apps) == 1 else "Their"
+    hint = (
+        "Check that this artifact is published, then run the check again."
+        if len(apps) == 1
+        else "Check that these artifacts are published, then run the check again."
+    )
+    bullets = "\n".join(f"- {app}" for app in apps)
+    message = (
+        f"Could not download deployment artifacts for the following {noun}:\n"
+        "\n"
+        f"{bullets}\n"
+        "\n"
+        f"{pronoun} parameters were not compared with a Helm schema."
+    )
+    return Finding(
+        rule=RULE,
+        severity=Severity.WARNING,
+        issue_type=IssueType.WARNING,
+        action=Action.REVIEW,
+        path=locations[0].path,
+        line=locations[0].line,
+        column=locations[0].column,
+        key="artifact-download",
+        scope=", ".join(envs),
+        message=message,
+        hint=hint,
+        locations=locations,
+    )
+
+
+def _env_from_path(path: Path) -> str | None:
+    parts = path.parts
+    if "environments" not in parts:
+        return None
+    index = parts.index("environments")
+    if index + 2 >= len(parts):
+        return None
+    return f"{parts[index + 1]}/{parts[index + 2]}"
+
+
+def _group_unaccepted(items: list[_Unaccepted]) -> list[Finding]:
+    return _group_file_items(
+        items,
+        lambda item: item.leaf.provenance.file.path.resolve(),
+        lambda item, unique: _delete_finding(item.env, item.leaf),
+        _unaccepted_card,
+    )
+
+
+def _group_absent(items: list[_AbsentApp], catalogs: _Catalogs) -> list[Finding]:
+    def alone(item: _AbsentApp, _unique: list[_AbsentApp]) -> Finding:
+        return _unresolved_finding(item.env, item.leaf, list(item.names), catalogs, list(item.deployed))
+
+    return _group_file_items(
+        items,
+        lambda item: (item.leaf.provenance.file.path.resolve(), item.names),
+        alone,
+        _absent_card,
+    )
+
+
+def _group_file_items(items, identity, alone, grouped) -> list[Finding]:
+    groups: dict = {}
+    for item in items:
+        groups.setdefault(identity(item), []).append(item)
+    findings = []
+    for grouped_items in groups.values():
+        unique = _unique_parameter_items(grouped_items)
+        if len(unique) == 1:
+            findings.append(alone(unique[0], unique))
+            continue
+        findings.append(grouped(unique))
+    return findings
+
+
+def _unique_parameter_items(items):
+    seen: set[str] = set()
+    unique = []
+    ordered = sorted(items, key=lambda item: (*item.leaf.provenance.position, item.leaf.key, item.env.full_name))
+    for item in ordered:
+        if item.leaf.key in seen:
+            continue
+        seen.add(item.leaf.key)
+        unique.append(item)
+    return unique
+
+
+def _unaccepted_card(items: list[_Unaccepted]) -> Finding:
+    keys, locations, anchor = _parameter_card_parts(items)
+    bullets = "\n".join(f"- {key}" for key in keys)
+    return _file_card(
+        items,
+        anchor,
+        locations,
+        "unaccepted",
+        f"No application accepts these {len(keys)} parameters:\n\n{bullets}",
+        "Remove these parameters from this file, or leave them if they should stay.",
+    )
+
+
+def _absent_card(items: list[_AbsentApp]) -> Finding:
+    keys, locations, anchor = _parameter_card_parts(items)
+    names = items[0].names
+    if len(names) == 1:
+        target = f"{names[0]}, which is not in the Helm parameter catalog"
+        hint = "Add the missing application to the Helm parameter catalog and run the check again."
+    else:
+        target = f"{_join(names)}, which are not in the Helm parameter catalog"
+        hint = "Add the missing applications to the Helm parameter catalog and run the check again."
+    bullets = "\n".join(f"- {key}" for key in keys)
+    return _file_card(
+        items,
+        anchor,
+        locations,
+        "absent-catalog",
+        f"These {len(keys)} parameters reach {target}:\n\n{bullets}",
+        hint,
+    )
+
+
+def _parameter_card_parts(items) -> tuple[list[str], tuple[Location, ...], Location]:
+    by_key = {}
+    for item in items:
+        by_key.setdefault(item.leaf.key, item)
+    keys = sorted(by_key)
+    locations = tuple(_location(by_key[key].leaf) for key in keys)
+    anchor = min(locations, key=lambda loc: (loc.path.as_posix(), loc.line, loc.column))
+    return keys, locations, anchor
+
+
+def _file_card(items, anchor: Location, locations: tuple[Location, ...], key: str, message: str, hint: str) -> Finding:
+    return Finding(
+        rule=RULE,
+        severity=Severity.WARNING,
+        issue_type=IssueType.WARNING,
+        action=Action.REVIEW,
+        path=anchor.path,
+        line=anchor.line,
+        column=anchor.column,
+        key=key,
+        scope=", ".join(sorted({item.env.full_name for item in items})),
+        message=message,
+        hint=hint,
+        locations=locations,
+    )
+
+
+def _load_catalogs(index: RepoIndex, catalog_dir: Path) -> _Catalogs:
+    catalogs = _Catalogs()
+    if not catalog_dir.is_dir():
+        skip_check(index, RULE, catalog_dir, "Helm parameter catalog directory is missing")
+        return catalogs
+    for path in sorted(catalog_dir.glob("*.yaml")) + sorted(catalog_dir.glob("*.yml")):
+        try:
+            loaded = load(path)
+        except (OSError, YamlReadError) as exc:
+            skip_check(index, RULE, path, f"cannot read Helm parameter catalog: {exc}")
+            continue
+        document = loaded.doc
+        if not isinstance(document, dict):
+            continue
+        application = document.get("application")
+        if not isinstance(application, dict) or not application.get("name"):
+            continue
+        version = application.get("version")
+        version_text = str(version).strip() if version is not None else ""
+        catalogs.add(str(application["name"]), version_text, _app_catalog(document))
+    return catalogs
+
+
+def _app_catalog(document: dict) -> AppCatalog:
+    exact: set[str] = set()
+    open_maps: set[str] = set()
+    internal: set[str] = set()
+    services = document.get("services")
+    if isinstance(services, list):
+        for service in services:
+            if not isinstance(service, dict):
+                continue
+            parameters = service.get("parameters")
+            if not isinstance(parameters, list):
+                continue
+            for item in parameters:
+                if not isinstance(item, dict) or not item.get("key"):
+                    continue
+                key = str(item["key"])
+                if item.get("internal") is True or item.get("envSpecific") is True:
+                    internal.add(key)
+                    continue
+                exact.add(key)
+                opened = item.get("additionalProperties")
+                if opened is True or isinstance(opened, dict):
+                    open_maps.add(key)
+    supported = document.get("supportedParameters")
+    if isinstance(supported, list):
+        exact.update(str(key) for key in supported if str(key) not in internal)
+    return AppCatalog(
+        exact=frozenset(exact),
+        open_maps=frozenset(open_maps),
+        internal=frozenset(internal),
+        unresolved=_unresolved_services(document.get("unresolvedServices")),
+    )
+
+
+def _deployed_apps(index: RepoIndex, env: EnvModel) -> list[DeployedApp] | None:
+    paths = descriptor_paths(env.path)
+    if not paths:
+        return None
+    deployed: list[DeployedApp] = []
+    for path in paths:
+        try:
+            loaded = load(path)
+            applications = read_applications(loaded.doc, path)
+        except (OSError, YamlReadError) as exc:
+            skip_check(index, RULE, path, f"cannot read solution descriptor: {exc}")
+            return None
+        except SolutionDescriptorReadError as exc:
+            skip_check(index, RULE, path, exc.reason)
+            return None
+        deployed.extend(
+            DeployedApp(item.name, item.version, item.deploy_postfix, item.source) for item in applications
+        )
+    return deployed
+
+
+def _environment_findings(
+    index: RepoIndex,
+    env: EnvModel,
+    effective: EnvEffective,
+    connections: Connections,
+    catalogs: _Catalogs,
+    deployed: list[DeployedApp] | None,
+    download_names: frozenset[str] = frozenset(),
+) -> tuple[list[Finding], list[_SharedView], list[_SchemaGap], list[_Unaccepted], list[_AbsentApp]]:
+    findings: list[Finding] = []
+    shared: list[_SharedView] = []
+    schema_gaps: list[_SchemaGap] = []
+    unaccepted: list[_Unaccepted] = []
+    absent: list[_AbsentApp] = []
+    for scope, leaves in effective.scopes.items():
+        if scope.category is not Category.DEPLOY:
+            continue
+        level = _level(scope)
+        if level is None:
+            continue
+        for leaf in leaves.values():
+            if not leaf.path or str(leaf.path[0]) in TABLE:
+                continue
+            affected = _affected(scope, deployed)
+            if affected is None:
+                continue
+            result = _judge(
+                index, env, effective, scope, level, leaf, affected, deployed or [], catalogs, connections,
+                download_names,
+            )
+            if isinstance(result, _SharedView):
+                shared.append(result)
+            elif isinstance(result, _SchemaGap):
+                schema_gaps.append(result)
+            elif isinstance(result, _Unaccepted):
+                unaccepted.append(result)
+            elif isinstance(result, _AbsentApp):
+                absent.append(result)
+            elif result is not None:
+                findings.append(result)
+    return findings, shared, schema_gaps, unaccepted, absent
+
+
+def _level(scope: Scope) -> str | None:
+    if scope.target == "cloud" and scope.application is None:
+        return "cloud"
+    if scope.target == "cloud":
+        return "app@cloud"
+    if scope.application is None:
+        return "ns"
+    return "app@ns"
+
+
+def _rank(scope: Scope) -> int | None:
+    level = _level(scope)
+    return {"cloud": 0, "app@cloud": 1, "ns": 2, "app@ns": 3}.get(level or "")
+
+
+def _affected(scope: Scope, deployed: list[DeployedApp] | None) -> list[str] | None:
+    if scope.application:
+        return [scope.application]
+    if deployed is None:
+        return None
+    if scope.target == "cloud":
+        return sorted({app.name for app in deployed})
+    return sorted({app.name for app in deployed if app.postfix == scope.target})
+
+
+def _judge(
+    index: RepoIndex,
+    env: EnvModel,
+    effective: EnvEffective,
+    scope: Scope,
+    level: str,
+    leaf,
+    affected: list[str],
+    deployed: list[DeployedApp],
+    catalogs: _Catalogs,
+    connections: Connections,
+    download_names: frozenset[str] = frozenset(),
+) -> Finding | _SharedView | _SchemaGap | _Unaccepted | _AbsentApp | None:
+    affected = _without_downloaded(affected, deployed, download_names)
+    if not affected:
+        return None
+    key = leaf.key
+    verdicts = [_name_verdict(catalogs, name, deployed, key) for name in affected]
+    if any(item == "unresolved" for item in verdicts):
+        names = [name for name, item in zip(affected, verdicts) if item == "unresolved"]
+        gap = _schema_gap(env, leaf, names, catalogs, deployed or [])
+        if gap is not None:
+            return gap
+        return _AbsentApp(env, leaf, tuple(sorted(names)), tuple(deployed or []))
+    if any(item == "skip" for item in verdicts):
+        return None
+    consumers = [name for name, item in zip(affected, verdicts) if item == "yes"]
+    if len(consumers) == len(affected):
+        return None
+    shared = _shared(connections, leaf.provenance.file.path)
+    if not consumers:
+        if shared:
+            return _shared_view(env, scope, leaf, key, level, consumers, affected, deployed)
+        return _Unaccepted(env, leaf)
+    if shared:
+        return _shared_view(env, scope, leaf, key, level, consumers, affected, deployed)
+    conflicts = _priority_conflicts(effective, scope, leaf)
+    if conflicts:
+        return _priority_finding(env, scope, leaf, consumers, deployed, conflicts)
+    copies = _partial_copies(effective, scope, leaf, deployed, catalogs, consumers)
+    if any((_rank(other) or 0) < (_rank(scope) or 0) for other, _ in copies):
+        return None
+    if copies:
+        return _repeat_finding(index, env, scope, leaf, consumers, deployed, copies)
+    return _move_finding(index, env, leaf, consumers, deployed)
+
+
+def _name_verdict(catalogs: _Catalogs, name: str, deployed: list[DeployedApp], key: str) -> str:
+    verdicts = [_verdict(catalog, key) for catalog in catalogs.matching(name, deployed)]
+    if any(item == "unresolved" for item in verdicts):
+        return "unresolved"
+    if any(item == "skip" for item in verdicts):
+        return "skip"
+    if verdicts and all(item == "yes" for item in verdicts):
+        return "yes"
+    return "no"
+
+
+def _verdict(catalog: AppCatalog | None, key: str) -> str:
+    if catalog is None or catalog.unresolved:
+        return "unresolved"
+    if key in catalog.internal or any(key == prefix or key.startswith(prefix + ".") for prefix in catalog.internal):
+        return "skip"
+    if key in catalog.exact:
+        return "yes"
+    if any(key == prefix or key.startswith(prefix + ".") for prefix in catalog.open_maps):
+        return "yes"
+    return "no"
+
+
+def _sharing_environments(connections: Connections, path: Path) -> list[str]:
+    uses = connections.parameter_uses.get(path.resolve(), ())
+    return sorted({use.environment for use in uses if use.category is Category.DEPLOY})
+
+
+def _shared(connections: Connections, path: Path) -> bool:
+    return len(_sharing_environments(connections, path)) > 1
+
+
+def _em(value: str) -> str:
+    return f"**{value}**"
+
+
+def _priority_conflicts(effective: EnvEffective, scope: Scope, leaf) -> list[tuple[Scope, object]]:
+    current = _rank(scope)
+    if current is None:
+        return []
+    found: list[tuple[Scope, object]] = []
+    for other_scope, leaves in effective.scopes.items():
+        other = _rank(other_scope)
+        if other is None or not current < other < 3:
+            continue
+        nearer = leaves.get(leaf.path)
+        if nearer is not None and equal(nearer.value, leaf.value) is not True:
+            found.append((other_scope, nearer))
+    return sorted(found, key=lambda item: (_rank(item[0]) or 0, item[0].target, item[0].application or ""))
+
+
+def _partial_copies(effective: EnvEffective, scope: Scope, leaf, deployed, catalogs, consumers: list[str]):
+    found = []
+    accepted = set(consumers)
+    for other_scope, leaves in effective.scopes.items():
+        if other_scope == scope or other_scope.application in accepted:
+            continue
+        other = leaves.get(leaf.path)
+        if other is None or equal(other.value, leaf.value) is not True:
+            continue
+        if _move_consumers(other_scope, deployed, catalogs, leaf.key) is None:
+            continue
+        found.append((other_scope, other))
+    return found
+
+
+def _move_consumers(scope: Scope, deployed, catalogs, key: str) -> list[str] | None:
+    affected = _affected(scope, deployed)
+    if not affected:
+        return None
+    verdicts = [_name_verdict(catalogs, name, deployed, key) for name in affected]
+    if any(item in {"unresolved", "skip"} for item in verdicts):
+        return None
+    consumers = [name for name, item in zip(affected, verdicts) if item == "yes"]
+    if not consumers or len(consumers) == len(affected):
+        return None
+    return consumers
+
+
+def _place(scope: Scope) -> str:
+    level = _level(scope)
+    if level == "cloud":
+        return "the whole cloud"
+    if level == "ns":
+        return f"the namespace {_em(scope.target)}"
+    if level == "app@cloud":
+        return f"the application {scope.application} at cloud level"
+    return f"the application {scope.application} in the namespace {_em(scope.target)}"
+
+
+def _shown(value: object) -> str:
+    if isinstance(value, str) and len(value) <= 80 and "\n" not in value:
+        return _em(value)
+    if isinstance(value, (int, float, bool)) or value is None:
+        return _em(json.dumps(value))
+    return "a value too large to quote here"
+
+
+def _unresolved_services(raw: object) -> tuple[str, ...]:
+    if not isinstance(raw, list) or not raw:
+        return ()
+    names: list[str] = []
+    for item in raw:
+        if isinstance(item, dict) and item.get("serviceName"):
+            names.append(str(item["serviceName"]))
+        elif isinstance(item, str) and item:
+            names.append(item)
+    return tuple(names) or ("a service",)
+
+
+def _unresolved_catalog(matches: list[AppCatalog | None]) -> AppCatalog | None:
+    if any(item is None for item in matches):
+        return None
+    present = [item for item in matches if item is not None and item.unresolved]
+    if len(present) == 1:
+        return present[0]
+    if len(present) > 1:
+        services = tuple(dict.fromkeys(service for item in present for service in item.unresolved))
+        return AppCatalog(frozenset(), frozenset(), frozenset(), services)
+    return matches[0] if matches else None
+
+
+def _schema_gap(env: EnvModel, leaf, names: list[str], catalogs: _Catalogs, deployed) -> _SchemaGap | None:
+    apps: list[_GapApp] = []
+    saw_schema = False
+    for name in names:
+        catalog = _unresolved_catalog(catalogs.matching(name, deployed))
+        paths = tuple(_report_path(path) for path in _sd_paths(name, [deployed]))
+        services = tuple(catalog.unresolved) if catalog is not None and catalog.unresolved else ()
+        if services:
+            saw_schema = True
+        apps.append(_GapApp(name, paths, services))
+    if not saw_schema:
+        return None
+    return _SchemaGap(env.full_name, leaf, tuple(apps))
+
+
+def _group_schema_gaps(gaps: list[_SchemaGap]) -> Finding | None:
+    if not gaps:
+        return None
+    ordered = sorted(
+        gaps,
+        key=lambda gap: (
+            gap.leaf.provenance.file.path.as_posix(),
+            gap.leaf.provenance.position,
+            gap.leaf.key,
+            gap.env_name,
+        ),
+    )
+    locations = tuple(_location(gap.leaf) for gap in ordered)
+    buckets: dict[tuple[str, tuple[str, ...], tuple[str, ...]], list[str]] = {}
+    for gap in ordered:
+        for app in gap.apps:
+            identity = (app.name, app.sd_paths, app.services)
+            buckets.setdefault(identity, []).append(gap.leaf.key)
+    lines = [_schema_gap_intro(len(ordered))]
+    for name, paths, services in sorted(buckets):
+        lines.append(_schema_gap_bullet(name, paths, services, buckets[(name, paths, services)]))
+    envs = sorted({gap.env_name for gap in ordered})
+    return Finding(
+        rule=RULE,
+        severity=Severity.WARNING,
+        issue_type=IssueType.WARNING,
+        action=Action.REVIEW,
+        path=locations[0].path,
+        line=locations[0].line,
+        column=locations[0].column,
+        key="missing-schema",
+        scope=", ".join(envs),
+        message="\n".join(lines),
+        hint=_schema_gap_hint(buckets),
+        locations=locations,
+    )
+
+
+def _schema_gap_intro(count: int) -> str:
+    if count == 1:
+        return (
+            "PLACE-13 cannot judge this parameter. "
+            "The Helm chart is missing values.schema.json for one or more services."
+        )
+    return (
+        f"PLACE-13 cannot judge these {count} parameters. "
+        "The Helm chart is missing values.schema.json for one or more services, "
+        "so every parameter that reaches that chart is reported once."
+    )
+
+
+def _schema_gap_bullet(name: str, paths: tuple[str, ...], services: tuple[str, ...], keys: list[str]) -> str:
+    if paths:
+        noun = "the solution descriptor" if len(paths) == 1 else "the solution descriptors"
+        label = f"{_em(name)}, described in {noun} {_join(_em(path) for path in paths)},"
+    else:
+        label = f"{_em(name)}"
+    if services:
+        listed = _join(_em(service) for service in services)
+        if len(services) == 1:
+            fact = f"includes {listed}, and that service has no values.schema.json"
+        else:
+            fact = f"includes {listed}, and those services have no values.schema.json"
+    else:
+        fact = "is not in the Helm parameter catalog"
+    return f"- {label} {fact}. {_parameter_phrase(keys)}"
+
+
+def _parameter_phrase(keys: list[str]) -> str:
+    unique = sorted(set(keys))
+    if len(keys) == 1:
+        return f"1 parameter: {_em(unique[0])}."
+    shown = unique[:7]
+    return f"{len(keys)} parameters, including {_join(_em(key) for key in shown)}."
+
+
+def _schema_gap_hint(buckets: dict[tuple[str, tuple[str, ...], tuple[str, ...]], list[str]]) -> str:
+    missing = any(not services for _, _, services in buckets)
+    named = [service for _, _, services in sorted(buckets) for service in services]
+    services = list(dict.fromkeys(named))
+    schema = (
+        "Add values.schema.json for the services named above, rebuild the Helm parameter catalog, "
+        "and run the check again."
+    )
+    if services and missing:
+        return f"Add the missing application to the Helm parameter catalog. {schema}"
+    if services:
+        return schema
+    return "Add the missing application to the Helm parameter catalog and run the check again."
+
+
+def _unresolved_finding(env: EnvModel, leaf, names: list[str], catalogs: _Catalogs, deployed) -> Finding:
+    marked = _em(leaf.key)
+    facts = " ".join(
+        _unresolved_sentence(name, _unresolved_catalog(catalogs.matching(name, deployed)), deployed)
+        for name in names
+    )
+    issue = f"{marked} is set here. {facts}\n\nValue: {_shown(leaf.value)}"
+    services = [
+        service
+        for name in names
+        for catalog in catalogs.matching(name, deployed)
+        if catalog is not None
+        for service in catalog.unresolved
+    ]
+    if services:
+        hint = (
+            f"Add values.schema.json for {_join(_em(service) for service in services)} "
+            "to the Helm chart, rebuild the Helm parameter catalog, and run the check again."
+        )
+    else:
+        hint = "Add the missing application to the Helm parameter catalog and run the check again."
+    return _finding(env, leaf, Action.REVIEW, issue, hint)
+
+
+def _unresolved_sentence(name: str, catalog: AppCatalog | None, deployed) -> str:
+    app = _described_apps([name], [deployed])
+    if catalog is None:
+        return f"{app} is not in the Helm parameter catalog."
+    services = catalog.unresolved or ("a service",)
+    listed = _join(_em(service) for service in services)
+    if len(services) == 1:
+        return (
+            f"The Helm chart for {app} includes {listed}, "
+            "and that service has no values.schema.json."
+        )
+    return (
+        f"The Helm chart for {app} includes {listed}, "
+        "and those services have no values.schema.json."
+    )
+
+
+def _described_apps(names: Sequence[str], deployed_lists: Sequence[Sequence[DeployedApp]]) -> str:
+    groups: dict[tuple[str, ...], list[str]] = {}
+    order: list[tuple[str, ...]] = []
+    for name in names:
+        paths = tuple(_report_path(path) for path in _sd_paths(name, deployed_lists))
+        if paths not in groups:
+            groups[paths] = []
+            order.append(paths)
+        groups[paths].append(name)
+    parts = []
+    for paths in order:
+        apps = _join(_em(name) for name in groups[paths])
+        if not paths:
+            parts.append(apps)
+            continue
+        noun = "the solution descriptor" if len(paths) == 1 else "the solution descriptors"
+        parts.append(f"{apps}, described in {noun} {_join(_em(path) for path in paths)}")
+    return _join(parts)
+
+
+def _sd_paths(name: str, deployed_lists: Sequence[Sequence[DeployedApp]]) -> list[Path]:
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for deployed in deployed_lists:
+        for app in deployed:
+            if app.name == name and app.source not in seen:
+                seen.add(app.source)
+                found.append(app.source)
+    return found
+
+
+def _report_path(path: Path) -> str:
+    parts = path.parts
+    if "environments" in parts:
+        return "/".join(parts[parts.index("environments"):])
+    return path.name
+
+
+def _schema_sentence(marked: str, names: Sequence[str], deployed_lists: Sequence[Sequence[DeployedApp]]) -> str:
+    return f"{marked} is in the schema of {_described_apps(names, deployed_lists)}."
+
+
+def _delete_finding(env: EnvModel, leaf) -> Finding:
+    marked = _em(leaf.key)
+    issue = f"No application accepts {marked}.\n\nValue: {_shown(leaf.value)}"
+    hint = f"Remove {marked} from this file, or leave it if it should stay."
+    return _finding(env, leaf, Action.REVIEW, issue, hint)
+
+
+def _move_finding(index, env, leaf, consumers: list[str], deployed) -> Finding:
+    marked = _em(leaf.key)
+    issue = (
+        f"{_schema_sentence(marked, consumers, [deployed])}\n"
+        "\n"
+        f"Value: {_shown(leaf.value)}"
+    )
+    sources = {leaf.provenance.file.path.resolve()}
+    return _finding(env, leaf, Action.FIX, issue, _move_hint(index, env, marked, consumers, deployed, sources))
+
+
+def _move_hint(index, env, marked, consumers, deployed, sources) -> str:
+    names = []
+    for app in consumers:
+        name = _destination_name(index, env, _namespace(deployed, app), app, sources)
+        if name is None:
+            target = _join(f"{_em(item)} in namespace {_em(_namespace(deployed, item))}" for item in consumers)
+            return f"Add {marked} to a ParameterSet for {target}, and remove it from this file."
+        names.append(name)
+    return f"Add {marked} to {_join(_em(name) for name in names)}, and remove it from this file."
+
+
+def _repeat_finding(index, env, scope, leaf, consumers, deployed, copies) -> Finding:
+    marked = _em(leaf.key)
+    places = sorted(
+        [(scope, leaf), *copies],
+        key=lambda item: (_rank(item[0]) or 0, item[1].provenance.file.path.as_posix()),
+    )
+    where = "both files" if len(places) == 2 else "these files"
+    shown = _shown(leaf.value)
+    value = f"The same value {shown} is set in {where}." if shown.startswith("**") else f"The same value is set in {where}."
+    issue = f"{_schema_sentence(marked, consumers, [deployed])}\n\n{value}"
+    sources = {item.provenance.file.path.resolve() for _, item in places}
+    hint = _repeat_hint(index, env, marked, consumers, deployed, sources, where)
+    return _finding(
+        env,
+        places[0][1],
+        Action.FIX,
+        issue,
+        hint,
+        locations=tuple(_location(item) for _, item in places),
+    )
+
+
+def _repeat_hint(index, env, marked, consumers, deployed, sources, where) -> str:
+    destinations = []
+    for app in consumers:
+        namespace = _namespace(deployed, app)
+        name = _destination_name(index, env, namespace, app, sources)
+        if name is None:
+            target = _join(f"{_em(app)} in namespace {_em(_namespace(deployed, item))}" for item in consumers)
+            return f"Move {marked} onto a ParameterSet for {target}, and remove it from {where}."
+        destinations.append(f"{_em(name)} for {_em(app)} in namespace {_em(namespace)}")
+    return f"Add {marked} to {_join(destinations)}, and remove it from {where}."
+
+
+def _destination_name(index, env, namespace: str, app: str, sources: set[Path]) -> str | None:
+    if "," in namespace or namespace == "where that application is deployed":
+        return None
+    stems = env.bindings.get(Category.DEPLOY, {}).get(namespace, [])
+    by_stem: dict[str, object] = {}
+    for file in source_files(index, env):
+        if file.stem in stems and file.loaded is not None:
+            by_stem[file.stem] = file
+    found = [
+        by_stem[stem]
+        for stem in stems
+        if stem in by_stem
+        and by_stem[stem].path.resolve() not in sources
+        and any(name == app for _, name, _ in by_stem[stem].applications)
+    ]
+    if len(found) == 1:
+        return found[0].path.name
+    return None
+
+
+def _priority_finding(env: EnvModel, scope: Scope, leaf, consumers: list[str], deployed, conflicts) -> Finding:
+    marked = _em(leaf.key)
+    places = [(scope, leaf), *conflicts]
+    issue = (
+        f"{_schema_sentence(marked, consumers, [deployed])}\n"
+        "\n"
+        f"It is also set in {_count_word(len(places))} places, with different values:\n"
+        "\n"
+        + "\n".join(_conflict_line(place, item) for place, item in places)
+    )
+    return _finding(
+        env,
+        leaf,
+        Action.REVIEW,
+        issue,
+        _priority_hint(marked, consumers, deployed),
+        locations=tuple(_location(item) for _, item in places),
+    )
+
+
+def _join(parts) -> str:
+    items = list(parts)
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return ", ".join(items[:-1]) + ", and " + items[-1]
+
+
+def _count_word(count: int) -> str:
+    words = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
+    return words.get(count, str(count))
+
+
+def _short_place(scope: Scope) -> str:
+    level = _level(scope)
+    if level == "cloud":
+        return "Cloud"
+    if level == "ns":
+        return f"Namespace {_em(scope.target)}"
+    if level == "app@cloud":
+        return f"{_em(scope.application)} at cloud level"
+    return f"{_em(scope.application)} in namespace {_em(scope.target)}"
+
+
+def _conflict_line(scope: Scope, leaf) -> str:
+    return f"- {_short_place(scope)}: {_em(leaf.provenance.file.path.name)} = {_shown(leaf.value)}"
+
+
+def _location(leaf) -> Location:
+    line, column = leaf.provenance.position
+    return Location(leaf.provenance.file.path, line, column)
+
+
+def _priority_hint(marked: str, consumers: list[str], deployed) -> str:
+    target = _join(f"{_em(app)} in namespace {_em(_namespace(deployed, app))}" for app in consumers)
+    return f"Move {marked} onto a ParameterSet for {target}, and choose which value to keep."
+
+
+def _postfixes(deployed: Sequence[DeployedApp], app: str) -> list[str]:
+    return sorted({item.postfix for item in deployed if item.name == app and item.postfix})
+
+
+def _shared_view(
+    env: EnvModel,
+    scope: Scope,
+    leaf,
+    key: str,
+    level: str,
+    consumers: list[str],
+    affected: list[str],
+    deployed: list[DeployedApp],
+) -> _SharedView:
+    return _SharedView(
+        env.full_name, scope, leaf, key, level, tuple(consumers), tuple(affected), tuple(deployed)
+    )
+
+
+def _combine_shared(views: list[_SharedView], connections: Connections) -> list[Finding]:
+    groups: dict[tuple, list[_SharedView]] = {}
+    for view in views:
+        line, column = view.leaf.provenance.position
+        group_key = (view.leaf.provenance.file.path.resolve(), line, column, view.key, view.level)
+        groups.setdefault(group_key, []).append(view)
+    return [_one_shared(grouped, connections) for grouped in groups.values()]
+
+
+def _one_shared(views: list[_SharedView], connections: Connections) -> Finding:
+    unique: list[_SharedView] = []
+    seen: set[str] = set()
+    for view in sorted(views, key=lambda item: item.env_name):
+        if view.env_name in seen:
+            continue
+        seen.add(view.env_name)
+        unique.append(view)
+    first = unique[0]
+    marked = _em(first.key)
+    users = _sharing_environments(connections, first.leaf.provenance.file.path)
+    envs = _join(_em(name) for name in users)
+    shown = _shown(first.leaf.value)
+    same = all(_story(view) == _story(first) for view in unique)
+    if same:
+        issue = _agreed_issue(marked, first.consumers, unique, envs, shown)
+        hint = _agreed_hint(marked, first)
+    else:
+        issue = _split_issue(marked, unique, envs, shown)
+        hint = f"Decide where {marked} should go in each environment before you change this file."
+    return _finding(
+        None, first.leaf, Action.REVIEW, issue, hint,
+        scope=", ".join(view.env_name for view in unique),
+    )
+
+
+def _agreed_issue(marked: str, consumers: Sequence[str], views: list[_SharedView], envs: str, shown: str) -> str:
+    if consumers:
+        who = _schema_sentence(marked, consumers, [view.deployed for view in views])
+    else:
+        who = f"No application accepts {marked}."
+    return f"{who} This file is used by {envs}.\n\nValue: {shown}"
+
+
+def _agreed_hint(marked: str, view: _SharedView) -> str:
+    if not view.consumers:
+        return f"Remove {marked} from this file, or leave it if it should stay."
+    target = _join(
+        f"{_em(app)} in namespace {_em(_namespace(view.deployed, app))}" for app in view.consumers
+    )
+    return f"Add {marked} to a ParameterSet for {target} in each environment, and remove it from this file."
+
+
+def _split_issue(marked: str, views: list[_SharedView], envs: str, shown: str) -> str:
+    owners = _join(_env_owners(view) for view in views)
+    return f"{marked} is in the schema of {owners}. This file is used by {envs}.\n\nValue: {shown}"
+
+
+def _env_owners(view: _SharedView) -> str:
+    who = "no application" if not view.consumers else _described_apps(view.consumers, [view.deployed])
+    return f"{who} in {_em(view.env_name)}"
+
+
+def _story(view: _SharedView) -> tuple:
+    return (
+        view.level,
+        view.scope.target,
+        view.consumers,
+        view.affected,
+        tuple(_namespace(view.deployed, app) for app in view.consumers),
+    )
+
+
+def _namespace(deployed: Sequence[DeployedApp], app: str) -> str:
+    postfixes = _postfixes(deployed, app)
+    return ", ".join(postfixes) if postfixes else "where that application is deployed"
+
+
+def _finding(
+    env: EnvModel | None,
+    leaf,
+    action: Action,
+    message: str,
+    hint: str,
+    scope: str | None = None,
+    locations: tuple[Location, ...] = (),
+) -> Finding:
+    line, column = leaf.provenance.position
+    return Finding(
+        rule=RULE,
+        severity=Severity.WARNING,
+        issue_type=IssueType.WARNING,
+        action=action,
+        path=leaf.provenance.file.path,
+        line=line,
+        column=column,
+        key=leaf.key,
+        scope=scope if scope is not None else env.full_name,
+        message=message,
+        hint=hint,
+        locations=locations,
+    )

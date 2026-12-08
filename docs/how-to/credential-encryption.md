@@ -162,8 +162,9 @@ EnvGene private key. For how this works and why EnvGene uses a separate key pair
 4. Run the instance pipeline.
 
 Confirm the result: `effective-set/pipeline/parameters.yaml` contains `DCL_CONFIG_SOPS_DCL2ARGO_AGE_PUBLIC_KEY`,
-and the `credentials.yaml` files of the Effective Set carry a `sops:` block. If the key is absent, confirm you
-set it in the Cloud's `e2eParameters`.
+and the `credentials.yaml` files of the Effective Set carry a `sops:` block. The encrypted credential files of the
+environment gain this recipient. EnvGene does not add it to a credential file of another environment, of a cluster
+or of the repository. If the key is absent, confirm you set it in the Cloud's `e2eParameters`.
 
 ### Troubleshooting Common Issues
 

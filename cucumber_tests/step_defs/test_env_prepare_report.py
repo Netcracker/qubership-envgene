@@ -58,7 +58,7 @@ def env_prepare_report_contains_timed_step(workspace, step_name):
 @given("Metrics Collector is configured")
 def metrics_collector_is_configured(workspace):
     workspace.extra_env = getattr(workspace, "extra_env", {})
-    workspace.extra_env["METRICS_COLLECTOR_URL"] = "https://collector.example.com"
+    workspace.extra_env["DOBP_METRICS_COLLECTOR_URL"] = "https://collector.example.com"
 
 
 @then("the env_prepare report steps match the Metrics Collector activity record")
