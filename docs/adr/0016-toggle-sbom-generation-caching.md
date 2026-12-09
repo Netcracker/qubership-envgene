@@ -1,4 +1,4 @@
-# ADR-0013: Toggle SBOM generation caching per repository
+# ADR-0016: Toggle SBOM generation caching per repository
 
 Status: Proposed
 

@@ -76,7 +76,7 @@ run, uses the regenerated SBOMs for Effective Set generation, and removes the en
 the Instance Repository, so no cache is committed. The removal happens even when there is nothing to generate.
 [SBOM retention](/docs/features/sbom-retention.md) then has no effect, because nothing is persisted for it to
 clean. Caching is on by default. Turning it off trades the cache for regeneration on every run, which depends
-on the registry being reachable each run. See [ADR-0013](/docs/adr/0013-toggle-sbom-generation-caching.md).
+on the registry being reachable each run. See [ADR-0016](/docs/adr/0016-toggle-sbom-generation-caching.md).
 
 ### SBOM directory layout
 

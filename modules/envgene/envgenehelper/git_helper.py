@@ -8,6 +8,7 @@ import requests
 
 from envgene_shared.utils.logger import logger
 from envgene_shared.utils.business_utils import getenv_with_error, to_bool
+from envgenehelper.business_helper import get_sboms_dir
 from envgenehelper.config_helper import get_sbom_cache_enabled
 from envgenehelper.errors import IntegrationError
 from envgenehelper.file_helper import delete_dir_if_exists
@@ -121,7 +122,7 @@ class GitRepoManager:
             raise RuntimeError(f"Failed to prepare repository for '{ref}': {exc}") from exc
 
     def _get_excluded_paths(self) -> list[str]:
-        excluded_paths = ["sboms"] if not get_sbom_cache_enabled() else []
+        excluded_paths = [self._sboms_pathspec] if not get_sbom_cache_enabled() else []
         full_env_name = os.getenv("FULL_ENV_NAME")
         if not full_env_name:
             return excluded_paths
@@ -141,6 +142,10 @@ class GitRepoManager:
     @property
     def _repo_root(self) -> Path:
         return Path(self.repo.working_dir)
+
+    @property
+    def _sboms_pathspec(self) -> str:
+        return get_sboms_dir(self._repo_root).relative_to(self._repo_root).as_posix()
 
     def _snapshot_root(self) -> Path:
         return self._repo_root / "tmp" / "git_commit_snapshot"
@@ -200,7 +205,7 @@ class GitRepoManager:
         self.repo.git.add("--all", "--", *stageable_paths, *exclude_args)
 
         if not get_sbom_cache_enabled():
-            self.repo.git.rm("--cached", "-r", "--ignore-unmatch", "--", "sboms")
+            self.repo.git.rm("--cached", "-r", "--ignore-unmatch", "--", self._sboms_pathspec)
 
         staged_files = self.repo.git.diff("--cached", "--name-only")
         for file in staged_files.splitlines():

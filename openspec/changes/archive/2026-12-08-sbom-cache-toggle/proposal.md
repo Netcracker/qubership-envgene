@@ -45,5 +45,5 @@ For such a repository the operator needs a way to turn SBOM caching off.
 - Objects and parameters: the new `sbom_cache.enabled` configuration key in `config.yml`, with its schema.
 - Pipeline steps: SBOM generation within Effective Set generation.
 - Docs: the SBOM feature doc and the EnvGene configuration reference.
-- Decision record: [ADR-0013](../../../../docs/adr/0013-toggle-sbom-generation-caching.md).
+- Decision record: [ADR-0016](../../../../docs/adr/0016-toggle-sbom-generation-caching.md).
 - Behavior detail: the delta spec under [specs/](specs/sbom-generation-caching/spec.md).
