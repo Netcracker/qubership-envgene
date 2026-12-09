@@ -1,0 +1,50 @@
+"""EnvGene config values: regdef schemas, artifact size limits, save artifacts strategy, SBOM retention."""
+from os import getenv
+
+from envgene.core.config import get_envgene_config_yaml
+from envgene.core.constants import CI_JOB_ARTIFACT_MAX_SIZE_MB, SBOM_RETENTION_MAX_SIZE_MB
+from envgene.core.enums import ArtifactCoordinateSource, SaveArtifactsStrategy
+from envgene.yaml.io import openYaml
+from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
+
+
+REGDEF_V2_VERSION = "2.0"
+
+
+def get_regdef_schema_name_for_content(content: dict) -> str:
+    if content.get("version") == REGDEF_V2_VERSION or "authConfig" in content:
+        return "regdef-v2.schema.json"
+    return "regdef.schema.json"
+
+
+def validate_regdef_or_fail(yaml_file_path: str):
+    """Validate a registry definition YAML file (V1 or V2) by path"""
+    content = openYaml(yaml_file_path)
+    validate_yaml_by_scheme_or_fail(yaml_file_path=yaml_file_path,
+                                    schema_name=get_regdef_schema_name_for_content(content))
+
+
+def get_artifact_size_limit_mb() -> int:
+    env_override = getenv("ARTIFACT_SIZE_LIMIT_MB")
+    if env_override:
+        return int(env_override)
+    return get_envgene_config_yaml().get("save_artifacts", {}).get("size_limit_mb", CI_JOB_ARTIFACT_MAX_SIZE_MB)
+
+
+def get_save_artifacts_strategy() -> SaveArtifactsStrategy:
+    env_override = getenv("SAVE_ARTIFACTS_STRATEGY")
+    if env_override:
+        return SaveArtifactsStrategy(env_override)
+    value = get_envgene_config_yaml().get("save_artifacts", {}).get("strategy", "ALWAYS")
+    return SaveArtifactsStrategy(value)
+
+
+def get_artifact_coordinate_source() -> ArtifactCoordinateSource:
+    return ArtifactCoordinateSource(get_envgene_config_yaml().get("artifact_coordinate_source", "auto"))
+
+
+def get_sbom_retention_size_limit_mb() -> int:
+    env_override = getenv("SBOM_RETENTION_SIZE_LIMIT_MB")
+    if env_override:
+        return int(env_override)
+    return get_envgene_config_yaml().get("sbom_retention", {}).get("size_limit_mb", SBOM_RETENTION_MAX_SIZE_MB)

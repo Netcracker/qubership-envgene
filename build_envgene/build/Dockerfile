@@ -92,6 +92,8 @@ RUN pip install --no-cache-dir --retries 10 --timeout 60 \
     /modules/envgene-api \
     /modules/envgene-models \
     /modules/envgene-crypto \
+    /modules/envgene-creds \
+    /modules/envgene-instance \
     /modules/envgene \
     /modules/artifact-searcher \
     /modules/external-cred-provision \

@@ -74,3 +74,32 @@ def get_sparse_checkout_paths(full_env_name: str) -> list[str]:
 
 def pubreg_transient_dir(work_dir) -> Path:
     return Path(work_dir) / "tmp" / "envgene-regdefv2-adapter"
+
+
+INVENTORY_DIR_NAME = "Inventory"
+ENV_DEFINITION_FILE_NAME = "env_definition.yml"
+CREDENTIALS_DIR_NAME = "Credentials"
+CREDENTIALS_FILE_NAME = "credentials.yml"
+DEFAULT_PASSPORT_NAME = "passport"
+DEFAULT_PASSPORT_DIR_NAME = "cloud-passport"
+INV_GEN_CREDS_PATH = "Inventory/credentials/inventory_generation_creds.yml"
+
+
+def get_env_instances_dir(environment_name, cluster_name, instances_dir):
+    return f"{instances_dir}/{cluster_name}/{environment_name}"
+
+
+def getEnvDefinitionPath(env_dir) -> str:
+    return str(Path(env_dir) / INVENTORY_DIR_NAME / ENV_DEFINITION_FILE_NAME)
+
+
+def getEnvCredentialsPath(env_dir):
+    return f"{env_dir}/{CREDENTIALS_DIR_NAME}/{CREDENTIALS_FILE_NAME}"
+
+
+def get_sboms_dir(work_dir) -> Path:
+    return Path(work_dir) / "sboms"
+
+
+def render_workspace_dir(work_dir) -> Path:
+    return Path(work_dir) / "tmp" / "render-workspace"

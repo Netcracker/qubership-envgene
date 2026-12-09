@@ -48,6 +48,8 @@ runs:
           -e "modules/envgene-api[dev]" \
           -e "modules/envgene-models[dev]" \
           -e "modules/envgene-crypto[dev]" \
+          -e "modules/envgene-creds[dev]" \
+          -e "modules/envgene-instance[dev]" \
           -e "modules/envgene[dev]" \
           -e "modules/envgene-shared[dev]" \
           -e "modules/artifact-searcher[dev]" \

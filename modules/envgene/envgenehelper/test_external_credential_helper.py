@@ -102,14 +102,14 @@ def test_resolve_external_credential_reference_success(mock_configs, monkeypatch
     mock_sub_process.stdout = json.dumps({"my-cred-id": "vals://vault/secret/path"})
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: mock_sub_process)
     monkeypatch.setattr(
-        "envgenehelper.external_credential_helper.load_all_secret_stores", 
+        "envgene.creds.external.load_all_secret_stores", 
         lambda *args, **kwargs: store_conf
     )
     
     mock_sm_instance = MagicMock()
     mock_sm_instance.read_secret.return_value = yaml.dump({"username": "admin", "password": "super-secret-password"})
     monkeypatch.setattr(
-        "envgenehelper.external_credential_helper.SecretManager", 
+        "envgene.creds.external.SecretManager", 
         lambda *args, **kwargs: mock_sm_instance
     )
 
@@ -126,14 +126,14 @@ def test_resolve_external_credential_data_all_properties(mock_configs, monkeypat
     mock_sub_process.stdout = json.dumps({"my-cred-id": "vals://vault/secret/path"})
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: mock_sub_process)
     monkeypatch.setattr(
-        "envgenehelper.external_credential_helper.load_all_secret_stores", 
+        "envgene.creds.external.load_all_secret_stores", 
         lambda *args, **kwargs: store_conf
     )
     
     mock_sm_instance = MagicMock()
     mock_sm_instance.read_secret.return_value = yaml.dump({"username": "app_user", "password": "password123"})
     monkeypatch.setattr(
-        "envgenehelper.external_credential_helper.SecretManager", 
+        "envgene.creds.external.SecretManager", 
         lambda *args, **kwargs: mock_sm_instance
     )
          

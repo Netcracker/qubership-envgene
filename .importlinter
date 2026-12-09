@@ -10,6 +10,8 @@ type = layers
 containers =
     envgene
 layers =
+    instance
+    creds
     core.models | git | gitlab | crypto
     core.config
     yaml

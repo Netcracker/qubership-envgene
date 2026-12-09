@@ -17,15 +17,15 @@ def test_inventory_added_when_missing(monkeypatch):
     input_yaml = {"applications": []}
 
     monkeypatch.setattr(
-        "envgenehelper.business_helper.getEnvDefinitionPath",
+        "envgene.instance.environment.getEnvDefinitionPath",
         lambda x: "dummy_path"
     )
     monkeypatch.setattr(
-        "envgenehelper.business_helper.check_file_exists",
+        "envgene.instance.environment.check_file_exists",
         lambda x: True
     )
     monkeypatch.setattr(
-        "envgenehelper.business_helper.openYaml",
+        "envgene.instance.environment.openYaml",
         lambda x: input_yaml.copy()
     )
 
@@ -48,15 +48,15 @@ def test_inventory_not_overridden(monkeypatch):
     input_yaml = {"inventory": {"a": 1}}
 
     monkeypatch.setattr(
-        "envgenehelper.business_helper.getEnvDefinitionPath",
+        "envgene.instance.environment.getEnvDefinitionPath",
         lambda x: "dummy_path"
     )
     monkeypatch.setattr(
-        "envgenehelper.business_helper.check_file_exists",
+        "envgene.instance.environment.check_file_exists",
         lambda x: True
     )
     monkeypatch.setattr(
-        "envgenehelper.business_helper.openYaml",
+        "envgene.instance.environment.openYaml",
         lambda x: input_yaml
     )
 
@@ -75,11 +75,11 @@ def test_inventory_not_overridden(monkeypatch):
 # ===================== TEST 3 =====================
 def test_file_not_found(monkeypatch):
     monkeypatch.setattr(
-        "envgenehelper.business_helper.getEnvDefinitionPath",
+        "envgene.instance.environment.getEnvDefinitionPath",
         lambda x: "dummy_path"
     )
     monkeypatch.setattr(
-        "envgenehelper.business_helper.check_file_exists",
+        "envgene.instance.environment.check_file_exists",
         lambda x: False
     )
 
@@ -96,19 +96,19 @@ def test_env_dir_fallback(monkeypatch):
     input_yaml = {"applications": []}
 
     monkeypatch.setattr(
-        "envgenehelper.business_helper.get_current_env_dir_from_env_vars",
+        "envgene.instance.environment.get_current_env_dir_from_env_vars",
         lambda: "env_from_vars"
     )
     monkeypatch.setattr(
-        "envgenehelper.business_helper.getEnvDefinitionPath",
+        "envgene.instance.environment.getEnvDefinitionPath",
         lambda x: "dummy_path"
     )
     monkeypatch.setattr(
-        "envgenehelper.business_helper.check_file_exists",
+        "envgene.instance.environment.check_file_exists",
         lambda x: True
     )
     monkeypatch.setattr(
-        "envgenehelper.business_helper.openYaml",
+        "envgene.instance.environment.openYaml",
         lambda x: input_yaml.copy()
     )
 
@@ -128,15 +128,15 @@ def test_empty_yaml(monkeypatch):
     input_yaml = {}
 
     monkeypatch.setattr(
-        "envgenehelper.business_helper.getEnvDefinitionPath",
+        "envgene.instance.environment.getEnvDefinitionPath",
         lambda x: "dummy"
     )
     monkeypatch.setattr(
-        "envgenehelper.business_helper.check_file_exists",
+        "envgene.instance.environment.check_file_exists",
         lambda x: True
     )
     monkeypatch.setattr(
-        "envgenehelper.business_helper.openYaml",
+        "envgene.instance.environment.openYaml",
         lambda x: input_yaml.copy()
     )
 

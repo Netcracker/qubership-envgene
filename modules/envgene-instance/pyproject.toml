@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "envgene-instance"
+version = "0.0.1"
+description = "EnvGene: environments of the instance repository, SD, deploy plan, deployer, instance store"
+requires-python = "~=3.12"
+dependencies = [
+    "envgene-common",
+    "envgene-yaml",
+    "envgene-models",
+    "envgene-crypto",
+    "envgene-creds",
+    "ruyaml==0.91.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.5", "ruff==0.11.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["envgene*"]
+namespaces = true
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+pythonpath = ["."]

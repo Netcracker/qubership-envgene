@@ -17,6 +17,8 @@ dependencies = [
     "envgene-api",
     "envgene-models",
     "envgene-crypto",
+    "envgene-creds",
+    "envgene-instance",
     "pydantic==2.13.2",
     "jschon==0.11.0",
     "jschon-sort==0.2.0",

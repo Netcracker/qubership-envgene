@@ -25,8 +25,8 @@ from envgenehelper.yaml_helper import dumpYamlToStr, normalize_comments, readYam
 from envgene_shared.utils.yaml_utils import validate_yaml_by_scheme_or_fail
 import jschon_tools
 
-STORE_MODULE = importlib.import_module("envgenehelper.current_env_instance_store")
-MIGRATIONS_MODULE = importlib.import_module("envgenehelper.migrations")
+STORE_MODULE = importlib.import_module("envgene.instance.store")
+MIGRATIONS_MODULE = importlib.import_module("envgene.instance.migrations")
 
 SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
