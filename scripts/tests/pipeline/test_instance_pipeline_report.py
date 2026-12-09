@@ -1,7 +1,8 @@
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from jsonschema import Draft7Validator
@@ -9,6 +10,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT7
 
 from pipeline import instance_pipeline_report as report_module
+from pipeline import job_time
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[3] / "schemas"
 
@@ -107,6 +109,26 @@ def test_report_validates_against_schema():
     assert report["stages"][0]["id"] == "5550001"
     assert report["stages"][0]["url"] == "https://gitlab.example.com/group/repo/-/jobs/5550001"
     assert "data" not in report["stages"][2]
+
+
+@pytest.mark.unit
+def test_a_runner_clock_hours_off_does_not_change_the_duration(monkeypatch):
+    class RunnerClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(tz) + timedelta(hours=3)
+
+    monkeypatch.setattr(job_time, "datetime", RunnerClock)
+    monkeypatch.setenv("CI_SERVER_URL", "https://gitlab.example.com")
+    monkeypatch.setattr(job_time.requests, "head",
+                        lambda url, **kwargs: SimpleNamespace(headers={"Date": "Fri, 12 Jun 2026 14:05:10 GMT"}))
+    report = report_module.new_report([])
+    report_module.start_stage(report, "env-prepare")
+
+    report_module.finish_stage(report, "env-prepare", "SUCCESS")
+
+    assert report["stages"][0]["finishedAt"] == "2026-06-12T14:05:10Z"
+    assert report["stages"][0]["time"] == "0:05:05"
 
 
 @pytest.mark.unit

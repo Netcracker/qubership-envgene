@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 @functools.cache
 def server_time() -> str:
-    """Cached: one job-end process gives the stage and the report the same finish time."""
+    """Cached: the last job ends its stage and the pipeline at one moment, so both get the same `finishedAt`."""
     return get_server_now().strftime(TIMESTAMP_FORMAT)
 
 
