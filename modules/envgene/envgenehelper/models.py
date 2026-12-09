@@ -8,76 +8,15 @@ from pydantic import (
 from ruyaml import CommentedMap, CommentedSeq
 
 from envgene_shared.utils.yaml_utils import validate_yaml_by_scheme_or_fail
-
-
-class CaseInsensitiveEnum(str, Enum):
-
-    @classmethod
-    def _missing_(cls, value):
-        if isinstance(value, str):
-            value = value.upper()
-
-            for member in cls:
-                if member.value == value:
-                    return member
-
-        return None
-
-
-class TemplateVersionUpdateMode(CaseInsensitiveEnum):
-    PERSISTENT = "PERSISTENT"
-    TEMPORARY = "TEMPORARY"
+from envgene.core.enums import (  # noqa: F401
+    ArtifactCoordinateSource, BgdOperation, CaseInsensitiveEnum, CredentialMode, DeltaDeployType,
+    ExternalCredentialProvisioning, OperationType, PipelineType, SaveArtifactsStrategy, TemplateVersionUpdateMode,
+)
 
 
 class SbomRetentionConfig(BaseModel):
     enabled: bool = Field(default=False)
     keep_versions_per_app: Optional[int] = Field(default=None, ge=0)
-
-
-class OperationType(CaseInsensitiveEnum):
-    DEPLOY = "DEPLOY"
-    CLEAN = "CLEAN"
-    BGD = "BGD"
-
-    @classmethod
-    def _missing_(cls, value):
-        if not value:
-            return cls.DEPLOY
-
-        return super()._missing_(value)
-
-
-class BgdOperation(CaseInsensitiveEnum):
-    WARMUP = "WARMUP"
-    COMMIT = "COMMIT"
-    PROMOTE = "PROMOTE"
-    ROLLBACK = "ROLLBACK"
-    INIT_DOMAIN = "INIT-DOMAIN"
-
-
-class DeltaDeployType(CaseInsensitiveEnum):
-    NONE = "NONE"
-    DIFF_AND_HEAL = "DIFF_AND_HEAL"
-    DIFF = "DIFF"
-
-class PipelineType(CaseInsensitiveEnum):
-    LEGACY = "LEGACY"
-    GITLAB_DEPLOY = "GITLAB_DEPLOY"
-
-
-class SaveArtifactsStrategy(CaseInsensitiveEnum):
-    ALWAYS = "ALWAYS"
-    NEVER = "NEVER"
-
-
-class ArtifactCoordinateSource(CaseInsensitiveEnum):
-    AUTO = "AUTO"
-    REGDEF = "REGDEF"
-
-
-class ExternalCredentialProvisioning(CaseInsensitiveEnum):
-    APPLY = "APPLY"
-    SKIP = "SKIP"
 
 
 class SecretStore(BaseModel):
@@ -956,6 +895,3 @@ SCHEMA_TO_MODEL: dict[str, type[BaseModel]] = {
     TemplateDescriptorModel.SCHEMA_NAME: TemplateDescriptorModel,
     BgDomainModel.SCHEMA_NAME: BgDomainModel,
 }
-class CredentialMode(CaseInsensitiveEnum):
-    LOCAL = "LOCAL"
-    EXTERNAL = "EXTERNAL"

@@ -1,9 +1,9 @@
 import os
 from os import getenv
 
-from envgene_shared.utils.collections_utils import split_multi_value_param
-from envgenehelper.business_helper import PUBREG_PARAMS_FILENAME, pubreg_transient_dir
-from envgenehelper.models import PipelineType
+from envgene.common.params import split_multi_value_param
+from envgene.core.enums import PipelineType
+from envgene.core.paths import PUBREG_PARAMS_FILENAME, pubreg_transient_dir
 
 
 def resolve_env_names() -> list[str]:

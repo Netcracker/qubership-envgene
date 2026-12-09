@@ -1,5 +1,5 @@
-from envgenehelper.git_helper import GitRepoManager
-from envgenehelper.repo_paths import get_sparse_checkout_paths, REPO_ROOT_PATHS
+from envgene.core.paths import REPO_ROOT_PATHS, get_sparse_checkout_paths
+from envgene.git.repo import GitRepoManager
 
 
 def run_sparse_checkout(env_names: list[str]) -> None:

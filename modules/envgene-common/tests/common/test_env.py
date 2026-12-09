@@ -1,6 +1,6 @@
 import pytest
 
-from envgene_shared.utils.business_utils import to_bool
+from envgene.common.env import to_bool
 
 
 @pytest.mark.parametrize("value, expected", [

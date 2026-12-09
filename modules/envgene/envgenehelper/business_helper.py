@@ -19,6 +19,7 @@ from .yaml_helper import findYamls, openYaml, yaml, writeYamlToFile, store_value
     validate_yaml_by_scheme_or_fail, find_yaml_file
 
 from envgene_shared.utils.business_utils import getenv_with_error, get_schema_dir
+from envgene.core.paths import PUBREG_PARAMS_FILENAME, pubreg_transient_dir  # noqa: F401
 
 # const
 INVENTORY_DIR_NAME = "Inventory"
@@ -30,8 +31,6 @@ CMDB_IMPORT_TAG = "CMDB_IMPORT"
 DEFAULT_PASSPORT_NAME = "passport"
 DEFAULT_PASSPORT_DIR_NAME = "cloud-passport"
 INV_GEN_CREDS_PATH = "Inventory/credentials/inventory_generation_creds.yml"
-PUBREG_PARAMS_FILENAME = "pubreg_params.yaml"
-
 TEMPLATE_DIR_PATTERN = re.compile(r'/from_(\w+_)?template/')
 
 
@@ -433,10 +432,6 @@ def is_from_template_dir(file_path: str) -> bool:
 
 def get_sboms_dir(work_dir) -> Path:
     return Path(work_dir) / "sboms"
-
-
-def pubreg_transient_dir(work_dir) -> Path:
-    return Path(work_dir) / "tmp" / "envgene-regdefv2-adapter"
 
 
 def render_workspace_dir(work_dir) -> Path:

@@ -3,7 +3,8 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
-from envgenehelper import logger
+
+from envgene.common.logging import logger
 
 DEFAULT_CERT = Path("/default_cert.pem")
 CA_CERTS_DIR = Path("/usr/local/share/ca-certificates")

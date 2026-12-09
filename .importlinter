@@ -1,0 +1,25 @@
+[importlinter]
+root_packages =
+    envgene
+    envgenehelper
+    envgene_shared
+
+[importlinter:contract:layers]
+name = envgene layers
+type = layers
+containers =
+    envgene
+layers =
+    git
+    files
+    core.enums | core.paths
+    common
+
+[importlinter:contract:no-facades]
+name = envgene does not import facades
+type = forbidden
+source_modules =
+    envgene
+forbidden_modules =
+    envgenehelper
+    envgene_shared

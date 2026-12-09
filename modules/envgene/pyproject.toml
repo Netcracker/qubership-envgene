@@ -11,6 +11,8 @@ classifiers = [
     "Programming Language :: Python :: 3"
 ]
 dependencies = [
+    "envgene-common",
+    "envgene-git",
     "pydantic==2.13.2",
     "jschon==0.11.0",
     "jschon-sort==0.2.0",

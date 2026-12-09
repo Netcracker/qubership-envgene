@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
-from .repo_paths import (
+from envgene.core.paths import (
     REPO_ROOT_PATHS,
     get_env_artifact_paths,
     get_shared_entity_paths,

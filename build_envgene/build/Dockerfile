@@ -86,6 +86,8 @@ RUN mkdir -p /module/metrics-collector-deps/wheels && \
 
 RUN pip install --no-cache-dir --retries 10 --timeout 60 \
     -r /build/requirements.txt \
+    /modules/envgene-common \
+    /modules/envgene-git \
     /modules/envgene \
     /modules/artifact-searcher \
     /modules/external-cred-provision \

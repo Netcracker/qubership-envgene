@@ -4,8 +4,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from git import GitCommandError
 
-from .git_helper import GitContext, GitRepoManager
-from envgenehelper.models import PipelineType
+from envgene.core.enums import PipelineType
+from envgene.git.repo import GitContext, GitRepoManager
 
 
 def make_context(**overrides):
@@ -26,7 +26,7 @@ def make_context(**overrides):
 def make_manager(ctx=None):
     if ctx is None:
         ctx = make_context()
-    with patch("envgenehelper.git_helper.Repo"), \
+    with patch("envgene.git.repo.Repo"), \
             patch.object(GitContext, "from_env", return_value=ctx):
         manager = GitRepoManager()
     manager.repo.git.execute = MagicMock()

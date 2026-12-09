@@ -1,6 +1,8 @@
 {
   "include": ["."],
   "extraPaths": [
+    "./modules/envgene-common",
+    "./modules/envgene-git",
     "./modules/envgene",
     "./modules/artifact-searcher",
     "./modules/external-cred-provision/src",

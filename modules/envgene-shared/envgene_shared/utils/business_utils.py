@@ -1,38 +1,11 @@
+"""Facade for envgene.common.env; get_envgene_config_yaml still lives here."""
 from functools import lru_cache
-from os import getenv
-from pathlib import Path
+from os import getenv  # noqa: F401
+from pathlib import Path  # noqa: F401
 
-from envgene_shared.utils.logger import logger
+from envgene.common.env import get_project_root, get_schema_dir, getenv_with_error, to_bool  # noqa: F401
+from envgene.common.logging import logger
 from envgene_shared.utils.yaml_utils import openYaml, get_empty_yaml, validate_yaml_by_scheme_or_fail
-
-
-def getenv_with_error(var_name, *, no_log=False):
-    var = getenv(var_name)
-    if not var:
-        raise ValueError(f'Required value was not given and is not set in environment as {var_name}')
-    if not no_log:
-        logger.debug(f"{var_name}: {var}")
-    return var
-
-
-def to_bool(value, default: bool = False) -> bool:
-    normalized = str(value).strip().lower()
-    if normalized == "true":
-        return True
-    if normalized == "false":
-        return False
-    return default
-
-
-def get_schema_dir() -> Path:
-    return Path(getenv("JSON_SCHEMAS_DIR", "/schemas"))
-
-
-def get_project_root() -> Path:
-    project_dir = getenv("CI_PROJECT_DIR")
-    if project_dir:
-        return Path(project_dir)
-    return Path.cwd()
 
 
 @lru_cache(maxsize=1)
