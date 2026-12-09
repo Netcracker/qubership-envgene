@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,9 @@ def ci_env(monkeypatch, tmp_path):
     monkeypatch.setenv("CI_JOB_ID", "5550001")
     monkeypatch.setenv("CI_JOB_URL", "https://gitlab.example.com/group/repo/-/jobs/5550001")
     monkeypatch.setenv("CI_JOB_STARTED_AT", "2026-06-12T14:00:05Z")
+    # The finish time asks GitLab for its clock: a unit test never reaches a server.
+    for name in ("CI_SERVER_URL", "CI_API_V4_URL", "CI_JOB_TOKEN", "CI_SERVER_TLS_CA_FILE"):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.mark.unit
@@ -106,7 +110,7 @@ def test_report_validates_against_schema():
 
 @pytest.mark.unit
 def test_stage_timings_from_ci_job_started_at(monkeypatch):
-    monkeypatch.setattr(report_module, "now", lambda: "2026-06-12T14:05:10Z")
+    monkeypatch.setattr(report_module, "server_time", lambda: ("2026-06-12T14:05:10Z", "server_date_header"))
     report = report_module.new_report([])
     report_module.start_stage(report, "env-prepare")
 
@@ -116,11 +120,12 @@ def test_stage_timings_from_ci_job_started_at(monkeypatch):
     assert stage["startedAt"] == "2026-06-12T14:00:05Z"
     assert stage["finishedAt"] == "2026-06-12T14:05:10Z"
     assert stage["time"] == "0:05:05"
+    assert stage["timeSource"] == "server_date_header"
 
 
 @pytest.mark.unit
 def test_report_timings_from_pipeline_created_at(monkeypatch):
-    monkeypatch.setattr(report_module, "now", lambda: "2026-06-12T15:30:00Z")
+    monkeypatch.setattr(report_module, "server_time", lambda: ("2026-06-12T15:30:00Z", "server_api"))
     report = report_module.new_report([])
 
     report_module.finish_report(report)
@@ -128,6 +133,34 @@ def test_report_timings_from_pipeline_created_at(monkeypatch):
     assert report["startedAt"] == "2026-06-12T14:00:00Z"
     assert report["finishedAt"] == "2026-06-12T15:30:00Z"
     assert report["time"] == "1:30:00"
+    assert report["timeSource"] == "server_api"
+
+
+@pytest.mark.unit
+def test_a_finish_before_the_start_reports_no_duration(monkeypatch, caplog):
+    monkeypatch.setattr(report_module, "server_time", lambda: ("2026-06-12T13:59:00Z", "server_date_header"))
+    report = report_module.new_report([])
+    report_module.start_stage(report, "env-prepare")
+
+    with caplog.at_level(logging.WARNING):
+        report_module.finish_stage(report, "env-prepare", "SUCCESS")
+
+    stage = report["stages"][0]
+    assert stage["finishedAt"] == "2026-06-12T13:59:00Z"
+    assert "time" not in stage
+    assert "is before the start time" in caplog.text
+
+
+@pytest.mark.unit
+def test_the_runner_clock_fallback_is_recorded_in_the_report(monkeypatch):
+    monkeypatch.setattr(report_module, "server_time", lambda: ("2026-06-12T14:05:10Z", "runner"))
+    report = report_module.new_report([])
+    report_module.start_stage(report, "env-prepare")
+
+    report_module.finish_stage(report, "env-prepare", "SUCCESS")
+
+    assert report["stages"][0]["timeSource"] == "runner"
+    assert report["stages"][0]["time"] == "0:05:05"
 
 
 @pytest.mark.unit

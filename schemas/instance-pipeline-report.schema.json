@@ -32,12 +32,21 @@
     },
     "finishedAt": {
       "type": "string",
-      "description": "When the pipeline run finished, as an RFC 3339 UTC timestamp. Present once the run reaches `stop`."
+      "description": "When the pipeline run finished, as an RFC 3339 UTC timestamp stamped by the GitLab server clock, so it is comparable with `startedAt`. Present once the run reaches `stop`."
     },
     "time": {
       "type": "string",
-      "description": "Pipeline duration from start to finish.",
+      "description": "Pipeline duration from start to finish. Absent when the finish time is before the start time, which means the GitLab machines that stamped the two ends disagree.",
       "pattern": "^[0-9]+:[0-5][0-9]:[0-5][0-9]$"
+    },
+    "timeSource": {
+      "type": "string",
+      "description": "Where `finishedAt` came from: `server_date_header` from the GitLab HTTP answer, `server_api` from the job record of the GitLab API, `runner` from the runner clock when neither is reachable.",
+      "enum": [
+        "server_date_header",
+        "server_api",
+        "runner"
+      ]
     },
     "user": {
       "type": "string",
@@ -153,12 +162,21 @@
         },
         "finishedAt": {
           "type": "string",
-          "description": "When the stage's job finished, as an RFC 3339 UTC timestamp."
+          "description": "When the stage's job finished, as an RFC 3339 UTC timestamp stamped by the GitLab server clock, so it is comparable with `startedAt`."
         },
         "time": {
           "type": "string",
-          "description": "Stage duration.",
+          "description": "Stage duration. Absent when the finish time is before the start time, which means the GitLab machines that stamped the two ends disagree.",
           "pattern": "^[0-9]+:[0-5][0-9]:[0-5][0-9]$"
+        },
+        "timeSource": {
+          "type": "string",
+          "description": "Where this stage's `finishedAt` came from: `server_date_header` from the GitLab HTTP answer, `server_api` from the job record of the GitLab API, `runner` from the runner clock when neither is reachable.",
+          "enum": [
+            "server_date_header",
+            "server_api",
+            "runner"
+          ]
         },
         "data": {
           "type": "object",
@@ -201,6 +219,7 @@
       "startedAt": "2026-09-23T07:13:42Z",
       "finishedAt": "2026-09-23T07:21:58Z",
       "time": "0:08:16",
+      "timeSource": "server_date_header",
       "user": "John Smith",
       "email": "j.smith@example.com",
       "config": [
@@ -228,6 +247,7 @@
           "startedAt": "2026-09-23T07:13:42Z",
           "finishedAt": "2026-09-23T07:13:54Z",
           "time": "0:00:12",
+          "timeSource": "server_date_header",
           "data": {
             "kind": "EnvPrepareReport",
             "apiVersion": "v1",
@@ -253,6 +273,7 @@
           "startedAt": "2026-09-23T07:14:05Z",
           "finishedAt": "2026-09-23T07:21:58Z",
           "time": "0:07:53",
+          "timeSource": "server_date_header",
           "data": {
             "kind": "deployReport",
             "apiVersion": "v2.1",

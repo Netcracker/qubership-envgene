@@ -29,6 +29,9 @@ def posts(monkeypatch, tmp_path):
     monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01")
     monkeypatch.delenv("METRICS_COLLECTOR_RESULTS_ROOT", raising=False)
     monkeypatch.delenv("CI_JOB_STATUS", raising=False)
+    # The finish time asks GitLab for its clock: a unit test never reaches a server.
+    for name in ("CI_SERVER_URL", "CI_API_V4_URL", "CI_JOB_TOKEN", "CI_SERVER_TLS_CA_FILE"):
+        monkeypatch.delenv(name, raising=False)
     calls = []
     monkeypatch.setattr(
         "pipeline.metrics_collector_activity.requests.post",

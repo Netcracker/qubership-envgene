@@ -96,3 +96,14 @@
 | 2026-12-04 13:40 | docs | - | - | 4 files updated; reviewing-docs: pass; discrepancy-audit: 1 contradiction (plugin-changed values, settled by the plugin removal: code moved), 1 unverifiable (the report hand-off in the CI template outside this repository) @ c227f22c |
 | 2026-12-04 13:40 | docs | - | - | lint: not run: no docker |
 | 2026-12-04 13:40 | docs | - | - | gate: docs check passes @ c227f22c |
+| 2026-12-08 13:50 | implement | - | - | decision (Kris, chat, the job finish time design doc): the finish time comes from the GitLab server - the `Date` header of `CI_SERVER_URL`, then `GET /job` with the `JOB-TOKEN` header, then the runner clock; the report names which one it used |
+| 2026-12-08 13:55 | implement | `pytest scripts/tests/pipeline/test_job_time.py -q` | 1 | red: no `pipeline.job_time` module (task 1.3) |
+| 2026-12-08 14:05 | implement | `pytest scripts/tests/pipeline/test_job_time.py -q` | 0 | 12 passed, all eight design cases (task 1.3) |
+| 2026-12-08 14:10 | implement | `pytest scripts/tests/pipeline/test_instance_pipeline_report.py -q` | 1 | red: `server_time()` absent, `timeSource` absent, a negative duration clamped to `0:00:00` (task 1.3) |
+| 2026-12-08 14:20 | implement | `pytest scripts/tests/pipeline/test_job_time.py scripts/tests/pipeline/test_instance_pipeline_report.py scripts/tests/pipeline/test_metrics_collector_portable.py -q` | 0 | 54 passed; the portable run copies `job_time` and its collector answers `HEAD`, so the copied client takes the real path |
+| 2026-12-08 14:25 | implement | `ruff check` on the two modules and four test files | 0 | all checks passed |
+| 2026-12-08 14:30 | verify | - | - | measured against two reachable GitLab servers: `time_source = server_date_header` on both, one second resolution, no CA file needed |
+| 2026-12-08 14:30 | verify | - | - | the whole `scripts/tests/pipeline` suite not run here: `pipeline.orchestrator` does not import on this workstation, its installed modules are from another branch; CI runs it |
+| 2026-12-08 14:35 | docs | - | - | `docs/technical-design/metrics-collector-activity.md`: `timeSource` in both field tables, the finish-time limitation rewritten for the server clock, seven JSON examples gain the field |
+| 2026-12-08 14:40 | verify | `openspec validate instance-pipeline-report-v2 --strict --no-interactive` | - | not run: no openspec on this workstation, CI and the owner run it |
+| 2026-12-08 14:40 | docs | - | - | lint: not run: no docker |

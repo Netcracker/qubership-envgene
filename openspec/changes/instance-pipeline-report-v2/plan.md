@@ -109,6 +109,35 @@ ghcr.io/super-linter/super-linter:slim-v8.7.0`
 - [ ] 1.2.4 Run; expect PASS; all tests; no new failures.
 - [ ] 1.2.5 Tick `1.2`; commit `feat: Add pipeline and stage timings to the report`.
 
+## Task 1.3: One clock behind the start and the finish
+
+**Files:** add `scripts/pipeline/job_time.py`; modify `scripts/pipeline/instance_pipeline_report.py`,
+`schemas/instance-pipeline-report.schema.json`, `scripts/tests/pipeline/test_metrics_collector_portable.py`;
+test `test_job_time.py`, `test_instance_pipeline_report.py`
+**Interfaces:** `get_server_now() -> tuple[datetime, str]` (`server_date_header` | `server_api` | `runner`);
+`server_time() -> tuple[str, str]`; report fields `finishedAt`, `timeSource`, `time`
+**Scenario:** specs/instance-pipeline-report/spec.md, "The clocks behind the two ends", "GitLab gives no
+time", "The finish time precedes the start time"
+
+- [x] 1.3.1 Write the failing tests of `test_job_time.py`: the `Date` header of an answered HEAD and of a
+  302 or 404 answer, no redirect followed, `/job` `started_at + duration`, `duration = null`, an unreachable
+  server, the `Z` suffix, the negative duration, and the missing `CI_JOB_STARTED_AT`.
+- [x] 1.3.2 Run; expect FAIL: no `pipeline.job_time` module.
+- [x] 1.3.3 Minimal code: `job_time.get_server_now()` with the `Date` header, then `GET /job` with the
+  `JOB-TOKEN` header, then the runner clock; standard library only, 5 s timeouts, `CI_SERVER_TLS_CA_FILE`.
+- [x] 1.3.4 Write the failing report tests: `timeSource` at both levels, and no `time` with a warning when
+  the finish precedes the start.
+- [x] 1.3.5 Run; expect FAIL: `server_time()` absent, `timeSource` absent, a negative duration clamped to
+  `0:00:00`.
+- [x] 1.3.6 Minimal code: `_set_finish` takes the GitLab server time and writes `timeSource`; `_duration`
+  reports no duration and warns instead of clamping; the schema gains `timeSource` and the new `time` and
+  `finishedAt` descriptions.
+- [x] 1.3.7 Add `job_time` to the files the portable test copies, and let its collector answer `HEAD` so the
+  copied client proves the real path.
+- [x] 1.3.8 Run `pytest scripts/tests/pipeline/`; expect PASS, no network use: the CI time variables are
+  cleared in the fixtures that build a report.
+- [x] 1.3.9 Tick `1.3`; commit `fix: Read the report finish time from the GitLab server`.
+
 ## Task 2.1: Parameter source
 
 **Files:** modify `scripts/pipeline/instance_pipeline_report.py`; test `test_instance_pipeline_report.py`
