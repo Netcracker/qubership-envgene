@@ -6,14 +6,17 @@ and `pipeline.parameter_names`, because the client runs in the sync image withou
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
+import logging
 import os
 import tempfile
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from pipeline.job_time import TIMESTAMP_FORMAT, get_server_now
 from pipeline.metrics_collector_activity import completion_root
 from pipeline.parameter_names import METRICS_TRACE_ID_PARAMETER, SENSITIVE_PARAMETERS
 
@@ -24,31 +27,39 @@ ENV_PREPARE = "env-prepare"
 SYNC = "sync"
 # The trace id is the event's traceid, not a pipeline parameter.
 EXCLUDED_PARAMETERS = SENSITIVE_PARAMETERS | {METRICS_TRACE_ID_PARAMETER}
+logger = logging.getLogger(__name__)
 
 
-def now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+@functools.cache
+def server_time() -> str:
+    """Cached: the last job ends its stage and the pipeline at one moment, so both get the same `finishedAt`."""
+    return get_server_now().strftime(TIMESTAMP_FORMAT)
 
 
 def format_duration(seconds: int) -> str:
-    hours, remainder = divmod(int(seconds), 3600)
+    sign = "-" if seconds < 0 else ""
+    hours, remainder = divmod(abs(int(seconds)), 3600)
     minutes, seconds = divmod(remainder, 60)
-    return f"{hours}:{minutes:02}:{seconds:02}"
+    return f"{sign}{hours}:{minutes:02}:{seconds:02}"
 
 
 def _duration(started_at: str | None, finished_at: str) -> str | None:
     try:
-        start = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
-        finish = datetime.fromisoformat(finished_at.replace("Z", "+00:00"))
-    except (AttributeError, TypeError, ValueError):
+        start = datetime.fromisoformat(started_at)
+        finish = datetime.fromisoformat(finished_at)
+    except (TypeError, ValueError):
         return None
-    return format_duration(max(0, round((finish - start).total_seconds())))
+    seconds = round((finish - start).total_seconds())
+    if seconds < 0:
+        logger.warning("The finish time %s is before the start time %s: the clocks disagree.",
+                       finished_at, started_at)
+    return format_duration(seconds)
 
 
 def _set_finish(target: dict[str, Any]) -> None:
-    # GitLab exposes no finish time inside a job: this is the time job-end runs in after_script.
-    target["finishedAt"] = now()
-    duration = _duration(target.get("startedAt"), target["finishedAt"])
+    finished_at = server_time()
+    target["finishedAt"] = finished_at
+    duration = _duration(target.get("startedAt"), finished_at)
     if duration is not None:
         target["time"] = duration
 

@@ -114,8 +114,8 @@ stages.
 | `apiVersion` | Yes      | Yes     | Yes                     | Yes                  | Yes    | Constant `v2`                                |
 | `url`        | Yes      | Yes     | Yes                     | Yes                  | Yes    | `CI_PIPELINE_URL`                            |
 | `status`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | Rollup of stage statuses                     |
-| `startedAt`  | Yes      | Yes     | Yes                     | Yes                  | Yes    | Run start, RFC 3339 UTC                      |
-| `finishedAt` | No       | No      | No                      | No                   | Yes    | Last `job-end`, RFC 3339 UTC. Approximate    |
+| `startedAt`  | Yes      | Yes     | Yes                     | Yes                  | Yes    | `CI_PIPELINE_CREATED_AT`, RFC 3339 UTC       |
+| `finishedAt` | No       | No      | No                      | No                   | Yes    | GitLab server time, RFC 3339 UTC             |
 | `time`       | No       | No      | No                      | No                   | Yes    | Pipeline duration in `H:MM:SS`               |
 | `user`       | Yes      | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_LOGIN`                          |
 | `email`      | Yes      | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_EMAIL`                          |
@@ -127,8 +127,20 @@ is `FAILED` when any stage failed, else `CANCELLED` when any stage was cancelled
 stage is unknown, else `SUCCESS`. Skipped and not-started stages do not affect the rollup. The pipeline
 never reports `SKIPPED`.
 
+`startedAt` is when the pipeline was created, not when its first job started, so the pipeline `time`
+includes the wait in the queue.
+
 `url`, `user`, and `email` are always present. When the CI variable is not set, the value is an empty
 string.
+
+`finishedAt` is the `Date` header of the GitLab server. GitLab publishes no finish time while a job is still
+running, so EnvGene asks the GitLab server for the time instead of reading its own clock. The start comes from
+the same server, and a finish read from the runner clock would shift every duration by the difference between
+the two machines.
+
+`time` is negative, with a leading `-`, when `finishedAt` is earlier than `startedAt`, which means that the two
+clocks that stamped the ends disagree. EnvGene reports the negative value rather than `0:00:00`, because a
+clamped zero reads as a fast run.
 
 ### `data.config` item fields
 
@@ -170,7 +182,7 @@ When the user does not pass `DEPLOYMENT_SESSION_ID`, the pipeline generates it a
 | `url`        | No       | `CI_JOB_URL` of the stage's job                                                    |
 | `status`     | Yes      | `CI_JOB_STATUS`, mapped to the stage status enum                                   |
 | `startedAt`  | No       | `CI_JOB_STARTED_AT`, RFC 3339 UTC                                                  |
-| `finishedAt` | No       | When `job-end` runs in the job's `after_script`, RFC 3339 UTC. Approximate         |
+| `finishedAt` | No       | GitLab server time, RFC 3339 UTC                                                   |
 | `time`       | No       | Stage duration in `H:MM:SS`                                                        |
 | `data`       | No       | The stage's own report. See [`stage.data`](#stagedata). Absent before the job runs |
 
@@ -363,10 +375,14 @@ sends the `sync` events with a reduced report: an empty `config`, the env-prepar
 `UNKNOWN` and no `data`, and the sync stage. The pipeline status is `FAILED` or `CANCELLED` when the sync stage
 is, otherwise `UNKNOWN`.
 
-**Approximate finish time.** GitLab exposes no finish time inside a job. A stage `finishedAt` is the time
-`job-end` runs in `after_script`, and the pipeline `finishedAt` is the time of the last `job-end`. The
-artifact and cache upload after `after_script` is not counted, so `finishedAt` and `time` are slightly lower
-than the values GitLab shows. A later change can make the env-prepare stage exact: when `sync` starts,
+**Finish time of a running job.** GitLab exposes no finish time inside a job: while `after_script` runs, the
+job is not finished and the server has no `finished_at`. EnvGene therefore reads the `Date` header of a
+`HEAD` request to `CI_SERVER_URL` and writes it as `finishedAt`, so the start and the finish of a stage are
+read from the same kind of clock. A stage and the pipeline level of one job share that time. The value still
+comes slightly before the `finished_at` GitLab shows, because the artifact and cache upload after
+`after_script` is not counted, and it is exact only to the second, the resolution of the header. When a proxy
+answers in front of GitLab, the time is the proxy's. When GitLab is unreachable from the job, EnvGene uses the
+runner clock and logs a warning. A later change can make the env-prepare stage exact: when `sync` starts,
 env-prepare has finished, and `job-start` in `sync` can read its `finished_at` and `duration` from the GitLab
 jobs API. The `sync` stage and a run without `sync` stay approximate, because no job runs after the last one.
 

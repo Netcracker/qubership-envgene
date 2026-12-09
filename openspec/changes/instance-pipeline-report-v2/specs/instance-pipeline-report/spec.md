@@ -60,13 +60,31 @@ normalizes it.
 ### Requirement: Report carries pipeline and stage timings
 
 The report SHALL carry a start time, a finish time, and a duration at the pipeline level and at each stage,
-alongside the per-step durations the report already carries.
+alongside the per-step durations the report already carries. Both ends SHALL come from the GitLab server
+clock, and the duration SHALL be negative when the finish time precedes the start time.
 
 #### Scenario: A completed run
 
 - **WHEN** the pipeline has completed and the stop report is emitted
 - **THEN** the report carries a start time, finish time, and duration at the pipeline level and at each
   stage
+
+#### Scenario: The clocks behind the two ends
+
+- **WHEN** a stage is finished and GitLab answers the request for its time
+- **THEN** the start time and the finish time are both GitLab server times, so a runner whose clock is hours
+  off still yields the duration GitLab shows
+
+#### Scenario: GitLab gives no time
+
+- **WHEN** the GitLab answer carries no `Date` header or GitLab is unreachable
+- **THEN** the finish time is the runner clock and the job log carries a warning
+
+#### Scenario: The finish time precedes the start time
+
+- **WHEN** the finish time is earlier than the start time
+- **THEN** the report carries a negative duration for that level and logs a warning, because the two clocks
+  that stamped the times disagree
 
 ### Requirement: Pipeline status is the rollup of its stages
 

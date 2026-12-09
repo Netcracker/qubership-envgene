@@ -96,3 +96,27 @@
 | 2026-12-04 13:40 | docs | - | - | 4 files updated; reviewing-docs: pass; discrepancy-audit: 1 contradiction (plugin-changed values, settled by the plugin removal: code moved), 1 unverifiable (the report hand-off in the CI template outside this repository) @ c227f22c |
 | 2026-12-04 13:40 | docs | - | - | lint: not run: no docker |
 | 2026-12-04 13:40 | docs | - | - | gate: docs check passes @ c227f22c |
+| 2026-12-08 13:50 | implement | - | - | decision (Kris, chat, the job finish time design doc): the finish time comes from the GitLab server - the `Date` header of `CI_SERVER_URL`, then `GET /job` with the `JOB-TOKEN` header, then the runner clock; the report names which one it used |
+| 2026-12-08 13:55 | implement | `pytest scripts/tests/pipeline/test_job_time.py -q` | 1 | red: no `pipeline.job_time` module (task 1.3) |
+| 2026-12-08 14:05 | implement | `pytest scripts/tests/pipeline/test_job_time.py -q` | 0 | 12 passed, all eight design cases (task 1.3) |
+| 2026-12-08 14:10 | implement | `pytest scripts/tests/pipeline/test_instance_pipeline_report.py -q` | 1 | red: `server_time()` absent, `timeSource` absent, a negative duration clamped to `0:00:00` (task 1.3) |
+| 2026-12-08 14:20 | implement | `pytest scripts/tests/pipeline/test_job_time.py scripts/tests/pipeline/test_instance_pipeline_report.py scripts/tests/pipeline/test_metrics_collector_portable.py -q` | 0 | 54 passed; the portable run copies `job_time` and its collector answers `HEAD`, so the copied client takes the real path |
+| 2026-12-08 14:25 | implement | `ruff check` on the two modules and four test files | 0 | all checks passed |
+| 2026-12-08 14:30 | verify | - | - | measured against two reachable GitLab servers: `time_source = server_date_header` on both, one second resolution, no CA file needed |
+| 2026-12-08 14:30 | verify | - | - | the whole `scripts/tests/pipeline` suite not run here: `pipeline.orchestrator` does not import on this workstation, its installed modules are from another branch; CI runs it |
+| 2026-12-08 14:35 | docs | - | - | `docs/technical-design/metrics-collector-activity.md`: `timeSource` in both field tables, the finish-time limitation rewritten for the server clock, seven JSON examples gain the field |
+| 2026-12-08 14:40 | verify | `openspec validate instance-pipeline-report-v2 --strict --no-interactive` | - | not run: no openspec on this workstation, CI and the owner run it |
+| 2026-12-08 14:40 | docs | - | - | lint: not run: no docker |
+| 2026-12-09 13:20 | implement | - | - | decision (Kris, review of PR #2035): the `Date` header is the only source, the runner clock with a warning when it fails; no `timeSource`; one server time per job, shared by the stage and the report; a repeated `after_script` checks the stop receipt before it rewrites the report |
+| 2026-12-09 13:30 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container) | 0 | 223 passed @ 4dbdb32d |
+| 2026-12-09 13:30 | docs | `markdownlint` 0.50.1 on the changed Markdown | 0 | the MD060 table alignment that failed `run-lint` is fixed @ 4dbdb32d; CI `run-lint` green @ 4dbdb32d |
+| 2026-12-09 14:10 | review | envgene-reviewer @ 4dbdb32d | - | ready with fixes: 0 critical, 3 important (comments in new code, tests asserting log text, verify rows without sha), 8 minor; all fixed in f463ee0d |
+| 2026-12-09 14:20 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container) | 0 | 223 passed @ f463ee0d |
+| 2026-12-09 14:20 | verify | `ruff check` (0.11.0) on the changed modules and tests | 0 | all checks passed @ f463ee0d |
+| 2026-12-09 14:20 | verify | `openspec validate instance-pipeline-report-v2 --strict --no-interactive` | 0 | valid @ f463ee0d |
+| 2026-12-09 14:20 | docs | `markdownlint` 0.50.1 on the changed Markdown | 0 | clean @ f463ee0d |
+| 2026-12-09 15:00 | implement | - | - | decision (Kris, chat): `job_time` uses `requests` like the rest of the client; no `CI_SERVER_URL` warns like any other fallback; the pipeline `startedAt` row names `CI_PIPELINE_CREATED_AT` |
+| 2026-12-09 15:05 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container), `ruff check` (0.11.0), `openspec validate --strict`, `markdownlint` 0.50.1 | 0 | 221 passed, ruff clean, valid, markdownlint clean @ 5351e1b3 |
+| 2026-12-09 15:30 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container), `ruff check` (0.11.0) | 0 | 222 passed with the runner-clock-off test of "The clocks behind the two ends", ruff clean @ 55166e87 |
+| 2026-12-09 16:00 | implement | - | - | decision (Kris, chat): a finish before the start keeps a negative `time` with a leading `-` and a warning, so the clock skew stays visible; the schema pattern allows the sign |
+| 2026-12-09 16:05 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container), `ruff check` (0.11.0), `openspec validate --strict`, `markdownlint` 0.50.1 | 0 | 223 passed, ruff clean, valid, markdownlint clean @ 08165482 |
