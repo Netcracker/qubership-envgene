@@ -35,9 +35,7 @@ A term with one meaning has a single link. A term with several meanings lists it
 field or ADR where it appears, and a link. Decide which sense a listed word carries before you act on it.
 
 A word gets a list of senses when it appears in the Decision or Consequences section of an ADR under `docs/adr/`, or
-in the name of a field, and has more than one meaning. Two ADR numbers are shared by two files each, so ADRs are
-cited with their topic, for example ADR-0009 (app chart). Both ADR-0009 and both ADR-0012 files have the status
-Proposed.
+in the name of a field, and has more than one meaning.
 
 ## Terms with one meaning
 
@@ -127,6 +125,7 @@ Proposed.
 - **Resource Profile Override** - see [Resource Profile Override](/docs/envgene-objects.md#resource-profile-override).
 - **Runtime Parameter Context** - see [Runtime Parameter
   Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
+- **SBOM Cache** - see [SBOM Storage and Retention](/docs/features/sbom.md#sbom-storage-and-retention).
 - **SD** - see [Solution Descriptor](/docs/envgene-objects.md#solution-descriptor).
 - **SD Merge Mode** - see [SD merge](/docs/features/sd-processing.md#sd-merge).
 - **Secret Store** - see [Secret Store](/docs/envgene-objects.md#secret-store).
@@ -179,7 +178,7 @@ Proposed.
 
 ### Baseline
 
-1. **Application baseline** - parameter set the application ships in its Helm chart, ADR-0009 (app chart). See
+1. **Application baseline** - parameter set the application ships in its Helm chart, ADR-0010. See
    [Three-level hierarchy](/docs/features/resource-profile.md#three-level-hierarchy).
 2. **`baseline` field** - selector in `profile.baseline` and in a Resource Profile Override, ADR-0006. See [Baseline
    resolution](/docs/features/resource-profile.md#baseline-resolution-within-the-active-side).
@@ -211,10 +210,10 @@ Proposed.
 
 ### Deployment Descriptor
 
-1. **DD JSON** - component list of an application, ADR-0003, ADR-0012 (SBOM source). See [SBOM
+1. **DD JSON** - component list of an application, ADR-0003, ADR-0014. See [SBOM
    Generation](/docs/features/sbom-generation.md).
-2. **DD ZIP part** - no longer downloaded, ADR-0009 (app chart). See [ADR-0009 (app
-   chart)](/docs/adr/0009-download-app-chart-for-sbom-generation.md).
+2. **DD ZIP part** - no longer downloaded, ADR-0010. See
+   [ADR-0010](/docs/adr/0010-download-app-chart-for-sbom-generation.md).
 3. **`deployDescriptor` block** - read-only image data in the deployment context, ADR-0005. See
    [ADR-0005](/docs/adr/0005-decompose-custom-params-deployment-overrides.md).
 
@@ -222,7 +221,7 @@ Proposed.
 
 1. **`external` Credential type** - value in a Secret Store, `$type: credRef`. See
    [Credential](/docs/envgene-objects.md#credential).
-2. **External mode** - `/configuration/secret-stores.yml` exists, ADR-0009 (shared template). See [Mode
+2. **External mode** - `/configuration/secret-stores.yml` exists, ADR-0009. See [Mode
    detection](/docs/features/credential-processing.md#mode-detection).
 3. **External systems** - deployers and CMDB outside EnvGene. See [Deployment
    architecture](/docs/deployment-architecture.md).
@@ -233,7 +232,7 @@ Proposed.
    Macros](/docs/template-macros.md#jinja-macros).
 2. **Calculator CLI macro** - resolved during Effective Set calculation, such as `NAMESPACE`. See [Calculator
    command-line tool macros](/docs/template-macros.md#calculator-command-line-tool-macros).
-3. **Credential macro** - `creds.get` and deprecated `#creds`, rewritten in external mode, ADR-0009 (shared template).
+3. **Credential macro** - `creds.get` and deprecated `#creds`, rewritten in external mode, ADR-0009.
    See [Credential Macro and Credential Reference](/docs/template-macros.md#credential-macro-and-credential-reference).
 
 ### Merge mode
@@ -313,7 +312,7 @@ Proposed.
    Parameters](/docs/discovery-pipeline-parameters.md).
 3. **DCL repository** - No-CMDB v2 push target for Effective Set contexts. See [No-CMDB
    v2](/docs/deployment-architecture.md#no-cmdb-v2).
-4. **Group repository** - Helm repository for a rebuilt chart URL, ADR-0009 (app chart). See [SBOM
+4. **Group repository** - Helm repository for a rebuilt chart URL, ADR-0010. See [SBOM
    Generation](/docs/features/sbom-generation.md).
 
 ### SBOM
@@ -331,8 +330,8 @@ Proposed.
    selection](/docs/features/resource-profile.md#side-selection).
 2. **Blue-Green side** - origin or peer, `BG_NS_TARGET`, role active, idle, candidate, or legacy. See [Lifecycle in
    plain terms](/docs/features/blue-green-deployment.md#lifecycle-in-plain-terms).
-3. **Deploy side** - path that pulls charts and images, ADR-0012 (coordinate source), not `inventory.deployer`. See
-   [ADR-0012 (coordinate source)](/docs/adr/0012-select-artifact-coordinate-source.md).
+3. **Deploy side** - path that pulls charts and images, ADR-0012, not `inventory.deployer`. See
+   [ADR-0012](/docs/adr/0012-select-artifact-coordinate-source.md).
 
 ### Template
 

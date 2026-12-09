@@ -14,9 +14,9 @@ Pure Java/Maven multi-module project (Quarkus). Builds the Calculator CLI that r
 
 ## Entry Point
 
-`org.qubership.cloud.devops.cli.CmdbCli` (Picocli `@TopCommand`) → `CliParameterParser.generateEffectiveSet()` → `processAndSaveParameters()`, which per-app fans out to `generateOutput()`/`getParameterBundleByESVer()` (V1 or V2 depending on `--effective-set-version`), then `generateE2EOutput()`, `createExtContextFile()` (external creds), and `generateCleanedNamespacesOutput()` (removed-namespace cleanup) for `EffectiveSetVersion.V2_0`.
+`org.qubership.cloud.devops.cli.CmdbCli` (Picocli `@TopCommand`) → `CliParameterParser.generateEffectiveSet()` → `processAndSaveParameters()`, which per-app fans out to `generateOutput()`/`getParameterBundleByESVer()` (V1 or V2 depending on `--effective-set-version`), then `generateE2EOutput()`, `createExtContextFile()` (external creds), and `generateCleanupContextOutput()` (cleanup context for every namespace) for `EffectiveSetVersion.V2_0` when `--generate-cleanup-context` is set.
 
-Output layout: `effective-set/{topology,pipeline,deployment,runtime,cleanup}/`, plus `mapping.yaml` per section (deployment/runtime mapping is written for every processed namespace; cleanup mapping/content is written **only** for namespaces marked `isCleaned()` — see `generateCleanedNamespacesOutput`, not for every deploy).
+Output layout: `effective-set/{topology,pipeline,deployment,runtime,cleanup}/`, plus `mapping.yaml` per section (deployment/runtime mapping is written for every processed namespace; cleanup mapping/content is written only when the cleanup context is generated — see `generateCleanupContextOutput`).
 
 ## Build & Test
 
@@ -26,4 +26,4 @@ cd build_effective_set_generator
 ./mvnw -pl effective-set-generator -am test -Dtest=CmdbCliTest   # single test class
 ```
 
-Requires JDK 17 + Maven. Main tests: `CmdbCliTest` (end-to-end via `FileTestUtils.compareFolders` against fixtures in `effective-set-generator/src/test/resources/environments/`).
+Requires JDK 25 + Maven. Main tests: `CmdbCliTest` (end-to-end via `FileTestUtils.compareFolders` against fixtures in `effective-set-generator/src/test/resources/environments/`).

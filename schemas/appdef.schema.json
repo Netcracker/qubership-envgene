@@ -43,6 +43,16 @@
       "properties": {
         "helmReleaseNameStrategy": {
           "type": "string"
+        },
+        "netcracker.com/argo-app-generation-type": {
+          "type": "string",
+          "enum": ["UniqForApp", "UniqForVersion", "UniqForRun"]
+        },
+        "argocd.argoproj.io/sync-options": {
+          "type": "string"
+        },
+        "argocd.argoproj.io/compare-options": {
+          "type": "string"
         }
       },
       "additionalProperties": true

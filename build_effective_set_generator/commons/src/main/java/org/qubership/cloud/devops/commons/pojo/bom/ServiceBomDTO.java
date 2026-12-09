@@ -17,11 +17,8 @@
 package org.qubership.cloud.devops.commons.pojo.bom;
 
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import lombok.NoArgsConstructor;
-import lombok.extern.jackson.Jacksonized;
 import org.qubership.cloud.devops.commons.pojo.registries.dto.RegistrySummaryDTO;
 
 import java.util.Map;

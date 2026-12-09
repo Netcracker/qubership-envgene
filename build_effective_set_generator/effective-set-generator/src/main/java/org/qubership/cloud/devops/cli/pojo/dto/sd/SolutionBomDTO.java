@@ -17,7 +17,6 @@
 package org.qubership.cloud.devops.cli.pojo.dto.sd;
 
 import lombok.*;
-import lombok.extern.jackson.Jacksonized;
 
 import java.util.List;
 
