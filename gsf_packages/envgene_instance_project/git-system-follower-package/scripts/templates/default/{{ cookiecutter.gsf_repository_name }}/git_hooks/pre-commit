@@ -50,7 +50,7 @@ export JSON_SCHEMAS_DIR
 export PYTHONPATH="$PYTHONPATH_ROOT/git_hooks"
 
 
-python -m envgene_shared.crypt_cli encrypt_all
+python -m envgene.crypto.cli encrypt_all
 
 # --- Git add if changes were made ---
 echo "✅ Create a new commit with encrypted cred files"

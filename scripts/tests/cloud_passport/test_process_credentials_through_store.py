@@ -8,7 +8,7 @@ from cloud_passport.main import header_text, process_credentials
 from envgene_shared.crypto.cred_store import current_cred_store, open_cred_store
 from envgene_shared.crypto.crypt import decrypt_file, encrypt_file
 from envgene_shared.crypto.sops_handler import is_encrypted_SOPS
-from envgene_shared.tests.crypto.test_crypt import crypt_test_data
+from tests.crypt_test_keys import crypt_test_data
 from envgene_shared.utils.business_utils import get_envgene_config_yaml
 from envgene_shared.utils.constants import FERNET_STR
 from envgene_shared.utils.file_utils import writeToFile

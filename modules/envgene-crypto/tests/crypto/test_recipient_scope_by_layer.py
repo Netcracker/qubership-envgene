@@ -1,12 +1,12 @@
 import pytest
 
-import envgene_shared.crypto.sops_handler as sops_handler
-from envgene_shared.crypto.cred_store import CredStore
-from envgene_shared.crypto.sops_handler import DCL2ARGO_AGE_PUBLIC_KEY_PARAM, crypt_SOPS, encrypt_SOPS_bytes, \
+import envgene.crypto.sops as sops_handler
+from envgene.crypto.cred_store import CredStore
+from envgene.crypto.sops import DCL2ARGO_AGE_PUBLIC_KEY_PARAM, crypt_SOPS, encrypt_SOPS_bytes, \
     expected_age_recipients_for, merge_pipeline_age_key_into_public_keys, repository_age_keys
-from envgene_shared.tests.crypto.test_crypt import crypt_test_data
-from envgene_shared.utils.business_utils import get_envgene_config_yaml
-from envgene_shared.utils.yaml_utils import readYaml
+from tests.crypto.test_crypt import crypt_test_data
+from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.io import readYaml
 
 REPO_KEY = "age1repokey0000000000000000000000000000000000000000000000000000"
 SECOND_REPO_KEY = "age1secondrepokey0000000000000000000000000000000000000000000"

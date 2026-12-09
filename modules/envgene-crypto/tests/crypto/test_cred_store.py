@@ -5,14 +5,14 @@ from subprocess import SubprocessError
 
 import pytest
 
-from envgene_shared.crypto.cred_store import CredStore, current_cred_store, open_cred_store
-from envgene_shared.crypto.crypt import decrypt_bytes, decrypt_file, encrypt_bytes, encrypt_file, is_encrypted
-from envgene_shared.utils.business_utils import get_envgene_config_yaml
-from envgene_shared.crypto import sops_handler
-from envgene_shared.crypto.sops_handler import _sops_edit, encrypt_SOPS_bytes, is_encrypted_SOPS, is_encrypted_SOPS_text
-from envgene_shared.tests.crypto.test_crypt import crypt_test_data
-from envgene_shared.utils.file_utils import writeToFile
-from envgene_shared.utils.yaml_utils import openYaml, readYaml, yaml
+from envgene.crypto.cred_store import CredStore, current_cred_store, open_cred_store
+from envgene.crypto.crypt import decrypt_bytes, decrypt_file, encrypt_bytes, encrypt_file, is_encrypted
+from envgene.core.config import get_envgene_config_yaml
+from envgene.crypto import sops as sops_handler
+from envgene.crypto.sops import _sops_edit, encrypt_SOPS_bytes, is_encrypted_SOPS, is_encrypted_SOPS_text
+from tests.crypto.test_crypt import crypt_test_data
+from envgene.files.ops import writeToFile
+from envgene.yaml.io import openYaml, readYaml, yaml
 
 SOPS_DATA = crypt_test_data[0]
 SECOND_PUBLIC_AGE_KEY = "age196vkex39py4dtkccfh9gg57vxh8z2tyytk4flht3vdldtfl6pa5s4salhv"
@@ -35,7 +35,7 @@ ES_REF = "ref+vault://secret/path"
 
 @pytest.fixture(autouse=True)
 def schema_dir(monkeypatch):
-    schema_dir = Path(__file__).resolve().parents[5] / "schemas"
+    schema_dir = Path(__file__).resolve().parents[4] / "schemas"
     monkeypatch.setenv("JSON_SCHEMAS_DIR", str(schema_dir))
     get_envgene_config_yaml.cache_clear()
     yield

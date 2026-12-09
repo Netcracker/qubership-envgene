@@ -1,20 +1,6 @@
-import re
-
-UNENCRYPTED_REGEX_STR = "^type$"
-UNENCRYPTED_REGEX = re.compile(UNENCRYPTED_REGEX_STR)
-ENCRYPTED_REGEX_STR = "data$"
-ENCRYPTED_REGEX = re.compile(ENCRYPTED_REGEX_STR)
-
-SOPS_MODES = {"encrypt": "encrypt", "decrypt": "decrypt"}
-FERNET_STR = '[encrypted:AES256_Fernet]'
-
-VALID_EXTENSIONS = re.compile(r'\.ya?ml$')
-TARGET_REGEX = re.compile(r'(^credentials$|^creds$|-(credentials|creds)($|-))')
-TARGET_PARENT_DIRS = {"configuration", "environments"}
-TARGET_DIRS = {"credentials"}
-
-ENVGENE_AGE_PUBLIC_KEY_ID = "ENVGENE_AGE_PUBLIC_KEY"
-ENVGENE_AGE_PRIVATE_KEY_ID = "ENVGENE_AGE_PRIVATE_KEY"
-PUBLIC_AGE_KEYS_ID = "PUBLIC_AGE_KEYS"
-
-SOPS_ID = "SOPS"
+"""Facade. Code moved to envgene.crypto.constants; do not use in new code."""
+from envgene.crypto.constants import (re, UNENCRYPTED_REGEX_STR, UNENCRYPTED_REGEX, ENCRYPTED_REGEX_STR,  # noqa: F401
+                                      ENCRYPTED_REGEX, SOPS_MODES, FERNET_STR, VALID_EXTENSIONS,
+                                      TARGET_REGEX, TARGET_PARENT_DIRS, TARGET_DIRS,
+                                      ENVGENE_AGE_PUBLIC_KEY_ID, ENVGENE_AGE_PRIVATE_KEY_ID,
+                                      PUBLIC_AGE_KEYS_ID, SOPS_ID)

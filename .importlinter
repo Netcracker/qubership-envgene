@@ -10,7 +10,7 @@ type = layers
 containers =
     envgene
 layers =
-    git | gitlab
+    core.models | git | gitlab | crypto
     core.config
     yaml
     files | http | plugins

@@ -9,7 +9,7 @@ from creds_rotation.utils.cred_utils import read_env_cred_files
 from envgene_shared.crypto.cred_store import open_cred_store
 from envgene_shared.crypto.crypt import encrypt_file
 from envgene_shared.crypto.sops_handler import is_encrypted_SOPS
-from envgene_shared.tests.crypto.test_crypt import crypt_test_data
+from tests.crypt_test_keys import crypt_test_data
 from envgene_shared.utils.business_utils import get_envgene_config_yaml
 from envgene_shared.utils.file_utils import writeToFile
 from envgenehelper import getEnvCredentials, readYaml, validate_creds

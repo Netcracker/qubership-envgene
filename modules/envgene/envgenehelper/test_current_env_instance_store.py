@@ -174,7 +174,7 @@ def test_flush_normalizes_comment_spacing(env_dir):
 
 def test_credentials_are_kept_in_cred_store(env_dir, monkeypatch):
     cred_store = CredStore([])
-    monkeypatch.setattr("envgene_shared.crypto.cred_store._open_store", cred_store)
+    monkeypatch.setattr("envgene.crypto.cred_store._open_store", cred_store)
     objects = CurrentEnvInstanceStore(env_dir)
     target = env_dir / "Credentials" / "credentials.yml"
     shared = env_dir / "Inventory" / "credentials" / "shared.yml"
@@ -290,7 +290,7 @@ def test_normalize_comments(source, expected):
 def test_schema_backed_models_are_used_during_processing(monkeypatch, env_dir):
     schemas_dir = Path(__file__).resolve().parents[3] / "schemas"
     monkeypatch.setenv("JSON_SCHEMAS_DIR", str(schemas_dir))
-    monkeypatch.setattr("envgene_shared.crypto.cred_store._open_store", CredStore([]))
+    monkeypatch.setattr("envgene.crypto.cred_store._open_store", CredStore([]))
 
     app_data = {
         "name": "app1",
@@ -367,7 +367,7 @@ def test_schema_backed_models_are_used_during_processing(monkeypatch, env_dir):
 def test_schema_backed_credentials_flush_through_cred_store(monkeypatch, env_dir):
     monkeypatch.setenv("JSON_SCHEMAS_DIR", str(Path(__file__).resolve().parents[3] / "schemas"))
     cred_store = CredStore([])
-    monkeypatch.setattr("envgene_shared.crypto.cred_store._open_store", cred_store)
+    monkeypatch.setattr("envgene.crypto.cred_store._open_store", cred_store)
     objects = CurrentEnvInstanceStore(env_dir)
     path = env_dir / "Credentials" / "credentials.yml"
     objects.put(path, readYaml("cred:\n  type: secret\n  data:\n    secret: before\n"))

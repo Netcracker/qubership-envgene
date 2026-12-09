@@ -7,9 +7,9 @@ from pathlib import Path
 
 from ruyaml import CommentedMap
 
-from envgene_shared.crypto.crypt import decrypt_file, encrypt_file, is_encrypted, _parallel_cred_op
-from envgene_shared.utils.file_utils import check_file_exists, writeToFile
-from envgene_shared.utils.yaml_utils import openYaml
+from envgene.crypto.crypt import decrypt_file, encrypt_file, is_encrypted, _parallel_cred_op
+from envgene.files.ops import check_file_exists, writeToFile
+from envgene.yaml.io import openYaml
 
 TEST_CONTENT = """\
 first_cred:
@@ -37,7 +37,7 @@ crypt_functions_data = [ decrypt_file, encrypt_file ]
 
 @pytest.fixture(autouse=True)
 def schema_dir(monkeypatch):
-    schema_dir = Path(__file__).resolve().parents[5] / "schemas"
+    schema_dir = Path(__file__).resolve().parents[4] / "schemas"
     monkeypatch.setenv("JSON_SCHEMAS_DIR", str(schema_dir))
 
 def reset_test_files():

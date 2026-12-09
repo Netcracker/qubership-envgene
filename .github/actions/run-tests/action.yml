@@ -46,6 +46,8 @@ runs:
           -e "modules/envgene-git[dev]" \
           -e "modules/envgene-yaml[dev]" \
           -e "modules/envgene-api[dev]" \
+          -e "modules/envgene-models[dev]" \
+          -e "modules/envgene-crypto[dev]" \
           -e "modules/envgene[dev]" \
           -e "modules/envgene-shared[dev]" \
           -e "modules/artifact-searcher[dev]" \
@@ -95,6 +97,13 @@ runs:
       run: |
         cd modules/envgene-yaml
         pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_yaml.xml tests
+        cd ../..
+
+    - name: ENVGENE CRYPTO test
+      shell: bash
+      run: |
+        cd modules/envgene-crypto
+        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_crypto.xml tests
         cd ../..
 
     - name: ENVGENE SHARED test

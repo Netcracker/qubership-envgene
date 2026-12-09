@@ -56,7 +56,7 @@ technicalConfigurationParameters: {}
 
 
 def test_create_credentials_does_not_change_store_objects(tmp_path, monkeypatch):
-    monkeypatch.setattr("envgene_shared.crypto.cred_store._open_store", CredStore([]))
+    monkeypatch.setattr("envgene.crypto.cred_store._open_store", CredStore([]))
     env_dir = tmp_path / "environments" / "cluster" / "env"
     paths = {
         env_dir / "tenant.yml": TENANT,
