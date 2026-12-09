@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-09T13:26:09.612491+00:00'
+generated_at: '2026-12-09T13:31:16.938087+00:00'
 apm_version: 0.39.4
 manifest_targets:
 - agent-skills
@@ -223,7 +223,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:e8907ed66f0a5c625ccfee5dde19d5d5c23466910cf8c1b0b6d9b0e3a5ab92df
+  content_hash: sha256:672074e8195d013705f58a5eb74592b3305dfe337e7a28cedb40c8050519d5fa
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/envgene-design
@@ -673,7 +673,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:b0211de29441d177c377c3f09dda24d1d36390c004eaab08bf4fdea97ab980c4
+  content_hash: sha256:f9208999da9948637bdf9ae89d10078ed9d67d3f20a701fe37869125a53c0620
 - kind: project-relative
   target: claude
   value: .claude/skills/design-to-cr
@@ -889,7 +889,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:e8907ed66f0a5c625ccfee5dde19d5d5c23466910cf8c1b0b6d9b0e3a5ab92df
+  content_hash: sha256:672074e8195d013705f58a5eb74592b3305dfe337e7a28cedb40c8050519d5fa
 - kind: project-relative
   target: claude
   value: .claude/skills/envgene-design
@@ -1339,7 +1339,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:b0211de29441d177c377c3f09dda24d1d36390c004eaab08bf4fdea97ab980c4
+  content_hash: sha256:f9208999da9948637bdf9ae89d10078ed9d67d3f20a701fe37869125a53c0620
 - kind: project-relative
   target: opencode
   value: .opencode/agents/envgene-reviewer.md
@@ -1348,7 +1348,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:b0211de29441d177c377c3f09dda24d1d36390c004eaab08bf4fdea97ab980c4
+  content_hash: sha256:f9208999da9948637bdf9ae89d10078ed9d67d3f20a701fe37869125a53c0620
 local_deployed_files:
 - .agents/skills/design-to-cr
 - .agents/skills/design-to-cr/SKILL.md
@@ -1516,7 +1516,7 @@ local_deployed_file_hashes:
   .agents/skills/envgene-bdd-scenarios/references/enumeration.md: sha256:569b95e15cc3df67871138af4caedb80e386f280578d8c2b2040a84198ea3409
   .agents/skills/envgene-bdd-scenarios/references/grounding.md: sha256:1fd8f110dc08920feeb565f2713b93da932f42d2787954592592bfac179342eb
   .agents/skills/envgene-bdd-scenarios/references/rendering.md: sha256:84f7cc58e3686350b0d593733e98037ae6ee6c0c9779113d836f4080135fb073
-  .agents/skills/envgene-code-review/SKILL.md: sha256:e8907ed66f0a5c625ccfee5dde19d5d5c23466910cf8c1b0b6d9b0e3a5ab92df
+  .agents/skills/envgene-code-review/SKILL.md: sha256:672074e8195d013705f58a5eb74592b3305dfe337e7a28cedb40c8050519d5fa
   .agents/skills/envgene-design/SKILL.md: sha256:ae59945e3702bf212500e62ac3041afe2e23bf4ead7aa702c822406c0e297b05
   .agents/skills/envgene-documentation/SKILL.md: sha256:8bf67d45a45afe0e1b8d2da7662ad55622b6e760f8e29c309dcb4da0c3fe87ba
   .agents/skills/envgene-documentation/references/analysis-guide.md: sha256:4ce35dfd616a7f78a598dd6572c74759e8032753001680eb40cfe860c4bd8a14
@@ -1551,7 +1551,7 @@ local_deployed_file_hashes:
   .agents/skills/writing-style/references/formatting.md: sha256:cacfd3b2f053f407ad08e26ef2163539503b8adaee709e091aac199896eddd04
   .agents/skills/writing-style/references/integrity.md: sha256:d74dc9cdad01980189b97128a76da9738cbf9bcd95ab01999a65be5856741beb
   .agents/skills/writing-style/references/prose-style.md: sha256:e8faa6aed38439b71e10c20dc1e1e6206eece7e13ec8d21875178e576e8ce302
-  .claude/agents/envgene-reviewer.md: sha256:b0211de29441d177c377c3f09dda24d1d36390c004eaab08bf4fdea97ab980c4
+  .claude/agents/envgene-reviewer.md: sha256:f9208999da9948637bdf9ae89d10078ed9d67d3f20a701fe37869125a53c0620
   .claude/skills/design-to-cr/SKILL.md: sha256:8496dede4d8e83f30bca7dc7c96dce063b9f04a1a408e97d4b70f79fa108e8ce
   .claude/skills/design-to-cr/references/from-context.md: sha256:0cc85c6f264f9e5cab69b5c1a77ed5fcc2af17dc24a069c3ef6ed2cafb8bbd22
   .claude/skills/discrepancy-audit/SKILL.md: sha256:fcf2a7b39856b2547e3d6926ac386afc3ccffff71dd8905180a78baa49895461
@@ -1568,7 +1568,7 @@ local_deployed_file_hashes:
   .claude/skills/envgene-bdd-scenarios/references/enumeration.md: sha256:569b95e15cc3df67871138af4caedb80e386f280578d8c2b2040a84198ea3409
   .claude/skills/envgene-bdd-scenarios/references/grounding.md: sha256:1fd8f110dc08920feeb565f2713b93da932f42d2787954592592bfac179342eb
   .claude/skills/envgene-bdd-scenarios/references/rendering.md: sha256:84f7cc58e3686350b0d593733e98037ae6ee6c0c9779113d836f4080135fb073
-  .claude/skills/envgene-code-review/SKILL.md: sha256:e8907ed66f0a5c625ccfee5dde19d5d5c23466910cf8c1b0b6d9b0e3a5ab92df
+  .claude/skills/envgene-code-review/SKILL.md: sha256:672074e8195d013705f58a5eb74592b3305dfe337e7a28cedb40c8050519d5fa
   .claude/skills/envgene-design/SKILL.md: sha256:ae59945e3702bf212500e62ac3041afe2e23bf4ead7aa702c822406c0e297b05
   .claude/skills/envgene-documentation/SKILL.md: sha256:8bf67d45a45afe0e1b8d2da7662ad55622b6e760f8e29c309dcb4da0c3fe87ba
   .claude/skills/envgene-documentation/references/analysis-guide.md: sha256:4ce35dfd616a7f78a598dd6572c74759e8032753001680eb40cfe860c4bd8a14
@@ -1603,5 +1603,5 @@ local_deployed_file_hashes:
   .claude/skills/writing-style/references/formatting.md: sha256:cacfd3b2f053f407ad08e26ef2163539503b8adaee709e091aac199896eddd04
   .claude/skills/writing-style/references/integrity.md: sha256:d74dc9cdad01980189b97128a76da9738cbf9bcd95ab01999a65be5856741beb
   .claude/skills/writing-style/references/prose-style.md: sha256:e8faa6aed38439b71e10c20dc1e1e6206eece7e13ec8d21875178e576e8ce302
-  .cursor/agents/envgene-reviewer.md: sha256:b0211de29441d177c377c3f09dda24d1d36390c004eaab08bf4fdea97ab980c4
-  .opencode/agents/envgene-reviewer.md: sha256:b0211de29441d177c377c3f09dda24d1d36390c004eaab08bf4fdea97ab980c4
+  .cursor/agents/envgene-reviewer.md: sha256:f9208999da9948637bdf9ae89d10078ed9d67d3f20a701fe37869125a53c0620
+  .opencode/agents/envgene-reviewer.md: sha256:f9208999da9948637bdf9ae89d10078ed9d67d3f20a701fe37869125a53c0620

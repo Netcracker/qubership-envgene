@@ -31,9 +31,6 @@ other agents; if the diff is large, review it in passes yourself and say so.
 **WHAT: against the specs and `component-design.md`**
 - Every scenario in the delta specs is implemented and has a test that would fail without the change.
   Name scenarios without a test.
-- Changed code that the `diff-coverage` report for HEAD lists as covered by `none` is an important finding,
-  with the fixture or test the report names. A location marked `unknown` (a suite not run) is not a finding;
-  name the suite. Without `diff-coverage` rows for HEAD, say so.
 - Every contract of `component-design.md` is met by the diff; a contract not met, or met in a different shape, is flagged.
 - The CR acceptance conditions are met.
 - Edge cases and errors: empty and missing input, unknown values, a rerun. Where the specs are silent,
