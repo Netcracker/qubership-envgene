@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-09T13:25:22.109324+00:00'
+generated_at: '2026-12-09T13:26:09.612491+00:00'
 apm_version: 0.39.4
 manifest_targets:
 - agent-skills
@@ -124,7 +124,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:63842298a3bcf1c5e8c52516ba27f0c81b981d76e77d947c7c85e3208ff385fe
+  content_hash: sha256:249d9a85aa4db6936faf8cbb9dbc29465df43463026cd3c7181a5f6eb67025d9
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/envgene-bdd-review
@@ -178,7 +178,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:43be49e9bf49654ac5aad254ac3d76a4eaf6610a5c8eb9952f22bd7431f7acc6
+  content_hash: sha256:7fde1dfe39c7b55ba7e5403458ff939880c8090026479cda043267349b286f0b
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/envgene-bdd-scenarios/references/enumeration.md
@@ -790,7 +790,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:63842298a3bcf1c5e8c52516ba27f0c81b981d76e77d947c7c85e3208ff385fe
+  content_hash: sha256:249d9a85aa4db6936faf8cbb9dbc29465df43463026cd3c7181a5f6eb67025d9
 - kind: project-relative
   target: claude
   value: .claude/skills/envgene-bdd-review
@@ -844,7 +844,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:43be49e9bf49654ac5aad254ac3d76a4eaf6610a5c8eb9952f22bd7431f7acc6
+  content_hash: sha256:7fde1dfe39c7b55ba7e5403458ff939880c8090026479cda043267349b286f0b
 - kind: project-relative
   target: claude
   value: .claude/skills/envgene-bdd-scenarios/references/enumeration.md
@@ -1508,11 +1508,11 @@ local_deployed_file_hashes:
   .agents/skills/discrepancy-audit/references/verdict-model.md: sha256:7314e4b22f56543ccb50dd9aa86ce575843dfd2b50e8d74db519a99d24983afa
   .agents/skills/discrepancy-audit/references/verify-before-claim.md: sha256:8818bcd8ea15a3c6dcf6b0bb9e0a6627fa21f7c5ce7497ef239a6e9f6aa394d2
   .agents/skills/envgene-analyst-authoring/SKILL.md: sha256:4d824b67858f0679890bc19ee86a9f4b99539ea2932e87268301ebaf1706660e
-  .agents/skills/envgene-bdd-implementation/SKILL.md: sha256:63842298a3bcf1c5e8c52516ba27f0c81b981d76e77d947c7c85e3208ff385fe
+  .agents/skills/envgene-bdd-implementation/SKILL.md: sha256:249d9a85aa4db6936faf8cbb9dbc29465df43463026cd3c7181a5f6eb67025d9
   .agents/skills/envgene-bdd-review/SKILL.md: sha256:54b5ddb54dc44e06dff1cc171fd8d3dd6ff62d749d6857b46737f35b4a3d8add
   .agents/skills/envgene-bdd-review/references/report-format.md: sha256:fc38d173a1159fd53f03b4d7e8efe1086384af1982587e9c6a57ec11070935ea
   .agents/skills/envgene-bdd-scenarios/SKILL.md: sha256:ede25e96983ded4c708ad41a1c39b8688bf159cb93871796a1f76c71732eac8d
-  .agents/skills/envgene-bdd-scenarios/references/acquisition.md: sha256:43be49e9bf49654ac5aad254ac3d76a4eaf6610a5c8eb9952f22bd7431f7acc6
+  .agents/skills/envgene-bdd-scenarios/references/acquisition.md: sha256:7fde1dfe39c7b55ba7e5403458ff939880c8090026479cda043267349b286f0b
   .agents/skills/envgene-bdd-scenarios/references/enumeration.md: sha256:569b95e15cc3df67871138af4caedb80e386f280578d8c2b2040a84198ea3409
   .agents/skills/envgene-bdd-scenarios/references/grounding.md: sha256:1fd8f110dc08920feeb565f2713b93da932f42d2787954592592bfac179342eb
   .agents/skills/envgene-bdd-scenarios/references/rendering.md: sha256:84f7cc58e3686350b0d593733e98037ae6ee6c0c9779113d836f4080135fb073
@@ -1560,11 +1560,11 @@ local_deployed_file_hashes:
   .claude/skills/discrepancy-audit/references/verdict-model.md: sha256:7314e4b22f56543ccb50dd9aa86ce575843dfd2b50e8d74db519a99d24983afa
   .claude/skills/discrepancy-audit/references/verify-before-claim.md: sha256:8818bcd8ea15a3c6dcf6b0bb9e0a6627fa21f7c5ce7497ef239a6e9f6aa394d2
   .claude/skills/envgene-analyst-authoring/SKILL.md: sha256:4d824b67858f0679890bc19ee86a9f4b99539ea2932e87268301ebaf1706660e
-  .claude/skills/envgene-bdd-implementation/SKILL.md: sha256:63842298a3bcf1c5e8c52516ba27f0c81b981d76e77d947c7c85e3208ff385fe
+  .claude/skills/envgene-bdd-implementation/SKILL.md: sha256:249d9a85aa4db6936faf8cbb9dbc29465df43463026cd3c7181a5f6eb67025d9
   .claude/skills/envgene-bdd-review/SKILL.md: sha256:54b5ddb54dc44e06dff1cc171fd8d3dd6ff62d749d6857b46737f35b4a3d8add
   .claude/skills/envgene-bdd-review/references/report-format.md: sha256:fc38d173a1159fd53f03b4d7e8efe1086384af1982587e9c6a57ec11070935ea
   .claude/skills/envgene-bdd-scenarios/SKILL.md: sha256:ede25e96983ded4c708ad41a1c39b8688bf159cb93871796a1f76c71732eac8d
-  .claude/skills/envgene-bdd-scenarios/references/acquisition.md: sha256:43be49e9bf49654ac5aad254ac3d76a4eaf6610a5c8eb9952f22bd7431f7acc6
+  .claude/skills/envgene-bdd-scenarios/references/acquisition.md: sha256:7fde1dfe39c7b55ba7e5403458ff939880c8090026479cda043267349b286f0b
   .claude/skills/envgene-bdd-scenarios/references/enumeration.md: sha256:569b95e15cc3df67871138af4caedb80e386f280578d8c2b2040a84198ea3409
   .claude/skills/envgene-bdd-scenarios/references/grounding.md: sha256:1fd8f110dc08920feeb565f2713b93da932f42d2787954592592bfac179342eb
   .claude/skills/envgene-bdd-scenarios/references/rendering.md: sha256:84f7cc58e3686350b0d593733e98037ae6ee6c0c9779113d836f4080135fb073

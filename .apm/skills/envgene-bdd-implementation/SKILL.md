@@ -24,8 +24,9 @@ adding new BDD (Cucumber/Gherkin) tests to the EnvGene suite under
 ## 1. Start: Map a Use-Case Document to Tests
 
 Every use-case document under `docs/use-cases/` is the authoritative source for
-what tests must exist. Before writing any code, read the target document
-completely and list all `UC-<PREFIX>-<N>:` entries.
+what tests must exist. Which scenarios a behaviour needs, and what to do when no
+`UC-*` describes it, is decided with `envgene-bdd-scenarios`. Before writing any
+code, read the target document completely and list all `UC-<PREFIX>-<N>:` entries.
 
 ### Use-Case Document Structure
 
@@ -58,26 +59,6 @@ Each use case follows this template:
 | Results (log messages) | `And the pipeline log contains "..."` |
 | Results (file state) | `And the "<file>" file is created/updated/deleted` |
 | Results (structural output) | `And the environment instance "..." matches the reference "..."` |
-
-### When the Behaviour Has No Use-Case Entry
-
-The list of `UC-*` entries is what makes the coverage of a feature checkable. A
-behaviour that no `UC-*` describes requires no test, and the completeness check
-of `envgene-bdd-review` passes over an empty list.
-
-So when the change alters a behaviour that `docs/use-cases/` does not describe,
-which is what happens to a new pipeline parameter or to a new mode of an existing
-one:
-
-1. Take the artifacts of the change as the source of the required scenarios: its
-   delta spec, the feature doc of the area and the technical design of the step.
-2. Add the missing `UC-<PREFIX>-<N>:` entries to the use-case document of the area
-   in the same change. Without them the suite ends with a feature file that no
-   document requires, and the next change cannot tell whether it is still needed.
-   Section 3 pairs a feature file with the use-case document of the same name, so
-   when no document of that name exists, create it and put the new entries there.
-   Extending a grouped prefix of a neighbouring document (`UC-RP-<group>-<n>`) is
-   right only when the feature file is the document's own.
 
 ### Which Scenarios to Write
 
@@ -475,9 +456,9 @@ UPDATE_GOLDEN=1 pytest cucumber_tests/step_defs/test_<feature>.py -v -s \
 The author's check of a feature file before review. Whether the scenarios cover
 the use cases and every combination of the matrix is judged by `envgene-bdd-review`.
 
-- [ ] **Behaviour without a UC has a source**: A behaviour no `UC-*` describes is
-      taken from the delta spec or the feature doc of the change, and the use-case
-      document of the area gained its `UC-*` entry in the same change
+- [ ] **Every scenario has a `UC-*` entry**: The use-case document gained the
+      entries of a behaviour it did not describe in the same change
+      (`envgene-bdd-scenarios`, `references/acquisition.md`)
 - [ ] **Scenario titles match**: `Scenario: UC-<PREFIX>-<N>: <exact title>`
 - [ ] **Test data is unique per scenario**: No copypasted identical directories
 - [ ] **Pre-requisites reflected**: Config and file state match UC prerequisites
