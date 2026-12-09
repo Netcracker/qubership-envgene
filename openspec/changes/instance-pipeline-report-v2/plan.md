@@ -112,8 +112,9 @@ ghcr.io/super-linter/super-linter:slim-v8.7.0`
 ## Task 1.3: One clock behind the start and the finish
 
 **Files:** add `scripts/pipeline/job_time.py`; modify `scripts/pipeline/instance_pipeline_report.py`,
-`schemas/instance-pipeline-report.schema.json`, `scripts/tests/pipeline/test_metrics_collector_portable.py`;
-test `test_job_time.py`, `test_instance_pipeline_report.py`
+`scripts/pipeline/metrics_collector_cli.py`, `schemas/instance-pipeline-report.schema.json`,
+`docs/technical-design/metrics-collector-activity.md`, `scripts/tests/pipeline/test_metrics_collector_portable.py`;
+test `test_job_time.py`, `test_instance_pipeline_report.py`, `test_metrics_collector_cli.py`
 **Interfaces:** `get_server_now() -> datetime`; `server_time() -> str`, cached per process; report fields
 `finishedAt`, `time`
 **Scenario:** specs/instance-pipeline-report/spec.md, "The clocks behind the two ends", "GitLab gives no
@@ -130,6 +131,8 @@ time", "The finish time precedes the start time"
 - [x] 1.3.5 Run; expect FAIL: `server_time()` absent, a negative duration clamped to `0:00:00`.
 - [x] 1.3.6 Minimal code: `_set_finish` takes the GitLab server time; `_duration` reports no duration and
   warns instead of clamping; the schema gains the new `time` and `finishedAt` descriptions.
+- [x] 1.3.6a `_send_stop` checks the stop receipt before `finish_report` and `save_report`, so a repeated
+  `after_script` keeps the first `finishedAt`; test it in `test_metrics_collector_cli.py`.
 - [x] 1.3.7 Add `job_time` to the files the portable test copies, and let its collector answer `HEAD` so the
   copied client proves the real path.
 - [x] 1.3.8 Run `pytest scripts/tests/pipeline/`; expect PASS, no network use: the CI time variables are

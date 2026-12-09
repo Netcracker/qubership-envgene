@@ -9,9 +9,9 @@
 - [x] 1.2 Add the pipeline-level and stage-level timings (start time, finish time, duration). Verify: the
   `Report carries pipeline and stage timings` scenario on a completed run.
 - [x] 1.3 Read the finish time from the `Date` header of the GitLab server instead of the runner clock, and
-  report no duration when the finish precedes the start. Verify: the three `Report carries
-  pipeline and stage timings` scenarios - the completed run, GitLab unreachable, and the finish before the
-  start - and `pytest scripts/tests/pipeline/test_job_time.py`.
+  report no duration when the finish precedes the start. Verify: the four `Report carries
+  pipeline and stage timings` scenarios - the completed run, the clocks behind the two ends, GitLab
+  unreachable, and the finish before the start - and `pytest scripts/tests/pipeline/test_job_time.py`.
 
 ## 2. Parameter provenance
 

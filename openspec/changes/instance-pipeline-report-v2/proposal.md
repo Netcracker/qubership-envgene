@@ -22,8 +22,8 @@ Instance pipeline report:
   a default - so a reader sees how every value was set.
 - The report gains **pipeline-level and stage-level timings**: start time, finish time, and duration at
   both levels, alongside the per-step durations it already carries. Both ends are read from the GitLab server
-  clock: a start from GitLab and a finish from the runner clock made every duration wrong by the difference between the two machines, negative on a runner whose
-  clock lags.
+  clock: a start from GitLab and a finish from the runner clock made every duration wrong by the difference
+  between the two machines, negative on a runner whose clock lags.
 - The pipeline **status** becomes the rollup of its stages - failed if any stage failed, otherwise
   cancelled if any was cancelled, otherwise unknown if any is unknown, otherwise success. Skipped and
   not-started stages do not affect it. The event status mirrors the pipeline status. The pipeline-level

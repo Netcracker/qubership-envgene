@@ -83,8 +83,8 @@ clock, and no duration SHALL be reported when the finish time precedes the start
 #### Scenario: The finish time precedes the start time
 
 - **WHEN** the finish time is earlier than the start time
-- **THEN** the report carries no duration for that level and logs a warning, because the two GitLab machines
-  that stamped the times disagree
+- **THEN** the report carries no duration for that level and logs a warning, because the two clocks that
+  stamped the times disagree
 
 ### Requirement: Pipeline status is the rollup of its stages
 

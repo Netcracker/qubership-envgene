@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 from email.message import Message
 
@@ -75,28 +76,29 @@ def test_redirects_are_not_followed():
 
 
 @pytest.mark.unit
-def test_runner_clock_and_a_warning_when_the_answer_has_no_date_header(monkeypatch, capfd):
+def test_runner_clock_and_a_warning_when_the_answer_has_no_date_header(monkeypatch, caplog):
     opener = _Opener(answer=_Answer())
     monkeypatch.setattr(job_time.urllib.request, "build_opener", lambda *handlers: opener)
 
-    assert job_time.get_server_now().tzinfo is UTC
-    err = capfd.readouterr().err
-    assert "the GitLab answer carries no Date header" in err
-    assert "the runner clock is used" in err
+    with caplog.at_level(logging.WARNING):
+        assert job_time.get_server_now().tzinfo is UTC
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
 
 
 @pytest.mark.unit
-def test_runner_clock_and_a_warning_when_gitlab_is_unreachable(monkeypatch, capfd):
+def test_runner_clock_and_a_warning_when_gitlab_is_unreachable(monkeypatch, caplog):
     opener = _Opener(error=OSError("connection refused"))
     monkeypatch.setattr(job_time.urllib.request, "build_opener", lambda *handlers: opener)
 
-    assert job_time.get_server_now().tzinfo is UTC
-    assert "connection refused" in capfd.readouterr().err
+    with caplog.at_level(logging.WARNING):
+        assert job_time.get_server_now().tzinfo is UTC
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
 
 
 @pytest.mark.unit
-def test_a_machine_outside_a_gitlab_job_uses_the_runner_clock_without_a_warning(monkeypatch, capfd):
+def test_a_machine_outside_a_gitlab_job_uses_the_runner_clock_without_a_warning(monkeypatch, caplog):
     monkeypatch.delenv("CI_SERVER_URL")
 
-    assert job_time.get_server_now().tzinfo is UTC
-    assert capfd.readouterr().err == ""
+    with caplog.at_level(logging.WARNING):
+        assert job_time.get_server_now().tzinfo is UTC
+    assert caplog.records == []

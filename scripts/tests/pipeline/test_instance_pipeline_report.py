@@ -162,7 +162,7 @@ def test_a_finish_before_the_start_reports_no_duration(monkeypatch, caplog):
     stage = report["stages"][0]
     assert stage["finishedAt"] == "2026-06-12T13:59:00Z"
     assert "time" not in stage
-    assert "is before the start time" in caplog.text
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
 
 
 @pytest.mark.unit

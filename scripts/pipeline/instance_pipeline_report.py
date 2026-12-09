@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 @functools.cache
 def server_time() -> str:
-    """The GitLab server time, read once per process: a stage and the report share one finish."""
+    """Cached: one job-end process gives the stage and the report the same finish time."""
     return get_server_now().strftime(TIMESTAMP_FORMAT)
 
 

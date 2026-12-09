@@ -116,7 +116,7 @@ def _read_deploy_report() -> dict | None:
 
 
 def _send_stop(report: dict) -> None:
-    """Send stop once per job: a repeated after_script neither sends it again nor rewrites the report."""
+    """Send stop once per job: a repeated after_script does not send it again."""
     job_key = hashlib.sha256(os.getenv("CI_JOB_ID", "").encode()).hexdigest()[:32]
     receipt = report_module.report_path().parent / f"stop-{job_key}.sent"
     if receipt.exists():

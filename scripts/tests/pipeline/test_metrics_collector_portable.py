@@ -39,7 +39,6 @@ def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch,
 
     class Collector(BaseHTTPRequestHandler):
         def do_HEAD(self):
-            # The client reads the GitLab clock from this answer, and send_response adds the Date header.
             assert self.path == "/"
             self.send_response(200)
             self.end_headers()

@@ -135,8 +135,8 @@ running, so EnvGene asks the GitLab server for the time instead of reading its o
 the same server, and a finish read from the runner clock would shift every duration by the difference between
 the two machines.
 
-`time` is absent when `finishedAt` is earlier than `startedAt`. Both ends are GitLab times by then, so such a
-run means that the two GitLab machines disagree about the clock. EnvGene reports no duration rather than
+`time` is absent when `finishedAt` is earlier than `startedAt`, which means that the two clocks that stamped
+the ends disagree. EnvGene reports no duration rather than
 `0:00:00`, because a clamped zero reads as a fast run.
 
 ### `data.config` item fields
@@ -279,7 +279,7 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
       step 7.
 
    2. EnvGene sets the env-prepare stage `status` from the job outcome, for example `SUCCESS` or `FAILED`.
-       EnvGene sets the stage `finishedAt` and `time`.
+      EnvGene sets the stage `finishedAt` and `time`.
 
    3. EnvGene sets the env-prepare stage `data` to the `EnvPrepareReport`. The Instance pipeline records
       one result per registered step in fixed run order: `get_passport`, `credential_rotation`,
