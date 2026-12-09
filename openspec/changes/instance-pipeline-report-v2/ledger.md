@@ -110,3 +110,8 @@
 | 2026-12-09 13:20 | implement | - | - | decision (Kris, review of PR #2035): the `Date` header is the only source, the runner clock with a warning when it fails; no `timeSource`; one server time per job, shared by the stage and the report; a repeated `after_script` checks the stop receipt before it rewrites the report |
 | 2026-12-09 13:30 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container) | 0 | 223 passed @ 4dbdb32d |
 | 2026-12-09 13:30 | docs | `markdownlint` 0.50.1 on the changed Markdown | 0 | the MD060 table alignment that failed `run-lint` is fixed @ 4dbdb32d; CI `run-lint` green @ 4dbdb32d |
+| 2026-12-09 14:10 | review | envgene-reviewer @ 4dbdb32d | - | ready with fixes: 0 critical, 3 important (comments in new code, tests asserting log text, verify rows without sha), 8 minor; all fixed in f463ee0d |
+| 2026-12-09 14:20 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container) | 0 | 223 passed @ f463ee0d |
+| 2026-12-09 14:20 | verify | `ruff check` (0.11.0) on the changed modules and tests | 0 | all checks passed @ f463ee0d |
+| 2026-12-09 14:20 | verify | `openspec validate instance-pipeline-report-v2 --strict --no-interactive` | 0 | valid @ f463ee0d |
+| 2026-12-09 14:20 | docs | `markdownlint` 0.50.1 on the changed Markdown | 0 | clean @ f463ee0d |
