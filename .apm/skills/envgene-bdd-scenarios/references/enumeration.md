@@ -5,7 +5,7 @@ the behavior must handle, stated precisely enough that one scenario can check it
 everything downstream, so completeness here matters more than polish.
 
 The method is the union of what the two consumer skills already do by hand: the completeness matrix that
-`bdd-test-review` builds, and the independent-failure enumeration that `design-to-cr` writes into an
+`envgene-bdd-review` builds, and the independent-failure enumeration that `design-to-cr` writes into an
 Acceptance section.
 
 ## Step 1 - build the variation matrix
@@ -85,7 +85,7 @@ be read as applying to the sibling.
 ## Step 5 - record the failure point for negatives
 
 For each failure case, record where the behavior fails - the stage that produces the error. This is the
-rule `bdd-test-review` uses to catch tests that prove nothing: a "rollback on mid-processing failure"
+rule `envgene-bdd-review` uses to catch tests that prove nothing: a "rollback on mid-processing failure"
 case whose input dies at upfront schema validation never exercises rollback and silently duplicates the
 plain schema negative. The failure point is what makes the negative discriminating, and rendering writes
 it into the Then.

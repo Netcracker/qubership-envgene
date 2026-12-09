@@ -1,14 +1,14 @@
 ---
-name: bdd-test-review
+name: envgene-bdd-review
 description: >
   Review a qubership-envgene PR that adds or changes BDD (pytest-bdd / Gherkin) scenarios and their test
-  data. Invoke explicitly via /bdd-test-review only - do not auto-trigger on loosely matching requests
+  data. Invoke explicitly via /envgene-bdd-review only - do not auto-trigger on loosely matching requests
   such as a general PR review ask. Validates scenario completeness and validity plus
   test-data completeness and validity against both docs and code, drives doc-vs-code divergence resolution
   with the user, and produces the canonical verdict report published as a PR comment.
 ---
 
-# bdd-test-review
+# envgene-bdd-review
 
 Review AI-generated (or human-written) BDD scenarios and their test data as the domain expert's proxy.
 The core threat model: a generated test can be plausible and green while verifying nothing - the review
@@ -77,7 +77,7 @@ Verification rules - each of these cost a wrong claim once:
 ## Phase 2 - completeness matrix
 
 Enumerate the documented variations (use case x action x place x mode ...) and map them to scenarios.
-Build the matrix with the method of `writing-gherkin` (`references/enumeration.md`, Step 1 and the check of
+Build the matrix with the method of `envgene-bdd-scenarios` (`references/enumeration.md`, Step 1 and the check of
 the list). Uncovered documented variations become `missing` rows, except a variation whose omission names a
 unit test or a harness limit that holds it. Code branches absent from the docs go to the
 divergence list for maintainer triage - they are not automatically test gaps. Cross-check where the

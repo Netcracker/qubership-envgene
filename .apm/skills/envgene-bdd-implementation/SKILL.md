@@ -1,12 +1,12 @@
 ---
-name: envgene-bdd-tests
+name: envgene-bdd-implementation
 description: >
   Guidelines for creating, editing, and verifying BDD (Gherkin/Cucumber) tests
   for the EnvGene project. Covers the full workflow: mapping use-case documents
   to feature files, structuring test data, writing step definitions, wiring test
   runners, golden reference comparison, and the author's checklist of a feature
-  file. Which scenarios a behaviour needs is decided with writing-gherkin; whether
-  the scenarios are complete is judged by bdd-test-review.
+  file. Which scenarios a behaviour needs is decided with envgene-bdd-scenarios; whether
+  the scenarios are complete is judged by envgene-bdd-review.
 when_to_use: >
   Use this skill when creating new BDD/Cucumber test scenarios, editing existing
   feature files, writing step definitions, setting up test data, or debugging test
@@ -63,7 +63,7 @@ Each use case follows this template:
 
 The list of `UC-*` entries is what makes the coverage of a feature checkable. A
 behaviour that no `UC-*` describes requires no test, and the completeness check
-of `bdd-test-review` passes over an empty list.
+of `envgene-bdd-review` passes over an empty list.
 
 So when the change alters a behaviour that `docs/use-cases/` does not describe,
 which is what happens to a new pipeline parameter or to a new mode of an existing
@@ -83,7 +83,7 @@ one:
 
 The cases a behaviour needs (the variation matrix, one happy path per valid
 combination, each independent failure mode, and the owner of a combination left
-out) come from `writing-gherkin` (`references/enumeration.md`). Two points are
+out) come from `envgene-bdd-scenarios` (`references/enumeration.md`). Two points are
 specific to this harness:
 
 - **A second run fits in one scenario.** `When the unified pipeline orchestrator runs`
@@ -473,7 +473,7 @@ UPDATE_GOLDEN=1 pytest cucumber_tests/step_defs/test_<feature>.py -v -s \
 ## 9. Checklist: Before Handing Over
 
 The author's check of a feature file before review. Whether the scenarios cover
-the use cases and every combination of the matrix is judged by `bdd-test-review`.
+the use cases and every combination of the matrix is judged by `envgene-bdd-review`.
 
 - [ ] **Behaviour without a UC has a source**: A behaviour no `UC-*` describes is
       taken from the delta spec or the feature doc of the change, and the use-case

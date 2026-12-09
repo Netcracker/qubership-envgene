@@ -1,13 +1,13 @@
 ---
 name: envgene-test-coverage
-description: The one entry point for the test coverage of a change or a branch. Measures which changed lines no test executes - Python unit tests with pytest-cov, the Java Effective Set generator with JaCoCo across all modules (CmdbCliTest included), and the BDD suite, which runs the pipeline and the generator - and says for each gap why it is not reached and which test or fixture would reach it. When the diff changes behaviour seen in a pipeline result, it also runs the completeness axis of bdd-test-review and puts both answers in one report. Called by envgene-verification; also used on its own when a review asks what the tests of a diff miss. Does not judge test quality (that is envgene-code-review and the other axes of bdd-test-review).
+description: The one entry point for the test coverage of a change or a branch. Measures which changed lines no test executes - Python unit tests with pytest-cov, the Java Effective Set generator with JaCoCo across all modules (CmdbCliTest included), and the BDD suite, which runs the pipeline and the generator - and says for each gap why it is not reached and which test or fixture would reach it. When the diff changes behaviour seen in a pipeline result, it also runs the completeness axis of envgene-bdd-review and puts both answers in one report. Called by envgene-verification; also used on its own when a review asks what the tests of a diff miss. Does not judge test quality (that is envgene-code-review and the other axes of envgene-bdd-review).
 ---
 
 # EnvGene test coverage
 
 Answers two questions for a commit range: **which changed lines does no test execute, and why?** and,
 when the diff changes behaviour seen in a pipeline result, **which documented variations of that behaviour
-have no scenario?** The first is measured here. The second is judged by `bdd-test-review` (section 6).
+have no scenario?** The first is measured here. The second is judged by `envgene-bdd-review` (section 6).
 
 A line counts as covered when any suite executes it: a unit test, `CmdbCliTest` or a BDD scenario. The total
 percent is context. The result is the list of uncovered changed code.
@@ -19,8 +19,8 @@ the command line for one run. It never edits `pom.xml`, `pyproject.toml`, Docker
 
 | Question | Owner |
 |---|---|
-| Which scenarios a behaviour needs (variation matrix, happy path, failure modes) | `writing-gherkin` |
-| Do the scenarios cover the use cases and the matrix? | `bdd-test-review`, axis 1; this skill calls it (section 6) |
+| Which scenarios a behaviour needs (variation matrix, happy path, failure modes) | `envgene-bdd-scenarios` |
+| Do the scenarios cover the use cases and the matrix? | `envgene-bdd-review`, axis 1; this skill calls it (section 6) |
 | Is the test a real test, not a mock of the subject? | `envgene-code-review` section 4 |
 | Do the suites pass against the baseline? | `envgene-verification` |
 | Does every spec scenario have a test that fails without the change? | `envgene-reviewer`, section What to check |
@@ -163,11 +163,11 @@ reach it. In the generator that input is almost always fixture data, not a missi
 
 ## 6. Use cases and scenarios
 
-Skip this section inside the flow: `envgene-implementation` already runs `bdd-test-review` on the BDD tests of
+Skip this section inside the flow: `envgene-implementation` already runs `envgene-bdd-review` on the BDD tests of
 the change.
 
 Outside the flow, when the diff changes behaviour seen in a pipeline result or the Effective Set, run
-`bdd-test-review` on the use cases of that behaviour with its scope narrowed to axis 1, scenario
+`envgene-bdd-review` on the use cases of that behaviour with its scope narrowed to axis 1, scenario
 completeness, and without publishing a PR comment. Take its `missing` rows into the report as they are.
 
 ## 7. Output
@@ -179,7 +179,7 @@ this diff.
 ```markdown
 Diff coverage @ <sha>: <covered>/<changed> changed locations executed by tests.
 Suites: python unit <ran|not run: reason>, java unit <...>, BDD <...>.
-Use cases: <n> documented variations without a scenario (bdd-test-review, axis 1) | not checked: <reason>.
+Use cases: <n> documented variations without a scenario (envgene-bdd-review, axis 1) | not checked: <reason>.
 
 | Location | What it does | Covered by | Why not reached | Test that would reach it |
 |---|---|---|---|---|

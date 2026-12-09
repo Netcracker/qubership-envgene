@@ -10,7 +10,7 @@ description: >-
   reader, is named for that job, places each section in the right Diataxis quadrant and its canonical home,
   covers the domain surface, and reuses existing vocabulary - the things the linters and link checker pass
   over. Do NOT use this for code
-  review (that is envgene-code-review), for reviewing a PR through its BDD tests (that is bdd-test-review),
+  review (that is envgene-code-review), for reviewing a PR through its BDD tests (that is envgene-bdd-review),
   for the explicit-trigger doc-vs-code reconciliation audit (that is discrepancy-audit), or for writing or
   editing docs (that is writing-docs). The signal is judging documentation someone already wrote, against
   both the house style and its fitness for the reader.
@@ -202,6 +202,6 @@ review (a single body grouped as above) unless the user asks for inline per-line
 - **writing-docs** - the document-authoring rules this skill reviews against (structure, mechanics,
   examples, samples). Load it; do not duplicate its rules here.
 - **envgene-code-review** - code, not docs.
-- **bdd-test-review** - a PR judged through its BDD scenarios and test data.
+- **envgene-bdd-review** - a PR judged through its BDD scenarios and test data.
 - **discrepancy-audit** - the explicit-trigger, report-only doc-vs-code-vs-schema reconciliation. This skill
   reviews a change for fitness and style; `discrepancy-audit` reconciles existing docs against the system.
