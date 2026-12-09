@@ -340,3 +340,36 @@ def test_cred_macro_pattern(value, cred_id, cred_property):
 @pytest.mark.parametrize("value", ["plain text", "${other.get('x').password}", "${creds.get('x')}"])
 def test_cred_macro_pattern_ignores_non_macros(value):
     assert CRED_MACRO_PATTERN.search(value) is None
+
+
+@pytest.fixture
+def empty_cred_store(tmp_path, monkeypatch):
+    from envgene_shared.crypto.cred_store import CredStore
+    from . import creds_helper
+
+    store = CredStore([])
+    monkeypatch.setenv("CI_PROJECT_DIR", str(tmp_path))
+    monkeypatch.delenv("ENV_NAMES", raising=False)
+    monkeypatch.setattr(creds_helper, "current_cred_store", lambda: store)
+    return creds_helper
+
+
+def test_get_cred_config_missing_master_file_returns_empty(empty_cred_store):
+    assert empty_cred_store.get_cred_config() == {}
+
+
+def test_get_cred_config_missing_master_file_logs_warning(empty_cred_store, monkeypatch):
+    warnings = []
+    monkeypatch.setattr(empty_cred_store.logger, "warning", warnings.append)
+
+    empty_cred_store.get_cred_config()
+
+    assert any("is either missing or empty, using empty credentials" in w for w in warnings)
+
+
+def test_fetch_cred_value_empty_config_raises_clear_error():
+    from envgenehelper.errors import ReferenceError
+    from .creds_helper import fetch_cred_value
+
+    with pytest.raises(ReferenceError, match="Credential 'my-cred' with property 'username'.*missing or empty"):
+        fetch_cred_value("${creds.get('my-cred').username}", {})

@@ -9,7 +9,7 @@ from envgene_shared.utils.logger import logger
 from envgene_shared.crypto.cred_store import current_cred_store, is_cred_store_open
 from envgene_shared.crypto.crypt import decrypt_file
 from envgenehelper import get_env_instances_dir, getEnvCredentialsPath
-from envgenehelper.errors import ValidationError
+from envgenehelper.errors import ReferenceError, ValidationError
 from .models import CredentialMode
 from .collections_helper import dict_merge
 from .current_env_instance_store import current_env_instance_store
@@ -236,7 +236,13 @@ def fetch_cred_value(val, cred_config) -> str:
     if match:
         cred_name = match.group(1)
         cred_property = match.group(2)
-        return cred_config[cred_name]["data"][cred_property]
+        try:
+            return cred_config[cred_name]["data"][cred_property]
+        except (KeyError, TypeError) as e:
+            raise ReferenceError(
+                f"Credential '{cred_name}' with property '{cred_property}' was not found in the credentials. "
+                f"The master credentials file configuration/credentials/credentials.yml may be missing or empty."
+            ) from e
     else:
         raise ValueError(f"Value '{val}' does not match expected format")
 
@@ -263,7 +269,10 @@ def register_extra_creds(creds: dict) -> None:
 
 def get_cred_config():
     base_dir = getenv_with_error('CI_PROJECT_DIR')
-    cred_config = current_cred_store().load_decrypted(Path(f"{base_dir}/configuration/credentials/credentials.yml"))
+    cred_path = Path(f"{base_dir}/configuration/credentials/credentials.yml")
+    cred_config = current_cred_store().load_decrypted(cred_path, allow_default=True)
+    if not cred_config:
+        logger.warning(f"{cred_path} is either missing or empty, using empty credentials.")
     extra_creds = _extra_creds.get()
     return dict_merge(cred_config, extra_creds) if extra_creds else cred_config
 
