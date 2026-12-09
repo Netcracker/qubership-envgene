@@ -138,9 +138,9 @@ running, so EnvGene asks the GitLab server for the time instead of reading its o
 the same server, and a finish read from the runner clock would shift every duration by the difference between
 the two machines.
 
-`time` is absent when `finishedAt` is earlier than `startedAt`, which means that the two clocks that stamped
-the ends disagree. EnvGene reports no duration rather than
-`0:00:00`, because a clamped zero reads as a fast run.
+`time` is negative, with a leading `-`, when `finishedAt` is earlier than `startedAt`, which means that the two
+clocks that stamped the ends disagree. EnvGene reports the negative value rather than `0:00:00`, because a
+clamped zero reads as a fast run.
 
 ### `data.config` item fields
 

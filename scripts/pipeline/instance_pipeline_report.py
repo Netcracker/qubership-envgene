@@ -37,9 +37,10 @@ def server_time() -> str:
 
 
 def format_duration(seconds: int) -> str:
-    hours, remainder = divmod(int(seconds), 3600)
+    sign = "-" if seconds < 0 else ""
+    hours, remainder = divmod(abs(int(seconds)), 3600)
     minutes, seconds = divmod(remainder, 60)
-    return f"{hours}:{minutes:02}:{seconds:02}"
+    return f"{sign}{hours}:{minutes:02}:{seconds:02}"
 
 
 def _duration(started_at: str | None, finished_at: str) -> str | None:
@@ -50,9 +51,8 @@ def _duration(started_at: str | None, finished_at: str) -> str | None:
         return None
     seconds = round((finish - start).total_seconds())
     if seconds < 0:
-        logger.warning("The finish time %s is before the start time %s: the duration is not reported.",
+        logger.warning("The finish time %s is before the start time %s: the clocks disagree.",
                        finished_at, started_at)
-        return None
     return format_duration(seconds)
 
 

@@ -173,7 +173,7 @@ def test_the_stage_and_the_report_share_one_server_time(monkeypatch):
 
 
 @pytest.mark.unit
-def test_a_finish_before_the_start_reports_no_duration(monkeypatch, caplog):
+def test_a_finish_before_the_start_reports_a_negative_duration(monkeypatch, caplog):
     monkeypatch.setattr(report_module, "server_time", lambda: "2026-06-12T13:59:00Z")
     report = report_module.new_report([])
     report_module.start_stage(report, "env-prepare")
@@ -183,12 +183,12 @@ def test_a_finish_before_the_start_reports_no_duration(monkeypatch, caplog):
 
     stage = report["stages"][0]
     assert stage["finishedAt"] == "2026-06-12T13:59:00Z"
-    assert "time" not in stage
+    assert stage["time"] == "-0:01:05"
     assert [record.levelno for record in caplog.records] == [logging.WARNING]
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(("seconds", "expected"), [(0, "0:00:00"), (59, "0:00:59"), (3725, "1:02:05")])
+@pytest.mark.parametrize(("seconds", "expected"), [(0, "0:00:00"), (59, "0:00:59"), (3725, "1:02:05"), (-65, "-0:01:05")])
 def test_format_duration(seconds, expected):
     assert report_module.format_duration(seconds) == expected
 

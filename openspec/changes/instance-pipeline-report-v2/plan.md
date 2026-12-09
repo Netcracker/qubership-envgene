@@ -126,11 +126,11 @@ time", "The finish time precedes the start time"
 - [x] 1.3.2 Run; expect FAIL: no `pipeline.job_time` module.
 - [x] 1.3.3 Minimal code: `job_time.get_server_now()` with the `Date` header, then the runner clock with a
   warning; `requests` as the rest of the client, 5 s timeout, `CI_SERVER_TLS_CA_FILE`.
-- [x] 1.3.4 Write the failing report tests: one server time shared by a stage and the report, and no `time`
-  with a warning when the finish precedes the start.
+- [x] 1.3.4 Write the failing report tests: one server time shared by a stage and the report, and a negative
+  `time` with a warning when the finish precedes the start.
 - [x] 1.3.5 Run; expect FAIL: `server_time()` absent, a negative duration clamped to `0:00:00`.
-- [x] 1.3.6 Minimal code: `_set_finish` takes the GitLab server time; `_duration` reports no duration and
-  warns instead of clamping; the schema gains the new `time` and `finishedAt` descriptions.
+- [x] 1.3.6 Minimal code: `_set_finish` takes the GitLab server time; `_duration` reports the negative duration
+  and warns instead of clamping; the schema gains the new `time` and `finishedAt` descriptions.
 - [x] 1.3.6a `_send_stop` checks the stop receipt before `finish_report` and `save_report`, so a repeated
   `after_script` keeps the first `finishedAt`; test it in `test_metrics_collector_cli.py`.
 - [x] 1.3.7 Add `job_time` to the files the portable test copies, and let its collector answer `HEAD` so the

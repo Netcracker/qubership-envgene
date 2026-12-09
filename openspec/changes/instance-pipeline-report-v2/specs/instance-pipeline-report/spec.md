@@ -61,7 +61,7 @@ normalizes it.
 
 The report SHALL carry a start time, a finish time, and a duration at the pipeline level and at each stage,
 alongside the per-step durations the report already carries. Both ends SHALL come from the GitLab server
-clock, and no duration SHALL be reported when the finish time precedes the start time.
+clock, and the duration SHALL be negative when the finish time precedes the start time.
 
 #### Scenario: A completed run
 
@@ -83,8 +83,8 @@ clock, and no duration SHALL be reported when the finish time precedes the start
 #### Scenario: The finish time precedes the start time
 
 - **WHEN** the finish time is earlier than the start time
-- **THEN** the report carries no duration for that level and logs a warning, because the two clocks that
-  stamped the times disagree
+- **THEN** the report carries a negative duration for that level and logs a warning, because the two clocks
+  that stamped the times disagree
 
 ### Requirement: Pipeline status is the rollup of its stages
 

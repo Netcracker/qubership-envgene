@@ -36,8 +36,8 @@
     },
     "time": {
       "type": "string",
-      "description": "Pipeline duration from start to finish. Absent when the finish time is before the start time, which means the clocks that stamped the two ends disagree.",
-      "pattern": "^[0-9]+:[0-5][0-9]:[0-5][0-9]$"
+      "description": "Pipeline duration from start to finish. Negative, with a leading `-`, when the finish time is before the start time, which means the clocks that stamped the two ends disagree.",
+      "pattern": "^-?[0-9]+:[0-5][0-9]:[0-5][0-9]$"
     },
     "user": {
       "type": "string",
@@ -157,8 +157,8 @@
         },
         "time": {
           "type": "string",
-          "description": "Stage duration. Absent when the finish time is before the start time, which means the clocks that stamped the two ends disagree.",
-          "pattern": "^[0-9]+:[0-5][0-9]:[0-5][0-9]$"
+          "description": "Stage duration. Negative, with a leading `-`, when the finish time is before the start time, which means the clocks that stamped the two ends disagree.",
+          "pattern": "^-?[0-9]+:[0-5][0-9]:[0-5][0-9]$"
         },
         "data": {
           "type": "object",
