@@ -3,7 +3,7 @@
 # checkov:skip=CKV2_DOCKER_1:sudo is required for certain operations in scripts
 
 # Stage 0: Build Native Java CLI Binary
-FROM quay.io/quarkus/ubi-quarkus-mandrel-builder-image:jdk-17 AS java-native-builder
+FROM quay.io/quarkus/ubi-quarkus-mandrel-builder-image:jdk-25 AS java-native-builder
 
 WORKDIR /project
 
@@ -18,7 +18,7 @@ COPY build_effective_set_generator /build_effective_set_generator
 RUN mvn --batch-mode package -Dgpg.skip=true -pl effective-set-generator -am -f /build_effective_set_generator/pom.xml
 
 # Stage 2: Build minimal JRE
-FROM ghcr.io/netcracker/qubership-envgene-base-modules:1.0.4 AS jre-build
+FROM ghcr.io/netcracker/qubership-envgene-base-modules:1.0.5 AS jre-build
 
 ARG JDK_VERSION=17
 
@@ -40,7 +40,7 @@ RUN zip -qd /deployments/app.jar 'licenses/*' && \
     /opt/jre/bin/java -XX:ArchiveClassesAtExit=/deployments/app.jsa -jar /deployments/app.jar --help
 
 # Stage 3: Build Python dependencies
-FROM ghcr.io/netcracker/qubership-envgene-base-modules:1.0.4 AS build
+FROM ghcr.io/netcracker/qubership-envgene-base-modules:1.0.5 AS build
 
 ARG RUN_JAVA_VERSION=1.3.8
 
@@ -127,7 +127,7 @@ RUN rm -rf /module/scripts/tests && \
     chmod g+rwX /deployments
 
 # Stage 4: Runtime
-FROM ghcr.io/netcracker/qubership-envgene-base-modules:1.0.4 AS runtime
+FROM ghcr.io/netcracker/qubership-envgene-base-modules:1.0.5 AS runtime
 
 ENV LANG='en_US.UTF-8' \
     LANGUAGE='en_US:en' \
