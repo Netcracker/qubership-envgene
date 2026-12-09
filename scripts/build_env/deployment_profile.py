@@ -1,7 +1,16 @@
-from envgenehelper import INVENTORY_DIR_NAME, OperationType, Path, beautifyYaml, current_env_instance_store, \
-    getEnvDefinitionPath, get_schema_dir, getenv, logger, openFileAsString, readYaml, set_nested_yaml_attribute
-from envgenehelper.deploy_plan_adapter import DELTA_DEPLOY_PLAN_FILE_NAME, DEPLOY_PLAN_FILE_NAME, DeployPlanEntity, \
-    EnvgeneDeployPlan
+from envgene.core.paths import INVENTORY_DIR_NAME, getEnvDefinitionPath
+from envgene.core.enums import OperationType
+from pathlib import Path
+from envgene.yaml.schema import beautifyYaml
+from envgene.instance.store import current_env_instance_store
+from envgene.common.env import get_schema_dir
+from os import getenv
+from envgene.common.logging import logger
+from envgene.files.ops import openFileAsString
+from envgene.yaml.io import readYaml
+from envgene.core.models.registry import set_nested_yaml_attribute
+from envgene.instance.deploy_plan import DELTA_DEPLOY_PLAN_FILE_NAME, DEPLOY_PLAN_FILE_NAME, EnvgeneDeployPlan
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity
 from envgene.yaml.io import write_yaml_file
 from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
 

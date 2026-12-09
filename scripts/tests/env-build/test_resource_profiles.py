@@ -3,7 +3,8 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from envgenehelper import dumpYamlToStr, open_current_env_instance_store, readYaml
+from envgene.yaml.io import dumpYamlToStr, readYaml
+from envgene.instance.store import open_current_env_instance_store
 
 from build_env.deployment_profile import GENERATED_PROFILES_MAP_KEY, PROFILE_OVERRIDE_SUFFIX, profile_override_name
 from build_env.resource_profiles import drop_profiles_without_object, get_resource_profiles_map, \

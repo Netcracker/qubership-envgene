@@ -3,8 +3,8 @@ import os
 from contextlib import contextmanager
 from pathlib import Path
 
-from envgene_shared.utils.logger import logger
-from envgenehelper.git_helper import GitRepoManager
+from envgene.common.logging import install_excepthook, logger
+from envgene.git.repo import GitRepoManager
 
 
 @contextmanager
@@ -66,4 +66,5 @@ def git_commit() -> None:
 
 
 if __name__ == '__main__':
+    install_excepthook()
     git_commit()

@@ -1,7 +1,7 @@
 import shutil
 from pathlib import Path
 
-from envgenehelper.business_helper import pubreg_transient_dir
+from envgene.core.paths import pubreg_transient_dir
 from regdefv2_adapter.regdefv2_adapter import REGDEFS_DIRNAME
 
 SCOPE_TOP_LEVEL_DIRS = ["appdefs", "regdefs", "configuration", "sboms", "environments", "cmdb-import"]

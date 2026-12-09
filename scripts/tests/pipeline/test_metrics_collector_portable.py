@@ -81,8 +81,7 @@ import os, sys
 from pathlib import Path
 import logging
 sys.path[:0] = [sys.argv[1], sys.argv[2]]
-for name in ("envgene_shared", "envgenehelper"):
-    assert importlib.util.find_spec(name) is None, f"{name} must be absent from the portable runtime"
+assert importlib.util.find_spec("envgene") is None, "envgene must be absent from the portable runtime"
 from pipeline import instance_pipeline_report as report_module
 from pipeline.metrics_collector_cli import main
 
@@ -129,7 +128,7 @@ assert list(Path(".metrics-collector-client/state").glob("*/instance-pipeline-re
             run_client(job2, """
 class RejectPipelineDependencies:
     def find_spec(self, fullname, path=None, target=None):
-        if fullname == "envgenehelper" or fullname == "pipeline.pipeline_parameters":
+        if fullname == "envgene.instance" or fullname == "pipeline.pipeline_parameters":
             raise AssertionError("Sync must use saved results without importing the full pipeline")
 sys.meta_path.insert(0, RejectPipelineDependencies())
 os.environ["METRICS_COLLECTOR_TRACE_ID"] = Path(".metrics-collector-trace-id").read_text()

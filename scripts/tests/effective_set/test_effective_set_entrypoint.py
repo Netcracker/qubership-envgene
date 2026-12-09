@@ -4,14 +4,15 @@ import sys
 from pathlib import Path
 
 import pytest
-from envgenehelper.deploy_plan_adapter import DeployPlanEntity, EnvgeneDeployPlan, GenerationType
-from envgenehelper.effective_set_helper import ESGenerationContext, ES_DIR_NAME, ES_MAPPING_FILE, GenerationMode, \
-    PartialMergeMode, EXTERNAL_CREDENTIAL_DIR, EXTERNAL_CREDENTIAL_FILE
-from envgenehelper.yaml_helper import yaml_from_string as openYamlFromStr
-from envgene_shared.utils.yaml_utils import openYaml
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity, GenerationType
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from envgene.instance.effective_set import (ESGenerationContext, ES_DIR_NAME, ES_MAPPING_FILE, GenerationMode,
+                                            PartialMergeMode, EXTERNAL_CREDENTIAL_DIR, EXTERNAL_CREDENTIAL_FILE)
+from envgene.yaml.io import yaml_from_string as openYamlFromStr
+from envgene.yaml.io import openYaml
 
 from effective_set import effective_set_entrypoint
-from envgene_shared.crypto.cred_store import CredStore
+from envgene.crypto.cred_store import CredStore
 from effective_set.effective_set_entrypoint import _run_deploy_plan_full, _run_deploy_plan_partial, _run_external_credential_provision_cli, \
     _run_reverse_merge, _resolve_generation_id, _save_es_app_dirs, _restore_saved_dirs, \
     _clear_uniq_for_version_dirs, run_gitlab_deploy_effective_set, \

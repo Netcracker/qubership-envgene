@@ -1,13 +1,10 @@
 from dpg.v1.cmd import DeploymentPlanGeneratorCommand
 from dpg.v1.internal.deployment_plan.deployment_plan import DeploymentPlanCalculator
-from envgenehelper.business_helper import (
-    get_current_env_dir_from_env_vars,
-    INVENTORY_DIR_NAME,
-    parse_bg_ns_target,
-)
-from envgene_shared.utils.collections_utils import split_multi_value_param
-from envgene_shared.utils.yaml_utils import openYaml
-from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan, resolve_namespace_entry
+from envgene.instance.environment import get_current_env_dir_from_env_vars, parse_bg_ns_target
+from envgene.core.paths import INVENTORY_DIR_NAME
+from envgene.common.params import split_multi_value_param
+from envgene.yaml.io import openYaml
+from envgene.instance.deploy_plan import EnvgeneDeployPlan, resolve_namespace_entry
 
 from build_env.namespace_render import NAMESPACE_MAP_FILE
 from pipeline.pipeline_parameters import PipelineParametersHandler

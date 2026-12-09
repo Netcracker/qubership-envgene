@@ -50,8 +50,6 @@ runs:
           -e "modules/envgene-crypto[dev]" \
           -e "modules/envgene-creds[dev]" \
           -e "modules/envgene-instance[dev]" \
-          -e "modules/envgene[dev]" \
-          -e "modules/envgene-shared[dev]" \
           -e "modules/artifact-searcher[dev]" \
           -e "modules/external-cred-provision" \
           -e "modules/dpg" \
@@ -90,10 +88,6 @@ runs:
         pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_git.xml tests
         cd ../..
 
-    - name: Lazy facades
-      shell: bash
-      run: python -c "import sys, envgenehelper; assert 'pydantic' not in sys.modules"
-
     - name: ENVGENE YAML test
       shell: bash
       run: |
@@ -108,19 +102,26 @@ runs:
         pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_crypto.xml tests
         cd ../..
 
-    - name: ENVGENE SHARED test
+    - name: ENVGENE MODELS test
       shell: bash
       run: |
-        cd modules/envgene-shared/envgene_shared
-        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../../junit_envgene_shared.xml
-        cd ../../..
+        cd modules/envgene-models
+        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_models.xml tests
+        cd ../..
 
-    - name: ENVGENE HELPER test
+    - name: ENVGENE CREDS test
       shell: bash
       run: |
-        cd modules/envgene/envgenehelper
-        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../../junit_envgenehelper.xml
-        cd ../../..
+        cd modules/envgene-creds
+        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_creds.xml tests
+        cd ../..
+
+    - name: ENVGENE INSTANCE test
+      shell: bash
+      run: |
+        cd modules/envgene-instance
+        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_instance.xml tests
+        cd ../..
 
     - name: ARTIFACT SEARCHER test
       shell: bash

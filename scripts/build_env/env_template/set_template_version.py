@@ -1,9 +1,11 @@
 from pathlib import Path
 
-from envgenehelper import beautifyYaml, logger, getEnvDefinitionPath
-from envgenehelper import getEnvDefinition
-from envgenehelper.business_helper import NamespaceRole
-from envgenehelper.models import TemplateVersionUpdateMode
+from envgene.yaml.schema import beautifyYaml
+from envgene.common.logging import logger
+from envgene.core.paths import getEnvDefinitionPath
+from envgene.instance.environment import getEnvDefinition
+from envgene.instance.environment import NamespaceRole
+from envgene.core.enums import TemplateVersionUpdateMode
 from envgene.yaml.io import write_yaml_file
 
 

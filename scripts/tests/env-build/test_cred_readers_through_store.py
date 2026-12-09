@@ -6,15 +6,17 @@ import pytest
 from cloud_passport.cloud_passport import read_cloud_passport_creds
 from creds_rotation.utils import cred_utils
 from creds_rotation.utils.cred_utils import read_env_cred_files
-from envgene_shared.crypto.cred_store import open_cred_store
-from envgene_shared.crypto.crypt import encrypt_file
-from envgene_shared.crypto.sops_handler import is_encrypted_SOPS
+from envgene.crypto.cred_store import open_cred_store
+from envgene.crypto.crypt import encrypt_file
+from envgene.crypto.sops import is_encrypted_SOPS
 from tests.crypt_test_keys import crypt_test_data
-from envgene_shared.utils.business_utils import get_envgene_config_yaml
-from envgene_shared.utils.file_utils import writeToFile
-from envgenehelper import getEnvCredentials, readYaml, validate_creds
-from envgenehelper.errors import ValidationError
-from envgenehelper.deployer import get_deployer_config, get_value_and_attributes_from_cred
+from envgene.core.config import get_envgene_config_yaml
+from envgene.files.ops import writeToFile
+from envgene.instance.environment import getEnvCredentials
+from envgene.yaml.io import readYaml
+from envgene.creds.macros import validate_creds
+from envgene.common.errors import ValidationError
+from envgene.instance.deployer import get_deployer_config, get_value_and_attributes_from_cred
 
 SOPS_DATA = crypt_test_data[0]
 

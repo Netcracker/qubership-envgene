@@ -9,7 +9,6 @@
     "./modules/envgene-crypto",
     "./modules/envgene-creds",
     "./modules/envgene-instance",
-    "./modules/envgene",
     "./modules/artifact-searcher",
     "./modules/external-cred-provision/src",
     "./modules/sbom_generator",

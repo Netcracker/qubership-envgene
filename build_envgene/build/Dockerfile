@@ -94,12 +94,10 @@ RUN pip install --no-cache-dir --retries 10 --timeout 60 \
     /modules/envgene-crypto \
     /modules/envgene-creds \
     /modules/envgene-instance \
-    /modules/envgene \
     /modules/artifact-searcher \
     /modules/external-cred-provision \
     /modules/dpg \
-    /modules/sbom_generator \
-    /modules/envgene-shared && \
+    /modules/sbom_generator && \
     pip uninstall -y \
     kubernetes durationpy websocket-client oauthlib requests-oauthlib \
     minio pycryptodome argon2-cffi argon2-cffi-bindings \

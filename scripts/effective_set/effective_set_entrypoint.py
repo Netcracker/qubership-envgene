@@ -8,19 +8,20 @@ from concurrent.futures import ThreadPoolExecutor
 from os import getenv
 from pathlib import Path
 
-from envgenehelper.business_helper import get_current_env_dir_from_env_vars
-from envgenehelper.deploy_plan_adapter import DeployPlanEntity, EnvgeneDeployPlan, GenerationType
-from envgenehelper.effective_set_helper import ES_DIR_NAME, ES_MAPPING_FILE, ESGenerationContext, GenerationMode, \
-    PartialMergeMode, EXTERNAL_CREDENTIAL_DIR, EXTERNAL_CREDENTIAL_FILE
-from envgenehelper.yaml_helper import dumpYamlToStr
-from envgenehelper.file_helper import delete_dir, delete_dir_if_exists, deleteFileIfExists
-from envgene_shared.crypto.cred_store import current_cred_store
-from envgene_shared.utils.logger import logger
-from envgenehelper.sd_helper import get_sd_dir, SD_FILE_NAME, DELTA_SD_FILE_NAME
-from envgene_shared.utils.yaml_utils import openYaml
+from envgene.instance.environment import get_current_env_dir_from_env_vars
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity, GenerationType
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from envgene.instance.effective_set import (ES_DIR_NAME, ES_MAPPING_FILE, ESGenerationContext, GenerationMode,
+                                            PartialMergeMode, EXTERNAL_CREDENTIAL_DIR, EXTERNAL_CREDENTIAL_FILE)
+from envgene.yaml.io import dumpYamlToStr
+from envgene.files.ops import delete_dir, delete_dir_if_exists, deleteFileIfExists
+from envgene.crypto.cred_store import current_cred_store
+from envgene.common.logging import logger
+from envgene.instance.sd import get_sd_dir, SD_FILE_NAME, DELTA_SD_FILE_NAME
+from envgene.yaml.io import openYaml
 
 from effective_set.handle_effective_set_config import handle_effective_set_config
-from envgenehelper.models import ExternalCredentialProvisioning
+from envgene.core.enums import ExternalCredentialProvisioning
 from envgene.yaml.io import write_yaml_file
 
 

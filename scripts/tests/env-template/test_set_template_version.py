@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 
 from build_env.env_template.set_template_version import update_version
-from envgene_shared.utils.yaml_utils import readYaml
-from envgenehelper.business_helper import NamespaceRole, parse_bg_ns_target
-from envgenehelper.models import TemplateVersionUpdateMode
+from envgene.yaml.io import readYaml
+from envgene.instance.environment import NamespaceRole, parse_bg_ns_target
+from envgene.core.enums import TemplateVersionUpdateMode
 from scripts.tests.base_test import BaseTest
 from envgene.yaml.io import write_yaml_file
 

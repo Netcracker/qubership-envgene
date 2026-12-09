@@ -1,7 +1,15 @@
-from envgenehelper import Path, YamlBacked, copy, current_env_instance_store, dump_as_yaml_format, extractNameFromFile, findAllYamlsInDir, find_yaml_file, getEnvDefinitionPath, get_empty_yaml, logger, merge_dict_key_with_comment, set_nested_yaml_attribute
+from pathlib import Path
+from envgene.core.models.base import YamlBacked
+import copy
+from envgene.instance.store import current_env_instance_store
+from envgene.yaml.io import dump_as_yaml_format, findAllYamlsInDir, find_yaml_file, get_empty_yaml
+from envgene.files.ops import extractNameFromFile
+from envgene.core.paths import getEnvDefinitionPath
+from envgene.common.logging import logger
+from envgene.core.models.registry import merge_dict_key_with_comment, set_nested_yaml_attribute
 from build_env.deployment_profile import GENERATED_PROFILES_MAP_KEY, PROFILE_OVERRIDE_SUFFIX
 from build_env.render_config_env import EnvGenerator
-from envgene_shared.utils.business_utils import to_bool
+from envgene.common.env import to_bool
 
 ENV_SPECIFIC_PROFILES_MAP_KEY = "envSpecificResourceProfiles"
 RESULTING_PROFILES_DIR_NAME = "Profiles"

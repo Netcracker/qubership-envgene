@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from yaml import safe_load, safe_dump
-from envgene_shared.utils.yaml_utils import validate_yaml_by_scheme_or_fail
+from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
 
 
 def map_creds_to_cmdb_format(sensitive_data: dict) -> dict:

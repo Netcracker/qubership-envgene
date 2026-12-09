@@ -4,11 +4,14 @@ from artifact_searcher.auth_resolver import (
     AUTH_METHOD_ANONYMOUS, AUTH_METHOD_SECRET, AUTH_METHOD_SERVICE_ACCOUNT, CRED_FIELD_PASSWORD, CRED_FIELD_SECRET, CRED_FIELD_USERNAME,
 )
 
-import envgenehelper as helper
-from envgene_shared.crypto.cred_store import current_cred_store
-from envgenehelper.business_helper import get_current_env_dir_from_env_vars
-from envgenehelper.creds_helper import CRED_FIELD_DATA
-from envgenehelper.logger import logger
+from envgene.creds.macros import (CRED_VALUE_TYPE_PASSWORD, CRED_VALUE_TYPE_SECRET, CRED_VALUE_TYPE_USERNAME,
+                                  expand_cred_macro_and_return_value, mask_sensitive, register_extra_creds)
+from envgene.core.paths import PUBREG_PARAMS_FILENAME, getEnvCredentialsPath, pubreg_transient_dir, render_workspace_dir
+from envgene.yaml.io import openYaml
+from envgene.crypto.cred_store import current_cred_store
+from envgene.instance.environment import get_current_env_dir_from_env_vars
+from envgene.creds.macros import CRED_FIELD_DATA
+from envgene.common.logging import logger
 
 from build_env.render_config_env import EnvGenerator, build_minimal_render_context
 from envgene.yaml.io import write_yaml_file
@@ -66,13 +69,13 @@ def _validate_helm_map_repositories(e2e_parameters: dict) -> dict:
 
 
 def _resolve_pubreg_params(e2e_parameters: dict, env_dir: str) -> dict:
-    env_creds = current_cred_store().load_decrypted(helper.getEnvCredentialsPath(env_dir), allow_default=True)
+    env_creds = current_cred_store().load_decrypted(getEnvCredentialsPath(env_dir), allow_default=True)
     params = {}
     for key, value in e2e_parameters.items():
         is_registry_auth_param = key.startswith(REGISTRY_AUTH_PARAM_PREFIXES) or key in REGISTRY_AUTH_PARAM_NAMES
         if not isinstance(value, str) or not is_registry_auth_param:
             continue
-        resolved = helper.expand_cred_macro_and_return_value(key, value, env_creds).strip()
+        resolved = expand_cred_macro_and_return_value(key, value, env_creds).strip()
         if resolved:
             params[key] = resolved
     return params
@@ -160,7 +163,7 @@ def run_regdefv2_adapter(ctx) -> None:
     env_dir = str(get_current_env_dir_from_env_vars())
     render_context_vars = build_minimal_render_context(ctx.env_name, ctx.cluster_name, env_dir, str(ctx.work_dir))
     e2e_parameters = EnvGenerator().render_cloud_e2e_parameters(
-        ctx.env_name, render_context_vars, env_dir, helper.render_workspace_dir(ctx.work_dir) / "parameters"
+        ctx.env_name, render_context_vars, env_dir, render_workspace_dir(ctx.work_dir) / "parameters"
     )
     ctx.helm_map_repositories = _validate_helm_map_repositories(e2e_parameters)
     params = _resolve_pubreg_params(e2e_parameters, env_dir)
@@ -171,15 +174,15 @@ def run_regdefv2_adapter(ctx) -> None:
         logger.info("MAVEN_PROVIDER not set in Cloud e2eParameters — skipping registry auth setup")
         return
 
-    run_transient_dir = helper.pubreg_transient_dir(ctx.work_dir)
+    run_transient_dir = pubreg_transient_dir(ctx.work_dir)
     run_transient_dir.mkdir(parents=True, exist_ok=True)
-    transient_pubreg_params_file = run_transient_dir / helper.PUBREG_PARAMS_FILENAME
+    transient_pubreg_params_file = run_transient_dir / PUBREG_PARAMS_FILENAME
     regdef_v2_tmp_dir = run_transient_dir / REGDEFS_DIRNAME
 
     write_yaml_file(transient_pubreg_params_file, params)
     os.environ["LOCAL_PUBREG_FILE"] = str(transient_pubreg_params_file)
     logger.info(f"Registry auth parameters written to {transient_pubreg_params_file}")
-    logger.debug(f"pubreg_params content: {helper.mask_sensitive(params, keys_to_mask=(helper.CRED_VALUE_TYPE_SECRET, helper.CRED_VALUE_TYPE_PASSWORD, helper.CRED_VALUE_TYPE_USERNAME, 'key'))}")
+    logger.debug(f"pubreg_params content: {mask_sensitive(params, keys_to_mask=(CRED_VALUE_TYPE_SECRET, CRED_VALUE_TYPE_PASSWORD, CRED_VALUE_TYPE_USERNAME, 'key'))}")
 
     if maven_provider not in PUBLIC_CLOUD_PROVIDERS:
         return
@@ -197,7 +200,7 @@ def run_regdefv2_adapter(ctx) -> None:
     regdef_v2_tmp_dir.mkdir(parents=True, exist_ok=True)
     for regdef_name in ctx.rendered_regdef_names:
         regdef_file = source_regdefs_path / f"{regdef_name}.yml"
-        v1_data = helper.openYaml(regdef_file)
+        v1_data = openYaml(regdef_file)
 
         if v1_data.get("version") == "2.0" or "authConfig" in v1_data:
             write_yaml_file(regdef_v2_tmp_dir / regdef_file.name, v1_data)
@@ -218,8 +221,8 @@ def run_regdefv2_adapter(ctx) -> None:
         else:
             cred_data = {CRED_FIELD_USERNAME: access_key, CRED_FIELD_PASSWORD: secret_key}
         creds = {TRANSIENT_CRED_ID: {CRED_FIELD_DATA: cred_data}}
-        helper.register_extra_creds(creds)
+        register_extra_creds(creds)
         logger.info(f"Registered transient credential {TRANSIENT_CRED_ID!r}")
-        logger.debug(f"transient creds content: {helper.mask_sensitive(creds)}")
+        logger.debug(f"transient creds content: {mask_sensitive(creds)}")
     ctx.transient_regdefs_dir = regdef_v2_tmp_dir
     logger.info(f"Transient public registry auth directory: {run_transient_dir}")

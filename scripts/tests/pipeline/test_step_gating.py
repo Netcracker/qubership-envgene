@@ -8,7 +8,7 @@ os.environ.setdefault("ENVIRONMENT_NAME", "env-01")
 
 import pytest
 
-from envgenehelper.models import PipelineType
+from envgene.core.enums import PipelineType
 
 from pipeline.orchestrator import (
     ArgoDpgExtensionStep,

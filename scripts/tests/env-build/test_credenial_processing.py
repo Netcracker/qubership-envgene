@@ -6,12 +6,14 @@ import pytest
 
 from build_env.create_credentials import SHARED_CRED_EXTENSIONS, create_credentials
 from build_env.render_config_env import EnvGenerator
-from envgene_shared.crypto.cred_store import open_cred_store
+from envgene.crypto.cred_store import open_cred_store
 from tests.crypt_test_keys import crypt_test_data
-from envgene_shared.utils.business_utils import get_envgene_config_yaml
-from envgene_shared.utils.file_utils import writeToFile
-from envgenehelper import CredentialMode, ValidationError, open_current_env_instance_store
-from envgenehelper.yaml_helper import readYaml
+from envgene.core.config import get_envgene_config_yaml
+from envgene.files.ops import writeToFile
+from envgene.core.enums import CredentialMode
+from envgene.common.errors import ValidationError
+from envgene.instance.store import open_current_env_instance_store
+from envgene.yaml.io import readYaml
 
 SOPS_DATA = crypt_test_data[0]
 

@@ -175,8 +175,7 @@ class TestNoParametersPlugin:
                 pipeline_params["PROFILE"] = "plugin"
 
         monkeypatch.setattr("pipeline.pipeline_parameters.PluginEngine", Plugin, raising=False)
-        monkeypatch.setattr("envgenehelper.plugin_engine.PluginEngine", Plugin)
-        monkeypatch.setattr("envgenehelper.plugin_engine.engine_core.PluginEngine", Plugin)
+        monkeypatch.setattr("envgene.plugins.engine.PluginEngine", Plugin)
         monkeypatch.setenv("PROFILE", "prod")
 
         assert PipelineParametersHandler.build_params()["PROFILE"] == "prod"

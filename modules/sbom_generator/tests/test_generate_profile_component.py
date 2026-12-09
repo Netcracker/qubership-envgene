@@ -4,7 +4,7 @@ import logging
 
 import pytest
 import yaml
-from envgenehelper import logger
+from envgene.common.logging import logger
 from sbom_generator.generate_bom import generate_profile_component
 
 

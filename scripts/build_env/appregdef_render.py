@@ -1,7 +1,15 @@
 from build_env.env_template.process_env_template import process_env_template
 from build_env.render_config_env import EnvGenerator, build_minimal_render_context
-from envgenehelper import BUILD_ENV_TAG, NamespaceRole, Path, findAllYamlsInDir, get_current_env_dir_from_env_vars, get_envgene_config_yaml, get_schema_dir, getenv_with_error, logger, openYaml, shutil, update_generated_versions, validate_yaml_by_scheme_or_fail
-from envgenehelper.config_helper import get_regdef_schema_name_for_content
+from envgene.instance.environment import (BUILD_ENV_TAG, NamespaceRole, get_current_env_dir_from_env_vars,
+                                          update_generated_versions)
+from pathlib import Path
+from envgene.yaml.io import findAllYamlsInDir, openYaml
+from envgene.core.config import get_envgene_config_yaml
+from envgene.common.env import get_schema_dir, getenv_with_error
+from envgene.common.logging import logger
+import shutil
+from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
+from envgene.instance.config import get_regdef_schema_name_for_content
 from envgene.yaml.io import write_yaml_file
 
 

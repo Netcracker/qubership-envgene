@@ -4,16 +4,18 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
-from envgene_shared.utils.logger import logger
-from envgene_shared.utils.yaml_utils import readYaml, openYaml
-from envgene_shared.crypto.cred_store import current_cred_store
-from envgene_shared.crypto.fernet_handler import decrypt_Fernet_data, is_encrypted_Fernet
-from envgenehelper import unpack_archive, cleanup_dir, addHeaderToYaml, fetch_cred_value
-from envgenehelper.git_helper import GitLabClient
-from envgenehelper.errors import ValidationError
+from envgene.common.logging import logger
+from envgene.yaml.io import readYaml, openYaml
+from envgene.crypto.cred_store import current_cred_store
+from envgene.crypto.fernet import decrypt_Fernet_data, is_encrypted_Fernet
+from envgene.files.ops import unpack_archive, cleanup_dir
+from envgene.yaml.io import addHeaderToYaml
+from envgene.creds.macros import fetch_cred_value
+from envgene.gitlab.client import GitLabClient
+from envgene.common.errors import ValidationError
 
 from cloud_passport.cmdb import update_creds_to_cmdb_format
-from envgenehelper import get_cred_config
+from envgene.creds.macros import get_cred_config
 from envgene.yaml.io import write_yaml_file
 
 SECRET_KEY = "SECRET_KEY"

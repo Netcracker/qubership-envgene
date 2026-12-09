@@ -1,7 +1,7 @@
 from functools import lru_cache
 from urllib.parse import urlsplit
 
-from envgenehelper import dumpYamlToStr
+from envgene.yaml.io import dumpYamlToStr
 from jinja2 import Environment, FileSystemLoader, ChainableUndefined, BaseLoader, Template
 
 

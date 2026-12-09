@@ -1,8 +1,9 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from envgenehelper.deploy_plan_adapter import DeployPlanEntity, EnvgeneDeployPlan
-from envgenehelper.models import ArtifactCoordinateSource
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from envgene.core.enums import ArtifactCoordinateSource
 
 from effective_set import generate_sboms as module
 from effective_set.generate_sboms import generate_sboms

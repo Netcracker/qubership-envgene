@@ -1,8 +1,8 @@
 import os
 from pathlib import Path
 
-from envgene_shared.utils.yaml_utils import openYaml
-from envgenehelper.test_helpers import TestHelpers
+from envgene.yaml.io import openYaml
+from tests.test_helpers import TestHelpers
 from envgene.yaml.io import write_yaml_file
 
 

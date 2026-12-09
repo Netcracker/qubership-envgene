@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from envgenehelper import logger
+from envgene.common.logging import logger
 from pipeline.orchestrator import dispatch
 
 

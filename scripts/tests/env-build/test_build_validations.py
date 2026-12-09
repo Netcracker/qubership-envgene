@@ -3,7 +3,7 @@ import json
 import pytest
 
 from build_env.render_config_env import EnvGenerator
-from envgenehelper import open_current_env_instance_store
+from envgene.instance.store import open_current_env_instance_store
 
 BGD = {
     "name": "bgd",

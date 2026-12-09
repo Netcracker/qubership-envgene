@@ -1,5 +1,7 @@
 from build_env.render_config_env import EnvGenerator, build_minimal_render_context
-from envgenehelper import Path, get_current_env_dir_from_env_vars, getenv_with_error
+from pathlib import Path
+from envgene.instance.environment import get_current_env_dir_from_env_vars
+from envgene.common.env import getenv_with_error
 from envgene.yaml.io import write_yaml_file
 
 NAMESPACE_MAP_FILE = "namespace-map.yml"

@@ -3,10 +3,11 @@ import os
 
 from creds_rotation.utils.error_constants import ErrorCodes, ErrorMessages
 from scripts.tests.base_test import BaseTest
-from envgenehelper import copy_path, delete_dir, json
-from envgenehelper.errors import ValidationError
+from envgene.files.ops import copy_path, delete_dir
+import json
+from envgene.common.errors import ValidationError
 from creds_rotation.creds_rotation_handler import run_cred_rotation
-from envgene_shared.crypto.cred_store import open_cred_store
+from envgene.crypto.cred_store import open_cred_store
 import yaml
 
 test_data = [

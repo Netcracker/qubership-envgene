@@ -3,11 +3,12 @@ from pathlib import Path
 
 import yaml
 from inventory.env_inventory_generation import generate_env_new_approach, handle_objects, Place, resolve_path, INVENTORY, Action
-from envgene_shared.crypto.cred_store import open_cred_store
-from envgene_shared.utils.yaml_utils import readYaml
-from envgenehelper import get_cluster_name_from_full_name, get_environment_name_from_full_name, is_dir_empty
-from envgenehelper.models import ResourceProfileModel
-from envgenehelper.test_helpers import TestHelpers
+from envgene.crypto.cred_store import open_cred_store
+from envgene.yaml.io import readYaml
+from envgene.instance.environment import get_cluster_name_from_full_name, get_environment_name_from_full_name
+from envgene.files.ops import is_dir_empty
+from envgene.core.models.profiles import ResourceProfileModel
+from tests.test_helpers import TestHelpers
 from build_env.jinja.jinja import create_jinja_env
 from scripts.tests.base_test import BaseTest
 from envgene.yaml.io import write_yaml_file

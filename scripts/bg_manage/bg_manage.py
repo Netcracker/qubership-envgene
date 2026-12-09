@@ -6,13 +6,13 @@ from pathlib import Path
 
 from dpg.v1.cmd import DeploymentPlanGeneratorCommand
 from dpg.v1.internal.deployment_plan.deployment_plan import DeploymentPlanCalculator
-from envgene_shared.utils.logger import logger
-from envgene_shared.utils.yaml_utils import openYaml
-from envgene_shared.utils.file_utils import writeToFile
-from envgenehelper.business_helper import get_current_env_dir_from_env_vars, get_namespaces, \
-    NamespaceRole, getEnvDefinitionPath
-from envgenehelper.file_helper import deleteFileIfExists
-from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
+from envgene.common.logging import logger
+from envgene.yaml.io import openYaml
+from envgene.files.ops import writeToFile
+from envgene.instance.environment import get_current_env_dir_from_env_vars, get_namespaces, NamespaceRole
+from envgene.core.paths import getEnvDefinitionPath
+from envgene.files.ops import deleteFileIfExists
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
 from pipeline.pipeline_parameters import PipelineParametersHandler
 from envgene.yaml.io import write_yaml_file
 

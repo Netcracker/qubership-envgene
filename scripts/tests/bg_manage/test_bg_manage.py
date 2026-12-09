@@ -3,10 +3,12 @@ import os
 import shutil
 
 import bg_manage.bg_manage as bg_manage
-from envgenehelper.business_helper import getEnvDefinitionPath, NamespaceRole
-from envgenehelper.deploy_plan_adapter import DeployPlanEntity, EnvgeneDeployPlan
-from envgenehelper.test_helpers import TestHelpers
-from envgene_shared.utils.yaml_utils import openYaml
+from envgene.core.paths import getEnvDefinitionPath
+from envgene.instance.environment import NamespaceRole
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from tests.test_helpers import TestHelpers
+from envgene.yaml.io import openYaml
 from scripts.tests.base_test import BaseTest
 from envgene.yaml.io import write_yaml_file
 

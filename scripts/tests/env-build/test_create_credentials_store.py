@@ -4,9 +4,10 @@ import pytest
 
 from build_env.create_credentials import CredentialCollector, create_credentials, getNamespaceCreds, getTenantCreds
 from build_env.render_config_env import EnvGenerator
-from envgene_shared.crypto.cred_store import CredStore
-from envgenehelper import CredentialMode, open_current_env_instance_store
-from envgenehelper.yaml_helper import readYaml
+from envgene.crypto.cred_store import CredStore
+from envgene.core.enums import CredentialMode
+from envgene.instance.store import open_current_env_instance_store
+from envgene.yaml.io import readYaml
 
 TENANT = """name: tenant
 credential: tenant-cred

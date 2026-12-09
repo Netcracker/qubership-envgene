@@ -8,9 +8,9 @@ from pytest_bdd import given, then, when, parsers
 from cucumber_tests.framework.workspace import EnvGeneWorkspace, TEST_AGE_EXTRA_PUBLIC_KEY, TEST_AGE_PUBLIC_KEY
 from cucumber_tests.shared_steps.calculator_cli_steps import _find_app_file
 from cucumber_tests.shared_steps.unified_pipeline_steps import set_pipeline_parameter
-from envgene_shared.crypto.sops_handler import is_encrypted_SOPS_text
-from envgene_shared.utils.file_utils import is_cred_file
-from envgenehelper.git_helper import GitRepoManager
+from envgene.crypto.sops import is_encrypted_SOPS_text
+from envgene.crypto.files import is_cred_file
+from envgene.git.repo import GitRepoManager
 
 
 def _cred_files(workspace: EnvGeneWorkspace):

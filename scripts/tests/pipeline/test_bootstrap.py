@@ -78,7 +78,7 @@ def test_failed_checkout_still_installs_certificates(monkeypatch, calls):
 
 @pytest.mark.unit
 def test_import_does_not_load_heavy_packages():
-    heavy = ["envgenehelper", "envgene_shared", "requests", "ruyaml", "jschon"]
+    heavy = ["envgene.yaml", "envgene.crypto", "envgene.instance", "requests", "ruyaml", "jschon"]
     code = (
         "import sys, pipeline.bootstrap; "
         f"loaded = [m for m in {heavy!r} if m in sys.modules]; "

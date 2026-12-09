@@ -2,7 +2,7 @@ import pytest
 from cProfile import Profile
 
 from build_env.appregdef_render import write_app_reg_defs
-from envgene_shared.utils.yaml_utils import validate_yaml_by_scheme_or_fail
+from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
 
 RENDERED_DEFS = {
     "AppDefs": {
