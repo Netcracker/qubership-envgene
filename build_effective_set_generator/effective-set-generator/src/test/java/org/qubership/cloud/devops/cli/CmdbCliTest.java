@@ -51,7 +51,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import static org.qubership.cloud.devops.commons.utils.constant.ApplicationConstants.SECURED_KEYS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -59,6 +58,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
 public class CmdbCliTest {
+    private static final Set<String> SENSITIVE_PARAMETER_KEYS = Set.of(
+            "BG_CONTROLLER_LOGIN",
+            "BG_CONTROLLER_PASSWORD",
+            "CONSUL_ADMIN_TOKEN",
+            "K8S_TOKEN",
+            "SSL_SECRET_VALUE",
+            "VAULT_TOKEN");
 
     @TopCommand
     @Inject
@@ -121,7 +127,57 @@ public class CmdbCliTest {
         Path expected = FileTestUtils.resource("environments/cluster-01/pl-01/effective-set");
 
         FileTestUtils.compareFolders(expected, outputPath, returnedCredentials());
-        assertNoSecuredKeysInPlainParameterFiles(outputPath);
+    }
+
+    @Test
+    void testSensitiveParametersAreWrittenOnlyToCredentials(@TempDir Path tempDir) throws Exception {
+        ObjectMapper yamlMapper = new ObjectMapper(new YAMLFactory());
+        Path envsPath = tempDir.resolve("environments");
+        FileUtils.copyDirectory(
+                FileTestUtils.resource("environments/cluster-01/pl-01").toFile(),
+                envsPath.resolve("cluster-01/pl-01").toFile());
+
+        Path cloudPath = envsPath.resolve("cluster-01/pl-01/cloud.yml");
+        ObjectNode cloud = (ObjectNode) yamlMapper.readTree(cloudPath.toFile());
+        ObjectNode vaultConfig = (ObjectNode) cloud.get("vaultConfig");
+        vaultConfig.put("enable", true);
+        vaultConfig.put("credentialsId", "creds-get-secret");
+        yamlMapper.writeValue(cloudPath.toFile(), cloud);
+
+        Path bgDomainPath = envsPath.resolve("cluster-01/pl-01/bg_domain.yml");
+        ObjectNode bgDomain = (ObjectNode) yamlMapper.readTree(bgDomainPath.toFile());
+        ((ObjectNode) bgDomain.get("controllerNamespace")).put("name", "pl-01-pg");
+        yamlMapper.writeValue(bgDomainPath.toFile(), bgDomain);
+
+        System.setIn(new ByteArrayInputStream(Files.readAllBytes(
+                envsPath.resolve("cluster-01/pl-01/Credentials/credentials.yml"))));
+
+        Path outputPath = tempDir.resolve("effective-set");
+        int exitCode = new CommandLine(cli).execute(
+                "--env-id", "cluster-01/pl-01",
+                "--envs-path", envsPath.toString(),
+                "--sboms-path", FileTestUtils.resource("sboms").toString(),
+                "--deploy-plan-path",
+                envsPath.resolve("cluster-01/pl-01/Inventory/deploy-plan.yml").toString(),
+                "--registries", FileTestUtils.resource("configuration/registry.yml").toString(),
+                "--output", outputPath.toString(),
+                "--effective-set-version", "v2.0",
+                "--extra_params", "DEPLOYMENT_SESSION_ID=6d5a6ce9-0b55-429d-8877-f7a88dae3d9c",
+                "--custom-params", "@config.json");
+
+        assertEquals(0, exitCode);
+        assertNoSensitiveKeysInPlainParameterFiles(outputPath);
+
+        String outputPrefix = outputPath.toString().replace('\\', '/');
+        JsonNode deploymentCredentials = returnedCredentials().get(
+                outputPrefix + "/deployment/pg/postgres/values/credentials.yaml");
+        assertTrue(deploymentCredentials != null, "Deployment credentials must be generated");
+        assertEquals("user-placeholder-123", deploymentCredentials.path("BG_CONTROLLER_LOGIN").asText());
+        assertEquals("pass-placeholder-123",
+                deploymentCredentials.path("BG_CONTROLLER_PASSWORD").asText());
+        assertTrue(deploymentCredentials.has("VAULT_TOKEN"));
+        assertEquals("token-placeholder-123", deploymentCredentials.path("CONSUL_ADMIN_TOKEN").asText());
+        assertEquals("token-placeholder-123", deploymentCredentials.path("K8S_TOKEN").asText());
         assertCredentialFilesNotOnDisk(outputPath);
     }
 
@@ -405,27 +461,34 @@ public class CmdbCliTest {
         assertFalse(Files.exists(outputPath.resolve("runtime/empty/.cleaned")));
     }
 
-    private void assertNoSecuredKeysInPlainParameterFiles(Path outputPath) throws Exception {
+    private void assertNoSensitiveKeysInPlainParameterFiles(Path outputPath) throws Exception {
         try (Stream<Path> files = Files.walk(outputPath)) {
             for (Path file : (Iterable<Path>) files
-                    .filter(path -> path.getFileName().toString().equals("parameters.yaml"))::iterator) {
-                assertNoSecuredKeys(new ObjectMapper(new YAMLFactory()).readTree(file.toFile()), file);
+                    .filter(this::isPlainParameterFile)::iterator) {
+                assertNoSensitiveKeys(new ObjectMapper(new YAMLFactory()).readTree(file.toFile()), file);
             }
         }
     }
 
-    private void assertNoSecuredKeys(JsonNode node, Path file) {
+    private boolean isPlainParameterFile(Path path) {
+        String fileName = path.getFileName().toString();
+        return fileName.equals("parameters.yaml")
+                || fileName.endsWith("-parameters.yaml")
+                || fileName.equals("custom-params.yaml");
+    }
+
+    private void assertNoSensitiveKeys(JsonNode node, Path file) {
         if (node == null || node.isValueNode()) {
             return;
         }
         if (node.isObject()) {
             node.fields().forEachRemaining(entry -> {
-                assertFalse(SECURED_KEYS.contains(entry.getKey()),
+                assertFalse(SENSITIVE_PARAMETER_KEYS.contains(entry.getKey()),
                         () -> "Sensitive key '" + entry.getKey() + "' found in " + file);
-                assertNoSecuredKeys(entry.getValue(), file);
+                assertNoSensitiveKeys(entry.getValue(), file);
             });
         } else {
-            node.forEach(child -> assertNoSecuredKeys(child, file));
+            node.forEach(child -> assertNoSensitiveKeys(child, file));
         }
     }
 

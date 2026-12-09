@@ -19,9 +19,15 @@ package org.qubership.cloud.expression;
 import static org.junit.Assert.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
 import org.qubership.cloud.BindingBaseTest;
+import org.qubership.cloud.devops.commons.Injector;
+import org.qubership.cloud.devops.commons.pojo.credentials.model.SecretCredentials;
+import org.qubership.cloud.devops.commons.utils.CredentialUtils;
+import org.qubership.cloud.devops.commons.utils.Parameter;
 import org.qubership.cloud.parameters.processor.ParametersProcessor;
+import org.qubership.cloud.parameters.processor.dto.DeployerInputs;
 import org.qubership.cloud.parameters.processor.exceptions.ExpressionLanguageException;
 import org.qubership.cloud.parameters.processor.expression.ExpressionLanguage;
 import org.qubership.cloud.parameters.processor.expression.binding.Binding;
@@ -30,6 +36,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -164,5 +171,25 @@ public class BindingTest extends BindingBaseTest implements Serializable {
 
         Binding binding = setupBinding(params);
         new ExpressionLanguage(binding).processDeployment();
+    }
+
+    @Test
+    public void sslCertificateFromDeployerInputIsSecure() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantParams", Collections.emptyMap());
+        params.put("nsParams", Collections.emptyMap());
+        params.put("cloudApiUrl", "https://cloud.example.org");
+        setupBinding(params);
+
+        CredentialUtils credentialUtils = Injector.getInstance().getCredentialUtils();
+        when(credentialUtils.getCredentialsById("ssl-cert"))
+                .thenReturn(new SecretCredentials("certificate-placeholder"));
+
+        Binding binding = new Binding(DeployerInputs.builder().secretId("ssl-cert").build())
+                .init("tenant", "cloud", "namespace", "application", "namespace");
+        Parameter sslSecret = new ExpressionLanguage(binding).processDeployment().get("SSL_SECRET_VALUE");
+
+        assertEquals("certificate-placeholder", sslSecret.getValue());
+        assertTrue(sslSecret.isSecured());
     }
 }

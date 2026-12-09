@@ -252,7 +252,6 @@ public class ParametersCalculationServiceV2 {
 
         inSecuredParamsAsObject.remove(ESO_SUPPORT);
 
-        copyParams(finalSecuredParams, inSecuredParamsAsObject);
         prepareBundleParameters(finalSecuredParams, inSecuredParamsAsObject);
         Map<String, Object> finalInsecureParams = prepareFinalParams(inSecuredParamsAsObject, parameterBundle.isProcessPerServiceParams(),
                 deployCollisionParams);
@@ -274,15 +273,6 @@ public class ParametersCalculationServiceV2 {
         if (!finalInsecureParams.containsKey(SSL_SECRET)) {
             finalInsecureParams.put(SSL_SECRET, "defaultsslcertificate");
         }
-    }
-
-    private void copyParams(Map<String, Object> finalSecParams, Map<String, Object> finalInsecureParams) {
-        SECURED_KEYS.stream()
-                .filter(finalInsecureParams::containsKey)
-                .forEach(key -> {
-                    finalSecParams.put(key, finalInsecureParams.get(key));
-                    finalInsecureParams.remove(key);
-                });
     }
 
     private Map<String, Object> getCollisionParams(Map<String, Object> parameters) {
