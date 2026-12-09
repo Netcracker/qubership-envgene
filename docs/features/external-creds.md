@@ -164,8 +164,8 @@ The Credential Reference (`$type: credRef`) points a parameter in an EnvGene obj
 This reference is used **only** for `external` Credentials type.
 
 Credential References (`$type: credRef`) are honored in `deployParameters` (deployment context) and
-`e2eParameters` (pipeline context). Occurrences in `technicalConfigurationParameters` are not supported:
-the runtime context does not accept sensitive parameters via external Credentials.
+`e2eParameters` (pipeline context). Occurrences in `technicalConfigurationParameters` are rejected. See
+[Runtime Parameter Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
 
 For backward compatibility, `creds.get()` is still fully supported for working with local Credentials.
 
@@ -1339,6 +1339,12 @@ Example:
    A reference that reads one value matches a Credential without `properties`. A reference that reads
    multiple named fields matches a Credential whose `properties` lists every required name. Per-reference
    fields are documented in the [Built-in credential references](#built-in-credential-references) section.
+
+7. **No credentials in runtime context.** No value resolved through a credential macro (`creds.get`) or a
+   Credential Reference (`$type: credRef`) is in `technicalConfigurationParameters`, including the `runtime`
+   section of [Custom Params](/docs/instance-pipeline-parameters.md#custom_params). The check applies in local
+   mode and in external mode. The error names the namespace, the application, and the parameter keys, never the
+   values.
 
 #### During credential provisioning
 
