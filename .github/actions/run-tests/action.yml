@@ -39,18 +39,50 @@ runs:
       run: |
         pip install --no-cache-dir --upgrade pip "setuptools==81" wheel
         pip install --no-cache-dir -r build_envgene/build/requirements.txt
-        pip install --no-cache-dir -e "modules/envgene[dev]"
-        pip install --no-cache-dir -e "modules/artifact-searcher[dev]"
-        pip install --no-cache-dir -e "modules/external-cred-provision"
-        pip install --no-cache-dir -e "modules/envgene-shared[dev]"
-        pip install --no-cache-dir -e "modules/dpg"
-        pip install --no-cache-dir -e "modules/sbom_generator[dev]"
+        # All local distributions in one command: internal dependencies such as envgene-common have no
+        # version and must resolve to these directories, not to a package index.
+        pip install --no-cache-dir --config-settings editable_mode=compat \
+          -e "modules/envgene-common[dev]" \
+          -e "modules/envgene-git[dev]" \
+          -e "modules/envgene[dev]" \
+          -e "modules/envgene-shared[dev]" \
+          -e "modules/artifact-searcher[dev]" \
+          -e "modules/external-cred-provision" \
+          -e "modules/dpg" \
+          -e "modules/sbom_generator[dev]"
+        python -c "import envgene.common.env, envgene.git.repo"
+        pip install --no-cache-dir import-linter==2.17
 
     - name: Configure test environment
       shell: bash
       run: |
         echo "PYTHONPATH=${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/scripts" >> "${GITHUB_ENV}"
         echo "JSON_SCHEMAS_DIR=${GITHUB_WORKSPACE}/schemas" >> "${GITHUB_ENV}"
+
+    - name: Import layers
+      shell: bash
+      run: lint-imports
+
+    - name: Bootstrap isolation
+      shell: bash
+      run: |
+        python -m venv /tmp/boot
+        /tmp/boot/bin/pip install --no-cache-dir ./modules/envgene-common ./modules/envgene-git
+        PYTHONPATH=scripts /tmp/boot/bin/python -c "import pipeline.bootstrap; print('ok')"
+
+    - name: ENVGENE COMMON test
+      shell: bash
+      run: |
+        cd modules/envgene-common
+        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_common.xml tests
+        cd ../..
+
+    - name: ENVGENE GIT test
+      shell: bash
+      run: |
+        cd modules/envgene-git
+        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_git.xml tests
+        cd ../..
 
     - name: ENVGENE SHARED test
       shell: bash

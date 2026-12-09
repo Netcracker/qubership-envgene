@@ -48,8 +48,6 @@ from publish_artifacts.publish_artifacts import (
 )
 from envgenehelper.deploy_plan_adapter import adapt_sd_to_deploy_plan, EnvgeneDeployPlan
 from sd.process_sd import handle_sd
-from utils.handle_certs import configure_git_server_trust, install_certificates
-from utils.sparse_checkout import run_sparse_checkout
 
 
 class StepStatus(StrEnum):
@@ -478,12 +476,6 @@ def prepare_job() -> list[str]:
         try:
             env_names = resolve_env_names()
             os.environ.update(build_resolved_variables(env_names))
-            configure_git_server_trust()
-            if getenv("IS_LOCAL_DEV_TEST_ENVGENE") == "true":
-                logger.info("Local test mode: skipping sparse checkout")
-            else:
-                run_sparse_checkout(env_names)
-            install_certificates()
             status = StepStatus.SUCCESS
         finally:
             duration_ms = (time.time_ns() - start) // 1_000_000
