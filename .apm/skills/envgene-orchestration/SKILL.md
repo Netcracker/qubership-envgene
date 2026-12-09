@@ -68,7 +68,7 @@ the class row is corrected, not re-approved.
 | 3 | plan | `envgene-plan` | `plan.md` written; every task has a test first; every contract of `component-design.md` covered in the plan |
 | 4 | implement | `envgene-implementation` | every task in `tasks.md` ticked, red and green rows per task |
 | 5 | debug | `component-debugging` (package slot) | entered on any failure, not a stage in the line; root cause and a regression test that failed first |
-| 6 | verify | `envgene-verification` | `verify` rows at HEAD for every command in AGENTS.md Commands, exit 0 or no new failure against the baseline |
+| 6 | verify | `envgene-verification`, which also measures the diff coverage with `envgene-test-coverage` | `verify` rows at HEAD for every command in AGENTS.md Commands, exit 0 or no new failure against the baseline |
 | 7 | review | `envgene-review` | review row at HEAD: `ready` or `ready with fixes`, every critical and important finding fixed or answered, **the person confirmed the MR** |
 | 8 | docs | `envgene-documentation`, which always builds the coverage table first | `gate: docs check passes @ <sha>` at HEAD, with every row of the coverage table closed. On a `discrepancy-audit` contradiction the stage stops: **the person says which side moves** (docs, code or specs), the answer is a decision row |
 | 9 | finish | `envgene-finish` | `gate: code approved by <owner> on MR !<n> @ <sha>, checks green` |

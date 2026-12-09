@@ -31,7 +31,7 @@ here.
 This skill is not everything written in the repository. It does not cover:
 
 - The house voice itself - that is `writing-style`, the base layer this skill builds on.
-- The flow-craft artifacts - an ADR is `writing-adrs`, a delta spec and its Gherkin are `writing-gherkin`,
+- The flow-craft artifacts - an ADR is `writing-adrs`, a delta spec and its Gherkin are `envgene-bdd-scenarios`,
   a change-request body is `design-to-cr`. They are a different category and are not in this catalog.
 - Use cases - a deprecated document type, no longer authored. The catalog does not cover them.
 - Test cases, analysis notes, and the configuration standard - out of scope for the catalog.

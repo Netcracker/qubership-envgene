@@ -2,7 +2,7 @@
 
 Phase 3 is the gate that keeps generated scenarios from being empty. A scenario is only worth writing
 if its outcome can be observed from outside the system, because a check against unobservable internal
-state passes whether or not the behavior works. This is the exact failure `bdd-test-review` hunts, so
+state passes whether or not the behavior works. This is the exact failure `envgene-bdd-review` hunts, so
 the generator refuses to produce it in the first place.
 
 Run this gate on every case before rendering. A case that passes carries a verified channel into
@@ -53,7 +53,7 @@ So for every case, trace inputs -> step -> outcome, not only outcome -> channel:
   redundant.
 - A negative has the same trap one level down. The run must reach the failure point, so the inputs
   must first trigger the step that then fails; a negative that dies before its step runs proves
-  nothing - the same miss `bdd-test-review` records for a failure observed at the wrong stage.
+  nothing - the same miss `envgene-bdd-review` records for a failure observed at the wrong stage.
 
 ## Truth-adaptive verification
 

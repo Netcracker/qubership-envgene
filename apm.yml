@@ -3,9 +3,10 @@ version: 0.1.0
 description: >-
   The AI layer of EnvGene: the component flow overrides of this component
   (orchestration, design, propose, plan, implementation, verification, review,
-  documentation, finish), the authoring crafts (writing-style, writing-docs,
-  writing-gherkin, writing-adrs, reviewing-docs), the BDD and documentation
-  audits, the change-request drafter, and the envgene-reviewer agent.
+  documentation, finish), the BDD skills (scenarios, implementation, review),
+  the authoring crafts (writing-style, writing-docs, writing-adrs,
+  reviewing-docs), the documentation audit, the diff test coverage, the
+  change-request drafter, and the envgene-reviewer agent.
 author: "Netcracker"
 
 # Harnesses this repository deploys its own skills and agents to.
