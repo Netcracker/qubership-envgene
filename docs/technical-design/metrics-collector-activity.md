@@ -116,7 +116,6 @@ stages.
 | `status`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | Rollup of stage statuses                     |
 | `startedAt`  | Yes      | Yes     | Yes                     | Yes                  | Yes    | Run start, RFC 3339 UTC                      |
 | `finishedAt` | No       | No      | No                      | No                   | Yes    | GitLab server time, RFC 3339 UTC             |
-| `timeSource` | No       | No      | No                      | No                   | Yes    | Where `finishedAt` came from                 |
 | `time`       | No       | No      | No                      | No                   | Yes    | Pipeline duration in `H:MM:SS`               |
 | `user`       | Yes      | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_LOGIN`                          |
 | `email`      | Yes      | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_EMAIL`                          |
@@ -131,12 +130,10 @@ never reports `SKIPPED`.
 `url`, `user`, and `email` are always present. When the CI variable is not set, the value is an empty
 string.
 
-`timeSource` names the clock behind `finishedAt`: `server_date_header` when GitLab answered the request for
-its time, `server_api` when the job record of the GitLab API answered, and `runner` when neither was
-reachable and the runner clock was used. GitLab publishes no finish time while a job is still running, so
-EnvGene asks the GitLab server for the time instead of reading its own clock. The start comes from the same
-server, and a finish read from the runner clock would shift every duration by the difference between the two
-machines.
+`finishedAt` is the `Date` header of the GitLab server. GitLab publishes no finish time while a job is still
+running, so EnvGene asks the GitLab server for the time instead of reading its own clock. The start comes from
+the same server, and a finish read from the runner clock would shift every duration by the difference between
+the two machines.
 
 `time` is absent when `finishedAt` is earlier than `startedAt`. Both ends are GitLab times by then, so such a
 run means that the two GitLab machines disagree about the clock. EnvGene reports no duration rather than
@@ -182,8 +179,7 @@ When the user does not pass `DEPLOYMENT_SESSION_ID`, the pipeline generates it a
 | `url`        | No       | `CI_JOB_URL` of the stage's job                                                    |
 | `status`     | Yes      | `CI_JOB_STATUS`, mapped to the stage status enum                                   |
 | `startedAt`  | No       | `CI_JOB_STARTED_AT`, RFC 3339 UTC                                                  |
-| `finishedAt` | No       | GitLab server time, RFC 3339 UTC                                                     |
-| `timeSource` | No       | Where `finishedAt` came from                                                         |
+| `finishedAt` | No       | GitLab server time, RFC 3339 UTC                                                   |
 | `time`       | No       | Stage duration in `H:MM:SS`                                                        |
 | `data`       | No       | The stage's own report. See [`stage.data`](#stagedata). Absent before the job runs |
 
@@ -283,7 +279,7 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
       step 7.
 
    2. EnvGene sets the env-prepare stage `status` from the job outcome, for example `SUCCESS` or `FAILED`.
-       EnvGene sets the stage `finishedAt`, `timeSource` and `time`.
+       EnvGene sets the stage `finishedAt` and `time`.
 
    3. EnvGene sets the env-prepare stage `data` to the `EnvPrepareReport`. The Instance pipeline records
       one result per registered step in fixed run order: `get_passport`, `credential_rotation`,
@@ -325,7 +321,7 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
       stage is `SKIPPED`. When env-prepare fails and the scheduled `sync` job never starts, the sync stage
       is `NOT_STARTED`. Neither has `data`.
 
-   3. EnvGene sets `data.finishedAt`, `data.timeSource` and `data.time` to the run finish time and duration. EnvGene sets
+   3. EnvGene sets `data.finishedAt` and `data.time` to the run finish time and duration. EnvGene sets
       `data.status` to the terminal rollup of the stage statuses: `FAILED` when any stage failed, else
       `CANCELLED` when any was cancelled, else `UNKNOWN` when any is unknown, else `SUCCESS`. Skipped and
       not-started stages do not affect the rollup. The envelope `status` mirrors `data.status`. After a
@@ -377,13 +373,13 @@ sends the `sync` events with a reduced report: an empty `config`, the env-prepar
 is, otherwise `UNKNOWN`.
 
 **Finish time of a running job.** GitLab exposes no finish time inside a job: while `after_script` runs, the
-job is not finished and the server has no `finished_at`. EnvGene therefore asks the GitLab server for its
-current time and writes the answer as `finishedAt`, so the start and the finish of a stage are read from the
-same kind of clock, and `timeSource` records which answer provided it. The value still comes slightly before
-the `finished_at` GitLab shows, because the artifact and cache upload after `after_script` is not counted,
-and it is exact only to the second, the resolution of the source. When a proxy answers in front of GitLab,
-the time is the proxy's. A run whose `timeSource` is `runner` carries no server time at all, because GitLab
-was unreachable from the job. A later change can make the env-prepare stage exact: when `sync` starts,
+job is not finished and the server has no `finished_at`. EnvGene therefore reads the `Date` header of a
+`HEAD` request to `CI_SERVER_URL` and writes it as `finishedAt`, so the start and the finish of a stage are
+read from the same kind of clock. A stage and the pipeline level of one job share that time. The value still
+comes slightly before the `finished_at` GitLab shows, because the artifact and cache upload after
+`after_script` is not counted, and it is exact only to the second, the resolution of the header. When a proxy
+answers in front of GitLab, the time is the proxy's. When GitLab is unreachable from the job, EnvGene uses the
+runner clock and logs a warning. A later change can make the env-prepare stage exact: when `sync` starts,
 env-prepare has finished, and `job-start` in `sync` can read its `finished_at` and `duration` from the GitLab
 jobs API. The `sync` stage and a run without `sync` stay approximate, because no job runs after the last one.
 
@@ -488,7 +484,6 @@ Sequence:
     "startedAt": "2026-06-12T14:00:00Z",
     "finishedAt": "2026-06-12T14:30:00Z",
     "time": "0:30:00",
-    "timeSource": "server_date_header",
     "user": "john.doe",
     "email": "john.doe@example.com",
     "config": [
@@ -516,7 +511,6 @@ Sequence:
         "startedAt": "2026-06-12T14:00:00Z",
         "finishedAt": "2026-06-12T14:25:00Z",
         "time": "0:25:00",
-        "timeSource": "server_date_header",
         "data": {
           "kind": "EnvPrepareReport",
           "apiVersion": "v1",
@@ -668,7 +662,6 @@ Sequence:
         "startedAt": "2026-06-12T14:00:00Z",
         "finishedAt": "2026-06-12T14:25:00Z",
         "time": "0:25:00",
-        "timeSource": "server_date_header",
         "data": {
           "kind": "EnvPrepareReport",
           "apiVersion": "v1",
@@ -749,7 +742,6 @@ Sequence:
         "startedAt": "2026-06-12T14:00:00Z",
         "finishedAt": "2026-06-12T14:25:00Z",
         "time": "0:25:00",
-        "timeSource": "server_date_header",
         "data": {
           "kind": "EnvPrepareReport",
           "apiVersion": "v1",
@@ -812,7 +804,6 @@ Sequence:
     "startedAt": "2026-06-12T14:00:00Z",
     "finishedAt": "2026-06-12T14:35:00Z",
     "time": "0:35:00",
-    "timeSource": "server_date_header",
     "user": "john.doe",
     "email": "john.doe@example.com",
     "config": [
@@ -840,7 +831,6 @@ Sequence:
         "startedAt": "2026-06-12T14:00:00Z",
         "finishedAt": "2026-06-12T14:25:00Z",
         "time": "0:25:00",
-        "timeSource": "server_date_header",
         "data": {
           "kind": "EnvPrepareReport",
           "apiVersion": "v1",
@@ -870,7 +860,6 @@ Sequence:
         "startedAt": "2026-06-12T14:30:00Z",
         "finishedAt": "2026-06-12T14:35:00Z",
         "time": "0:05:00",
-        "timeSource": "server_date_header",
         "data": {
           "kind": "deployReport",
           "apiVersion": "v2.1",

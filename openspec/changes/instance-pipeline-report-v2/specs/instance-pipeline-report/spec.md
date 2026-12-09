@@ -61,8 +61,7 @@ normalizes it.
 
 The report SHALL carry a start time, a finish time, and a duration at the pipeline level and at each stage,
 alongside the per-step durations the report already carries. Both ends SHALL come from the GitLab server
-clock, the report SHALL name the source that gave the finish time, and no duration SHALL be reported when the
-finish time precedes the start time.
+clock, and no duration SHALL be reported when the finish time precedes the start time.
 
 #### Scenario: A completed run
 
@@ -74,13 +73,12 @@ finish time precedes the start time.
 
 - **WHEN** a stage is finished and GitLab answers the request for its time
 - **THEN** the start time and the finish time are both GitLab server times, so a runner whose clock is hours
-  off still yields the duration GitLab shows, and the source names the GitLab answer
+  off still yields the duration GitLab shows
 
 #### Scenario: GitLab gives no time
 
-- **WHEN** neither the GitLab HTTP answer nor the GitLab API yields a time
-- **THEN** the finish time is the runner clock and the source names the runner, so a reader can tell the
-  duration is approximate
+- **WHEN** the GitLab answer carries no `Date` header or GitLab is unreachable
+- **THEN** the finish time is the runner clock and the job log carries a warning
 
 #### Scenario: The finish time precedes the start time
 

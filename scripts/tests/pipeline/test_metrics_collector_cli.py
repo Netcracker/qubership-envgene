@@ -29,9 +29,9 @@ def posts(monkeypatch, tmp_path):
     monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01")
     monkeypatch.delenv("METRICS_COLLECTOR_RESULTS_ROOT", raising=False)
     monkeypatch.delenv("CI_JOB_STATUS", raising=False)
-    # The finish time asks GitLab for its clock: a unit test never reaches a server.
-    for name in ("CI_SERVER_URL", "CI_API_V4_URL", "CI_JOB_TOKEN", "CI_SERVER_TLS_CA_FILE"):
+    for name in ("CI_SERVER_URL", "CI_SERVER_TLS_CA_FILE"):
         monkeypatch.delenv(name, raising=False)
+    report_module.server_time.cache_clear()
     calls = []
     monkeypatch.setattr(
         "pipeline.metrics_collector_activity.requests.post",
@@ -252,10 +252,13 @@ def test_stop_is_sent_once_per_job(monkeypatch, posts):
     _env_prepare_report("LEGACY")
     monkeypatch.setenv("CI_JOB_STATUS", "success")
 
+    monkeypatch.setattr(report_module, "server_time", lambda: "2026-06-12T14:05:00Z")
     assert main(["job-end", "--job", "env-prepare"]) == 0
+    monkeypatch.setattr(report_module, "server_time", lambda: "2026-06-12T14:09:00Z")
     assert main(["job-end", "--job", "env-prepare"]) == 0
 
     assert [event["type"] for event in posts] == ["stop"]
+    assert report_module.load_report()["finishedAt"] == "2026-06-12T14:05:00Z"
 
 
 @pytest.mark.unit

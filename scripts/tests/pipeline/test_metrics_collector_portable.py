@@ -155,8 +155,6 @@ main(["job-end", "--job", "sync"])
     assert events[-1]["technicalversion"] == "1.2.3"
     stages = {stage["name"]: stage for stage in events[-1]["data"]["stages"]}
     assert stages["env-prepare"]["status"] == "SUCCESS"
-    assert stages["env-prepare"]["timeSource"] == "server_date_header"
-    assert events[-1]["data"]["timeSource"] == "server_date_header"
     assert stages["sync"]["data"] == {"kind": "deployReport"}
     assert events[-1]["data"]["config"] == [
         {"name": "ENV_NAMES", "value": "cluster/env", "source": {"kind": "DEFAULT_VAR"}},

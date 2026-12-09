@@ -84,7 +84,7 @@ The design gate row is in `ledger.md`.
 | C-6 | consumes | Pipeline parameters | `build_params()` keys and defaults, `resolve_env_names()`, read in env-prepare only |
 | C-7 | consumes | CI variables | `CI_JOB_STATUS`, `CI_JOB_ID`, `CI_JOB_URL`, `CI_JOB_STARTED_AT`, `CI_PIPELINE_ID`, `CI_PIPELINE_URL`, `CI_PIPELINE_CREATED_AT`, `CI_PROJECT_ID`, `CI_PROJECT_URL`, `GITLAB_USER_LOGIN`, `GITLAB_USER_EMAIL` |
 | C-8 | provides | Metrics Collector request | `POST {DOBP_METRICS_COLLECTOR_URL}/api/v1/activity`, CloudEvents 1.0 structured mode, unchanged envelope |
-| C-9 | consumes | GitLab server time, `pipeline.job_time.get_server_now()` | `HEAD {CI_SERVER_URL}` read for its `Date` header, then `GET {CI_API_V4_URL}/job` with the `JOB-TOKEN` header; 5 s timeout each, `CI_SERVER_TLS_CA_FILE` honoured, never raises, falls back to the runner clock |
+| C-9 | consumes | GitLab server time, `pipeline.job_time.get_server_now()` | `HEAD {CI_SERVER_URL}` read for its `Date` header, once per process; 5 s timeout, `CI_SERVER_TLS_CA_FILE` honoured, never raises, falls back to the runner clock with a warning |
 
 ## Order and Dependencies
 

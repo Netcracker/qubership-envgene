@@ -6,6 +6,7 @@ and `pipeline.parameter_names`, because the client runs in the sync image withou
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import logging
@@ -15,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from pipeline.job_time import get_server_now
+from pipeline.job_time import TIMESTAMP_FORMAT, get_server_now
 from pipeline.metrics_collector_activity import completion_root
 from pipeline.parameter_names import METRICS_TRACE_ID_PARAMETER, SENSITIVE_PARAMETERS
 
@@ -24,20 +25,15 @@ REPORT_API_VERSION = "v2"
 REPORT_FILE_NAME = "instance-pipeline-report.json"
 ENV_PREPARE = "env-prepare"
 SYNC = "sync"
-TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 # The trace id is the event's traceid, not a pipeline parameter.
 EXCLUDED_PARAMETERS = SENSITIVE_PARAMETERS | {METRICS_TRACE_ID_PARAMETER}
 logger = logging.getLogger(__name__)
 
 
-def server_time() -> tuple[str, str]:
-    """The GitLab server time and the source it came from, so a start and a finish are on one clock.
-
-    The start of a stage is `CI_JOB_STARTED_AT`, which the GitLab server stamps. Reading the finish from the
-    runner clock would put the two ends on different clocks and shift every duration by their difference.
-    """
-    moment, source = get_server_now()
-    return moment.strftime(TIMESTAMP_FORMAT), source
+@functools.cache
+def server_time() -> str:
+    """The GitLab server time, read once per process: a stage and the report share one finish."""
+    return get_server_now().strftime(TIMESTAMP_FORMAT)
 
 
 def format_duration(seconds: int) -> str:
@@ -48,14 +44,12 @@ def format_duration(seconds: int) -> str:
 
 def _duration(started_at: str | None, finished_at: str) -> str | None:
     try:
-        start = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
-        finish = datetime.fromisoformat(finished_at.replace("Z", "+00:00"))
-    except (AttributeError, TypeError, ValueError):
+        start = datetime.fromisoformat(started_at)
+        finish = datetime.fromisoformat(finished_at)
+    except (TypeError, ValueError):
         return None
     seconds = round((finish - start).total_seconds())
     if seconds < 0:
-        # Both ends are GitLab server times, so a negative duration means the clocks of two GitLab machines
-        # disagree. It is reported as no duration at all: a clamped 0:00:00 would read as a fast run.
         logger.warning("The finish time %s is before the start time %s: the duration is not reported.",
                        finished_at, started_at)
         return None
@@ -63,10 +57,8 @@ def _duration(started_at: str | None, finished_at: str) -> str | None:
 
 
 def _set_finish(target: dict[str, Any]) -> None:
-    # GitLab exposes no finish time inside a job: this is the GitLab server time when job-end runs.
-    finished_at, time_source = server_time()
+    finished_at = server_time()
     target["finishedAt"] = finished_at
-    target["timeSource"] = time_source
     duration = _duration(target.get("startedAt"), finished_at)
     if duration is not None:
         target["time"] = duration

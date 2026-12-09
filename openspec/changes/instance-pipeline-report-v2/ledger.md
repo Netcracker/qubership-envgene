@@ -107,3 +107,6 @@
 | 2026-12-08 14:35 | docs | - | - | `docs/technical-design/metrics-collector-activity.md`: `timeSource` in both field tables, the finish-time limitation rewritten for the server clock, seven JSON examples gain the field |
 | 2026-12-08 14:40 | verify | `openspec validate instance-pipeline-report-v2 --strict --no-interactive` | - | not run: no openspec on this workstation, CI and the owner run it |
 | 2026-12-08 14:40 | docs | - | - | lint: not run: no docker |
+| 2026-12-09 13:20 | implement | - | - | decision (Kris, review of PR #2035): the `Date` header is the only source, the runner clock with a warning when it fails; no `timeSource`; one server time per job, shared by the stage and the report; a repeated `after_script` checks the stop receipt before it rewrites the report |
+| 2026-12-09 13:30 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container) | 0 | 223 passed |
+| 2026-12-09 13:30 | docs | `markdownlint` 0.50.1 on the changed Markdown | 0 | the MD060 table alignment that failed `run-lint` is fixed |
