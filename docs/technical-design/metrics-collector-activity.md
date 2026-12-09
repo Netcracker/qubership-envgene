@@ -114,7 +114,7 @@ stages.
 | `apiVersion` | Yes      | Yes     | Yes                     | Yes                  | Yes    | Constant `v2`                                |
 | `url`        | Yes      | Yes     | Yes                     | Yes                  | Yes    | `CI_PIPELINE_URL`                            |
 | `status`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | Rollup of stage statuses                     |
-| `startedAt`  | Yes      | Yes     | Yes                     | Yes                  | Yes    | Run start, RFC 3339 UTC                      |
+| `startedAt`  | Yes      | Yes     | Yes                     | Yes                  | Yes    | `CI_PIPELINE_CREATED_AT`, RFC 3339 UTC       |
 | `finishedAt` | No       | No      | No                      | No                   | Yes    | GitLab server time, RFC 3339 UTC             |
 | `time`       | No       | No      | No                      | No                   | Yes    | Pipeline duration in `H:MM:SS`               |
 | `user`       | Yes      | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_LOGIN`                          |
@@ -126,6 +126,9 @@ stages.
 is `FAILED` when any stage failed, else `CANCELLED` when any stage was cancelled, else `UNKNOWN` when any
 stage is unknown, else `SUCCESS`. Skipped and not-started stages do not affect the rollup. The pipeline
 never reports `SKIPPED`.
+
+`startedAt` is when the pipeline was created, not when its first job started, so the pipeline `time`
+includes the wait in the queue.
 
 `url`, `user`, and `email` are always present. When the CI variable is not set, the value is an empty
 string.

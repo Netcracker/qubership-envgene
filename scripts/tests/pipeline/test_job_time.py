@@ -1,45 +1,14 @@
 import logging
 from datetime import UTC, datetime
-from email.message import Message
+from types import SimpleNamespace
 
 import pytest
+import requests
 
 from pipeline import job_time
 
 SERVER_DATE = "Tue, 08 Dec 2026 13:51:00 GMT"
 SERVER_TIME = datetime(2026, 12, 8, 13, 51, tzinfo=UTC)
-
-
-class _Answer:
-    def __init__(self, date=None):
-        self.headers = Message()
-        if date:
-            self.headers["Date"] = date
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
-
-class _Opener:
-    def __init__(self, answer=None, error=None):
-        self.answer = answer
-        self.error = error
-        self.calls = []
-
-    def open(self, request, timeout=None):
-        self.calls.append((request, timeout))
-        if self.error:
-            raise self.error
-        return self.answer
-
-
-def _http_error(code, date):
-    headers = Message()
-    headers["Date"] = date
-    return job_time.urllib.error.HTTPError("https://gitlab.example.com", code, "Found", headers, None)
 
 
 @pytest.fixture(autouse=True)
@@ -48,37 +17,41 @@ def ci_env(monkeypatch):
     monkeypatch.delenv("CI_SERVER_TLS_CA_FILE", raising=False)
 
 
+def _answer(monkeypatch, headers=None, error=None):
+    calls = []
+
+    def head(url, **kwargs):
+        calls.append((url, kwargs))
+        if error:
+            raise error
+        return SimpleNamespace(headers=headers or {})
+
+    monkeypatch.setattr(job_time.requests, "head", head)
+    return calls
+
+
 @pytest.mark.unit
-def test_date_header_of_an_answered_head_is_the_server_time(monkeypatch):
-    opener = _Opener(answer=_Answer(date=SERVER_DATE))
-    monkeypatch.setattr(job_time.urllib.request, "build_opener", lambda *handlers: opener)
+def test_date_header_is_the_server_time(monkeypatch):
+    calls = _answer(monkeypatch, {"Date": SERVER_DATE})
 
     assert job_time.get_server_now() == SERVER_TIME
-    request, timeout = opener.calls[0]
-    assert request.get_method() == "HEAD"
-    assert timeout == job_time.TIMEOUT_SEC
+    assert calls == [("https://gitlab.example.com",
+                      {"timeout": job_time.TIMEOUT_SEC, "allow_redirects": False, "verify": True})]
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("code", [302, 404])
-def test_date_header_of_a_redirected_or_rejected_answer_is_still_the_server_time(monkeypatch, code):
-    opener = _Opener(error=_http_error(code, SERVER_DATE))
-    monkeypatch.setattr(job_time.urllib.request, "build_opener", lambda *handlers: opener)
+def test_the_gitlab_ca_file_verifies_the_answer(monkeypatch):
+    monkeypatch.setenv("CI_SERVER_TLS_CA_FILE", "/builds/ca.crt")
+    calls = _answer(monkeypatch, {"Date": SERVER_DATE})
 
-    assert job_time.get_server_now() == SERVER_TIME
+    job_time.get_server_now()
 
-
-@pytest.mark.unit
-def test_redirects_are_not_followed():
-    handler = job_time._NoRedirect()
-
-    assert handler.redirect_request(None, None, 302, "Found", None, "https://other.example") is None
+    assert calls[0][1]["verify"] == "/builds/ca.crt"
 
 
 @pytest.mark.unit
 def test_runner_clock_and_a_warning_when_the_answer_has_no_date_header(monkeypatch, caplog):
-    opener = _Opener(answer=_Answer())
-    monkeypatch.setattr(job_time.urllib.request, "build_opener", lambda *handlers: opener)
+    _answer(monkeypatch, {})
 
     with caplog.at_level(logging.WARNING):
         assert job_time.get_server_now().tzinfo is UTC
@@ -87,8 +60,7 @@ def test_runner_clock_and_a_warning_when_the_answer_has_no_date_header(monkeypat
 
 @pytest.mark.unit
 def test_runner_clock_and_a_warning_when_gitlab_is_unreachable(monkeypatch, caplog):
-    opener = _Opener(error=OSError("connection refused"))
-    monkeypatch.setattr(job_time.urllib.request, "build_opener", lambda *handlers: opener)
+    _answer(monkeypatch, error=requests.ConnectionError("connection refused"))
 
     with caplog.at_level(logging.WARNING):
         assert job_time.get_server_now().tzinfo is UTC
@@ -96,9 +68,11 @@ def test_runner_clock_and_a_warning_when_gitlab_is_unreachable(monkeypatch, capl
 
 
 @pytest.mark.unit
-def test_a_machine_outside_a_gitlab_job_uses_the_runner_clock_without_a_warning(monkeypatch, caplog):
+def test_runner_clock_and_a_warning_without_ci_server_url(monkeypatch, caplog):
     monkeypatch.delenv("CI_SERVER_URL")
+    calls = _answer(monkeypatch, {"Date": SERVER_DATE})
 
     with caplog.at_level(logging.WARNING):
         assert job_time.get_server_now().tzinfo is UTC
-    assert caplog.records == []
+    assert calls == []
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
