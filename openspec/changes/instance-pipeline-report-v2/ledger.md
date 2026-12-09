@@ -118,3 +118,5 @@
 | 2026-12-09 15:00 | implement | - | - | decision (Kris, chat): `job_time` uses `requests` like the rest of the client; no `CI_SERVER_URL` warns like any other fallback; the pipeline `startedAt` row names `CI_PIPELINE_CREATED_AT` |
 | 2026-12-09 15:05 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container), `ruff check` (0.11.0), `openspec validate --strict`, `markdownlint` 0.50.1 | 0 | 221 passed, ruff clean, valid, markdownlint clean @ 5351e1b3 |
 | 2026-12-09 15:30 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container), `ruff check` (0.11.0) | 0 | 222 passed with the runner-clock-off test of "The clocks behind the two ends", ruff clean @ 55166e87 |
+| 2026-12-09 16:00 | implement | - | - | decision (Kris, chat): a finish before the start keeps a negative `time` with a leading `-` and a warning, so the clock skew stays visible; the schema pattern allows the sign |
+| 2026-12-09 16:05 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container), `ruff check` (0.11.0), `openspec validate --strict`, `markdownlint` 0.50.1 | 0 | 223 passed, ruff clean, valid, markdownlint clean @ 08165482 |
