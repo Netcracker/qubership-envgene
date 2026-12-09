@@ -25,7 +25,6 @@
         <log4j-over-slf4j.version>${slf4j-api.version}</log4j-over-slf4j.version>
         <slf4j-jdk14.version>${slf4j-api.version}</slf4j-jdk14.version>
         <!--test plugins-->
-        <mockito-inline.version>3.4.6</mockito-inline.version>
         <junit-jupiter.version>5.9.2</junit-jupiter.version>
         <groovy.version>3.0.16</groovy.version>
     </properties>
@@ -162,13 +161,7 @@
             <dependency>
                 <groupId>org.mockito</groupId>
                 <artifactId>mockito-core</artifactId>
-                <version>4.9.0</version>
-                <scope>test</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.mockito</groupId>
-                <artifactId>mockito-inline</artifactId>
-                <version>${mockito-inline.version}</version>
+                <version>5.25.0</version>
                 <scope>test</scope>
             </dependency>
             <dependency>

@@ -26,4 +26,4 @@ cd build_effective_set_generator
 ./mvnw -pl effective-set-generator -am test -Dtest=CmdbCliTest   # single test class
 ```
 
-Requires JDK 17 + Maven. Main tests: `CmdbCliTest` (end-to-end via `FileTestUtils.compareFolders` against fixtures in `effective-set-generator/src/test/resources/environments/`).
+Requires JDK 25 + Maven. Main tests: `CmdbCliTest` (end-to-end via `FileTestUtils.compareFolders` against fixtures in `effective-set-generator/src/test/resources/environments/`).
