@@ -107,7 +107,7 @@ Example (the same case as the collapsed-Gherkin example above):
 - Data that must be created appears as a `<placeholder>` in the angle-bracket style the suite uses, so
   it is obviously not yet real.
 - A scenario expected to fail until an issue is fixed carries a comment naming the state: `@xfail(strict)
-  with a link to #NNNN until the fix`. This is the same convention `bdd-test-review` uses when a
+  with a link to #NNNN until the fix`. This is the same convention `envgene-bdd-review` uses when a
   divergence is resolved code-side.
 
 ## Annotating a correction to an existing family
