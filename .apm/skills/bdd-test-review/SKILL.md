@@ -77,7 +77,9 @@ Verification rules - each of these cost a wrong claim once:
 ## Phase 2 - completeness matrix
 
 Enumerate the documented variations (use case x action x place x mode ...) and map them to scenarios.
-Uncovered documented variations become `missing` rows. Code branches absent from the docs go to the
+Build the matrix with the method of `writing-gherkin` (`references/enumeration.md`, Step 1 and the check of
+the list). Uncovered documented variations become `missing` rows, except a variation whose omission names a
+unit test or a harness limit that holds it. Code branches absent from the docs go to the
 divergence list for maintainer triage - they are not automatically test gaps. Cross-check where the
 uncovered zone overlaps the doc-vs-code disagreement zone: that overlap is the highest-value gap, because
 a new test there forces the divergence to be resolved.

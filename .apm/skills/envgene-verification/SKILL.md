@@ -32,7 +32,9 @@ Run every command of `AGENTS.md`, section Commands (Tests, BDD End-to-End Tests,
    `envgene-orchestration/references/ledger.md`).
 3. **Compare.** Every suite that passed on the baseline must pass on HEAD. A new failure is a finding, not a
    "known issue": send it to `component-debugging` before review.
-4. **Gate.** For HEAD, every command has a `verify` row with exit 0 or no new failure against its baseline row
+4. **Diff coverage.** Run `envgene-test-coverage` (`.claude/skills/envgene-test-coverage/SKILL.md`) for
+   `<base-sha>..HEAD` and write its `diff-coverage` rows. They are evidence for review and do not change the gate.
+5. **Gate.** For HEAD, every command has a `verify` row with exit 0 or no new failure against its baseline row
    (or `not run: <reason>`).
 
 ## Rules

@@ -17,6 +17,8 @@ Team rules that a code change is checked against, and the procedure for the chec
 - For each finding give `file:line`, the rule it breaks, and the fix in one line.
 - After a rename, search the whole repository for the old name. Untracked tests break silently.
 - Report correctness bugs even when no rule in this document covers them.
+- Changed code that no test reaches is found with the `envgene-test-coverage` skill, not by reading the
+  fixtures.
 - When the reviewer names a new kind of problem, propose a new rule for section 5.
 - When a separate reviewer agent does the review, for example through the `component-reviewer`
   skill, add to its prompt: read `.claude/skills/envgene-code-review/SKILL.md` and check the diff
