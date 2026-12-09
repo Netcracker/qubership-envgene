@@ -115,3 +115,5 @@
 | 2026-12-09 14:20 | verify | `ruff check` (0.11.0) on the changed modules and tests | 0 | all checks passed @ f463ee0d |
 | 2026-12-09 14:20 | verify | `openspec validate instance-pipeline-report-v2 --strict --no-interactive` | 0 | valid @ f463ee0d |
 | 2026-12-09 14:20 | docs | `markdownlint` 0.50.1 on the changed Markdown | 0 | clean @ f463ee0d |
+| 2026-12-09 15:00 | implement | - | - | decision (Kris, chat): `job_time` uses `requests` like the rest of the client; no `CI_SERVER_URL` warns like any other fallback; the pipeline `startedAt` row names `CI_PIPELINE_CREATED_AT` |
+| 2026-12-09 15:05 | verify | `pytest scripts/tests/pipeline/ -q` (python:3.12 container), `ruff check` (0.11.0), `openspec validate --strict`, `markdownlint` 0.50.1 | 0 | 221 passed, ruff clean, valid, markdownlint clean @ 5351e1b3 |
