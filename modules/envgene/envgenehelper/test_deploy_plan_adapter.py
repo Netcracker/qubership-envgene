@@ -2,7 +2,8 @@ import pytest
 
 from .deploy_plan_adapter import EnvgeneDeployPlan, adapt_sd_to_deploy_plan
 from .errors import ReferenceError
-from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
+from envgene_shared.utils.yaml_utils import openYaml
+from envgene.yaml.io import write_yaml_file
 
 
 @pytest.fixture(autouse=True)
@@ -16,7 +17,7 @@ class TestAdaptSdToDeployPlan:
     @pytest.mark.unit
     def test_uses_namespace_map_when_available(self, env_dir):
         sd_path = env_dir / "Inventory" / "solution-descriptor" / "sd.yaml"
-        writeYamlToFile(sd_path, {"applications": [{"version": "App:1.0", "deployPostfix": "bss"}]})
+        write_yaml_file(sd_path, {"applications": [{"version": "App:1.0", "deployPostfix": "bss"}]})
 
         deploy_plan = adapt_sd_to_deploy_plan({"bss": "dev-bss"})
 
@@ -29,7 +30,7 @@ class TestAdaptSdToDeployPlan:
     @pytest.mark.unit
     def test_uses_selected_bgd_namespace_when_map_contains_both_sides(self, env_dir, monkeypatch):
         sd_path = env_dir / "Inventory" / "solution-descriptor" / "sd.yaml"
-        writeYamlToFile(sd_path, {"applications": [{"version": "App:1.0", "deployPostfix": "bss"}]})
+        write_yaml_file(sd_path, {"applications": [{"version": "App:1.0", "deployPostfix": "bss"}]})
         monkeypatch.setenv("BG_NS_TARGET", "origin")
 
         deploy_plan = adapt_sd_to_deploy_plan(
@@ -41,7 +42,7 @@ class TestAdaptSdToDeployPlan:
     @pytest.mark.unit
     def test_raises_when_deploy_postfix_not_in_namespace_map(self, env_dir):
         sd_path = env_dir / "Inventory" / "solution-descriptor" / "sd.yaml"
-        writeYamlToFile(sd_path, {"applications": [{"version": "App:1.0", "deployPostfix": "bss"}]})
+        write_yaml_file(sd_path, {"applications": [{"version": "App:1.0", "deployPostfix": "bss"}]})
 
         with pytest.raises(ReferenceError, match="bss"):
             adapt_sd_to_deploy_plan({"other-postfix": "dev-other"})
@@ -49,7 +50,7 @@ class TestAdaptSdToDeployPlan:
     @pytest.mark.unit
     def test_writes_deploy_plan_to_disk(self, env_dir):
         sd_path = env_dir / "Inventory" / "solution-descriptor" / "sd.yaml"
-        writeYamlToFile(sd_path, {"applications": [{"version": "App:1.0", "deployPostfix": "bss"}]})
+        write_yaml_file(sd_path, {"applications": [{"version": "App:1.0", "deployPostfix": "bss"}]})
 
         adapt_sd_to_deploy_plan({"bss": "dev-bss"})
 
@@ -72,7 +73,7 @@ class TestEnvgeneDeployPlanDpPath:
     @pytest.mark.unit
     def test_read_binds_dp_path_to_explicit_source(self, env_dir):
         dp_path = env_dir / "Inventory" / "delta-deploy-plan.yml"
-        writeYamlToFile(dp_path, [])
+        write_yaml_file(dp_path, [])
 
         plan = EnvgeneDeployPlan.read(dp_path)
 
@@ -80,7 +81,7 @@ class TestEnvgeneDeployPlanDpPath:
 
     @pytest.mark.unit
     def test_read_defaults_dp_path_to_full_path(self, env_dir):
-        writeYamlToFile(EnvgeneDeployPlan.path(), [])
+        write_yaml_file(EnvgeneDeployPlan.path(), [])
 
         plan = EnvgeneDeployPlan.read()
 

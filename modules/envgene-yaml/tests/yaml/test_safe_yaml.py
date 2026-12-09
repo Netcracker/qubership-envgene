@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from envgene_shared.utils.yaml_utils import readYaml
+from envgene.yaml.io import readYaml
 
-REPO_ROOT = Path(__file__).resolve().parents[5]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 SCALAR_TYPES = (bool, int, float, str, datetime.datetime, datetime.date, type(None))
 
 

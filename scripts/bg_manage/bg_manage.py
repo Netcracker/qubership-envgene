@@ -7,13 +7,14 @@ from pathlib import Path
 from dpg.v1.cmd import DeploymentPlanGeneratorCommand
 from dpg.v1.internal.deployment_plan.deployment_plan import DeploymentPlanCalculator
 from envgene_shared.utils.logger import logger
-from envgene_shared.utils.yaml_utils import writeYamlToFile, openYaml
+from envgene_shared.utils.yaml_utils import openYaml
 from envgene_shared.utils.file_utils import writeToFile
 from envgenehelper.business_helper import get_current_env_dir_from_env_vars, get_namespaces, \
     NamespaceRole, getEnvDefinitionPath
 from envgenehelper.file_helper import deleteFileIfExists
 from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
 from pipeline.pipeline_parameters import PipelineParametersHandler
+from envgene.yaml.io import write_yaml_file
 
 
 class State(Enum):
@@ -82,7 +83,7 @@ def run_warmup(ctx: PipelineParametersHandler):
     candidate_ns_file_path = candidate_ns.definition_path
     candidate_ns_file = openYaml(candidate_ns_file_path)
     candidate_ns_file['name'] = candidate_ns.name
-    writeYamlToFile(candidate_ns_file_path, candidate_ns_file)
+    write_yaml_file(candidate_ns_file_path, candidate_ns_file)
 
     logger.info('Copying was successful')
 
@@ -130,7 +131,7 @@ def sync_bg_ns_artifacts(active_role: NamespaceRole, candidate_role: NamespaceRo
     else:
         logger.info(f'envTemplate.bgNsArtifacts.{active_role} is not set, removing "{candidate_role}"')
         bg_ns_artifacts.pop(candidate_role.value, None)
-    writeYamlToFile(env_definition_path, env_definition)
+    write_yaml_file(env_definition_path, env_definition)
 
 
 def run_change_bg_state(ctx) -> None:

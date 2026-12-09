@@ -11,7 +11,8 @@ from envgenehelper.business_helper import (
 from envgenehelper.errors import ReferenceError
 from envgene_shared.utils.logger import logger
 from envgenehelper.sd_helper import get_sd_dir, SD_FILE_NAME
-from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
+from envgene_shared.utils.yaml_utils import openYaml
+from envgene.yaml.io import write_yaml_file
 
 DEPLOY_PLAN_FILE_NAME = "deploy-plan.yml"
 DELTA_DEPLOY_PLAN_FILE_NAME = "delta-deploy-plan.yml"
@@ -38,7 +39,7 @@ class EnvgeneDeployPlan(DeployPlan):
 
     def write(self, deploy_plan_path: Path = None) -> None:
         deploy_plan_path = deploy_plan_path or self.path()
-        writeYamlToFile(deploy_plan_path, self.to_dict())
+        write_yaml_file(deploy_plan_path, self.to_dict())
         self.dp_path = deploy_plan_path
 
 

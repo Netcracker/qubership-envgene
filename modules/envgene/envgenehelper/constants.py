@@ -1,14 +1,2 @@
-# envgenehelper/constants.py
-
-cleanup_targets = [
-    "Applications",
-    "Namespaces",
-    "Profiles",
-    "cloud.yml",
-    "tenant.yml",
-    "bg_domain.yml",
-    "composite_structure.yml",
-]
-
-CI_JOB_ARTIFACT_MAX_SIZE_MB = 300
-SBOM_RETENTION_MAX_SIZE_MB = 200
+"""Facade. Code moved to envgene.core.constants; do not use in new code."""
+from envgene.core.constants import CI_JOB_ARTIFACT_MAX_SIZE_MB, SBOM_RETENTION_MAX_SIZE_MB, cleanup_targets  # noqa: F401

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "envgene-common"
 version = "0.0.1"
-description = "EnvGene: logging, environment variables, errors, retry, enums, repository paths and file operations"
+description = "EnvGene: logging, environment variables, errors, retry, collections, enums, constants, repository paths, file operations and plugins"
 requires-python = "~=3.12"
 dependencies = []
 

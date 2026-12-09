@@ -5,7 +5,7 @@ from os import path
 from pathlib import Path
 import json
 
-from envgenehelper import beautifyYaml, deleteFileIfExists, delete_dir, get_current_env_dir_from_env_vars, get_schema_dir, getenv, getenv_and_log, getenv_with_error, validate_yaml_by_scheme_or_fail, writeYamlToFile
+from envgenehelper import beautifyYaml, deleteFileIfExists, delete_dir, get_current_env_dir_from_env_vars, get_schema_dir, getenv, getenv_and_log, getenv_with_error, validate_yaml_by_scheme_or_fail
 from envgene_shared.crypto.cred_store import current_cred_store
 from envgene_shared.utils.business_utils import to_bool
 from envgenehelper.business_helper import INV_GEN_CREDS_PATH
@@ -13,6 +13,7 @@ from envgenehelper.env_helper import Environment
 from typing_extensions import deprecated
 
 from build_env.create_credentials import CRED_TYPE_SECRET
+from envgene.yaml.io import write_yaml_file
 
 PARAMSETS_DIR_PATH = "Inventory/parameters/"
 CLUSTER_TOKEN_CRED_ID = "cloud-deploy-sa-token"
@@ -53,7 +54,7 @@ def generate_env():
     handle_env_specific_params(env, env_specific_params, get_schema_dir())
     helper.set_nested_yaml_attribute(env.inventory, 'envTemplate.name', env_template_name)
 
-    helper.writeYamlToFile(env.inventory_path, env.inventory)
+    write_yaml_file(env.inventory_path, env.inventory)
     current_cred_store().put(env.creds_path, env.creds)
     if env.inv_gen_creds:
         current_cred_store().put(env.inv_gen_creds_path, env.inv_gen_creds)
@@ -121,7 +122,8 @@ def create_paramset_files(env, paramsets, schemas_dir):
     for k, v in paramsets.items():
         filename = k + ".yml"
         ps_path = path.join(ps_dir_path, filename)
-        helper.writeYamlToFile(ps_path, v, schema_name="paramset.schema.json", schemas_dir=schemas_dir)
+        validate_yaml_by_scheme_or_fail(input_yaml_content=v, schema_name="paramset.schema.json", schemas_dir=schemas_dir)
+        write_yaml_file(ps_path, v)
         logger.info(f"Created paramset {filename}")
 
 
@@ -196,7 +198,7 @@ def handle_objects(env_dir, objects, subdir, inventory="", encrypt=False):
             if encrypt:
                 current_cred_store().put(obj_path, content)
                 continue
-            writeYamlToFile(obj_path, content)
+            write_yaml_file(obj_path, content)
             beautifyYaml(obj_path)
 
         elif action is Action.DELETE:
@@ -226,7 +228,7 @@ def handle_env_def(env_dir: Path, env_def: dict | None):
             else:
                 logger.info(f"Overriding envTemplate.artifact with ENV_TEMPLATE_VERSION={env_template_version}")
                 content["envTemplate"]["artifact"] = env_template_version
-        writeYamlToFile(env_def_path, content)
+        write_yaml_file(env_def_path, content)
         beautifyYaml(env_def_path)
         logger.info("env_definition.yml successfully created/updated")
 

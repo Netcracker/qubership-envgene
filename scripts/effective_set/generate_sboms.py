@@ -6,9 +6,9 @@ from envgenehelper import getenv_with_error, openYaml, get_sboms_dir, logger
 from envgenehelper.config_helper import get_artifact_coordinate_source
 from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
 from envgenehelper.json_helper import writeJsonToFile
-from envgenehelper.yaml_helper import writeYamlToFile
 from sbom_generator.generate_bom import Generator, SBOMOutput, exclude_resolved_apps
 from pipeline.pipeline_parameters import PipelineParametersHandler
+from envgene.yaml.io import write_yaml_file
 
 
 
@@ -71,4 +71,4 @@ def generate_sboms(ctx: PipelineParametersHandler) -> None:
     for id, reg in sbom_and_regs.registries.items():
         curr_registries[id] = reg.model_dump(mode='json')
     makedirs(path.dirname(curr_registries_path), exist_ok=True)
-    writeYamlToFile(curr_registries_path, curr_registries)
+    write_yaml_file(curr_registries_path, curr_registries)

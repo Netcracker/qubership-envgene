@@ -1,7 +1,8 @@
 from build_env.env_template.process_env_template import process_env_template
 from build_env.render_config_env import EnvGenerator, build_minimal_render_context
-from envgenehelper import BUILD_ENV_TAG, NamespaceRole, Path, findAllYamlsInDir, get_current_env_dir_from_env_vars, get_envgene_config_yaml, get_schema_dir, getenv_with_error, logger, openYaml, shutil, update_generated_versions, validate_yaml_by_scheme_or_fail, writeYamlToFile
+from envgenehelper import BUILD_ENV_TAG, NamespaceRole, Path, findAllYamlsInDir, get_current_env_dir_from_env_vars, get_envgene_config_yaml, get_schema_dir, getenv_with_error, logger, openYaml, shutil, update_generated_versions, validate_yaml_by_scheme_or_fail
 from envgenehelper.config_helper import get_regdef_schema_name_for_content
+from envgene.yaml.io import write_yaml_file
 
 
 def write_app_reg_defs(base_dir: str, rendered_defs: dict, env_dir: str, placement_mode: str) -> None:
@@ -22,7 +23,7 @@ def write_app_reg_defs(base_dir: str, rendered_defs: dict, env_dir: str, placeme
             schema_name = "appdef.schema.json" if dir_name == "AppDefs" else get_regdef_schema_name_for_content(definition)
             validate_yaml_by_scheme_or_fail(input_yaml_content=definition, schema_name=schema_name)
             root_path = root_dst / f"{name}.yml"
-            writeYamlToFile(root_path, definition)
+            write_yaml_file(root_path, definition)
             if placement_mode == "dual":
                 shutil.copy2(root_path, env_dst / f"{name}.yml")
 

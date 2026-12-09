@@ -5,10 +5,11 @@ from pathlib import Path
 import pytest
 
 from build_env.env_template.set_template_version import update_version
-from envgene_shared.utils.yaml_utils import readYaml, writeYamlToFile
+from envgene_shared.utils.yaml_utils import readYaml
 from envgenehelper.business_helper import NamespaceRole, parse_bg_ns_target
 from envgenehelper.models import TemplateVersionUpdateMode
 from scripts.tests.base_test import BaseTest
+from envgene.yaml.io import write_yaml_file
 
 INVENTORY = "Inventory"
 ENV_DEFINITION = "env_definition.yml"
@@ -33,7 +34,7 @@ def bgd_env_dir():
     shutil.rmtree(work_root, ignore_errors=True)
     inventory_dir = env_dir / INVENTORY
     inventory_dir.mkdir(parents=True)
-    writeYamlToFile(inventory_dir / ENV_DEFINITION, INITIAL_ENV_DEFINITION)
+    write_yaml_file(inventory_dir / ENV_DEFINITION, INITIAL_ENV_DEFINITION)
     yield env_dir
     shutil.rmtree(work_root, ignore_errors=True)
 
@@ -94,7 +95,7 @@ class TestSetTemplateVersionBgNsTarget:
         inventory_path = bgd_env_dir / INVENTORY / ENV_DEFINITION
         inventory = _read_inventory(bgd_env_dir)
         del inventory["envTemplate"]["bgNsArtifacts"]
-        writeYamlToFile(inventory_path, inventory)
+        write_yaml_file(inventory_path, inventory)
         before_artifact = inventory["envTemplate"]["artifact"]
 
         update_version(

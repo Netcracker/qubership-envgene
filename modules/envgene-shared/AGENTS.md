@@ -9,7 +9,7 @@ Pip-installable package (`envgene_shared` — version is a setuptools formality,
 | File | Responsibility |
 | ------ | --------------- |
 | `crypt.py` | Encrypt/decrypt entry points: `encrypt_file`, `decrypt_file` (files, for `crypt_cli` and the pre-commit hook), `encrypt_bytes`, `decrypt_bytes` (bytes, for the cred store); batch ops: `encrypt_all_cred_files_for_env`, `decrypt_all_cred_files_for_env`; `is_encrypted`, `detect_crypt_backend_from_file`, `get_all_necessary_cred_files` (respects `ENV_NAMES` for scoped discovery) |
-| `cred_store.py` | `CredStore`: decrypted copy of the repository cred files for the pipeline steps, writes changed files encrypted at close; `open_cred_store`, `current_cred_store` |
+| `cred_store.py` | `CredStore`: decrypted copy of the repository cred files for the pipeline steps, writes changed files sorted, quoted, without comments, and encrypted at close; `open_cred_store`, `current_cred_store` |
 | `fernet_handler.py` | Decrypt-only Fernet for cloud discovery creds: `decrypt_Fernet_data`, `is_encrypted_Fernet` |
 | `sops_handler.py` | SOPS/AGE via subprocess: `crypt_SOPS`, `decrypt_SOPS_bytes`, `encrypt_SOPS_bytes` (stdin), `is_encrypted_SOPS`, `_sops_edit` (writes a changed file over its old bytes, so unchanged values keep their ciphertext) |
 
@@ -20,9 +20,9 @@ Pip-installable package (`envgene_shared` — version is a setuptools formality,
 | `constants.py` | Crypto and file-detection constants: `FERNET_STR`, `UNENCRYPTED_REGEX_STR` (`"^type$"` — the `type` field is never encrypted), `VALID_EXTENSIONS`, `TARGET_REGEX`, `SOPS_ID` |
 | `crypt_utils.py` | `get_crypt()`, `get_crypt_backend()` (reads `configuration/config.yml`), `validate_crypto_requirements`, `is_empty_cred_file`, `is_effective_set_cred_file`, `analyze_cred_file` |
 | `file_utils.py` | `is_cred_file` (credential file detection by name/path pattern); re-exports the rest from `envgene.files.ops` and `envgene.files.json` |
-| `yaml_utils.py` | YAML I/O (`openYaml`, `readYaml`, `writeYamlToFile`), schema validation (`validate_yaml_by_scheme_or_fail`, `validate_yaml_data_by_schema`), deep-access helpers (`get_or_create_nested_yaml_attribute`, `ensure_nested_attr_exists`); thread-local `yaml`/`safe_yaml` processors; `jschon.create_catalog('2020-12')` called at module import time |
-| `business_utils.py` | `get_envgene_config_yaml`; re-exports `getenv_with_error`, `to_bool`, `get_schema_dir`, `get_project_root` from `envgene.common.env` |
-| `collections_utils.py` | `compare_dicts` → `(diff_paths, removed_paths)`; re-exports `split_multi_value_param` from `envgene.common.params` |
+| `yaml_utils.py` | Facade: re-exports `envgene.yaml.io`, `envgene.yaml.comments`, `envgene.yaml.schema` |
+| `business_utils.py` | Facade: re-exports `envgene.common.env` and `get_envgene_config_yaml` from `envgene.core.config` |
+| `collections_utils.py` | Facade: re-exports `envgene.common.collections` and `envgene.common.params` |
 | `logger.py` | Facade: re-exports `envgene.common.logging` |
 
 ### `crypt_cli.py`
@@ -34,7 +34,7 @@ Schema files are read from the root `schemas/` directory through `JSON_SCHEMAS_D
 ## Important Conventions
 
 - `UNENCRYPTED_REGEX_STR = "^type$"` — the `type` key in credential files is **never encrypted**.
-- `ruyaml` is used for all YAML I/O (not PyYAML) — preserves comments, round-trips safely. YAML null is rendered as `"null"` string (processor configured that way in `yaml_utils.py`).
+- `ruyaml` is used for all YAML I/O (not PyYAML) — preserves comments, round-trips safely. YAML null is rendered as `"null"` string (processor configured that way in `envgene.yaml.io`).
 - Parallel encryption uses `ThreadPoolExecutor`.
 
 ## Tests
@@ -45,4 +45,4 @@ cd modules/envgene-shared
 python -m pytest envgene_shared/tests/
 ```
 
-Test files: `tests/crypto/test_crypt.py`, `tests/crypto/test_cred_store.py`, `tests/utils/test_collections_utils.py`, `tests/utils/test_file_utils.py`, `tests/utils/test_yaml_utils.py`.
+Test files: `tests/crypto/test_crypt.py`, `tests/crypto/test_cred_store.py`, `tests/utils/test_file_utils.py`. The tests of the YAML and collections code moved with it to `modules/envgene-yaml` and `modules/envgene-common`.

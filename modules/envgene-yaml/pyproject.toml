@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "envgene-yaml"
+version = "0.0.1"
+description = "EnvGene: YAML reading and writing, comments, JSON schema validation and sorting, EnvGene config"
+requires-python = "~=3.12"
+dependencies = [
+    "envgene-common",
+    "ruyaml==0.91.0",
+    "ruamel.yaml==0.18.5",
+    "ruamel.yaml.clib==0.2.8",
+    "pyyaml==6.0.2",
+    "jschon==0.11.0",
+    "jschon-sort==0.2.0",
+    "jsonschema==4.24.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.5", "ruff==0.11.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["envgene*"]
+namespaces = true
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"

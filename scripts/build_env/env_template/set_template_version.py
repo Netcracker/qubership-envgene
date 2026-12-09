@@ -1,9 +1,10 @@
 from pathlib import Path
 
-from envgenehelper import beautifyYaml, writeYamlToFile, logger, getEnvDefinitionPath
+from envgenehelper import beautifyYaml, logger, getEnvDefinitionPath
 from envgenehelper import getEnvDefinition
 from envgenehelper.business_helper import NamespaceRole
 from envgenehelper.models import TemplateVersionUpdateMode
+from envgene.yaml.io import write_yaml_file
 
 
 def _update_common_artifact_version(data: dict, version_to_add: str, env_definition_path: Path) -> None:
@@ -60,7 +61,7 @@ def update_version(
         logger.info(
             "Template update mode: TEMPORARY, Skip updating template artifact version in env_definition.yml")
         data.setdefault("generatedVersions", {})["generateEnvironmentLatestVersion"] = version_to_add
-        writeYamlToFile(env_definition_path, data)
+        write_yaml_file(env_definition_path, data)
         beautifyYaml(env_definition_path)
         return
 
@@ -69,5 +70,5 @@ def update_version(
     else:
         _update_bg_ns_artifact_version(data, bg_ns_target, version_to_add, env_definition_path)
 
-    writeYamlToFile(env_definition_path, data)
+    write_yaml_file(env_definition_path, data)
     beautifyYaml(env_definition_path)

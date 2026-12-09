@@ -1,5 +1,6 @@
 from build_env.render_config_env import EnvGenerator, build_minimal_render_context
-from envgenehelper import Path, get_current_env_dir_from_env_vars, getenv_with_error, writeYamlToFile
+from envgenehelper import Path, get_current_env_dir_from_env_vars, getenv_with_error
+from envgene.yaml.io import write_yaml_file
 
 NAMESPACE_MAP_FILE = "namespace-map.yml"
 
@@ -15,5 +16,5 @@ def compute_namespace_map() -> dict:
 
     namespace_map_path = Path(env_dir) / "Inventory" / NAMESPACE_MAP_FILE
     namespace_map_path.parent.mkdir(parents=True, exist_ok=True)
-    writeYamlToFile(namespace_map_path, namespace_by_deploy_postfix)
+    write_yaml_file(namespace_map_path, namespace_by_deploy_postfix)
     return namespace_by_deploy_postfix

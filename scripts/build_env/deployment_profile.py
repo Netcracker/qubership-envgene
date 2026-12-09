@@ -1,8 +1,9 @@
 from envgenehelper import INVENTORY_DIR_NAME, OperationType, Path, beautifyYaml, current_env_instance_store, \
-    getEnvDefinitionPath, get_schema_dir, getenv, logger, openFileAsString, readYaml, set_nested_yaml_attribute, \
-    writeYamlToFile
+    getEnvDefinitionPath, get_schema_dir, getenv, logger, openFileAsString, readYaml, set_nested_yaml_attribute
 from envgenehelper.deploy_plan_adapter import DELTA_DEPLOY_PLAN_FILE_NAME, DEPLOY_PLAN_FILE_NAME, DeployPlanEntity, \
     EnvgeneDeployPlan
+from envgene.yaml.io import write_yaml_file
+from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
 
 PROFILE_OVERRIDE_SUFFIX = "-profile-override"
 GENERATED_PROFILES_MAP_KEY = "generatedProfileDefaults"
@@ -117,7 +118,9 @@ def write_profile_override(env_dir: Path, deploy_postfix: str, entities: list[De
                            f"for this step")
     override_path.parent.mkdir(parents=True, exist_ok=True)
     logger.info(f"Writing the override of '{deploy_postfix}' with baseline '{profile_name}' to '{override_path}'")
-    writeYamlToFile(override_path, override, schema_name=RESOURCE_PROFILE_SCHEMA, schemas_dir=get_schema_dir())
+    validate_yaml_by_scheme_or_fail(input_yaml_content=override, schema_name=RESOURCE_PROFILE_SCHEMA,
+                                    schemas_dir=get_schema_dir())
+    write_yaml_file(override_path, override)
     beautifyYaml(override_path, header_text=GENERATED_HEADER)
     return override_path
 
@@ -141,7 +144,7 @@ def assign_generated_overrides(env_dir: Path, overrides_by_key: dict[str, str], 
         return assigned
     logger.info(f"'{GENERATED_PROFILES_MAP_KEY}' is set for: "
                 f"{', '.join(f'{key} = {overrides_by_key[key]}' for key in assigned)}")
-    writeYamlToFile(env_definition_path, on_file_env_definition)
+    write_yaml_file(env_definition_path, on_file_env_definition)
     return assigned
 
 

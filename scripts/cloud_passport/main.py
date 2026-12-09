@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from envgene_shared.utils.logger import logger
-from envgene_shared.utils.yaml_utils import writeYamlToFile, readYaml, openYaml
+from envgene_shared.utils.yaml_utils import readYaml, openYaml
 from envgene_shared.crypto.cred_store import current_cred_store
 from envgene_shared.crypto.fernet_handler import decrypt_Fernet_data, is_encrypted_Fernet
 from envgenehelper import unpack_archive, cleanup_dir, addHeaderToYaml, fetch_cred_value
@@ -14,6 +14,7 @@ from envgenehelper.errors import ValidationError
 
 from cloud_passport.cmdb import update_creds_to_cmdb_format
 from envgenehelper import get_cred_config
+from envgene.yaml.io import write_yaml_file
 
 SECRET_KEY = "SECRET_KEY"
 PASSPORT_JOB_NAME = "get_cloud_passport"
@@ -82,7 +83,7 @@ def process_passport_files(discovery_files, cloud_passport_dir, cloud_name):
                 lambda m: convert_secret(m.group(1)),
                 content,
             )
-            writeYamlToFile(cloud_passport_path, readYaml(replaced))
+            write_yaml_file(cloud_passport_path, readYaml(replaced))
             addHeaderToYaml(cloud_passport_path, header_text)
             break
 

@@ -6,11 +6,12 @@ from envgenehelper.business_helper import (
     parse_bg_ns_target,
 )
 from envgene_shared.utils.collections_utils import split_multi_value_param
-from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
+from envgene_shared.utils.yaml_utils import openYaml
 from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan, resolve_namespace_entry
 
 from build_env.namespace_render import NAMESPACE_MAP_FILE
 from pipeline.pipeline_parameters import PipelineParametersHandler
+from envgene.yaml.io import write_yaml_file
 
 _INTERMEDIATE_CALCULATED_FILE = "deploy-plan-calculated.yml"
 _INTERMEDIATE_MAPPED_FILE = "deploy-plan-mapped.yml"
@@ -76,7 +77,7 @@ def merge_deployment_plan(ctx: PipelineParametersHandler) -> None:
         namespace_map,
         parse_bg_ns_target(ctx.params.get("BG_NS_TARGET")),
     )
-    writeYamlToFile(mapped_plan_path, deploy_plan.to_dict())
+    write_yaml_file(mapped_plan_path, deploy_plan.to_dict())
 
     filtered_deploy_plan = DeploymentPlanGeneratorCommand.filter(
         deploy_plan=deploy_plan,

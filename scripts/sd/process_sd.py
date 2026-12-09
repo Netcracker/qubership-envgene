@@ -18,6 +18,7 @@ from envgenehelper.yaml_helper import load_json_or_yaml, dumpYamlToStr
 from typing_extensions import deprecated
 
 from pipeline.pipeline_parameters import PipelineParametersHandler
+from envgene.yaml.io import write_yaml_file
 
 
 APPDEFS_DIRNAME = "AppDefs"
@@ -74,7 +75,7 @@ def merge_sd(sd_path: Path, sd_data, merge_func):
     logger.info(f"Full sd before merge: {full_sd_yaml}")
     helper.check_dir_exist_and_create(sd_path.parent)
     result = merge_func(full_sd_yaml, sd_data)
-    helper.writeYamlToFile(sd_path, result)
+    write_yaml_file(sd_path, result)
     logger.info(f"Merged data into Target Path! - {result}")
 
 
@@ -166,15 +167,15 @@ def extract_sds_from_content(namespace_by_deploy_postfix: dict, base_sd_path: Pa
         else:
             logger.info("No existing SD found at destination. Proceeding to write new SD.")
         helper.check_dir_exist_and_create(path.dirname(sd_path))
-        helper.writeYamlToFile(sd_path, full_sd_from_pipe)
+        write_yaml_file(sd_path, full_sd_from_pipe)
         if helper.check_file_exists(sd_delta_path):
             helper.deleteFile(sd_delta_path)
         logger.info(f"Replaced existing SD with new data at: {sd_path}")
     else:
         if not helper.check_file_exists(sd_path):
-            helper.writeYamlToFile(sd_path, full_sd_from_pipe)
+            write_yaml_file(sd_path, full_sd_from_pipe)
         else:
-            helper.writeYamlToFile(sd_delta_path, full_sd_from_pipe)
+            write_yaml_file(sd_delta_path, full_sd_from_pipe)
             # Call merge_sd with correct merge function
             selected_merge_function = MERGE_METHODS.get(effective_merge_mode)
             if not selected_merge_function:

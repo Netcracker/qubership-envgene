@@ -17,10 +17,11 @@ from envgenehelper.file_helper import delete_dir, delete_dir_if_exists, deleteFi
 from envgene_shared.crypto.cred_store import current_cred_store
 from envgene_shared.utils.logger import logger
 from envgenehelper.sd_helper import get_sd_dir, SD_FILE_NAME, DELTA_SD_FILE_NAME
-from envgene_shared.utils.yaml_utils import writeYamlToFile, openYaml
+from envgene_shared.utils.yaml_utils import openYaml
 
 from effective_set.handle_effective_set_config import handle_effective_set_config
 from envgenehelper.models import ExternalCredentialProvisioning
+from envgene.yaml.io import write_yaml_file
 
 
 def run_gitlab_deploy_effective_set(ctx):
@@ -89,9 +90,9 @@ def _run_deploy_plan_partial(effective_set_dir, full_env_name, deploy_plan_delta
     cleanup_mapping.update(openYaml(cleanup_mapping_path, allow_default=True))
     runtime_mapping.update(openYaml(runtime_mapping_path, allow_default=True))
     deployment_mapping.update(openYaml(deployment_mapping_path, allow_default=True))
-    writeYamlToFile(cleanup_mapping_path, cleanup_mapping)
-    writeYamlToFile(runtime_mapping_path, runtime_mapping)
-    writeYamlToFile(deployment_mapping_path, deployment_mapping)
+    write_yaml_file(cleanup_mapping_path, cleanup_mapping)
+    write_yaml_file(runtime_mapping_path, runtime_mapping)
+    write_yaml_file(deployment_mapping_path, deployment_mapping)
 
 
 def _run_reverse_merge(effective_set_dir, deploy_plan: EnvgeneDeployPlan, deploy_plan_delta: EnvgeneDeployPlan):
@@ -133,7 +134,7 @@ def _run_reverse_merge(effective_set_dir, deploy_plan: EnvgeneDeployPlan, deploy
                     logger.warning(f"Namespace substring '{ns}' not found in mapping file {path}, skipping removing")
                     continue
                 mapping.pop(mapping_key)
-                writeYamlToFile(path, mapping)
+                write_yaml_file(path, mapping)
 
 
 def _resolve_generation_id(entry: DeployPlanEntity):

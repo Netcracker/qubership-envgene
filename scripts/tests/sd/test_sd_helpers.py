@@ -1,8 +1,9 @@
 import os
 from pathlib import Path
 
-from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
+from envgene_shared.utils.yaml_utils import openYaml
 from envgenehelper.test_helpers import TestHelpers
+from envgene.yaml.io import write_yaml_file
 
 
 def load_test_pipeline_sd_data(test_sd_dir, test_case_name):
@@ -22,11 +23,11 @@ def do_prerequisites(sd, test_sd_dir, output_dir, test_case_name, env, test_suit
     target_sd_dir = Path(env.env_path, "Inventory", "solution-descriptor")
 
     if test_case_name in test_suits_map["replace"]:
-        writeYamlToFile(target_sd_dir.joinpath(sd), "")
+        write_yaml_file(target_sd_dir.joinpath(sd), "")
     elif test_case_name in test_suits_map["basic_not_first"]:
-        writeYamlToFile(target_sd_dir.joinpath(sd), openYaml(pr_dir.joinpath("basic").joinpath(sd)))
+        write_yaml_file(target_sd_dir.joinpath(sd), openYaml(pr_dir.joinpath("basic").joinpath(sd)))
     elif test_case_name in test_suits_map["exclude"]:
-        writeYamlToFile(target_sd_dir.joinpath(sd), openYaml(pr_dir.joinpath("exclude").joinpath(sd)))
+        write_yaml_file(target_sd_dir.joinpath(sd), openYaml(pr_dir.joinpath("exclude").joinpath(sd)))
 
 
 def assert_sd_contents(test_sd_dir, output_dir, test_case_name, test_suits_map):

@@ -11,6 +11,8 @@ from envgenehelper.creds_helper import CRED_FIELD_DATA
 from envgenehelper.logger import logger
 
 from build_env.render_config_env import EnvGenerator, build_minimal_render_context
+from envgene.yaml.io import write_yaml_file
+from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
 
 MAVEN_PROVIDER = "MAVEN_PROVIDER"
 PUBLIC_CLOUD_PROVIDERS = ("aws", "gcp")
@@ -174,7 +176,7 @@ def run_regdefv2_adapter(ctx) -> None:
     transient_pubreg_params_file = run_transient_dir / helper.PUBREG_PARAMS_FILENAME
     regdef_v2_tmp_dir = run_transient_dir / REGDEFS_DIRNAME
 
-    helper.writeYamlToFile(transient_pubreg_params_file, params)
+    write_yaml_file(transient_pubreg_params_file, params)
     os.environ["LOCAL_PUBREG_FILE"] = str(transient_pubreg_params_file)
     logger.info(f"Registry auth parameters written to {transient_pubreg_params_file}")
     logger.debug(f"pubreg_params content: {helper.mask_sensitive(params, keys_to_mask=(helper.CRED_VALUE_TYPE_SECRET, helper.CRED_VALUE_TYPE_PASSWORD, helper.CRED_VALUE_TYPE_USERNAME, 'key'))}")
@@ -198,7 +200,7 @@ def run_regdefv2_adapter(ctx) -> None:
         v1_data = helper.openYaml(regdef_file)
 
         if v1_data.get("version") == "2.0" or "authConfig" in v1_data:
-            helper.writeYamlToFile(regdef_v2_tmp_dir / regdef_file.name, v1_data)
+            write_yaml_file(regdef_v2_tmp_dir / regdef_file.name, v1_data)
             logger.warning(f"{regdef_file.name}  already v2 — copied as-is. "
                            f"Deriving registry auth from registry v2 auth parameters is not  primary flow")
             continue
@@ -206,7 +208,8 @@ def run_regdefv2_adapter(ctx) -> None:
         file_auth_config = _build_auth_config(params, TRANSIENT_CRED_ID, maven_provider)
 
         v2_data = _convert_v2_from_v1(v1_data, file_auth_config, ctx.helm_map_repositories)
-        helper.writeYamlToFile(regdef_v2_tmp_dir / regdef_file.name, v2_data, schema_name="regdef-v2.schema.json")
+        validate_yaml_by_scheme_or_fail(input_yaml_content=v2_data, schema_name="regdef-v2.schema.json")
+        write_yaml_file(regdef_v2_tmp_dir / regdef_file.name, v2_data)
         logger.info(f"Synthesized v2 for {regdef_file.name}")
 
     if auth_method != AUTH_METHOD_ANONYMOUS:

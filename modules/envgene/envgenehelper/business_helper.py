@@ -15,11 +15,12 @@ from .collections_helper import dump_as_yaml_format
 from .file_helper import extractNameFromFile, check_file_exists, check_dir_exists, getParentDirName, \
     extractNameFromDir
 from envgene_shared.utils.logger import logger
-from .yaml_helper import findYamls, openYaml, yaml, writeYamlToFile, store_value_to_yaml, \
+from .yaml_helper import findYamls, openYaml, yaml, store_value_to_yaml, \
     validate_yaml_by_scheme_or_fail, find_yaml_file
 
 from envgene_shared.utils.business_utils import getenv_with_error, get_schema_dir
 from envgene.core.paths import PUBREG_PARAMS_FILENAME, pubreg_transient_dir  # noqa: F401
+from envgene.yaml.io import write_yaml_file
 
 # const
 INVENTORY_DIR_NAME = "Inventory"
@@ -206,7 +207,7 @@ def update_generated_versions(env_dir, stage_tag, template_version=""):
     else:
         version = "UNDEFINED"
     env_definition_path = getEnvDefinitionPath(env_dir)
-    writeYamlToFile(env_definition_path, env_definition_yaml)
+    write_yaml_file(env_definition_path, env_definition_yaml)
     logger.info(f"Generated version {version} updated for stage tag {stage_tag} in environment {env_definition_path}")
 
 

@@ -10,9 +10,11 @@ type = layers
 containers =
     envgene
 layers =
-    git
-    files
-    core.enums | core.paths
+    git | gitlab
+    core.config
+    yaml
+    files | http | plugins
+    core.enums | core.paths | core.constants
     common
 
 [importlinter:contract:no-facades]

@@ -8,7 +8,7 @@ from envgenehelper.deploy_plan_adapter import DeployPlanEntity, EnvgeneDeployPla
 from envgenehelper.effective_set_helper import ESGenerationContext, ES_DIR_NAME, ES_MAPPING_FILE, GenerationMode, \
     PartialMergeMode, EXTERNAL_CREDENTIAL_DIR, EXTERNAL_CREDENTIAL_FILE
 from envgenehelper.yaml_helper import yaml_from_string as openYamlFromStr
-from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
+from envgene_shared.utils.yaml_utils import openYaml
 
 from effective_set import effective_set_entrypoint
 from envgene_shared.crypto.cred_store import CredStore
@@ -16,6 +16,7 @@ from effective_set.effective_set_entrypoint import _run_deploy_plan_full, _run_d
     _run_reverse_merge, _resolve_generation_id, _save_es_app_dirs, _restore_saved_dirs, \
     _clear_uniq_for_version_dirs, run_gitlab_deploy_effective_set, \
     run_legacy_sd_effective_set as run_entrypoint
+from envgene.yaml.io import write_yaml_file
 
 
 PARAMETERS_CONTENT = '{"param": "value"}'
@@ -334,7 +335,7 @@ class TestRunReverseMerge:
         create_es_app_dirs(es, DP_1, APP_1)
         runtime_mapping_path = es / ESGenerationContext.RUNTIME.value / ES_MAPPING_FILE
         runtime_mapping_path.parent.mkdir(parents=True, exist_ok=True)
-        writeYamlToFile(runtime_mapping_path, {f"{DP_1}/{APP_1}": {"some": "mapping"}, "dp-3/app-3": {}})
+        write_yaml_file(runtime_mapping_path, {f"{DP_1}/{APP_1}": {"some": "mapping"}, "dp-3/app-3": {}})
 
         _run_reverse_merge(es, fake_plan([]), fake_plan([entry(APP_1, APP_VERSION, DP_1)]))
 
@@ -348,7 +349,7 @@ class TestRunReverseMerge:
         create_es_app_dirs(es, DP_1, APP_1)
         create_es_cleanup_dir(es, DP_1)
         cleanup_mapping_path = es / ESGenerationContext.CLEANUP.value / ES_MAPPING_FILE
-        writeYamlToFile(cleanup_mapping_path, {DP_1: "/cleanup/path"})
+        write_yaml_file(cleanup_mapping_path, {DP_1: "/cleanup/path"})
 
         _run_reverse_merge(es, fake_plan([]), fake_plan([entry(APP_1, APP_VERSION, DP_1)]))
 

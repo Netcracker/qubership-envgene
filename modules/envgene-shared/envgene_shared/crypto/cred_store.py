@@ -12,7 +12,9 @@ from envgene_shared.crypto.sops_handler import expected_age_recipients_for, is_e
 from envgene_shared.utils.business_utils import get_schema_dir
 from envgene_shared.utils.crypt_utils import get_crypt, is_effective_set_cred_file, is_empty_cred_text
 from envgene_shared.utils.yaml_utils import dumpYamlToStr, get_empty_yaml, make_quotes_for_strings, readYaml, \
-    remove_cred_yaml_comments, sortYaml, validate_yaml_by_scheme_or_fail
+    validate_yaml_by_scheme_or_fail
+from envgene.yaml.comments import remove_all_comments
+from envgene.yaml.schema import sort_yaml_by_schema_file
 
 
 class CredStore:
@@ -91,9 +93,9 @@ class CredStore:
     def _write(self, key, obj):
         is_es = is_effective_set_cred_file(key)
         if not is_es:
-            obj = sortYaml(obj, get_schema_dir() / "credential.schema.json", False, validate=False)
+            obj = sort_yaml_by_schema_file(obj, get_schema_dir() / "credential.schema.json", False, validate=False)
             make_quotes_for_strings(obj)
-            remove_cred_yaml_comments(obj)
+            remove_all_comments(obj)
         # empty cred file in es is correct case
         text = "" if is_es and not obj else dumpYamlToStr(obj)
         data = encrypt_bytes(text.encode("utf-8"), key, old_data=self._old_data_for_sops_edit(key, obj, is_es),

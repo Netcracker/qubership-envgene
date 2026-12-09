@@ -1,12 +1,12 @@
 # envgenehelper — Core Python Library
 
-Pip-installable package (`envgenehelper`, v0.0.1 — version is a setuptools formality, not published anywhere; see root `AGENTS.md` "Python module layout"). Python 3.12+. All public symbols are reexported from `__init__.py`. Imported by every other Python module in the repository. Depends on `envgene-shared` (`envgene_shared` package) for logger, YAML/file utilities, collections utilities, and credential crypto — see `modules/envgene-shared/AGENTS.md`.
+Pip-installable package (`envgenehelper`, v0.0.1 — version is a setuptools formality, not published anywhere; see root `AGENTS.md` "Python module layout"). Python 3.12+. All public symbols are re-exported lazily (PEP 562) from `__init__.py`: a name is imported on first access, and `import envgenehelper` installs the `sys.excepthook` of `envgene.common.logging`. Imported by every other Python module in the repository. Depends on `envgene-shared` (`envgene_shared` package) for logger, YAML/file utilities, collections utilities, and credential crypto — see `modules/envgene-shared/AGENTS.md`.
 
 ## Module Reference
 
 | File | Responsibility |
 | ------ | --------------- |
-| `yaml_helper.py` | All YAML I/O (ruyaml), deep merge with comment preservation, schema-ordered sort (`sortYaml` → `jschon_tools.process_json_doc`, an external pip dependency in this branch, not a local package), JSON schema validation (`validate_yaml_by_scheme_or_fail`) |
+| `yaml_helper.py` | Facade: re-exports `envgene.yaml.io`, `envgene.yaml.comments`, `envgene.yaml.schema`; still holds `store_value_to_yaml`, `set_nested_yaml_attribute`, `merge_dict_key_with_comment` (they need `models.YamlBacked`) |
 | `business_helper.py` | Env directory navigation (`find_env_instances_dir`, `get_current_env_dir_from_env_vars`), `env_definition.yml` read/write, `NamespaceFile` / `NamespaceRole`, cloud passport lookup, BG domain helpers |
 | `creds_helper.py` | Credential macro detection (`check_is_cred`), macro expansion (`expand_cred_macro_and_return_value`), credential YAML merging, `validate_creds` |
 | `sd_helper.py` | SD merge algorithms: `basic_merge`, `basic_exclusion_merge`; `MergeType` enum; `calculate_merge_mode` |
@@ -14,17 +14,17 @@ Pip-installable package (`envgenehelper`, v0.0.1 — version is a setuptools for
 | `config_helper.py` | Reads `configuration/config.yml`, loads regdef V1/V2 JSON schemas, auto-detects schema version |
 | `env_helper.py` | `Environment` dataclass — loads inventory + credentials together |
 | `errors.py` | Facade: re-exports `envgene.common.errors` (`EnvGeneError` hierarchy). Codes format: `ENVGENE-XXXX` |
-| `collections_helper.py` | `dict_merge` (None = absent, b wins), `compare_dicts` → (diff_paths, removed_paths), `split_multi_value_param` |
+| `collections_helper.py` | Facade: re-exports `envgene.common.collections`, `envgene.common.params`, `dump_as_yaml_format` from `envgene.yaml.io` |
 | `file_helper.py` | Facade: re-exports `envgene.files.ops` |
 | `params_helper.py` | `validate_parameters` — checks for `envgeneNullValue` in deployParameters, e2eParameters, technicalConfigurationParameters |
 | `deployer.py` | CMDB deployer config resolution, credential macro resolution in deployer files |
-| `http_helper.py` | `ApiClient` with GET/download, raises `IntegrationError` |
-| `git_helper.py` | `GitLabClient` (pipeline jobs, artifact download, project variables); re-exports `GitRepoManager`, `GitContext`, `ConflictError` from `envgene.git.repo` |
+| `http_helper.py` | Facade: re-exports `envgene.http.client` |
+| `git_helper.py` | Facade: re-exports `envgene.git.repo` and `envgene.gitlab.client` |
 | `repo_paths.py` | Facade: re-exports `envgene.core.paths` |
 | `retry/` | Facade: re-exports `envgene.common.retry` |
-| `plugin_engine/` | Plugin discovery: `IPluginRegistry` metaclass, `PluginEngine` scans `plugins_dir` for `main.py` files |
+| `plugin_engine/` | Facade: re-exports `envgene.plugins.engine` and `envgene.plugins.contract` |
 | `models.py` | `TemplateVersionUpdateMode(StrEnum)`, `SbomRetentionConfig(BaseModel)` |
-| `constants.py` | `cleanup_targets` list, `CI_JOB_ARTIFACT_MAX_SIZE_MB = 600` |
+| `constants.py` | Facade: re-exports `envgene.core.constants` |
 
 ## Important Conventions
 
