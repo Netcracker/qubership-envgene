@@ -290,6 +290,14 @@ def effective_set_pipeline_credentials_contain(workspace: EnvGeneWorkspace, key_
     )
 
 
+@then(parsers.parse('the effective set pipeline parameters contain "{key_value}"'))
+def effective_set_pipeline_params_contain(workspace: EnvGeneWorkspace, key_value: str) -> None:
+    path = _es_root(workspace) / "pipeline" / "parameters.yaml"
+    assert path.exists(), f"effective-set/pipeline/parameters.yaml does not exist at {path}"
+    content = path.read_text(encoding="utf-8")
+    assert key_value in content, f"'{key_value}' not found in {path}.\nContents: {content}"
+
+
 @then(parsers.parse('the effective set pipeline parameters do not contain "{key_value}"'))
 def effective_set_pipeline_params_do_not_contain(workspace: EnvGeneWorkspace, key_value: str) -> None:
     path = _es_root(workspace) / "pipeline" / "parameters.yaml"

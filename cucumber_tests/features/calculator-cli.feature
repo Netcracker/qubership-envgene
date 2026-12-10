@@ -222,6 +222,17 @@ Feature: Calculator CLI
     Then the pipeline fails
     And the pipeline log shows "CUSTOM_PARAMS namespaces.core cannot contain 'pipeline'; it is only allowed at the top level"
 
+  # why: CUSTOM_PARAMS has the highest priority, so a pipeline Custom Param overrides a pipeline
+  # parameter that the Cloud already has. The overridden key goes to pipeline/credentials.yaml
+  # with the custom value, and other non sensitive parameters remian in pipeline/parameters.yaml
+  Scenario: UC-CC-CP-13: CUSTOM_PARAMS Pipeline Section Overrides a Pipeline Parameter from a ParameterSet
+    Given the workspace is initialized with test data from "e2e/uc_cc_cp_13"
+    And the pipeline parameter "CUSTOM_PARAMS" is set to "{\"pipeline\":{\"cloud_level_param\":\"from-custom\"}}"
+    When the unified pipeline orchestrator runs
+    Then the effective set is generated successfully
+    And the effective set pipeline credentials contain "cloud_level_param: from-custom"
+    And the effective set pipeline parameters do not contain "cloud_level_param: from-paramset"
+    And the effective set pipeline parameters contain "untouched_param: untouched-value"
 
   # ── Generation ID Types (UC-CC-GI-*) ─────────────────────────────────────────
 
