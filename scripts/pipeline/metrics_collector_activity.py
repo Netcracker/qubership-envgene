@@ -170,7 +170,15 @@ def build_structured_event_body(
 
 
 def resolve_technical_version() -> str:
-    return os.getenv("ENVGENE_VERSION", "").strip()
+    """The version of the image the job runs in: GitLab names it, the project variable is the fallback."""
+    return _image_tag(os.getenv("CI_JOB_IMAGE", "")) or os.getenv("ENVGENE_VERSION", "").strip()
+
+
+def _image_tag(reference: str) -> str:
+    """The tag of an image reference, or an empty string when it carries none."""
+    name = reference.strip().partition("@")[0]
+    _, separator, tag = name.rpartition(":")
+    return "" if not separator or "/" in tag else tag
 
 
 def _schema_dir() -> Path | None:
