@@ -54,7 +54,6 @@ public class ApplicationServiceCliImpl implements ApplicationService {
             CloudDTO cloudDTO = inputData.getCloudDTO();
             application = getApplicationLinkDTO(applicationName, cloudDTO.getApplications());
             if (application == null) {
-                logWarning(String.format(ENTITY_NOT_FOUND, "Application"));
                 return null;
             }
         }
