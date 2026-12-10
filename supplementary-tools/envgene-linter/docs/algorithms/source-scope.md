@@ -70,7 +70,7 @@ This includes the supported nested Credential ID fields in rendered Cloud object
    Source selection excludes generated entries before grouping so authored group findings remain available.
 5. Render the same selected findings in console, HTML, and JSON without adding excluded-file report entries.
 
-The [generator cleanup list](/modules/envgene/envgenehelper/constants.py),
+The [generator cleanup list](/modules/envgene-common/envgene/core/constants.py),
 [namespace map writer](/scripts/build_env/namespace_render.py), and
 [deployment plan writer](/scripts/deployment_plan/process_deployment_plan.py) define the supported output paths.
 
