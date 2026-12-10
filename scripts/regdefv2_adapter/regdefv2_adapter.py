@@ -7,6 +7,7 @@ from artifact_searcher.auth_resolver import (
 import envgenehelper as helper
 from envgene_shared.crypto.cred_store import current_cred_store
 from envgenehelper.business_helper import get_current_env_dir_from_env_vars
+from envgenehelper.config_helper import appregdef_lookup_dirs, REGDEFS_DIRNAME
 from envgenehelper.creds_helper import CRED_FIELD_DATA
 from envgenehelper.logger import logger
 
@@ -14,8 +15,6 @@ from build_env.render_config_env import EnvGenerator, build_minimal_render_conte
 
 MAVEN_PROVIDER = "MAVEN_PROVIDER"
 PUBLIC_CLOUD_PROVIDERS = ("aws", "gcp")
-
-REGDEFS_DIRNAME = "RegDefs"
 
 TRANSIENT_CRED_ID = "transient-pub-reg-creds"
 AUTH_CONFIG_KEY = "pub-reg-auth"
@@ -189,12 +188,10 @@ def run_regdefv2_adapter(ctx) -> None:
     secret_key = params.get("PUB_REG_SECRET")
     _validate_required_pubreg_params(params, maven_provider, auth_method)
 
-    source_regdefs_path = ctx.committed_regdefs_dir
-    if not source_regdefs_path.is_dir():
-        raise ValueError(f"{source_regdefs_path} does not exist; cannot synthesize RegDef v2")
+    source_regdefs_paths = appregdef_lookup_dirs(ctx.work_dir, ctx.full_env_name)[REGDEFS_DIRNAME]
     regdef_v2_tmp_dir.mkdir(parents=True, exist_ok=True)
     for regdef_name in ctx.rendered_regdef_names:
-        regdef_file = source_regdefs_path / f"{regdef_name}.yml"
+        regdef_file = helper.find_yaml_in_dirs(regdef_name, source_regdefs_paths)
         v1_data = helper.openYaml(regdef_file)
 
         if v1_data.get("version") == "2.0" or "authConfig" in v1_data:

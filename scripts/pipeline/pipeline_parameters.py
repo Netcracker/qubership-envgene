@@ -13,12 +13,12 @@ from pydantic import BaseModel, Field
 from envgene_shared.utils.business_utils import to_bool
 from envgene_shared.utils.logger import logger
 from envgene_shared.utils.file_utils import writeToFile
-from regdefv2_adapter.regdefv2_adapter import REGDEFS_DIRNAME
 from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
 from envgenehelper.effective_set_helper import GenerationMode, PartialMergeMode, resolve_es_generation_mode
 from envgenehelper.sd_helper import MergeType
 from envgenehelper.models import PipelineType, TemplateVersionUpdateMode, OperationType, BgdOperation, \
     DeltaDeployType, ExternalCredentialProvisioning
+from envgenehelper.config_helper import APPDEFS_DIRNAME, REGDEFS_DIRNAME, resolve_appregdef_dirs
 from envgenehelper.plugin_engine import PluginEngine
 
 JOB_ENV_EXPORTS = (
@@ -42,9 +42,6 @@ class PipelineParametersHandler(BaseModel):
     deploy_plan_delta: EnvgeneDeployPlan = Field(default_factory=lambda: EnvgeneDeployPlan(entities=[]))
     work_dir: Path = Field(default_factory=lambda: Path(getenv('CI_PROJECT_DIR')))
     dotenv_path: Path = Field(default_factory=lambda: Path(f"{getenv('CI_PROJECT_DIR')}/envgene-vars.env"))
-    committed_regdefs_dir: Path = Field(
-        default_factory=lambda: Path(getenv('CI_PROJECT_DIR')) / REGDEFS_DIRNAME.lower()
-    )
     # for reg defs v2 calculated from cloud e2e params
     transient_regdefs_dir: Optional[Path] = None
     rendered_regdef_names: list[str] = Field(default_factory=list)
@@ -57,7 +54,7 @@ class PipelineParametersHandler(BaseModel):
 
 
     @staticmethod
-    def build_params() -> dict: 
+    def build_params() -> dict:
         full_env_name = getenv("ENV_NAMES")
 
         params = {
@@ -136,6 +133,11 @@ class PipelineParametersHandler(BaseModel):
             'CLUSTER_NAME': cluster_name,
             'ENVIRONMENT_NAME': env_name,
         }
+
+        appregdef_dirs = resolve_appregdef_dirs(getenv('CI_PROJECT_DIR'), full_env_name)
+        os.environ['LOCAL_APPDEFS_PATH'] = str(appregdef_dirs[APPDEFS_DIRNAME])
+        os.environ['LOCAL_REGDEFS_PATH'] = str(appregdef_dirs[REGDEFS_DIRNAME])
+
         internal_params.update({name: value for name in JOB_ENV_EXPORTS if (value := getenv(name))})
         for k, v in internal_params.items():
             os.environ[k] = v

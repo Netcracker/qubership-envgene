@@ -28,6 +28,7 @@ def remove_pipeline_parameter(workspace: EnvGeneWorkspace, param: str):
 
 
 @given(parsers.parse('the config parameter "{param}" is set to {value}'))
+@when(parsers.parse('the config parameter "{param}" is changed to "{value}"'))
 def set_config_parameter_raw(workspace: EnvGeneWorkspace, param: str, value: str):
     if value.lower() == 'true':
         val = True

@@ -4,8 +4,16 @@ from pathlib import Path
 import pytest
 
 from envgenehelper import get_schema
-from envgenehelper.config_helper import get_artifact_coordinate_source, get_sbom_cache_enabled
-from envgenehelper.models import ArtifactCoordinateSource
+from envgenehelper.config_helper import (
+    APPDEFS_DIRNAME,
+    REGDEFS_DIRNAME,
+    appregdef_lookup_dirs,
+    get_app_reg_defs_placement,
+    get_artifact_coordinate_source,
+    get_sbom_cache_enabled,
+    resolve_appregdef_dirs,
+)
+from envgenehelper.models import AppRegDefsPlacement, ArtifactCoordinateSource
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[3] / "schemas"
 
@@ -65,3 +73,70 @@ def test_non_boolean_sbom_cache_enabled_fails_validation(tmp_path, monkeypatch, 
 
     with pytest.raises(ValueError):
         get_sbom_cache_enabled()
+
+
+@pytest.mark.parametrize("config_text, expected", [
+    ("crypt: false\n", "root"),
+    ("crypt: false\napp_reg_defs_placement: root\n", "root"),
+    ("crypt: false\napp_reg_defs_placement: env\n", "env"),
+    ("crypt: false\napp_reg_defs_placement: dual\n", "dual"),
+])
+def test_app_reg_defs_placement_from_config(tmp_path, monkeypatch, config_text, expected):
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    (tmp_path / "configuration").mkdir()
+    (tmp_path / "configuration" / "config.yml").write_text(config_text)
+
+    assert get_app_reg_defs_placement().value == expected
+
+
+@pytest.mark.parametrize("value", ["ROOT", "unknown"])
+def test_unknown_app_reg_defs_placement_fails_config_validation(tmp_path, monkeypatch, value):
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    (tmp_path / "configuration").mkdir()
+    (tmp_path / "configuration" / "config.yml").write_text(f"crypt: false\napp_reg_defs_placement: {value}\n")
+
+    with pytest.raises(ValueError, match="Validation failed"):
+        get_app_reg_defs_placement()
+
+
+@pytest.mark.parametrize("placement, expected_appdefs, expected_regdefs", [
+    (AppRegDefsPlacement.ROOT, "repo/appdefs", "repo/regdefs"),
+    (AppRegDefsPlacement.ENV, "repo/environments/cluster-01/env-01/AppDefs",
+     "repo/environments/cluster-01/env-01/RegDefs"),
+    (AppRegDefsPlacement.DUAL, "repo/environments/cluster-01/env-01/AppDefs",
+     "repo/environments/cluster-01/env-01/RegDefs"),
+])
+def test_resolve_appregdef_dirs_follows_placement(tmp_path, placement, expected_appdefs, expected_regdefs):
+    dirs = resolve_appregdef_dirs(tmp_path / "repo", "cluster-01/env-01", placement)
+
+    assert dirs == {
+        APPDEFS_DIRNAME: tmp_path / expected_appdefs,
+        REGDEFS_DIRNAME: tmp_path / expected_regdefs,
+    }
+
+
+def test_resolve_appregdef_dirs_reads_placement_from_config(tmp_path, monkeypatch):
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    (tmp_path / "configuration").mkdir()
+    (tmp_path / "configuration" / "config.yml").write_text("crypt: false\napp_reg_defs_placement: env\n")
+
+    dirs = resolve_appregdef_dirs(tmp_path, "cluster-01/env-01")
+
+    assert dirs[APPDEFS_DIRNAME] == tmp_path / "environments" / "cluster-01" / "env-01" / "AppDefs"
+
+
+@pytest.mark.parametrize("placement", ["root", "env", "dual", None])
+def test_appregdef_lookup_dirs_is_root_first_in_every_mode(tmp_path, monkeypatch, placement):
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    if placement is not None:
+        (tmp_path / "configuration").mkdir()
+        (tmp_path / "configuration" / "config.yml").write_text(
+            f"crypt: false\napp_reg_defs_placement: {placement}\n")
+
+    dirs = appregdef_lookup_dirs(tmp_path, "cluster-01/env-01")
+
+    env_dir = tmp_path / "environments" / "cluster-01" / "env-01"
+    assert dirs == {
+        APPDEFS_DIRNAME: [tmp_path / "appdefs", env_dir / "AppDefs"],
+        REGDEFS_DIRNAME: [tmp_path / "regdefs", env_dir / "RegDefs"],
+    }

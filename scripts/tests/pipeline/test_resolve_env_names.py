@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pytest
 
@@ -101,14 +102,12 @@ class TestResolveEnvNames:
 
 class TestBuildResolvedVariables:
     @pytest.mark.unit
-    def test_single_env_adds_local_paths(self, monkeypatch):
+    def test_single_env_adds_pubreg_file_only(self, monkeypatch):
         monkeypatch.setenv("CI_PROJECT_DIR", "/instance-repo")
 
         assert build_resolved_variables(["cluster-01/env-01"]) == {
             "ENV_NAMES": "cluster-01/env-01",
-            "LOCAL_APPDEFS_PATH": "/instance-repo/environments/cluster-01/env-01/AppDefs",
-            "LOCAL_REGDEFS_PATH": "/instance-repo/environments/cluster-01/env-01/RegDefs",
-            "LOCAL_PUBREG_FILE": "/instance-repo/tmp/envgene-regdefv2-adapter/pubreg_params.yaml",
+            "LOCAL_PUBREG_FILE": str(Path("/instance-repo") / "tmp" / "envgene-regdefv2-adapter" / "pubreg_params.yaml"),
         }
 
     @pytest.mark.unit

@@ -45,10 +45,5 @@ def build_resolved_variables(env_names: list[str]) -> dict[str, str]:
     variables: dict[str, str] = {"ENV_NAMES": ",".join(env_names)}
     if len(env_names) == 1:
         ci_project_dir = os.getenv('CI_PROJECT_DIR')
-        env_dir = f"{ci_project_dir}/environments/{env_names[0]}"
-        variables.update({
-            "LOCAL_APPDEFS_PATH": f"{env_dir}/AppDefs",
-            "LOCAL_REGDEFS_PATH": f"{env_dir}/RegDefs",
-            "LOCAL_PUBREG_FILE": str(pubreg_transient_dir(ci_project_dir) / PUBREG_PARAMS_FILENAME),
-        })
+        variables["LOCAL_PUBREG_FILE"] = str(pubreg_transient_dir(ci_project_dir) / PUBREG_PARAMS_FILENAME)
     return variables

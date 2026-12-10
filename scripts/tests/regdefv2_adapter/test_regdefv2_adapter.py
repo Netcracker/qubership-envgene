@@ -105,6 +105,10 @@ def pipeline_env(monkeypatch, tmp_path):
     monkeypatch.setenv("PIPELINE_TYPE", "")
     monkeypatch.setenv("APPLICATION_VERSIONS", "")
     monkeypatch.setenv("JSON_SCHEMAS_DIR", str(Path(__file__).resolve().parents[3] / "schemas"))
+    for name in ("LOCAL_APPDEFS_PATH", "LOCAL_REGDEFS_PATH", "LOCAL_PUBREG_FILE"):
+        previous = os.environ.pop(name, None)
+        if previous is not None:
+            monkeypatch.setenv(name, previous)
 
     (tmp_path / "configuration").mkdir()
     (tmp_path / "configuration" / "config.yml").write_text("crypt: false\n")
@@ -366,12 +370,44 @@ class TestRegdefV2Adapter:
         assert "LOCAL_PUBREG_FILE" not in os.environ
 
     @pytest.mark.unit
-    def test_committed_regdefs_dir_ignores_placement_mode(self, tmp_path):
-        (tmp_path / "configuration" / "config.yml").write_text("crypt: false\napp_reg_defs_placement: root\n")
-
+    def test_synthesizes_from_env_regdefs_when_root_has_none(self, tmp_path):
+        env_regdefs = tmp_path / "environments" / "cluster-01" / "env-01" / "RegDefs"
+        env_regdefs.mkdir(parents=True)
+        env_regdef = {**V1_REGDEF, "mavenConfig": {**V1_REGDEF["mavenConfig"], "targetRelease": "env-release"}}
+        (env_regdefs / "registry-1.yml").write_text(yaml.safe_dump(env_regdef))
+        (tmp_path / "regdefs" / "registry-1.yml").unlink()
         ctx = _ctx()
 
-        assert ctx.committed_regdefs_dir == tmp_path / "regdefs"
+        run_regdefv2_adapter(ctx)
+
+        synthesized = openYaml(ctx.transient_regdefs_dir / "registry-1.yml")
+        assert synthesized["mavenConfig"]["targetRelease"] == "env-release"
+
+    @pytest.mark.unit
+    def test_root_regdef_wins_over_env_regdef(self, tmp_path):
+        env_regdefs = tmp_path / "environments" / "cluster-01" / "env-01" / "RegDefs"
+        env_regdefs.mkdir(parents=True)
+        env_regdef = {**V1_REGDEF, "mavenConfig": {**V1_REGDEF["mavenConfig"], "targetRelease": "env-release"}}
+        (env_regdefs / "registry-1.yml").write_text(yaml.safe_dump(env_regdef))
+        ctx = _ctx()
+
+        run_regdefv2_adapter(ctx)
+
+        synthesized = openYaml(ctx.transient_regdefs_dir / "registry-1.yml")
+        assert synthesized["mavenConfig"]["targetRelease"] == V1_REGDEF["mavenConfig"]["targetRelease"]
+
+    @pytest.mark.unit
+    def test_missing_regdef_in_root_and_env_fails_naming_both(self, tmp_path):
+        (tmp_path / "regdefs" / "registry-1.yml").unlink()
+        ctx = _ctx()
+
+        with pytest.raises(FileNotFoundError) as excinfo:
+            run_regdefv2_adapter(ctx)
+
+        message = str(excinfo.value)
+        assert "registry-1" in message
+        assert str(tmp_path / "regdefs") in message
+        assert str(tmp_path / "environments" / "cluster-01" / "env-01" / "RegDefs") in message
 
     @pytest.mark.unit
     def test_helm_map_repositories_url_of_group_repo_becomes_helm_domain(self, tmp_path):
