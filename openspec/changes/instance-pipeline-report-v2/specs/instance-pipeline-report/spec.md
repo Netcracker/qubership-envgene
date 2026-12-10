@@ -31,10 +31,15 @@ and SHALL fall back to `ENVGENE_VERSION`.
 - **WHEN** `ENVGENE_VERSION` is unset and the job image names a tag
 - **THEN** the report names the tag of the image and the job log carries a warning
 
-#### Scenario: The image names no version
+#### Scenario: The image carries no tag
 
-- **WHEN** the CI job image is pinned by digest or carries no tag, or the run has no CI job image at all
-- **THEN** the report names `ENVGENE_VERSION`
+- **WHEN** the CI job image is pinned by digest or carries no tag at all
+- **THEN** the report names `ENVGENE_VERSION` and the job log carries a warning that the image carries no tag
+
+#### Scenario: The run has no CI job image
+
+- **WHEN** the run has no CI job image, for example a local or a GitHub Actions run
+- **THEN** the report names `ENVGENE_VERSION` and the job log carries no warning
 
 #### Scenario: The image cannot be read
 
