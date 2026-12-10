@@ -10,8 +10,8 @@ come after the checkout, because with GitLab `GIT_CHECKOUT: false` `configuratio
 are installed even when an earlier step failed, so the Metrics Collector `job-start` can reach the collector.
 `handle_certs` writes `GIT_SSL_CAINFO` and `REQUESTS_CA_BUNDLE` to `~/.bashrc`; the job sources it again before `job-start`
 and the orchestrator. `bootstrap.py` imports only `envgene.*` from the `envgene-common` and `envgene-git` distributions,
-so it starts in about 200 ms (`tests/pipeline/test_bootstrap.py` checks it loads neither `envgenehelper` nor
-`envgene_shared`). Then, in the main process (not in fan-out children), `dispatch()` calls `prepare_job()`:
+so it starts in about 200 ms (`tests/pipeline/test_bootstrap.py` checks importing it pulls neither the heavy
+`envgene.yaml`/`envgene.crypto`/`envgene.instance` layers nor `requests`, `ruyaml`, `jschon`). Then, in the main process (not in fan-out children), `dispatch()` calls `prepare_job()`:
 `resolve_env_names()` (also derives `ENV_NAMES` from `CLUSTER_NAME` + `ENVIRONMENT_NAME`) and
 `build_resolved_variables()` into `os.environ`. `PipelineParametersHandler` writes `REQUESTS_CA_BUNDLE` and the
 `LOCAL_*` paths (`JOB_ENV_EXPORTS`) to `envgene-vars.env`, because `argocd-dpg` and `es-pusher` run after the
@@ -19,7 +19,7 @@ orchestrator in the same CI job and read them from the shell.
 
 Steps, in order: `PassportStep` → `CredentialRotationStep` → `WarmupStep` (`GITLAB_DEPLOY` + `OPERATION_TYPE: BGD` + `BGD_OPERATION: warmup`) → `InventoryGenerationStep` → `SetTemplateVersionStep` → `AppregdefRenderStep` (`ENV_BUILDER` or `GITLAB_DEPLOY`) → `DeployPostfixNamespaceMapStep` (`ENV_BUILDER` or `GITLAB_DEPLOY` — computes `ctx.namespace_by_deploy_postfix`) → `ProcessSdStep` → `ProcessDeploymentPlanStep` (`GITLAB_DEPLOY`) → `EnvBuildStep` → `GenerateEffectiveSetStep` → `GitCommitStep` (`git_commit()` lives in `scripts/git_commit/git_commit.py`, always runs — `git_commit()` itself no-ops when there's nothing to stage).
 
-Both the old (SD-driven) and new (`GITLAB_DEPLOY`) flows converge on the same `dpg`-based `DeployPlanEntity` model: `ProcessSdStep` adapts `sd.yaml`/`delta_sd.yaml` into a `deploy-plan.yml` via `envgenehelper.deploy_plan_adapter.adapt_sd_to_deploy_plan()` (using the namespace map already computed by `DeployPostfixNamespaceMapStep`), while `ProcessDeploymentPlanStep` produces one directly via `dpg`. `deploy-plan.yml` (the full plan) is always written to `Inventory/deploy-plan.yml`, but what feeds the Java Effective Set CLI's `--deploy-plan-path` differs by flow/operation: the legacy SD flow feeds full or delta content per `GenerationMode`/`PartialMergeMode`; `GITLAB_DEPLOY` DEPLOY and BGD warmup always feed `delta-deploy-plan.yml` (the operation's delta — computed by `merge_deployment_plan`/`create_dp_for_warmup`, never the full plan); `GITLAB_DEPLOY` CLEAN invokes the CLI with no deploy plan (`dp_path=None`).
+Both the old (SD-driven) and new (`GITLAB_DEPLOY`) flows converge on the same `dpg`-based `DeployPlanEntity` model: `ProcessSdStep` adapts `sd.yaml`/`delta_sd.yaml` into a `deploy-plan.yml` via `envgene.instance.deploy_plan.adapt_sd_to_deploy_plan()` (using the namespace map already computed by `DeployPostfixNamespaceMapStep`), while `ProcessDeploymentPlanStep` produces one directly via `dpg`. `deploy-plan.yml` (the full plan) is always written to `Inventory/deploy-plan.yml`, but what feeds the Java Effective Set CLI's `--deploy-plan-path` differs by flow/operation: the legacy SD flow feeds full or delta content per `GenerationMode`/`PartialMergeMode`; `GITLAB_DEPLOY` DEPLOY and BGD warmup always feed `delta-deploy-plan.yml` (the operation's delta — computed by `merge_deployment_plan`/`create_dp_for_warmup`, never the full plan); `GITLAB_DEPLOY` CLEAN invokes the CLI with no deploy plan (`dp_path=None`).
 
 ## Directory Map
 
@@ -33,7 +33,7 @@ Both the old (SD-driven) and new (`GITLAB_DEPLOY`) flows converge on the same `d
 | `bg_manage/` | `bg_manage.py` (`run_warmup` — copies active namespace content to candidate and syncs `envTemplate.bgNsArtifacts`; BG state-file transitions are out of scope here, owned by a separate branch) |
 | `inventory/` | `env_inventory_generation.py` (`run_inventory_generation` — generates `Inventory/env_definition.yml` + objects from `ENV_INVENTORY_CONTENT`/`ENV_SPECIFIC_PARAMS`) |
 | `sd/` | `process_sd.py` (`handle_sd` — Solution Descriptor download/merge: `basic-merge`/`basic-exclusion-merge`/`replace`) |
-| `deployment_plan/` | `process_deployment_plan.py`: `merge_deployment_plan` on `DEPLOY` (DPG calculate/map/filter; merges the filtered delta into the committed full plan, persists `ctx.deploy_plan` (full) to `Inventory/deploy-plan.yml` *and* `ctx.deploy_plan_delta` (the pre-merge delta) to `delta-deploy-plan.yml`); `reduce_deployment_plan` on `CLEAN` (exclusion-filters `NAMESPACE_NAMES` out of `ctx.deploy_plan`, persists the reduced full plan, and separately persists `ctx.deploy_plan_delta` = the removed entries). `ProcessDeploymentPlanStep.execute()` in `orchestrator.py` dispatches between the two directly — no wrapper function. The `DeployPlanEntity`/`EnvgeneDeployPlan` model and `adapt_sd_to_deploy_plan()` (SD→deploy-plan conversion for the old flow) live in `modules/envgene/envgenehelper/deploy_plan_adapter.py`, shared by both flows |
+| `deployment_plan/` | `process_deployment_plan.py`: `merge_deployment_plan` on `DEPLOY` (DPG calculate/map/filter; merges the filtered delta into the committed full plan, persists `ctx.deploy_plan` (full) to `Inventory/deploy-plan.yml` *and* `ctx.deploy_plan_delta` (the pre-merge delta) to `delta-deploy-plan.yml`); `reduce_deployment_plan` on `CLEAN` (exclusion-filters `NAMESPACE_NAMES` out of `ctx.deploy_plan`, persists the reduced full plan, and separately persists `ctx.deploy_plan_delta` = the removed entries). `ProcessDeploymentPlanStep.execute()` in `orchestrator.py` dispatches between the two directly — no wrapper function. The `DeployPlanEntity`/`EnvgeneDeployPlan` model and `adapt_sd_to_deploy_plan()` (SD→deploy-plan conversion for the old flow) live in `modules/envgene-instance/envgene/instance/deploy_plan.py`, shared by both flows |
 | `build_template/` | Static scaffold resources (`template/artifact_definition.yml`, `build.sh`, `description.yaml`) for new template-repository artifacts — not orchestrator code |
 | `utils/` | `handle_certs.py` (Git server trust and CA certificates, used by `pipeline/bootstrap.py`), `sparse_checkout.py` (reads `ENV_NAMES` — single-env full paths, multi-env `[]` — via `GitRepoManager.sparse_checkout`), `run_effective_set_cli.sh` (invokes the Java Calculator CLI — see `build_effective_set_generator/AGENTS.md`), `handle_certs.sh`, `update_ca_cert.sh` |
 | `tests/` | Pytest suites, one subdir per area: `app_reg_defs/`, `bg_manage/`, `creds_rotation/`, `deployment_plan/`, `effective_set/`, `env-build/`, `env-template/`, `env_inventory_generation/`, `git_commit/`, `pipeline/`, `sd/` |
@@ -48,7 +48,7 @@ Code under `scripts/` uses **bare, top-level-relative imports** (`from build_env
 PYTHONPATH=".:./scripts" python -m pytest scripts/tests/
 ```
 
-`scripts/tests/conftest.py` overrides `business_helper.get_schema_dir` to point at the repository's `schemas/` directory.
+`scripts/tests/conftest.py` overrides `envgene.common.env.get_schema_dir` to point at the repository's `schemas/` directory.
 
 ## Key: `utils/run_effective_set_cli.sh`
 
