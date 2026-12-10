@@ -91,7 +91,7 @@ def test_cli_creates_both_reports_with_grouped_findings(repo, console, all_rules
         repo.env_paramset("cluster-a", env, "service-deploy", {"LOG_LEVEL": "info"})
     args = ["check", str(repo.root)] + (["--console"] if console else [])
 
-    result = CliRunner(mix_stderr=False).invoke(main, args)
+    result = CliRunner().invoke(main, args)
 
     assert result.exit_code == 0, result.output
     path = repo.root / "envgene-linter-report.json"
@@ -170,7 +170,7 @@ def test_cli_replaces_json_with_empty_array_when_rules_disabled(repo, monkeypatc
 def test_cli_json_write_failure_exits_two_without_success_notice(repo, args):
     (repo.root / "templates").mkdir()
     (repo.root / "envgene-linter-report.json").mkdir()
-    result = CliRunner(mix_stderr=False).invoke(main, ["check", str(repo.root), *args])
+    result = CliRunner().invoke(main, ["check", str(repo.root), *args])
     assert result.exit_code == 2
     assert "cannot write JSON report" in result.stderr
     assert "report saved here:" not in result.stderr
