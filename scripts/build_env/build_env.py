@@ -10,7 +10,7 @@ from envgene.common.collections import get_merged_param_value
 from envgene.common.logging import logger
 import os
 import pathlib
-from envgene.core.models.registry import store_value_to_yaml
+from envgene.yaml.io import store_value_to_yaml
 
 from cloud_passport.cloud_passport import process_cloud_passport
 from build_env.resource_profiles import collect_resource_profiles, drop_profiles_without_object, \

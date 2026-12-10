@@ -11,7 +11,7 @@ from envgene.instance.store import current_env_instance_store
 from envgene.yaml.io import dump_as_yaml_format, yaml
 from envgene.instance.environment import extract_namespace_from_application_path, extract_namespace_from_namespace_path
 from envgene.common.logging import logger
-from envgene.core.models.registry import store_value_to_yaml
+from envgene.yaml.io import store_value_to_yaml
 from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
 from envgene.creds.external import extract_external_cred
 

@@ -6,7 +6,7 @@ from envgene.yaml.io import dump_as_yaml_format, findAllYamlsInDir, find_yaml_fi
 from envgene.files.ops import extractNameFromFile
 from envgene.core.paths import getEnvDefinitionPath
 from envgene.common.logging import logger
-from envgene.core.models.registry import merge_dict_key_with_comment, set_nested_yaml_attribute
+from envgene.yaml.io import merge_dict_key_with_comment, set_nested_yaml_attribute
 from build_env.deployment_profile import GENERATED_PROFILES_MAP_KEY, PROFILE_OVERRIDE_SUFFIX
 from build_env.render_config_env import EnvGenerator
 from envgene.common.env import to_bool

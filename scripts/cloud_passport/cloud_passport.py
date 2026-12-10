@@ -7,7 +7,7 @@ from envgene.files.ops import extractNameFromFile, getDirName
 from envgene.instance.environment import find_cloud_name_from_passport, find_cloud_passport_definition
 from envgene.creds.macros import get_cred_id_from_cred_macros
 from envgene.common.logging import logger
-from envgene.core.models.registry import merge_dict_key_with_comment, store_value_to_yaml
+from envgene.yaml.io import merge_dict_key_with_comment, store_value_to_yaml
 from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
 from envgene.creds.external import extract_external_cred
 

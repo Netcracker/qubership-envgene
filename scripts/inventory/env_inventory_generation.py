@@ -1,6 +1,6 @@
 from envgene.files.ops import check_dir_exist_and_create, getRelPath
 from envgene.yaml.io import get_empty_yaml, get_or_create_nested_yaml_attribute, merge_yaml_into_target
-from envgene.core.models.registry import set_nested_yaml_attribute
+from envgene.yaml.io import set_nested_yaml_attribute
 from envgene.common.logging import logger
 from enum import Enum
 from os import path

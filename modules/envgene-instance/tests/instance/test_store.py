@@ -24,7 +24,7 @@ from envgene.core.models.regdef import RegDefV2Model
 from envgene.yaml.io import dumpYamlToStr, readYaml
 from envgene.yaml.comments import normalize_comments
 from envgene.yaml.schema import sortYaml
-from envgene.core.models.registry import store_value_to_yaml
+from envgene.yaml.io import store_value_to_yaml
 from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
 import jschon_tools
 

@@ -12,7 +12,8 @@ from envgene.common.logging import logger
 from envgene.core.config import get_envgene_config_yaml
 from envgene.core.enums import CredentialMode
 from envgene.core.models.base import YamlBacked, bind_yaml
-from envgene.core.models.registry import SCHEMA_TO_MODEL, store_value_to_yaml
+from envgene.core.models.registry import SCHEMA_TO_MODEL
+from envgene.yaml.io import store_value_to_yaml
 from envgene.crypto.cred_store import current_cred_store
 from envgene.crypto.files import is_cred_file
 from envgene.files.ops import writeToFile

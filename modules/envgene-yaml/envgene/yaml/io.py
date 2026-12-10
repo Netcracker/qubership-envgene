@@ -17,7 +17,8 @@ from ruyaml.scalarstring import DoubleQuotedScalarString, LiteralScalarString
 from envgene.common.collections import _convert_enums
 from envgene.common.logging import logger
 from envgene.files.ops import check_dir_exists, check_file_exists, findFiles, openFileAsString, writeToFile
-from envgene.yaml.comments import alignYamlComments, copy_comment_by_key, remove_empty_list_comments
+from envgene.yaml.comments import alignYamlComments, copy_comment_by_key, deleteCommentByKey, \
+    remove_empty_list_comments
 
 
 def get_empty_yaml():
@@ -331,3 +332,43 @@ def dump_as_yaml_format(collection):
 
 yaml = _ThreadLocalYaml(is_safe=False)
 safe_yaml = _ThreadLocalYaml(is_safe=True)
+
+
+def set_nested_yaml_attribute(yaml_content, attribute_str, value, comment="", is_overwriting=True):
+    if value is None:
+        return
+    yaml_content, attribute = ensure_nested_attr_parents_exist(yaml_content, attribute_str)
+    if attribute not in yaml_content:
+        store_value_to_yaml(yaml_content, attribute, value, comment)
+        logger.debug(f'Attribute {attribute_str} is set to {value}')
+    elif is_overwriting:
+        old_value = yaml_content[attribute]
+        store_value_to_yaml(yaml_content, attribute, value, comment)
+        logger.debug(f'Attribute {attribute_str} is changed to {value}. Old value was {old_value}')
+    else:
+        logger.debug(f'Setting {attribute_str} is skipped. Attribute already exists and is_overwriting is set to False')
+
+
+def store_value_to_yaml(yamlContent, key, value, comment=""):
+    logger.debug(f"Updating key {key} with value {value} in yaml")
+    # A YamlBacked model (envgene-models) keeps its fields and YAML node in sync itself. Duck typing keeps
+    # envgene-yaml free of a dependency on the models.
+    store_value = getattr(yamlContent, "store_value", None)
+    if callable(store_value):
+        store_value(key, value, comment)
+        return
+    if key in yamlContent:
+        deleteCommentByKey(yamlContent, key)
+        del yamlContent[key]
+    yamlContent[key] = value
+    if comment:
+        yamlContent.insert(1, key, value, comment)
+    else:
+        yamlContent.insert(1, key, value)
+
+
+def merge_dict_key_with_comment(targetKey, targetYaml, sourceKey, sourceYaml, comment=""):
+    if sourceKey in sourceYaml:
+        deleteCommentByKey(targetYaml, targetKey)
+        deleteCommentByKey(sourceYaml, sourceKey)
+        store_value_to_yaml(targetYaml, targetKey, sourceYaml[sourceKey], comment)

@@ -12,7 +12,7 @@ from os import path
 
 from envgene.common.env import get_schema_dir, getenv_with_error
 from envgene.common.logging import logger
-from envgene.core.models.registry import store_value_to_yaml
+from envgene.yaml.io import store_value_to_yaml
 from envgene.core.paths import (DEFAULT_PASSPORT_DIR_NAME,
                                 DEFAULT_PASSPORT_NAME, INV_GEN_CREDS_PATH, getEnvCredentialsPath,
                                 getEnvDefinitionPath, get_env_instances_dir)
