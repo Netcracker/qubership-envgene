@@ -3,11 +3,14 @@ from envgene.core.config import get_envgene_config_yaml
 from envgene.common.logging import install_excepthook, logger
 from envgene.files.ops import deleteFileIfExists, cleanup_dir_by_age, is_over_size_limit
 from envgene.core.paths import get_sboms_dir
-from envgene.instance.config import get_sbom_retention_size_limit_mb
+from envgene.instance.config import get_sbom_retention_size_limit_mb, get_sbom_cache_enabled
 from envgene.core.models.config import SbomRetentionConfig
 
 
 def sboms_retention_policy():
+    if not get_sbom_cache_enabled():
+        return
+
     work_dir = getenv_with_error('CI_PROJECT_DIR')
     sboms_dir = get_sboms_dir(work_dir)
 

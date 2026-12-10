@@ -8,6 +8,39 @@ the status model and its rollup, and how the report is emitted across a run.
 
 ## ADDED Requirements
 
+### Requirement: The reported version names the image the run executed in
+
+The technical version of every report event SHALL be the version the instance project pins,
+`ENVGENE_VERSION`, unless the image the job runs in names a different version: then the report SHALL name the
+version of that image and the job log SHALL carry a warning. Failing to read the image SHALL NOT fail the run
+and SHALL fall back to `ENVGENE_VERSION`.
+
+#### Scenario: The run image is replaced outside the project file
+
+- **WHEN** a run executes in an image whose tag differs from the pinned `ENVGENE_VERSION`, because the image
+  was replaced as a pipeline or project variable
+- **THEN** the report names the tag of the image the job ran in and the job log carries a warning naming both
+
+#### Scenario: The image and the pinned version agree
+
+- **WHEN** the tag of the job image equals `ENVGENE_VERSION`, as in a run that uses the template as written
+- **THEN** the report names that version and the job log carries no warning
+
+#### Scenario: No version is pinned
+
+- **WHEN** `ENVGENE_VERSION` is unset and the job image names a tag
+- **THEN** the report names the tag of the image and the job log carries a warning
+
+#### Scenario: The image names no version
+
+- **WHEN** the CI job image is pinned by digest or carries no tag, or the run has no CI job image at all
+- **THEN** the report names `ENVGENE_VERSION`
+
+#### Scenario: The image cannot be read
+
+- **WHEN** reading the version out of the job image fails
+- **THEN** the report names `ENVGENE_VERSION`, the job log carries a warning, and the run continues
+
 ### Requirement: Report groups steps under per-job stages
 
 The report SHALL carry a list of stages, one per pipeline job, where each stage has a frame - its name, the
@@ -60,13 +93,31 @@ normalizes it.
 ### Requirement: Report carries pipeline and stage timings
 
 The report SHALL carry a start time, a finish time, and a duration at the pipeline level and at each stage,
-alongside the per-step durations the report already carries.
+alongside the per-step durations the report already carries. Both ends SHALL come from the GitLab server
+clock, and the duration SHALL be negative when the finish time precedes the start time.
 
 #### Scenario: A completed run
 
 - **WHEN** the pipeline has completed and the stop report is emitted
 - **THEN** the report carries a start time, finish time, and duration at the pipeline level and at each
   stage
+
+#### Scenario: The clocks behind the two ends
+
+- **WHEN** a stage is finished and GitLab answers the request for its time
+- **THEN** the start time and the finish time are both GitLab server times, so a runner whose clock is hours
+  off still yields the duration GitLab shows
+
+#### Scenario: GitLab gives no time
+
+- **WHEN** the GitLab answer carries no `Date` header or GitLab is unreachable
+- **THEN** the finish time is the runner clock and the job log carries a warning
+
+#### Scenario: The finish time precedes the start time
+
+- **WHEN** the finish time is earlier than the start time
+- **THEN** the report carries a negative duration for that level and logs a warning, because the two clocks
+  that stamped the times disagree
 
 ### Requirement: Pipeline status is the rollup of its stages
 

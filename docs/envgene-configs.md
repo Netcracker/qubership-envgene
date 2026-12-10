@@ -165,7 +165,8 @@ envTemplate:
   # Any other key fails Environment Instance generation.
   # See [Namespace folder name generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
   # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green role suffixes.
-  # Values are the names of resource profile files without extension located in the `resource_profiles` directory
+  # Values are the names of resource profile files without extension located in the `resource_profiles` directory.
+  # A value is one name. A list matches no file, and the schema rejects it.
   envSpecificResourceProfiles: hashmap
   # Written by the env_build step of a run that sets PROFILE, not by the author of this file.
   # Keys are namespace folder names, values are the names of the overrides the run generated,
@@ -393,6 +394,15 @@ artifact_coordinate_source: enum [`auto`, `regdef`]
 # `root` - written only to `/appdefs/`, `/regdefs/`. Any pre-existing per-environment files are removed on each run
 # See /docs/features/app-reg-defs.md#placement-modes for details
 app_reg_defs_placement: enum [`dual`, `root`]
+# Optional
+# SBOM cache configuration
+# Governs whether SBOM generation stores its output as the `/sboms/` cache in the Instance Repository
+# See /docs/features/sbom.md#sbom-storage-and-retention for the behavioral description
+sbom_cache:
+  # Optional. Default value - `true`
+  # `true` - SBOM generation reuses and persists the cache: an application's SBOM is regenerated only when its cached file is absent, and `/sboms/` is committed to the Instance Repository
+  # `false` - SBOM generation does not cache: every application in the deploy plan is regenerated on each run, the regenerated SBOMs feed Effective Set generation, and the entire `/sboms/` directory is removed from the Instance Repository. SBOM retention then has no effect
+  enabled: boolean
 # Optional
 # SBOM retention configuration
 # Runs during Effective Set generation when enabled

@@ -6,7 +6,8 @@ from envgene.common.env import getenv_with_error
 from envgene.yaml.io import openYaml
 from envgene.core.paths import get_sboms_dir
 from envgene.common.logging import logger
-from envgene.instance.config import get_artifact_coordinate_source
+from envgene.files.ops import delete_dir_if_exists
+from envgene.instance.config import get_artifact_coordinate_source, get_sbom_cache_enabled
 from envgene.instance.deploy_plan import EnvgeneDeployPlan
 from envgene.files.json import writeJsonToFile
 from sbom_generator.generate_bom import Generator, SBOMOutput, exclude_resolved_apps
@@ -19,6 +20,9 @@ def generate_sboms(ctx: PipelineParametersHandler) -> None:
     deploy_plan = ctx.resolve_source_dp()
     work_dir = getenv_with_error('CI_PROJECT_DIR')
     app_sboms_path = get_sboms_dir(work_dir)
+
+    if not get_sbom_cache_enabled():
+        delete_dir_if_exists(app_sboms_path)
 
     if deploy_plan is None or not deploy_plan.entities:
         logger.info('No deploy plan found, skipping SBOM generation')

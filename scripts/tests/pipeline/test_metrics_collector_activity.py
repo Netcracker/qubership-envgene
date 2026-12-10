@@ -11,6 +11,7 @@ from pipeline.metrics_collector_activity import (
     MAX_EVENT_BODY_BYTES,
     MetricsCollectorActivity,
     build_structured_event_body,
+    resolve_technical_version,
     resolve_trace_id,
     serialize_step_results,
 )
@@ -45,6 +46,7 @@ def test_resolve_trace_id_generates_and_exports_value(monkeypatch):
 
 
 def test_build_structured_event_body_contains_cloudevent_fields(monkeypatch):
+    monkeypatch.delenv("CI_JOB_IMAGE", raising=False)
     monkeypatch.setenv("CI_PROJECT_URL", "https://gitlab.example.com/platform/env-instance-repo")
     monkeypatch.setenv("CI_JOB_NAME", "instance_pipeline")
     monkeypatch.setenv("CI_JOB_ID", "5550001")
@@ -82,6 +84,7 @@ def test_build_structured_event_body_contains_cloudevent_fields(monkeypatch):
 
 
 def test_build_structured_event_body_omits_empty_parent_id(monkeypatch):
+    monkeypatch.delenv("CI_JOB_IMAGE", raising=False)
     monkeypatch.setenv("CI_JOB_ID", "job-1")
     monkeypatch.delenv("CI_JOB_NAME", raising=False)
     monkeypatch.delenv("ENVGENE_VERSION", raising=False)
@@ -95,6 +98,77 @@ def test_build_structured_event_body_omits_empty_parent_id(monkeypatch):
     assert event["technicalname"] == "envgene-instance-pipeline:"
     assert event["subject"] == "job-1"
     assert event["technicalversion"] == ""
+
+
+def test_resolve_technical_version_reports_the_job_image_and_warns_on_the_mismatch(monkeypatch, caplog):
+    monkeypatch.setenv(
+        "CI_JOB_IMAGE", "artifactorycn.example:17008/product/envgene_build:feature_pdpldevops-27508")
+    monkeypatch.setenv("ENVGENE_VERSION", "v3.38.0")
+
+    with caplog.at_level(logging.WARNING):
+        assert resolve_technical_version() == "feature_pdpldevops-27508"
+
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
+    assert "v3.38.0" in caplog.text and "feature_pdpldevops-27508" in caplog.text
+
+
+def test_resolve_technical_version_keeps_the_pinned_version_when_the_job_image_agrees(monkeypatch, caplog):
+    monkeypatch.setenv("CI_JOB_IMAGE", "registry.example:17107/product/envgene:v3.38.0")
+    monkeypatch.setenv("ENVGENE_VERSION", "v3.38.0")
+
+    with caplog.at_level(logging.WARNING):
+        assert resolve_technical_version() == "v3.38.0"
+
+    assert caplog.records == []
+
+
+def test_resolve_technical_version_reports_the_job_image_when_no_version_is_pinned(monkeypatch, caplog):
+    monkeypatch.delenv("ENVGENE_VERSION", raising=False)
+    monkeypatch.setenv("CI_JOB_IMAGE", "registry.example:17107/product/envgene:v3.38.0")
+
+    with caplog.at_level(logging.WARNING):
+        assert resolve_technical_version() == "v3.38.0"
+
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
+
+
+def test_resolve_technical_version_falls_back_to_the_pinned_version_when_the_image_fails_to_parse(
+        monkeypatch, caplog):
+    def unparseable(reference):
+        raise RuntimeError("unexpected image reference")
+
+    monkeypatch.setattr("pipeline.metrics_collector_activity._image_tag", unparseable)
+    monkeypatch.setenv("CI_JOB_IMAGE", "registry.example:17107/product/envgene:v3.38.0")
+    monkeypatch.setenv("ENVGENE_VERSION", "v3.38.0")
+
+    with caplog.at_level(logging.WARNING):
+        assert resolve_technical_version() == "v3.38.0"
+
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
+
+
+@pytest.mark.parametrize("job_image", [
+    "",
+    "registry.example:5000/product/envgene",
+    "registry.example/product/envgene@sha256:" + "0" * 64,
+])
+def test_resolve_technical_version_falls_back_when_the_job_image_has_no_tag(monkeypatch, job_image):
+    monkeypatch.setenv("CI_JOB_IMAGE", job_image)
+    monkeypatch.setenv("ENVGENE_VERSION", "v3.38.0")
+
+    assert resolve_technical_version() == "v3.38.0"
+
+
+def test_build_structured_event_body_reports_the_version_of_the_job_image(monkeypatch):
+    monkeypatch.setenv("CI_JOB_IMAGE", "registry.example:17008/product/envgene_build:feature_branch-build")
+    monkeypatch.setenv("ENVGENE_VERSION", "v3.38.0")
+    monkeypatch.setenv("CI_JOB_ID", "job-1")
+
+    body, _ = build_structured_event_body(
+        event_type="start", status="IN_PROGRESS", trace_id="trace-1", parent_id="", data={},
+    )
+
+    assert json.loads(body)["technicalversion"] == "feature_branch-build"
 
 
 def test_serialize_step_results_formats_rounded_durations():
@@ -275,6 +349,7 @@ def test_send_sets_envelope_fields(monkeypatch, ssl_verify, expected_verify):
     else:
         monkeypatch.setenv("METRICS_COLLECTOR_SSL_VERIFY", ssl_verify)
     monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", "https://collector.example.com/base")
+    monkeypatch.delenv("CI_JOB_IMAGE", raising=False)
     monkeypatch.setenv("ENVGENE_VERSION", "2.3.4")
     monkeypatch.setenv("CI_JOB_NAME", "env-prepare")
     monkeypatch.setenv("CI_JOB_ID", "5550001")

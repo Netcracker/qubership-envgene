@@ -8,6 +8,10 @@
   deploy emits a report with both stages and the step list under env-prepare.
 - [x] 1.2 Add the pipeline-level and stage-level timings (start time, finish time, duration). Verify: the
   `Report carries pipeline and stage timings` scenario on a completed run.
+- [x] 1.3 Read the finish time from the `Date` header of the GitLab server instead of the runner clock, and
+  report a negative duration when the finish precedes the start. Verify: the four `Report carries
+  pipeline and stage timings` scenarios - the completed run, the clocks behind the two ends, GitLab
+  unreachable, and the finish before the start - and `pytest scripts/tests/pipeline/test_job_time.py`.
 
 ## 2. Parameter provenance
 
@@ -74,3 +78,12 @@
   stage and step levels - pointing to the reference. Add a term only when a doc needs it. Verify: the
   reference and glossary entries exist, every glossary link resolves, and the doc gates pass (super-linter,
   textlint, link-checker, markdownlint).
+
+## 8. Reported version
+
+- [x] 8.1 Report the pinned `ENVGENE_VERSION`, except when the image the job runs in names another version:
+  then report the image version with a warning naming both. Reading the image never fails the run and falls
+  back to `ENVGENE_VERSION`. Verify: the five `The reported version names the image the run executed in`
+  scenarios - the replaced image, the agreeing image, the unpinned version, the digest or untagged or absent
+  image, and the unreadable image - in
+  `pytest --noconftest scripts/tests/pipeline/test_metrics_collector_activity.py`.

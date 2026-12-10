@@ -1,5 +1,8 @@
 import json
+import logging
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from jsonschema import Draft7Validator
@@ -7,6 +10,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT7
 
 from pipeline import instance_pipeline_report as report_module
+from pipeline import job_time
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[3] / "schemas"
 
@@ -33,6 +37,9 @@ def ci_env(monkeypatch, tmp_path):
     monkeypatch.setenv("CI_JOB_ID", "5550001")
     monkeypatch.setenv("CI_JOB_URL", "https://gitlab.example.com/group/repo/-/jobs/5550001")
     monkeypatch.setenv("CI_JOB_STARTED_AT", "2026-06-12T14:00:05Z")
+    for name in ("CI_SERVER_URL", "CI_SERVER_TLS_CA_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    report_module.server_time.cache_clear()
 
 
 @pytest.mark.unit
@@ -105,8 +112,28 @@ def test_report_validates_against_schema():
 
 
 @pytest.mark.unit
+def test_a_runner_clock_hours_off_does_not_change_the_duration(monkeypatch):
+    class RunnerClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(tz) + timedelta(hours=3)
+
+    monkeypatch.setattr(job_time, "datetime", RunnerClock)
+    monkeypatch.setenv("CI_SERVER_URL", "https://gitlab.example.com")
+    monkeypatch.setattr(job_time.requests, "head",
+                        lambda url, **kwargs: SimpleNamespace(headers={"Date": "Fri, 12 Jun 2026 14:05:10 GMT"}))
+    report = report_module.new_report([])
+    report_module.start_stage(report, "env-prepare")
+
+    report_module.finish_stage(report, "env-prepare", "SUCCESS")
+
+    assert report["stages"][0]["finishedAt"] == "2026-06-12T14:05:10Z"
+    assert report["stages"][0]["time"] == "0:05:05"
+
+
+@pytest.mark.unit
 def test_stage_timings_from_ci_job_started_at(monkeypatch):
-    monkeypatch.setattr(report_module, "now", lambda: "2026-06-12T14:05:10Z")
+    monkeypatch.setattr(report_module, "server_time", lambda: "2026-06-12T14:05:10Z")
     report = report_module.new_report([])
     report_module.start_stage(report, "env-prepare")
 
@@ -120,7 +147,7 @@ def test_stage_timings_from_ci_job_started_at(monkeypatch):
 
 @pytest.mark.unit
 def test_report_timings_from_pipeline_created_at(monkeypatch):
-    monkeypatch.setattr(report_module, "now", lambda: "2026-06-12T15:30:00Z")
+    monkeypatch.setattr(report_module, "server_time", lambda: "2026-06-12T15:30:00Z")
     report = report_module.new_report([])
 
     report_module.finish_report(report)
@@ -131,7 +158,37 @@ def test_report_timings_from_pipeline_created_at(monkeypatch):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(("seconds", "expected"), [(0, "0:00:00"), (59, "0:00:59"), (3725, "1:02:05")])
+def test_the_stage_and_the_report_share_one_server_time(monkeypatch):
+    calls = []
+    moment = datetime(2026, 6, 12, 14, 5, 10, tzinfo=UTC)
+    monkeypatch.setattr(report_module, "get_server_now", lambda: calls.append(1) or moment)
+    report = report_module.new_report([])
+    report_module.start_stage(report, "env-prepare")
+
+    report_module.finish_stage(report, "env-prepare", "SUCCESS")
+    report_module.finish_report(report)
+
+    assert len(calls) == 1
+    assert report["finishedAt"] == report["stages"][0]["finishedAt"] == "2026-06-12T14:05:10Z"
+
+
+@pytest.mark.unit
+def test_a_finish_before_the_start_reports_a_negative_duration(monkeypatch, caplog):
+    monkeypatch.setattr(report_module, "server_time", lambda: "2026-06-12T13:59:00Z")
+    report = report_module.new_report([])
+    report_module.start_stage(report, "env-prepare")
+
+    with caplog.at_level(logging.WARNING):
+        report_module.finish_stage(report, "env-prepare", "SUCCESS")
+
+    stage = report["stages"][0]
+    assert stage["finishedAt"] == "2026-06-12T13:59:00Z"
+    assert stage["time"] == "-0:01:05"
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("seconds", "expected"), [(0, "0:00:00"), (59, "0:00:59"), (3725, "1:02:05"), (-65, "-0:01:05")])
 def test_format_duration(seconds, expected):
     assert report_module.format_duration(seconds) == expected
 

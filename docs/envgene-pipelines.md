@@ -130,8 +130,8 @@ pipeline parameters.
    4. Applies template and environment-specific ParameterSets and Resource Profiles.
    5. Creates Credentials, including shared Credentials.
 
-   An application that does not define the named baseline keeps the baseline it had, and the applications the run does
-   not deploy keep what the author set in `envSpecificResourceProfiles`. See
+   If a service has no baseline with the name set in `PROFILE`, the Effective Set generator uses the profile baseline. The
+   applications the run does not deploy keep what the author set in `envSpecificResourceProfiles`. See
    [Resource Profiles](/docs/how-to/configure-resource-profiles.md).
 
 9. **generate_effective_set** - generates the Effective Set with the

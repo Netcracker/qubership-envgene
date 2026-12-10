@@ -1,8 +1,9 @@
 from dpg.v1.cmd import DeploymentPlanGeneratorCommand
 from dpg.v1.internal.deployment_plan.deployment_plan import DeploymentPlanCalculator
-from envgene.instance.environment import get_current_env_dir_from_env_vars, parse_bg_ns_target
+from envgene.instance.environment import get_current_env_dir_from_env_vars, get_namespaces, parse_bg_ns_target
 from envgene.core.paths import INVENTORY_DIR_NAME
 from envgene.common.params import split_multi_value_param
+from envgene.common.logging import logger
 from envgene.yaml.io import openYaml
 from envgene.instance.deploy_plan import EnvgeneDeployPlan, resolve_namespace_entry
 
@@ -99,9 +100,20 @@ def reduce_deployment_plan(ctx: PipelineParametersHandler) -> None:
     namespace_names = split_multi_value_param(ctx.params.get("NAMESPACE_NAMES") or "")
 
     if namespace_names:
+        # CLEAN runs after a deploy, so the environment instance it committed lists what can be cleaned.
+        known_namespaces = {namespace.name for namespace in get_namespaces()}
+        for namespace in namespace_names:
+            if namespace not in known_namespaces:
+                raise ValueError(f"Namespace '{namespace}' is absent from the environment instance")
+        deployed_namespaces = {entry.namespace for entry in ctx.deploy_plan.entities}
+        for namespace in namespace_names:
+            if namespace not in deployed_namespaces:
+                logger.warning(f"Namespace '{namespace}' is absent from deploy-plan.yml")
+
         reduced_deploy_plan = DeploymentPlanGeneratorCommand.filter(
             deploy_plan=ctx.deploy_plan,
             namespace_filter=";".join(f"!{ns}" for ns in namespace_names),
+            output_file=EnvgeneDeployPlan.path(),
         )
         reduced_entities = reduced_deploy_plan.entities
     else:

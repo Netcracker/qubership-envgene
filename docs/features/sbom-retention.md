@@ -49,6 +49,10 @@ Cleanup runs when both of the following conditions are true:
 Cleanup is **not** gated by repository size. The 50 MB limit is checked only by the
 [total size limit](#total-size-limit) step, after per-application SBOM retention has run.
 
+Retention has no effect when the SBOM cache is disabled with `sbom_cache.enabled: false`, because SBOM
+generation then persists no `/sboms/` cache for retention to clean. See
+[Disabling the SBOM cache](/docs/features/sbom.md#disabling-the-sbom-cache).
+
 ## Retention strategy
 
 When cleanup is triggered, retention processes `/sboms/` in this order:

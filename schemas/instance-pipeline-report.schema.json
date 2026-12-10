@@ -32,12 +32,12 @@
     },
     "finishedAt": {
       "type": "string",
-      "description": "When the pipeline run finished, as an RFC 3339 UTC timestamp. Present once the run reaches `stop`."
+      "description": "When the pipeline run finished, as an RFC 3339 UTC timestamp stamped by the GitLab server clock, so it is comparable with `startedAt`. Present once the run reaches `stop`."
     },
     "time": {
       "type": "string",
-      "description": "Pipeline duration from start to finish.",
-      "pattern": "^[0-9]+:[0-5][0-9]:[0-5][0-9]$"
+      "description": "Pipeline duration from start to finish. Negative, with a leading `-`, when the finish time is before the start time, which means the clocks that stamped the two ends disagree.",
+      "pattern": "^-?[0-9]+:[0-5][0-9]:[0-5][0-9]$"
     },
     "user": {
       "type": "string",
@@ -153,12 +153,12 @@
         },
         "finishedAt": {
           "type": "string",
-          "description": "When the stage's job finished, as an RFC 3339 UTC timestamp."
+          "description": "When the stage's job finished, as an RFC 3339 UTC timestamp stamped by the GitLab server clock, so it is comparable with `startedAt`."
         },
         "time": {
           "type": "string",
-          "description": "Stage duration.",
-          "pattern": "^[0-9]+:[0-5][0-9]:[0-5][0-9]$"
+          "description": "Stage duration. Negative, with a leading `-`, when the finish time is before the start time, which means the clocks that stamped the two ends disagree.",
+          "pattern": "^-?[0-9]+:[0-5][0-9]:[0-5][0-9]$"
         },
         "data": {
           "type": "object",

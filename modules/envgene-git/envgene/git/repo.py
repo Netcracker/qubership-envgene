@@ -12,7 +12,7 @@ from envgene.common.env import getenv_with_error, to_bool
 from envgene.common.logging import logger
 from envgene.common.retry import GIT_RETRY_POLICY, RetryPolicy, retry_call
 from envgene.core.enums import PipelineType
-from envgene.core.paths import get_sparse_checkout_paths
+from envgene.core.paths import get_sboms_dir, get_sparse_checkout_paths
 from envgene.files.ops import delete_dir_if_exists
 
 
@@ -79,7 +79,10 @@ class GitContext(BaseModel):
 
 
 class GitRepoManager:
-    def __init__(self, project_dir: Path | str | None = None):
+    def __init__(self, project_dir: Path | str | None = None, *, sbom_cache_enabled: bool = True):
+        """`sbom_cache_enabled` is the `sbom_cache.enabled` value of config.yml. The caller reads it, so that
+        envgene-git stays free of the YAML and config packages that bootstrap.py does not install."""
+        self.sbom_cache_enabled = sbom_cache_enabled
         project_dir = Path(project_dir or os.getenv("CI_PROJECT_DIR", os.getcwd()))
         try:
             self.repo = Repo(project_dir)
@@ -118,11 +121,12 @@ class GitRepoManager:
             raise RuntimeError(f"Failed to prepare repository for '{ref}': {exc}") from exc
 
     def _get_excluded_paths(self) -> list[str]:
+        excluded_paths = [self._sboms_pathspec] if not self.sbom_cache_enabled else []
         full_env_name = os.getenv("FULL_ENV_NAME")
         if not full_env_name:
-            return []
+            return excluded_paths
 
-        return [f"environments/{full_env_name}/Inventory/delta-deploy-plan.yml",
+        return excluded_paths + [f"environments/{full_env_name}/Inventory/delta-deploy-plan.yml",
                 f"environments/{full_env_name}/Inventory/namespace-map.yml"]
 
     def _get_dcl_paths(self) -> list[str]:
@@ -137,6 +141,10 @@ class GitRepoManager:
     @property
     def _repo_root(self) -> Path:
         return Path(self.repo.working_dir)
+
+    @property
+    def _sboms_pathspec(self) -> str:
+        return get_sboms_dir(self._repo_root).relative_to(self._repo_root).as_posix()
 
     def _snapshot_root(self) -> Path:
         return self._repo_root / "tmp" / "git_commit_snapshot"
@@ -194,6 +202,9 @@ class GitRepoManager:
         ]
         exclude_args = [f":(exclude){path}" for path in self._get_excluded_paths()]
         self.repo.git.add("--all", "--", *stageable_paths, *exclude_args)
+
+        if not self.sbom_cache_enabled:
+            self.repo.git.rm("--cached", "-r", "--ignore-unmatch", "--", self._sboms_pathspec)
 
         staged_files = self.repo.git.diff("--cached", "--name-only")
         for file in staged_files.splitlines():

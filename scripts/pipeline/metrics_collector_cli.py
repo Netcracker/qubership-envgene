@@ -117,13 +117,13 @@ def _read_deploy_report() -> dict | None:
 
 def _send_stop(report: dict) -> None:
     """Send stop once per job: a repeated after_script does not send it again."""
-    report_module.finish_report(report)
-    report_module.save_report(report)
     job_key = hashlib.sha256(os.getenv("CI_JOB_ID", "").encode()).hexdigest()[:32]
     receipt = report_module.report_path().parent / f"stop-{job_key}.sent"
     if receipt.exists():
         logger.info("The Metrics Collector stop event of this job was already sent.")
         return
+    report_module.finish_report(report)
+    report_module.save_report(report)
     if MetricsCollectorActivity().send("stop", report):
         receipt.touch()
 

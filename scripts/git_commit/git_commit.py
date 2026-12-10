@@ -5,6 +5,7 @@ from pathlib import Path
 
 from envgene.common.logging import install_excepthook, logger
 from envgene.git.repo import GitRepoManager
+from envgene.instance.config import get_sbom_cache_enabled
 
 
 @contextmanager
@@ -41,7 +42,7 @@ def build_commit_message() -> str:
 
 
 def git_commit() -> None:
-    repo_manager = GitRepoManager()
+    repo_manager = GitRepoManager(sbom_cache_enabled=get_sbom_cache_enabled())
     with _git_commit_lock(repo_manager):
         repo_manager.configure()
 

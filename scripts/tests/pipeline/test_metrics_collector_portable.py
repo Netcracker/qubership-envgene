@@ -38,6 +38,11 @@ def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch,
                 shutil.copy2(source, target)
 
     class Collector(BaseHTTPRequestHandler):
+        def do_HEAD(self):
+            assert self.path == "/"
+            self.send_response(200)
+            self.end_headers()
+
         def do_POST(self):
             assert self.path == "/api/v1/activity"
             assert self.headers["Content-Type"] == "application/cloudevents+json"
@@ -53,7 +58,7 @@ def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch,
     (client / "pipeline").mkdir(parents=True)
     source = Path(__file__).resolve().parents[2] / "pipeline"
     for name in ("__init__", "metrics_collector_activity", "metrics_collector_cli", "instance_pipeline_report",
-                 "parameter_names"):
+                 "job_time", "parameter_names"):
         shutil.copy2(source / f"{name}.py", client / "pipeline" / f"{name}.py")
     # The schemas travel with the client, so the sync job validates the report too.
     (client / "schemas").mkdir()
@@ -65,6 +70,7 @@ def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch,
     monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
     monkeypatch.delenv("CURL_CA_BUNDLE", raising=False)
     monkeypatch.delenv("ENV_NAMES", raising=False)  # set => hook tries to import the full pipeline
+    monkeypatch.delenv("CI_JOB_IMAGE", raising=False)  # a CI job image would set the version instead
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("CI_PIPELINE_ID", "pipeline-1")
     monkeypatch.setenv("CI_PROJECT_ID", "project-1")
@@ -103,6 +109,7 @@ logging.getLogger().addHandler(NoWarnings())
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Collector) as server:
         monkeypatch.setenv("DOBP_METRICS_COLLECTOR_URL", f"http://127.0.0.1:{server.server_port}")
+        monkeypatch.setenv("CI_SERVER_URL", f"http://127.0.0.1:{server.server_port}")
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:

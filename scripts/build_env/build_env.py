@@ -1,5 +1,4 @@
-from envgene.instance.environment import NamespaceFile, NamespaceRole, getTemplateArtifactName, is_from_template_dir
-from envgene.core.enums import OperationType
+from envgene.instance.environment import NamespaceRole, getTemplateArtifactName, is_from_template_dir
 from pathlib import Path
 from envgene.files.ops import check_dir_exist_and_create, check_dir_exists, copy_path, extractNameFromFile, getDirName
 import copy
@@ -8,12 +7,10 @@ from envgene.yaml.io import dump_as_yaml_format, findAllYamlsInDir, find_yaml_fi
 from envgene.files.json import findAllJsonsInDir, openJson
 from envgene.core.paths import getEnvDefinitionPath
 from envgene.common.collections import get_merged_param_value
-from os import getenv
 from envgene.common.logging import logger
 import os
 import pathlib
-from envgene.core.models.registry import set_nested_yaml_attribute, store_value_to_yaml
-from envgene.common.params import split_multi_value_param
+from envgene.core.models.registry import store_value_to_yaml
 
 from cloud_passport.cloud_passport import process_cloud_passport
 from build_env.resource_profiles import collect_resource_profiles, drop_profiles_without_object, \
@@ -465,10 +462,6 @@ def build_env(env_instances_dir, envDefinitionYaml, parameters_dir, resource_pro
             resource_profiles_map=needed_resource_profiles_map,
             header_text=generated_header_text,
         )
-    operation_type = OperationType(getenv("OPERATION_TYPE"))
-    if operation_type == OperationType.CLEAN:
-        set_cleaned_mark(namespaces)
-
     # process resource profiles
     result_profiles_dir = Path(env_dir) / RESULTING_PROFILES_DIR_NAME
     all_profiles = collect_resource_profiles(resource_profiles_dir, profiles_schema,
@@ -512,23 +505,3 @@ def build_env(env_instances_dir, envDefinitionYaml, parameters_dir, resource_pro
         env_instance_store.put(resulting_profile_path, env_instance_store.get(profile_file_path))
         env_instance_store.beautify(resulting_profile_path, profiles_schema, generated_header_text)
     return passport_creds
-
-
-def set_cleaned_mark(namespaces: list[NamespaceFile]):
-    ns_map = {ns.name: ns for ns in namespaces}
-    ns_names_var = getenv("NAMESPACE_NAMES")
-    if not ns_names_var:
-        logger.info("NAMESPACE_NAMES is empty, marking all namespaces as cleaned (env-cleanup)")
-        filtered_ns = namespaces.copy()
-    else:
-        ns_names = split_multi_value_param(ns_names_var)
-        filtered_ns = []
-        for name in ns_names:
-            ns_obj = ns_map.get(name)
-            if ns_obj is None:
-                raise ValueError(f"Operation type CLEAN: namespace '{name}' not found in env_instance")
-            filtered_ns.append(ns_obj)
-    for ns in filtered_ns:
-        logger.info(f"Operation type CLEAN: setting cleaned=true for namespace '{ns.name}'")
-        ns_yaml = current_env_instance_store().get(ns.definition_path)
-        set_nested_yaml_attribute(ns_yaml, "cleaned", True)

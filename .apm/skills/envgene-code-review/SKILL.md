@@ -85,6 +85,12 @@ Concretely for this repository:
 Diagnostic question before writing any mock: "If the real component had a bug that made it
 produce wrong output, would this test catch it?" If the answer is no, remove the mock.
 
+**Changed code needs a test that executes it.** Which changed code no test executes is found with the
+`envgene-test-coverage` skill, not by reading the fixtures. A location its report marks `none` (no suite
+executes it) is an important finding, with the fixture or test the report names. A location marked
+`unknown` (a suite that could reach it did not run) is not a finding: name the suite. Without a coverage
+report for the commit under review, say so.
+
 ## 5. Code rules
 
 **Team rules for Python code. Each rule comes from a real review comment.**

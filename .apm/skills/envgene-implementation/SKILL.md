@@ -1,6 +1,6 @@
 ---
 name: envgene-implementation
-description: EnvGene override of the component-implementation slot. Implements an approved OpenSpec change step by step, test first, and adds the BDD steps of this repository - the Gherkin scenarios come from the delta specs, and the BDD tests are reviewed with bdd-test-review before the change goes to verification. Use when plan.md and tasks.md of an approved change are ready and code must be written.
+description: EnvGene override of the component-implementation slot. Implements an approved OpenSpec change step by step, test first, and adds the BDD steps of this repository - the Gherkin scenarios come from the delta specs, and the BDD tests are reviewed with envgene-bdd-review before the change goes to verification. Use when plan.md and tasks.md of an approved change are ready and code must be written.
 ---
 
 # EnvGene implementation (override of component-implementation)
@@ -20,7 +20,8 @@ with an approved change, a reuse check before new code, a red run before every g
 ## Inputs
 
 Implement reads `plan.md` and `component-design.md` (Decision and Constraints), where those files exist. The BDD scenarios
-come from the delta specs under `specs/`, which the analysis phase already rendered with the writing-gherkin craft.
+come from the delta specs under `specs/`, which the analysis phase already rendered
+with the envgene-bdd-scenarios craft.
 
 ## Steps
 
@@ -32,7 +33,7 @@ come from the delta specs under `specs/`, which the analysis phase already rende
 3. **BDD scenarios (BDD only).** Put the scenarios of the delta specs that this task covers into the feature file
    before the step definitions. Do not invent scenarios: a case the specs do not cover is a gap, and it goes back
    to the analysis side through `envgene-design` (step 7). For the layout of `cucumber_tests/`, the feature-file, test-data and step-definition conventions, read the
-   `envgene-bdd-tests` skill (`.claude/skills/envgene-bdd-tests/SKILL.md`).
+   `envgene-bdd-implementation` skill (`.claude/skills/envgene-bdd-implementation/SKILL.md`).
 4. **For every task, red, green, refactor:**
    - **Reuse check** before any new function, module or helper: search the code first, and write in the step
      what is reused and why nothing existing fits.
@@ -43,7 +44,7 @@ come from the delta specs under `specs/`, which the analysis phase already rende
    - Tick `- [x] n.m` in `tasks.md` when every step of the task is green.
    - Commit the step with the ledger row, once the developer's yes for commits is recorded.
 5. **BDD review (BDD only).** When a task adds or changes BDD scenarios or their test data, run the
-   `bdd-test-review` skill (`.claude/skills/bdd-test-review/`) on them. Fix the findings or answer them in the
+   `envgene-bdd-review` skill (`.claude/skills/envgene-bdd-review/`) on them. Fix the findings or answer them in the
    ledger before the task is ticked.
 6. **A failure you do not understand** goes to `component-debugging`. Do not stack fixes.
 7. **A gap the design never settled, or a case the specs do not cover**: stop, and go back to `envgene-design` with that one question.
