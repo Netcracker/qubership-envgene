@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.2.6](#126)
 - [1.2.5](#125)
 - [1.2.4](#124)
 - [1.2.3](#123)
@@ -18,6 +19,17 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.6
+
+- Leave an application out of parameter comparison when its Helm chart did not load.
+  A download failure stays one Review.
+  A chart that was downloaded but could not be read is also one Review.
+  The card names the application version, the error, and the solution descriptors.
+  Only `env-specific-param.yml` is still compared, including its cloud parameters.
+  The Review names that exception.
+  Other parameter files are not compared when that application has no Helm chart.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.5
 
