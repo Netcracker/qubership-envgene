@@ -177,18 +177,22 @@ def resolve_technical_version() -> str:
     failure here falls back to `ENVGENE_VERSION`.
     """
     pinned = os.getenv("ENVGENE_VERSION", "").strip()
+    reference = os.getenv("CI_JOB_IMAGE", "").strip()
     try:
-        running = _image_tag(os.getenv("CI_JOB_IMAGE", ""))
+        running = _image_tag(reference)
     except Exception as error:
         logger.warning("Cannot read the version of the job image, reporting %s: %s", pinned or "nothing", error)
         return pinned
     if not running:
+        if reference:
+            logger.warning("The job image %s carries no tag, reporting ENVGENE_VERSION %s.",
+                           reference, pinned or "unset")
         return pinned
     if running == pinned:
         return pinned
     logger.warning(
         "ENVGENE_VERSION is %s but the job runs in %s, reporting the version of the image the job runs in.",
-        pinned or "unset", os.getenv("CI_JOB_IMAGE", "").strip(),
+        pinned or "unset", reference,
     )
     return running
 
