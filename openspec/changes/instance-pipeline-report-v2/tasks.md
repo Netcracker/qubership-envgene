@@ -81,8 +81,9 @@
 
 ## 8. Reported version
 
-- [x] 8.1 Take the reported technical version from the image the job runs in - the tag of `CI_JOB_IMAGE` -
-  and fall back to `ENVGENE_VERSION` when that image names no tag. Verify: the three `The reported version
-  names the image the run executed in` scenarios - the image replaced outside the project file, the digest
-  or untagged image, and the run with no CI job image - in
+- [x] 8.1 Report the pinned `ENVGENE_VERSION`, except when the image the job runs in names another version:
+  then report the image version with a warning naming both. Reading the image never fails the run and falls
+  back to `ENVGENE_VERSION`. Verify: the five `The reported version names the image the run executed in`
+  scenarios - the replaced image, the agreeing image, the unpinned version, the digest or untagged or absent
+  image, and the unreadable image - in
   `pytest --noconftest scripts/tests/pipeline/test_metrics_collector_activity.py`.

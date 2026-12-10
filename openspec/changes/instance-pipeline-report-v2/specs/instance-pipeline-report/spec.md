@@ -10,24 +10,36 @@ the status model and its rollup, and how the report is emitted across a run.
 
 ### Requirement: The reported version names the image the run executed in
 
-The technical version of every report event SHALL be the tag of the image the job runs in, named by the CI job
-image, and SHALL fall back to the `ENVGENE_VERSION` pipeline variable when that image names no tag.
+The technical version of every report event SHALL be the version the instance project pins,
+`ENVGENE_VERSION`, unless the image the job runs in names a different version: then the report SHALL name the
+version of that image and the job log SHALL carry a warning. Failing to read the image SHALL NOT fail the run
+and SHALL fall back to `ENVGENE_VERSION`.
 
 #### Scenario: The run image is replaced outside the project file
 
-- **WHEN** a run executes in an image whose tag differs from the `ENVGENE_VERSION` the instance project pins,
-  because the image was replaced as a pipeline or project variable
-- **THEN** the report names the tag of the image the job ran in, not the pinned `ENVGENE_VERSION`
+- **WHEN** a run executes in an image whose tag differs from the pinned `ENVGENE_VERSION`, because the image
+  was replaced as a pipeline or project variable
+- **THEN** the report names the tag of the image the job ran in and the job log carries a warning naming both
 
-#### Scenario: The job image names no tag
+#### Scenario: The image and the pinned version agree
 
-- **WHEN** the CI job image is pinned by digest or carries no tag at all
-- **THEN** the report names the `ENVGENE_VERSION` value
+- **WHEN** the tag of the job image equals `ENVGENE_VERSION`, as in a run that uses the template as written
+- **THEN** the report names that version and the job log carries no warning
 
-#### Scenario: The run is not a GitLab job
+#### Scenario: No version is pinned
 
-- **WHEN** the run has no CI job image, for example a local or a GitHub Actions run
-- **THEN** the report names the `ENVGENE_VERSION` value
+- **WHEN** `ENVGENE_VERSION` is unset and the job image names a tag
+- **THEN** the report names the tag of the image and the job log carries a warning
+
+#### Scenario: The image names no version
+
+- **WHEN** the CI job image is pinned by digest or carries no tag, or the run has no CI job image at all
+- **THEN** the report names `ENVGENE_VERSION`
+
+#### Scenario: The image cannot be read
+
+- **WHEN** reading the version out of the job image fails
+- **THEN** the report names `ENVGENE_VERSION`, the job log carries a warning, and the run continues
 
 ### Requirement: Report groups steps under per-job stages
 
