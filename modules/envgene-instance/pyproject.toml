@@ -13,6 +13,7 @@ dependencies = [
     "envgene-models",
     "envgene-crypto",
     "envgene-creds",
+    "deploy-plan-generator",
     "ruyaml==0.91.0",
 ]
 
