@@ -450,6 +450,9 @@ public class CmdbCliTest {
         assertFalse(Files.readString(outputPath.resolve("cleanup/pg/parameters.yaml"))
                         .contains("CONSUL_ADMIN_TOKEN:"),
                 "CONSUL_ADMIN_TOKEN must not be emitted to cleanup parameters");
+        assertFalse(Files.readString(outputPath.resolve("cleanup/pg/parameters.yaml"))
+                        .contains("K8S_TOKEN:"),
+                "K8S_TOKEN must not be emitted to cleanup parameters");
         JsonNode cleanupCredentials = returnedCredentials().get(outputPrefix + "/cleanup/pg/credentials.yaml");
         assertTrue(cleanupCredentials != null && cleanupCredentials.has("CONSUL_ADMIN_TOKEN"),
                 "CONSUL_ADMIN_TOKEN must be emitted to cleanup credentials");
