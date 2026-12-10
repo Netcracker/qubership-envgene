@@ -78,3 +78,11 @@
   stage and step levels - pointing to the reference. Add a term only when a doc needs it. Verify: the
   reference and glossary entries exist, every glossary link resolves, and the doc gates pass (super-linter,
   textlint, link-checker, markdownlint).
+
+## 8. Reported version
+
+- [x] 8.1 Take the reported technical version from the image the job runs in - the tag of `CI_JOB_IMAGE` -
+  and fall back to `ENVGENE_VERSION` when that image names no tag. Verify: the three `The reported version
+  names the image the run executed in` scenarios - the image replaced outside the project file, the digest
+  or untagged image, and the run with no CI job image - in
+  `pytest --noconftest scripts/tests/pipeline/test_metrics_collector_activity.py`.

@@ -8,6 +8,27 @@ the status model and its rollup, and how the report is emitted across a run.
 
 ## ADDED Requirements
 
+### Requirement: The reported version names the image the run executed in
+
+The technical version of every report event SHALL be the tag of the image the job runs in, named by the CI job
+image, and SHALL fall back to the `ENVGENE_VERSION` pipeline variable when that image names no tag.
+
+#### Scenario: The run image is replaced outside the project file
+
+- **WHEN** a run executes in an image whose tag differs from the `ENVGENE_VERSION` the instance project pins,
+  because the image was replaced as a pipeline or project variable
+- **THEN** the report names the tag of the image the job ran in, not the pinned `ENVGENE_VERSION`
+
+#### Scenario: The job image names no tag
+
+- **WHEN** the CI job image is pinned by digest or carries no tag at all
+- **THEN** the report names the `ENVGENE_VERSION` value
+
+#### Scenario: The run is not a GitLab job
+
+- **WHEN** the run has no CI job image, for example a local or a GitHub Actions run
+- **THEN** the report names the `ENVGENE_VERSION` value
+
 ### Requirement: Report groups steps under per-job stages
 
 The report SHALL carry a list of stages, one per pipeline job, where each stage has a frame - its name, the
