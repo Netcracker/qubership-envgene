@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 from envgene.crypto.constants import ENVGENE_AGE_PRIVATE_KEY_ID, PUBLIC_AGE_KEYS_ID, SOPS_ID, TARGET_DIRS, TARGET_PARENT_DIRS, TARGET_REGEX, VALID_EXTENSIONS
 from envgene.files.ops import check_file_exists
 

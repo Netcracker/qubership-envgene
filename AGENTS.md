@@ -58,7 +58,7 @@ This branch runs all pipeline jobs as **one consolidated job** (`scripts/pipelin
 The `envgene` package is split into distributions under `modules/`, one per set of external dependencies:
 `envgene-common` (`envgene.common`, `envgene.core.enums`, `envgene.core.paths`, `envgene.core.constants`,
 `envgene.files`, `envgene.plugins`, no external dependencies), `envgene-git` (`envgene.git`, GitPython and pydantic),
-`envgene-yaml` (`envgene.yaml`, `envgene.core.config`, ruyaml and the JSON schema libraries), and `envgene-api`
+`envgene-yaml` (`envgene.yaml`, `envgene.yaml.config`, ruyaml and the JSON schema libraries), and `envgene-api`
 (`envgene.http`, `envgene.gitlab`, requests). `envgene` and `envgene.core` are namespace packages (PEP 420): their
 directories have no `__init__.py`. Every other package directory has an `__init__.py` with a docstring only. Import
 layers are checked by `lint-imports` with the root `.importlinter`. `envgenehelper` and `envgene_shared` still hold the

@@ -4,7 +4,7 @@ from os import getenv
 
 from envgene.common.env import getenv_with_error
 from envgene.common.logging import logger
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 from envgene.core.enums import PipelineType
 from envgene.instance.deploy_plan import EnvgeneDeployPlan
 from envgene.instance.sd import (MergeType, SD_FILE_NAME, calculate_merge_mode, get_sd_dir_by_env_cluster_name)

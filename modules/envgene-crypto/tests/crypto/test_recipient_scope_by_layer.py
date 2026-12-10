@@ -5,7 +5,7 @@ from envgene.crypto.cred_store import CredStore
 from envgene.crypto.sops import DCL2ARGO_AGE_PUBLIC_KEY_PARAM, crypt_SOPS, encrypt_SOPS_bytes, \
     expected_age_recipients_for, merge_pipeline_age_key_into_public_keys, repository_age_keys
 from tests.crypto.test_crypt import crypt_test_data
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 from envgene.yaml.io import readYaml
 
 REPO_KEY = "age1repokey0000000000000000000000000000000000000000000000000000"

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 import envgene.common.env as envgene_env
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 
 envgene_env.get_schema_dir = lambda: Path(__file__).resolve().parents[2] / "schemas"
 

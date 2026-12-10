@@ -1,7 +1,7 @@
 """EnvGene config values: regdef schemas, artifact size limits, save artifacts strategy, SBOM retention."""
 from os import getenv
 
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 from envgene.core.constants import CI_JOB_ARTIFACT_MAX_SIZE_MB, SBOM_RETENTION_MAX_SIZE_MB
 from envgene.core.enums import ArtifactCoordinateSource, SaveArtifactsStrategy
 from envgene.yaml.io import openYaml

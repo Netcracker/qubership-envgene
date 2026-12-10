@@ -9,7 +9,7 @@ from envgene.crypto.cred_store import current_cred_store, open_cred_store
 from envgene.crypto.crypt import decrypt_file, encrypt_file
 from envgene.crypto.sops import is_encrypted_SOPS
 from tests.crypt_test_keys import crypt_test_data
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 from envgene.crypto.constants import FERNET_STR
 from envgene.files.ops import writeToFile
 from envgene.files.ops import cleanup_dir

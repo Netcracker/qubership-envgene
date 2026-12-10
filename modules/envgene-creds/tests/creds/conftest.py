@@ -1,6 +1,6 @@
 import pytest
 
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 
 
 @pytest.fixture(autouse=True)

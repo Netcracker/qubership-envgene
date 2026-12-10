@@ -8,7 +8,7 @@ from build_env.create_credentials import SHARED_CRED_EXTENSIONS, create_credenti
 from build_env.render_config_env import EnvGenerator
 from envgene.crypto.cred_store import open_cred_store
 from tests.crypt_test_keys import crypt_test_data
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 from envgene.files.ops import writeToFile
 from envgene.core.enums import CredentialMode
 from envgene.common.errors import ValidationError

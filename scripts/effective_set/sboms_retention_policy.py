@@ -1,5 +1,5 @@
 from envgene.common.env import getenv_with_error
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 from envgene.common.logging import install_excepthook, logger
 from envgene.files.ops import deleteFileIfExists, cleanup_dir_by_age, is_over_size_limit
 from envgene.core.paths import get_sboms_dir

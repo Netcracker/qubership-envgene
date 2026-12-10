@@ -9,7 +9,7 @@ from ruyaml import CommentedMap
 
 from envgene.common.env import to_bool
 from envgene.common.logging import logger
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 from envgene.core.enums import CredentialMode
 from envgene.core.models.base import YamlBacked, bind_yaml
 from envgene.core.models.registry import SCHEMA_TO_MODEL

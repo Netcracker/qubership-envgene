@@ -4,7 +4,7 @@ from envgene.instance.environment import (BUILD_ENV_TAG, NamespaceRole, get_curr
                                           update_generated_versions)
 from pathlib import Path
 from envgene.yaml.io import findAllYamlsInDir, openYaml
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 from envgene.common.env import get_schema_dir, getenv_with_error
 from envgene.common.logging import logger
 import shutil

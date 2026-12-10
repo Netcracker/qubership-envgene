@@ -7,7 +7,7 @@ import pytest
 
 from envgene.crypto.cred_store import CredStore, current_cred_store, open_cred_store
 from envgene.crypto.crypt import decrypt_bytes, decrypt_file, encrypt_bytes, encrypt_file, is_encrypted
-from envgene.core.config import get_envgene_config_yaml
+from envgene.yaml.config import get_envgene_config_yaml
 from envgene.crypto import sops as sops_handler
 from envgene.crypto.sops import _sops_edit, encrypt_SOPS_bytes, is_encrypted_SOPS, is_encrypted_SOPS_text
 from tests.crypto.test_crypt import crypt_test_data
