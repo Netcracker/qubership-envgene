@@ -118,6 +118,14 @@ class _ArtifactFailure:
 
 
 @dataclass(frozen=True)
+class _ChartFailure:
+    name: str
+    version: str
+    source: Path
+    reason: str
+
+
+@dataclass(frozen=True)
 class _Unaccepted:
     env: EnvModel
     leaf: object
@@ -140,12 +148,16 @@ def check(
     if catalog_dir is None:
         return []
     catalogs = _load_catalogs(index, catalog_dir)
-    failed, downloads = _failed_applications(index, catalog_dir)
-    download_names = frozenset(item.name for item in downloads)
+    failed, downloads, charts = _failed_applications(catalog_dir)
+    failed_names = frozenset(name for name, _version in failed)
     download_keys = {(item.name, item.version) for item in downloads}
+    chart_keys = {(item.name, item.version) for item in charts}
     sources: dict[tuple[str, str], list[Path]] = {}
+    chart_sources: dict[tuple[str, str], list[Path]] = {}
     for item in downloads:
         _remember_source(sources, item.name, item.version, item.source)
+    for item in charts:
+        _remember_source(chart_sources, item.name, item.version, item.source)
     findings: list[Finding] = []
     shared: list[_SharedView] = []
     schema_gaps: list[_SchemaGap] = []
@@ -153,15 +165,17 @@ def check(
     absent: list[_AbsentApp] = []
     for env in index.environments:
         deployed_all = _deployed_apps(index, env)
-        if deployed_all and download_keys:
+        if deployed_all and (download_keys or chart_keys):
             for app in deployed_all:
                 if (app.name, app.version) in download_keys:
                     _remember_source(sources, app.name, app.version, app.source)
+                if (app.name, app.version) in chart_keys:
+                    _remember_source(chart_sources, app.name, app.version, app.source)
         if env.full_name not in full:
             continue
         deployed = _without_failed(deployed_all, failed)
         local, views, gaps, rejected, missing = _environment_findings(
-            index, env, full[env.full_name], connections, catalogs, deployed, download_names
+            index, env, full[env.full_name], connections, catalogs, deployed, deployed_all, failed_names
         )
         findings.extend(local)
         shared.extend(views)
@@ -175,23 +189,27 @@ def check(
     download_card = _group_download_failures(downloads, sources)
     if download_card is not None:
         findings.append(download_card)
+    chart_card = _group_chart_failures(charts, chart_sources)
+    if chart_card is not None:
+        findings.append(chart_card)
     findings.extend(_group_unaccepted(unaccepted))
     findings.extend(_group_absent(absent, catalogs))
     return sorted(findings, key=lambda item: (item.path.as_posix(), item.line, item.key, item.scope))
 
 
 def _failed_applications(
-    index: RepoIndex, catalog_dir: Path
-) -> tuple[set[tuple[str, str]], tuple[_ArtifactFailure, ...]]:
+    catalog_dir: Path,
+) -> tuple[set[tuple[str, str]], tuple[_ArtifactFailure, ...], tuple[_ChartFailure, ...]]:
     path = catalog_dir / FAILED_APPLICATIONS
     if not path.is_file():
-        return set(), ()
+        return set(), (), ()
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
-        return set(), ()
+        return set(), (), ()
     failed: set[tuple[str, str]] = set()
     downloads: list[_ArtifactFailure] = []
+    charts: list[_ChartFailure] = []
     for line in text.splitlines():
         name, version, source, reason = (line.split("\t", 3) + ["", "", "", ""])[:4]
         if not name or not version:
@@ -201,15 +219,17 @@ def _failed_applications(
         if _download_failure(reason):
             downloads.append(_ArtifactFailure(name, version, origin))
             continue
-        skip_check(
-            index, RULE, origin,
-            f"cannot load {name}:{version}: {reason or 'artifact was not loaded'}",
-        )
-    return failed, tuple(downloads)
+        charts.append(_ChartFailure(name, version, origin, _chart_reason(reason)))
+    return failed, tuple(downloads), tuple(charts)
 
 
 def _download_failure(reason: str) -> bool:
     return any(marker in reason for marker in _DOWNLOAD_MARKERS)
+
+
+def _chart_reason(reason: str) -> str:
+    text = " ".join(reason.split())
+    return text or "the chart was not read"
 
 
 def _remember_source(sources: dict[tuple[str, str], list[Path]], name: str, version: str, path: Path) -> None:
@@ -228,11 +248,24 @@ def _without_failed(
     return [app for app in deployed if (app.name, app.version) not in failed]
 
 
-def _without_downloaded(affected: list[str], deployed: list[DeployedApp], download_names: frozenset[str]) -> list[str]:
-    if not download_names:
-        return affected
-    present = {app.name for app in deployed}
-    return [name for name in affected if name not in download_names or name in present]
+def _with_loaded_chart(
+    affected: list[str],
+    deployed: list[DeployedApp],
+    catalogs: _Catalogs,
+    failed_names: frozenset[str],
+) -> list[str]:
+    deployed_names = {app.name for app in deployed}
+    kept: list[str] = []
+    for name in affected:
+        version_still_deployed = name not in failed_names or name in deployed_names
+        chart_loaded = any(item is not None for item in catalogs.matching(name, deployed))
+        if version_still_deployed and chart_loaded:
+            kept.append(name)
+    return kept
+
+
+def _env_specific_param_file(path: Path) -> bool:
+    return path.name == "env-specific-param.yml"
 
 
 def _group_download_failures(
@@ -241,22 +274,10 @@ def _group_download_failures(
     if not failures:
         return None
     apps = sorted({f"{item.name}:{item.version}" for item in failures})
-    paths: list[Path] = []
-    seen: set[Path] = set()
-    for key in sorted(sources):
-        for path in sources[key]:
-            resolved = path.resolve()
-            if resolved in seen:
-                continue
-            seen.add(resolved)
-            paths.append(path)
-    paths.sort(key=lambda item: item.as_posix())
-    if not paths:
-        paths = [failures[0].source]
-    locations = tuple(Location(path, 1, 1) for path in paths)
+    locations = _failure_locations(failures, sources)
+    paths = [item.path for item in locations]
     envs = sorted({name for path in paths if (name := _env_from_path(path))})
     noun = "application" if len(apps) == 1 else "applications"
-    pronoun = "Its" if len(apps) == 1 else "Their"
     hint = (
         "Check that this artifact is published, then run the check again."
         if len(apps) == 1
@@ -268,7 +289,7 @@ def _group_download_failures(
         "\n"
         f"{bullets}\n"
         "\n"
-        f"{pronoun} parameters were not compared with a Helm schema."
+        f"{_uncompared_sentence(len(apps))}"
     )
     return Finding(
         rule=RULE,
@@ -284,6 +305,74 @@ def _group_download_failures(
         hint=hint,
         locations=locations,
     )
+
+
+def _group_chart_failures(
+    failures: tuple[_ChartFailure, ...], sources: dict[tuple[str, str], list[Path]]
+) -> Finding | None:
+    if not failures:
+        return None
+    rows = sorted({(item.name, item.version, item.reason) for item in failures})
+    locations = _failure_locations(failures, sources)
+    paths = [item.path for item in locations]
+    envs = sorted({name for path in paths if (name := _env_from_path(path))})
+    noun = "application" if len(rows) == 1 else "applications"
+    chart = "chart" if len(rows) == 1 else "charts"
+    bullets = "\n".join(f"- {name}:{version}: {reason}" for name, version, reason in rows)
+    message = (
+        f"Could not read the Helm {chart} for the following {noun}:\n"
+        "\n"
+        f"{bullets}\n"
+        "\n"
+        f"{_uncompared_sentence(len(rows))}"
+    )
+    hint = (
+        "Fix the Helm chart, then run the check again."
+        if len(rows) == 1
+        else "Fix the Helm charts, then run the check again."
+    )
+    return Finding(
+        rule=RULE,
+        severity=Severity.WARNING,
+        issue_type=IssueType.WARNING,
+        action=Action.REVIEW,
+        path=locations[0].path,
+        line=locations[0].line,
+        column=locations[0].column,
+        key="helm-chart",
+        scope=", ".join(envs),
+        message=message,
+        hint=hint,
+        locations=locations,
+    )
+
+
+def _uncompared_sentence(count: int) -> str:
+    subject = "this application" if count == 1 else "these applications"
+    return (
+        f"Parameters of {subject} were not compared with a Helm schema, "
+        "except in env-specific-param.yml."
+    )
+
+
+def _failure_locations(
+    failures: tuple[_ArtifactFailure, ...] | tuple[_ChartFailure, ...],
+    sources: dict[tuple[str, str], list[Path]],
+) -> tuple[Location, ...]:
+    keys = {(item.name, item.version) for item in failures}
+    paths: list[Path] = []
+    seen: set[Path] = set()
+    for key in sorted(keys):
+        for path in sources.get(key, ()):
+            resolved = path.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            paths.append(path)
+    paths.sort(key=lambda item: item.as_posix())
+    if not paths:
+        paths = [failures[0].source]
+    return tuple(Location(path, 1, 1) for path in paths)
 
 
 def _env_from_path(path: Path) -> str | None:
@@ -488,7 +577,8 @@ def _environment_findings(
     connections: Connections,
     catalogs: _Catalogs,
     deployed: list[DeployedApp] | None,
-    download_names: frozenset[str] = frozenset(),
+    deployed_all: list[DeployedApp] | None,
+    failed_names: frozenset[str] = frozenset(),
 ) -> tuple[list[Finding], list[_SharedView], list[_SchemaGap], list[_Unaccepted], list[_AbsentApp]]:
     findings: list[Finding] = []
     shared: list[_SharedView] = []
@@ -508,8 +598,8 @@ def _environment_findings(
             if affected is None:
                 continue
             result = _judge(
-                index, env, effective, scope, level, leaf, affected, deployed or [], catalogs, connections,
-                download_names,
+                index, env, effective, scope, level, leaf, affected, deployed or [], deployed_all,
+                catalogs, connections, failed_names,
             )
             if isinstance(result, _SharedView):
                 shared.append(result)
@@ -558,11 +648,17 @@ def _judge(
     leaf,
     affected: list[str],
     deployed: list[DeployedApp],
+    deployed_all: list[DeployedApp] | None,
     catalogs: _Catalogs,
     connections: Connections,
-    download_names: frozenset[str] = frozenset(),
+    failed_names: frozenset[str] = frozenset(),
 ) -> Finding | _SharedView | _SchemaGap | _Unaccepted | _AbsentApp | None:
-    affected = _without_downloaded(affected, deployed, download_names)
+    if _env_specific_param_file(leaf.provenance.file.path):
+        restored = _affected(scope, deployed_all)
+        if restored:
+            affected = restored
+    else:
+        affected = _with_loaded_chart(affected, deployed, catalogs, failed_names)
     if not affected:
         return None
     key = leaf.key
