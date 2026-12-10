@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +28,9 @@ ENV_PREPARE = "env-prepare"
 SYNC = "sync"
 # The trace id is the event's traceid, not a pipeline parameter.
 EXCLUDED_PARAMETERS = SENSITIVE_PARAMETERS | {METRICS_TRACE_ID_PARAMETER}
+# A template declares a reported CI attribute as METRICS_ATTR_<NAME>, so the name a CI variable would use.
+CI_ATTRIBUTE_PREFIX = "METRICS_ATTR_"
+CI_ATTRIBUTE_NAME = re.compile(r"[A-Za-z0-9_]{1,64}")
 logger = logging.getLogger(__name__)
 
 
@@ -91,7 +95,7 @@ def save_report(report: dict[str, Any]) -> None:
 
 
 def new_report(config: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
+    report = {
         "kind": REPORT_KIND,
         "apiVersion": REPORT_API_VERSION,
         "url": os.getenv("CI_PIPELINE_URL", ""),
@@ -100,8 +104,24 @@ def new_report(config: list[dict[str, Any]]) -> dict[str, Any]:
         "user": os.getenv("GITLAB_USER_LOGIN", ""),
         "email": os.getenv("GITLAB_USER_EMAIL", ""),
         "config": config,
-        "stages": [],
     }
+    if ci_attributes := collect_ci_attributes():
+        report["ciAttributes"] = ci_attributes
+    report["stages"] = []
+    return report
+
+
+def collect_ci_attributes() -> dict[str, str]:
+    attributes: dict[str, str] = {}
+    for variable in sorted(name for name in os.environ if name.startswith(CI_ATTRIBUTE_PREFIX)):
+        name = variable.removeprefix(CI_ATTRIBUTE_PREFIX)
+        if not CI_ATTRIBUTE_NAME.fullmatch(name):
+            logger.warning("%s declares %s, which is not a CI attribute name: the report carries no attribute "
+                           "for it.", variable, name)
+            continue
+        if value := os.environ[variable]:
+            attributes[name] = value
+    return attributes
 
 
 def stage(report: dict[str, Any], name: str) -> dict[str, Any]:

@@ -250,6 +250,86 @@ def test_boolean_default_is_python_str():
     assert config["GENERATE_EFFECTIVE_SET"]["value"] == "False"
 
 
+@pytest.mark.unit
+def test_collect_ci_attributes_strips_the_prefix(monkeypatch):
+    monkeypatch.setenv("METRICS_ATTR_CI_RUNNER", "runner-abc")
+    monkeypatch.setenv("METRICS_ATTR_CI_DEFAULT_BRANCH", "master")
+
+    assert report_module.collect_ci_attributes() == {"CI_RUNNER": "runner-abc", "CI_DEFAULT_BRANCH": "master"}
+
+
+@pytest.mark.unit
+def test_collect_ci_attributes_ignores_other_names(monkeypatch):
+    monkeypatch.setenv("METRICS_COLLECTOR_PARENT_ID", "parent-1")
+    monkeypatch.setenv("METRICS_ATTRIBUTES", "a,b")
+    monkeypatch.setenv("CI_RUNNER", "runner-abc")
+
+    assert report_module.collect_ci_attributes() == {}
+
+
+@pytest.mark.unit
+def test_collect_ci_attributes_omits_empty_values(monkeypatch):
+    monkeypatch.setenv("METRICS_ATTR_CI_RUNNER", "")
+    monkeypatch.setenv("METRICS_ATTR_CI_DEFAULT_BRANCH", "master")
+
+    assert report_module.collect_ci_attributes() == {"CI_DEFAULT_BRANCH": "master"}
+
+
+@pytest.mark.unit
+def test_collect_ci_attributes_keeps_the_value_as_the_runner_delivered_it(monkeypatch):
+    monkeypatch.setenv("METRICS_ATTR_TAGS", "  linux, docker ")
+
+    assert report_module.collect_ci_attributes() == {"TAGS": "  linux, docker "}
+
+
+@pytest.mark.unit
+def test_collect_ci_attributes_drops_a_name_the_schema_rejects(monkeypatch, caplog):
+    monkeypatch.setenv("METRICS_ATTR_", "no-name")
+    monkeypatch.setenv("METRICS_ATTR_CI-RUNNER", "hyphen")
+    monkeypatch.setenv("METRICS_ATTR_" + "R" * 65, "too-long")
+    monkeypatch.setenv("METRICS_ATTR_CI_RUNNER", "runner-abc")
+
+    with caplog.at_level(logging.WARNING):
+        attributes = report_module.collect_ci_attributes()
+
+    assert attributes == {"CI_RUNNER": "runner-abc"}
+    assert [record.levelno for record in caplog.records] == [logging.WARNING] * 3
+
+
+@pytest.mark.unit
+def test_collect_ci_attributes_are_read_in_sorted_order(monkeypatch):
+    monkeypatch.setenv("METRICS_ATTR_ZEBRA", "z")
+    monkeypatch.setenv("METRICS_ATTR_ARTIFACTS", "a")
+    monkeypatch.setenv("METRICS_ATTR_RUNNER", "r")
+
+    assert list(report_module.collect_ci_attributes()) == ["ARTIFACTS", "RUNNER", "ZEBRA"]
+
+
+@pytest.mark.unit
+def test_report_carries_the_declared_ci_attributes(monkeypatch):
+    monkeypatch.setenv("METRICS_ATTR_CI_RUNNER", "runner-abc")
+
+    report = report_module.new_report([])
+
+    assert report["ciAttributes"] == {"CI_RUNNER": "runner-abc"}
+    assert list(report) == ["kind", "apiVersion", "url", "status", "startedAt", "user", "email", "config",
+                            "ciAttributes", "stages"]
+
+
+@pytest.mark.unit
+def test_report_has_no_ci_attributes_without_a_declaration():
+    assert "ciAttributes" not in report_module.new_report([])
+
+
+@pytest.mark.unit
+def test_ci_attributes_validate_against_the_schema(monkeypatch):
+    monkeypatch.setenv("METRICS_ATTR_CI_RUNNER", "runner-abc")
+    report = report_module.new_report([])
+    report_module.start_stage(report, "env-prepare")
+
+    assert list(_validator().iter_errors(report)) == []
+
+
 def _stages(*statuses):
     return [{"name": f"stage-{index}", "status": status} for index, status in enumerate(statuses)]
 

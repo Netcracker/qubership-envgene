@@ -87,3 +87,18 @@
   the image the run executed in` scenarios - the replaced image, the agreeing image, the unpinned version,
   the digest or untagged image, the run with no CI job image, and the unreadable image - in
   `pytest --noconftest scripts/tests/pipeline/test_metrics_collector_activity.py`.
+
+## 9. Template-declared CI attributes
+
+- [x] 9.1 Read every non-empty `METRICS_ATTR_<name>` variable at report creation, strip the prefix, and
+  report the pairs as `data.ciAttributes`. Omit the key when nothing is declared, drop an invalid name with a
+  warning naming the variable, and read the declarations in sorted order. Verify: the
+  `The report carries the CI attributes the template declares` scenarios in
+  `pytest scripts/tests/pipeline/test_instance_pipeline_report.py`.
+- [x] 9.2 Add the optional `ciAttributes` object to `instance-pipeline-report.schema.json` with a key pattern
+  of letters, digits, and underscores up to 64 characters and string values, so the additive key does not
+  change `apiVersion`. Verify: `test_report_validates_against_schema` and `test_schema_examples_validate`.
+- [x] 9.3 Document the declaration in the feature doc and the mapping in the activity reference, stating that
+  EnvGene forwards what the author declares with no mask, so a declared secret is sent. Verify: the docs read
+  in `docs/features/metrics-collector-events.md` and
+  `docs/technical-design/metrics-collector-activity.md` and the doc gates pass.

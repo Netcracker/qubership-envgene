@@ -194,3 +194,36 @@ when it is not.
 
 - **WHEN** the Metrics Collector is not enabled for the run
 - **THEN** the pipeline emits no report events
+
+### Requirement: The report carries the CI attributes the template declares
+
+The report SHALL carry, in a `ciAttributes` object, every non-empty pipeline variable the template declares
+with the `METRICS_ATTR_` prefix, as the key left after the prefix is stripped and the value the runner
+delivered, and SHALL omit the object when the template declares none. The pipeline SHALL read the declarations
+at the start of the run and carry the object in every event of the run, including the sync job.
+
+#### Scenario: The template declares CI attributes
+
+- **WHEN** the template sets `METRICS_ATTR_CI_RUNNER` to the runner and the run emits an event
+- **THEN** the report carries `ciAttributes` with key `CI_RUNNER` and the value the runner delivered
+
+#### Scenario: The template declares nothing
+
+- **WHEN** the template sets no `METRICS_ATTR_` variable and the run emits an event
+- **THEN** the report carries no `ciAttributes` object
+
+#### Scenario: A declared variable names a value this GitLab version does not set
+
+- **WHEN** the template declares `METRICS_ATTR_X` bound to a CI variable this GitLab version leaves empty
+- **THEN** the report omits key `X` and still carries the other declared keys, and the declaration is safe to keep
+
+#### Scenario: A declaration is not a valid attribute name
+
+- **WHEN** a declared name, after the prefix is stripped, is empty, longer than 64 characters, or holds a
+  character outside letters, digits, and underscores
+- **THEN** the report omits that key, keeps the other declared keys, and the job log names the rejected variable
+
+#### Scenario: The sync job reports
+
+- **WHEN** the sync job emits an event for a run whose env-prepare captured CI attributes
+- **THEN** the sync event carries the same `ciAttributes` env-prepare captured, whatever the sync job declares
