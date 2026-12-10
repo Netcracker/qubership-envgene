@@ -100,12 +100,51 @@ def test_build_structured_event_body_omits_empty_parent_id(monkeypatch):
     assert event["technicalversion"] == ""
 
 
-def test_resolve_technical_version_prefers_the_tag_of_the_job_image(monkeypatch):
+def test_resolve_technical_version_reports_the_job_image_and_warns_on_the_mismatch(monkeypatch, caplog):
     monkeypatch.setenv(
         "CI_JOB_IMAGE", "artifactorycn.example:17008/product/envgene_build:feature_pdpldevops-27508")
     monkeypatch.setenv("ENVGENE_VERSION", "v3.38.0")
 
-    assert resolve_technical_version() == "feature_pdpldevops-27508"
+    with caplog.at_level(logging.WARNING):
+        assert resolve_technical_version() == "feature_pdpldevops-27508"
+
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
+    assert "v3.38.0" in caplog.text and "feature_pdpldevops-27508" in caplog.text
+
+
+def test_resolve_technical_version_keeps_the_pinned_version_when_the_job_image_agrees(monkeypatch, caplog):
+    monkeypatch.setenv("CI_JOB_IMAGE", "registry.example:17107/product/envgene:v3.38.0")
+    monkeypatch.setenv("ENVGENE_VERSION", "v3.38.0")
+
+    with caplog.at_level(logging.WARNING):
+        assert resolve_technical_version() == "v3.38.0"
+
+    assert caplog.records == []
+
+
+def test_resolve_technical_version_reports_the_job_image_when_no_version_is_pinned(monkeypatch, caplog):
+    monkeypatch.delenv("ENVGENE_VERSION", raising=False)
+    monkeypatch.setenv("CI_JOB_IMAGE", "registry.example:17107/product/envgene:v3.38.0")
+
+    with caplog.at_level(logging.WARNING):
+        assert resolve_technical_version() == "v3.38.0"
+
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
+
+
+def test_resolve_technical_version_falls_back_to_the_pinned_version_when_the_image_fails_to_parse(
+        monkeypatch, caplog):
+    def unparseable(reference):
+        raise RuntimeError("unexpected image reference")
+
+    monkeypatch.setattr("pipeline.metrics_collector_activity._image_tag", unparseable)
+    monkeypatch.setenv("CI_JOB_IMAGE", "registry.example:17107/product/envgene:v3.38.0")
+    monkeypatch.setenv("ENVGENE_VERSION", "v3.38.0")
+
+    with caplog.at_level(logging.WARNING):
+        assert resolve_technical_version() == "v3.38.0"
+
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
 
 
 @pytest.mark.parametrize("job_image", [

@@ -170,8 +170,27 @@ def build_structured_event_body(
 
 
 def resolve_technical_version() -> str:
-    """The version of the image the job runs in: GitLab names it, the project variable is the fallback."""
-    return _image_tag(os.getenv("CI_JOB_IMAGE", "")) or os.getenv("ENVGENE_VERSION", "").strip()
+    """The version of the release: `ENVGENE_VERSION` names it, the image the job runs in wins over it.
+
+    An image replaced by a pipeline or project variable outranks the version the instance project pins, so
+    the job image decides and the mismatch goes to the log. The report must never break the run, so any
+    failure here falls back to `ENVGENE_VERSION`.
+    """
+    pinned = os.getenv("ENVGENE_VERSION", "").strip()
+    try:
+        running = _image_tag(os.getenv("CI_JOB_IMAGE", ""))
+    except Exception as error:
+        logger.warning("Cannot read the version of the job image, reporting %s: %s", pinned or "nothing", error)
+        return pinned
+    if not running:
+        return pinned
+    if running == pinned:
+        return pinned
+    logger.warning(
+        "ENVGENE_VERSION is %s but the job runs in %s, reporting the version of the image the job runs in.",
+        pinned or "unset", os.getenv("CI_JOB_IMAGE", "").strip(),
+    )
+    return running
 
 
 def _image_tag(reference: str) -> str:
