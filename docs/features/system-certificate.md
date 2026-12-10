@@ -112,7 +112,8 @@ A child process cannot change the environment of the shell that started it. So t
 after `bootstrap.py`. The orchestrator then writes `REQUESTS_CA_BUNDLE` to `envgene-vars.env`. Commands that run
 after the orchestrator in the same job load this file and use the rebuilt trust store.
 
-The GitLab instance pipeline runs the steps in `before_script`:
+The GitLab instance pipeline runs the steps in `before_script`. The GitLab CI template is not in this repository:
+the excerpt below shows the order of the steps and must change together with the template.
 
 ```yaml
 before_script:
@@ -132,11 +133,11 @@ after_script:
 fails only when `bootstrap.py` returns a non-zero exit code. `job-end` always runs from `after_script`. See
 [Metrics Collector activity](/docs/technical-design/metrics-collector-activity.md) for the events.
 
-| Situation                 | `job-start`               | `script`     | `job-end`          |
-| ------------------------- | ------------------------- | ------------ | ------------------ |
-| `bootstrap.py` succeeds   | Runs                      | Runs         | Runs               |
-| `bootstrap.py` fails      | Runs, an error is ignored | Does not run | Runs, job `FAILED` |
-| A command before it fails | Not run                   | Does not run | Runs alone         |
+| Situation                                      | `job-start`               | `script`     | `job-end`          |
+| ---------------------------------------------- | ------------------------- | ------------ | ------------------ |
+| `bootstrap.py` succeeds                        | Runs                      | Runs         | Runs               |
+| `bootstrap.py` fails                           | Runs, an error is ignored | Does not run | Runs, job `FAILED` |
+| `source ~/.bashrc` before `bootstrap.py` fails | Not run                   | Does not run | Runs alone         |
 
 The GitHub Actions instance pipeline runs `bootstrap.py`, sources `~/.bashrc`, and then runs the orchestrator in
 the **EnvGene Execution** step. That step does not call the Metrics Collector client.

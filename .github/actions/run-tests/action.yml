@@ -102,6 +102,13 @@ runs:
         pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_crypto.xml tests
         cd ../..
 
+    - name: ENVGENE API test
+      shell: bash
+      run: |
+        cd modules/envgene-api
+        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_api.xml tests
+        cd ../..
+
     - name: ENVGENE MODELS test
       shell: bash
       run: |
