@@ -340,7 +340,7 @@ def test_missing_environments_exits_2(tmp_path):
 def test_console_flag_adds_findings_and_keeps_html(repo):
     repo.env("cluster-01", "env-01", deploy={"cloud": ["env-params"]})
     repo.env_paramset("cluster-01", "env-01", "env-params", {"ONLY": 1})
-    runner = CliRunner(mix_stderr=False)
+    runner = CliRunner()
     plain = runner.invoke(main, ["check", str(repo.root)])
     html = runner.invoke(main, ["check", str(repo.root), "--console"])
     assert html.exit_code == 0
@@ -379,7 +379,7 @@ def test_check_uses_current_directory(repo, monkeypatch, args):
     repo.env("cluster-01", "env-01", deploy={"cloud": ["env-params"]})
     repo.env_paramset("cluster-01", "env-01", "env-params", {"ONLY": 1})
     monkeypatch.chdir(repo.root)
-    result = CliRunner(mix_stderr=False).invoke(main, ["check", *args])
+    result = CliRunner().invoke(main, ["check", *args])
     assert result.exit_code == 0, result.output
     assert (repo.root / REPORT_FILENAME).is_file()
     assert REPORT_FILENAME in (repo.root / ".gitignore").read_text(encoding="utf-8")
@@ -403,7 +403,7 @@ def test_explicit_instance_path_keeps_reports_in_the_selected_repository(
     definition = repo.root / "environments/c/e/Inventory/env_definition.yml"
     original = definition.read_bytes()
 
-    result = CliRunner(mix_stderr=False).invoke(
+    result = CliRunner().invoke(
         main, ["check", instance_option, repo.root.name, "-t", template.name]
     )
 
@@ -500,7 +500,7 @@ def test_default_html_overwrites_existing_report(repo):
 def test_check_relative_path_writes_to_target(repo, monkeypatch):
     repo.env("c", "e")
     monkeypatch.chdir(repo.root.parent)
-    result = CliRunner(mix_stderr=False).invoke(main, ["check", repo.root.name])
+    result = CliRunner().invoke(main, ["check", repo.root.name])
     assert result.exit_code == 0
     assert (repo.root / REPORT_FILENAME).is_file()
     assert f"HTML report saved here: {repo.root / REPORT_FILENAME}" in result.stderr
@@ -519,7 +519,7 @@ def test_default_output_keeps_parsing_diagnostics(repo):
     (repo.root / "environments/c/e/Inventory/env_definition.yml").write_text(
         "inventory: [\n", encoding="utf-8"
     )
-    result = CliRunner(mix_stderr=False).invoke(main, ["check", str(repo.root)])
+    result = CliRunner().invoke(main, ["check", str(repo.root)])
     assert result.exit_code == 0
     assert result.stdout == ""
     assert "env_definition.yml" in result.stderr
@@ -550,7 +550,7 @@ def test_html_non_utf8_gitignore_keeps_exit_0(repo):
     repo.env("cluster-01", "env-01", deploy={"cloud": ["env-params"]})
     repo.env_paramset("cluster-01", "env-01", "env-params", {"ONLY": 1})
     (repo.root / ".gitignore").write_bytes(b"\xff\xfe*.pyc\n")
-    result = CliRunner(mix_stderr=False).invoke(main, ["check", str(repo.root), "--console"])
+    result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
     assert (repo.root / REPORT_FILENAME).is_file()
     assert "HTML report saved here:" in result.stderr
@@ -563,7 +563,7 @@ def test_html_gitignore_failure_warns_and_keeps_exit_0(repo):
     repo.env("cluster-01", "env-01", deploy={"cloud": ["env-params"]})
     repo.env_paramset("cluster-01", "env-01", "env-params", {"ONLY": 1})
     (repo.root / ".gitignore").mkdir()
-    result = CliRunner(mix_stderr=False).invoke(main, ["check", str(repo.root), "--console"])
+    result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
     assert (repo.root / REPORT_FILENAME).is_file()
     assert "cannot update .gitignore" in result.stderr
@@ -576,7 +576,7 @@ def test_html_write_failure_exits_2(repo, args):
     repo.env_paramset("cluster-01", "env-01", "env-params", {"ONLY": 1})
     blocker = repo.root / REPORT_FILENAME
     blocker.mkdir()
-    result = CliRunner(mix_stderr=False).invoke(main, ["check", str(repo.root), *args])
+    result = CliRunner().invoke(main, ["check", str(repo.root), *args])
     assert result.exit_code == 2
     if args:
         assert result.stdout.startswith("PLACE-4\n")

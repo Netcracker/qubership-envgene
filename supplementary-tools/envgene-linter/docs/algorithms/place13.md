@@ -63,13 +63,17 @@ Reports list it in that same place.
    for the whole repository. The card names each such application, the services without a schema, and the
    parameters that reach it. It does not repeat each parameter value.
    Parameters in one file that no application accepts are one Review for that file.
-   Parameters in one file that reach an application absent from the catalog are one Review for that file.
+   `env-specific-param.yml` groups parameters that reach an application absent from the catalog into one Review.
    A file with one such parameter keeps a Review for that parameter.
    The grouped card lists the parameter names and does not repeat their values.
-   An application whose deployment artifact could not be downloaded is left out of that comparison.
-   Every such application is one Review for the repository.
+   `env-specific-param.yml` is compared even when the application has no Helm chart.
+   Cloud parameters in that file still reach an application whose chart did not load.
+   Any other parameter file leaves that application out of comparison.
+   A download failure is one Review for the repository.
    The card lists each application version and the solution descriptors that name it.
    It does not list the parameters that would have reached those applications.
+   A Helm chart that was downloaded but could not be read is also one Review.
+   That card names each application version, the error, and the solution descriptors.
 
 ## Result
 
@@ -84,8 +88,12 @@ A failure while loading one `App:Ver` artifact leaves the other versions catalog
 Every environment is checked against the versions that loaded.
 When the failure is a download of the deployment artifact, those applications become one Review.
 The card names each application version and the solution descriptors that name it.
-Parameters for those applications are not compared with a Helm schema.
-Any other load failure for one version stays an incomplete check for that version.
+Parameters of those applications are not compared with a Helm schema, except in `env-specific-param.yml`.
+A Helm chart that downloaded but could not be read becomes one Review for that version.
+The card names the application version, the error, and the solution descriptors.
+`env-specific-param.yml` is still compared.
+Any other parameter file is not compared when that application has no loaded Helm chart.
+A loaded chart that is missing `values.schema.json` stays one Review.
 A failure before any catalog is built, such as a temporary directory that cannot be created, fails PLACE-13 for the repository.
 The same happens when every artifact fails to load. The other rules still run.
 
