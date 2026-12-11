@@ -22,6 +22,7 @@
     - [`current_env.cluster.cloud_api_url`](#current_envclustercloud_api_url)
     - [`current_env.cluster.cloud_api_port`](#current_envclustercloud_api_port)
     - [`current_env.cluster.cloud_public_url`](#current_envclustercloud_public_url)
+    - [`namespace_by_deploy_postfix`](#namespace_by_deploy_postfix)
     - [`appdefs.overrides`](#appdefsoverrides)
     - [`regdefs.overrides`](#regdefsoverrides)
   - [Calculator command-line tool macros](#calculator-command-line-tool-macros)
@@ -553,6 +554,41 @@ publicUrl: "{{current_env.cluster.cloud_public_url}}"
 ```
 
 **Usage in sample:** [Sample](/docs/samples/template-repository/templates/env_templates/simple/cloud.yml.j2)
+
+### `namespace_by_deploy_postfix`
+
+---
+**Description:** Namespace names of the Environment, keyed by deploy postfix. EnvGene fills the value while it renders the [Namespace](/docs/envgene-objects.md#namespace) objects of the Environment Instance, before it renders [ParameterSets](/docs/envgene-objects.md#template-parameterset). The value has the following structure:
+
+```yaml
+<deploy-postfix-A>: <namespace-name-A>
+<deploy-postfix-B>: <namespace-name-B>
+```
+
+The key is `deploy_postfix` of the namespace entry in the [Environment Template](/docs/envgene-objects.md#environment-template-objects). When the entry sets no `deploy_postfix`, the key is the name of the Namespace template file.
+
+For a deploy postfix of a [BG Domain](/docs/envgene-objects.md#bg-domain), the value is a map of the two sides instead of a single name:
+
+```yaml
+<bg-deploy-postfix>:
+  origin: <origin-namespace-name>
+  peer: <peer-namespace-name>
+```
+
+Use this variable to resolve the namespace of another deployment from a ParameterSet, where the `NAMESPACE` macro is not available. This is the lookup by deploy postfix that [TPL-14](/docs/configuration-standard.md#tpl-14---resolve-a-namespace-by-deploy-postfix-do-not-rebuild-it-should) requires. A key that does not exist gives an empty value with the `default` filter, and an error when a filter is applied to it directly. A migration guide with the worked examples is [Migrate Groovy expressions to Jinja expressions](/docs/how-to/migrate-inline-groovy-expressions.md#case-3-the-namespace-of-another-deployment).
+
+**Type:** HashMap
+
+**Default Value:** `{}`
+
+**Basic usage:**
+
+```yaml
+  deployParameters:
+    topic_suffix: "{{ namespace_by_deploy_postfix['bss'] | replace('-', '_') }}"
+```
+
+**Usage in sample:** TBD
 
 ### `appdefs.overrides`
 
