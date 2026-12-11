@@ -5,7 +5,7 @@ click==8.3.3
 cloudevents==2.2.0
 cryptography==48.0.1
 deepmerge==2.0
-GitPython==3.1.50
+GitPython==3.1.59
 google-auth==2.34.0
 Jinja2==3.1.6
 jmespath==1.0.1
