@@ -13,6 +13,9 @@ from packaging.requirements import Requirement
 
 def test_copied_client_runs_both_jobs_without_full_pipeline_package(monkeypatch, tmp_path):
     events = []
+    # The CI the tests run in sets its own runner, which would add a RUNNER entry to the config.
+    for name in ("CI_RUNNER_DESCRIPTION", "CI_RUNNER_ID", "RUNNER_NAME"):
+        monkeypatch.delenv(name, raising=False)
     dependencies = tmp_path / "site-packages"
     dependencies.mkdir()
     pending = ["requests", "cloudevents", "jsonschema"]

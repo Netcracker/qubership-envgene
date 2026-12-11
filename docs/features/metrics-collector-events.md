@@ -4,7 +4,6 @@
   - [Description](#description)
   - [Event model](#event-model)
   - [Correlation across pipelines](#correlation-across-pipelines)
-  - [CI attributes from the template](#ci-attributes-from-the-template)
   - [Multiple environments](#multiple-environments)
   - [Optional integration](#optional-integration)
   - [Related documentation](#related-documentation)
@@ -61,33 +60,6 @@ A parent pipeline can connect EnvGene to the wider deployment by passing two var
 
 When the parent does not pass a trace ID, EnvGene creates one for the run. Every event in that run
 uses it.
-
-## CI attributes from the template
-
-A dashboard often needs a CI fact that EnvGene does not report on its own, such as the runner that ran the
-job or the default branch of the repository. The set of useful facts differs by GitLab version and by
-project, so EnvGene does not keep a fixed list. The Instance pipeline template declares which CI variables
-to report, and EnvGene forwards those values to the collector.
-
-The template declares one variable per fact, with the `METRICS_ATTR_` prefix, and names the CI variable with
-a GitLab expansion:
-
-```yaml
-variables:
-  METRICS_ATTR_CI_RUNNER: "$CI_RUNNER"
-  METRICS_ATTR_CI_DEFAULT_BRANCH: "$CI_DEFAULT_BRANCH"
-```
-
-EnvGene reads every non-empty `METRICS_ATTR_<name>` at the start of the run and reports each as a key and
-value pair in `ciAttributes` of the report. A variable this GitLab version does not set arrives empty and is
-left out, so a declaration is safe across versions. The report carries the keys in every event of the run,
-including the `sync` job.
-
-Declare CI facts, not credentials. EnvGene forwards what the template declares with no mask, so a declaration
-that names a secret variable sends that secret to the collector. The declaration must sit in the pipeline or
-job `variables:` block, because EnvGene reads it before the job script runs. See
-[Metrics Collector activity](/docs/technical-design/metrics-collector-activity.md#dataciattributes) for the
-full mapping.
 
 ## Multiple environments
 

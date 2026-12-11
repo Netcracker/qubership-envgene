@@ -24,6 +24,9 @@ def _validator() -> Draft7Validator:
     return Draft7Validator(schemas["instance-pipeline-report.schema.json"], registry=registry)
 
 
+RUNNER_VARIABLES = ("CI_RUNNER_DESCRIPTION", "CI_RUNNER_ID", "RUNNER_NAME")
+
+
 @pytest.fixture(autouse=True)
 def ci_env(monkeypatch, tmp_path):
     monkeypatch.setenv("CI_PROJECT_DIR", str(tmp_path))
@@ -37,7 +40,8 @@ def ci_env(monkeypatch, tmp_path):
     monkeypatch.setenv("CI_JOB_ID", "5550001")
     monkeypatch.setenv("CI_JOB_URL", "https://gitlab.example.com/group/repo/-/jobs/5550001")
     monkeypatch.setenv("CI_JOB_STARTED_AT", "2026-06-12T14:00:05Z")
-    for name in ("CI_SERVER_URL", "CI_SERVER_TLS_CA_FILE"):
+    # The CI the tests run in sets its own runner, which would add a RUNNER entry to every config.
+    for name in ("CI_SERVER_URL", "CI_SERVER_TLS_CA_FILE", *RUNNER_VARIABLES):
         monkeypatch.delenv(name, raising=False)
     report_module.server_time.cache_clear()
 
@@ -250,84 +254,33 @@ def test_boolean_default_is_python_str():
     assert config["GENERATE_EFFECTIVE_SET"]["value"] == "False"
 
 
-@pytest.mark.unit
-def test_collect_ci_attributes_strips_the_prefix(monkeypatch):
-    monkeypatch.setenv("METRICS_ATTR_CI_RUNNER", "runner-abc")
-    monkeypatch.setenv("METRICS_ATTR_CI_DEFAULT_BRANCH", "master")
-
-    assert report_module.collect_ci_attributes() == {"CI_RUNNER": "runner-abc", "CI_DEFAULT_BRANCH": "master"}
+def _runner_entry(monkeypatch, **variables):
+    for name, value in variables.items():
+        monkeypatch.setenv(name, value)
+    return _config({}, {}).get("RUNNER")
 
 
 @pytest.mark.unit
-def test_collect_ci_attributes_ignores_other_names(monkeypatch):
-    monkeypatch.setenv("METRICS_COLLECTOR_PARENT_ID", "parent-1")
-    monkeypatch.setenv("METRICS_ATTRIBUTES", "a,b")
-    monkeypatch.setenv("CI_RUNNER", "runner-abc")
+def test_config_names_the_gitlab_runner_by_description(monkeypatch):
+    entry = _runner_entry(monkeypatch, CI_RUNNER_DESCRIPTION="docker-linux", CI_RUNNER_ID="42",
+                          RUNNER_NAME="github-runner")
 
-    assert report_module.collect_ci_attributes() == {}
-
-
-@pytest.mark.unit
-def test_collect_ci_attributes_omits_empty_values(monkeypatch):
-    monkeypatch.setenv("METRICS_ATTR_CI_RUNNER", "")
-    monkeypatch.setenv("METRICS_ATTR_CI_DEFAULT_BRANCH", "master")
-
-    assert report_module.collect_ci_attributes() == {"CI_DEFAULT_BRANCH": "master"}
+    assert entry == {"name": "RUNNER", "value": "docker-linux", "source": {"kind": "DEFAULT_VAR"}}
 
 
 @pytest.mark.unit
-def test_collect_ci_attributes_keeps_the_value_as_the_runner_delivered_it(monkeypatch):
-    monkeypatch.setenv("METRICS_ATTR_TAGS", "  linux, docker ")
-
-    assert report_module.collect_ci_attributes() == {"TAGS": "  linux, docker "}
+def test_config_names_the_gitlab_runner_by_id_without_a_description(monkeypatch):
+    assert _runner_entry(monkeypatch, CI_RUNNER_DESCRIPTION="", CI_RUNNER_ID="42")["value"] == "42"
 
 
 @pytest.mark.unit
-def test_collect_ci_attributes_drops_a_name_the_schema_rejects(monkeypatch, caplog):
-    monkeypatch.setenv("METRICS_ATTR_", "no-name")
-    monkeypatch.setenv("METRICS_ATTR_CI-RUNNER", "hyphen")
-    monkeypatch.setenv("METRICS_ATTR_" + "R" * 65, "too-long")
-    monkeypatch.setenv("METRICS_ATTR_CI_RUNNER", "runner-abc")
-
-    with caplog.at_level(logging.WARNING):
-        attributes = report_module.collect_ci_attributes()
-
-    assert attributes == {"CI_RUNNER": "runner-abc"}
-    assert [record.levelno for record in caplog.records] == [logging.WARNING] * 3
+def test_config_names_the_github_runner(monkeypatch):
+    assert _runner_entry(monkeypatch, RUNNER_NAME="github-runner")["value"] == "github-runner"
 
 
 @pytest.mark.unit
-def test_collect_ci_attributes_are_read_in_sorted_order(monkeypatch):
-    monkeypatch.setenv("METRICS_ATTR_ZEBRA", "z")
-    monkeypatch.setenv("METRICS_ATTR_ARTIFACTS", "a")
-    monkeypatch.setenv("METRICS_ATTR_RUNNER", "r")
-
-    assert list(report_module.collect_ci_attributes()) == ["ARTIFACTS", "RUNNER", "ZEBRA"]
-
-
-@pytest.mark.unit
-def test_report_carries_the_declared_ci_attributes(monkeypatch):
-    monkeypatch.setenv("METRICS_ATTR_CI_RUNNER", "runner-abc")
-
-    report = report_module.new_report([])
-
-    assert report["ciAttributes"] == {"CI_RUNNER": "runner-abc"}
-    assert list(report) == ["kind", "apiVersion", "url", "status", "startedAt", "user", "email", "config",
-                            "ciAttributes", "stages"]
-
-
-@pytest.mark.unit
-def test_report_has_no_ci_attributes_without_a_declaration():
-    assert "ciAttributes" not in report_module.new_report([])
-
-
-@pytest.mark.unit
-def test_ci_attributes_validate_against_the_schema(monkeypatch):
-    monkeypatch.setenv("METRICS_ATTR_CI_RUNNER", "runner-abc")
-    report = report_module.new_report([])
-    report_module.start_stage(report, "env-prepare")
-
-    assert list(_validator().iter_errors(report)) == []
+def test_config_has_no_runner_when_the_ci_names_none(monkeypatch):
+    assert _runner_entry(monkeypatch) is None
 
 
 def _stages(*statuses):

@@ -195,35 +195,34 @@ when it is not.
 - **WHEN** the Metrics Collector is not enabled for the run
 - **THEN** the pipeline emits no report events
 
-### Requirement: The report carries the CI attributes the template declares
+### Requirement: The report names the runner
 
-The report SHALL carry, in a `ciAttributes` object, every non-empty pipeline variable the template declares
-with the `METRICS_ATTR_` prefix, as the key left after the prefix is stripped and the value the runner
-delivered, and SHALL omit the object when the template declares none. The pipeline SHALL read the declarations
-at the start of the run and carry the object in every event of the run, including the sync job.
+The report SHALL carry, in `config`, an entry named `RUNNER` with source kind `DEFAULT_VAR` whose value is the
+runner the CI delivers: `CI_RUNNER_DESCRIPTION`, else `CI_RUNNER_ID` on GitLab, else `RUNNER_NAME` on GitHub.
+The report SHALL omit the entry when none of them is set. The pipeline SHALL read the runner in env-prepare and
+carry the same entry in every event of the run, including the sync job.
 
-#### Scenario: The template declares CI attributes
+#### Scenario: GitLab names the runner by its description
 
-- **WHEN** the template sets `METRICS_ATTR_CI_RUNNER` to the runner and the run emits an event
-- **THEN** the report carries `ciAttributes` with key `CI_RUNNER` and the value the runner delivered
+- **WHEN** `CI_RUNNER_DESCRIPTION` is set and the run emits an event
+- **THEN** `config` carries `RUNNER` with that value
 
-#### Scenario: The template declares nothing
+#### Scenario: The GitLab runner has no description
 
-- **WHEN** the template sets no `METRICS_ATTR_` variable and the run emits an event
-- **THEN** the report carries no `ciAttributes` object
+- **WHEN** `CI_RUNNER_DESCRIPTION` is empty, `CI_RUNNER_ID` is set, and the run emits an event
+- **THEN** `config` carries `RUNNER` with the value of `CI_RUNNER_ID`
 
-#### Scenario: A declared variable names a value this GitLab version does not set
+#### Scenario: GitHub names the runner
 
-- **WHEN** the template declares `METRICS_ATTR_X` bound to a CI variable this GitLab version leaves empty
-- **THEN** the report omits key `X` and still carries the other declared keys, and the declaration is safe to keep
+- **WHEN** neither GitLab variable is set, `RUNNER_NAME` is set, and the run emits an event
+- **THEN** `config` carries `RUNNER` with the value of `RUNNER_NAME`
 
-#### Scenario: A declaration is not a valid attribute name
+#### Scenario: The CI names no runner
 
-- **WHEN** a declared name, after the prefix is stripped, is empty, longer than 64 characters, or holds a
-  character outside letters, digits, and underscores
-- **THEN** the report omits that key, keeps the other declared keys, and the job log names the rejected variable
+- **WHEN** none of the runner variables is set and the run emits an event
+- **THEN** `config` carries no `RUNNER` entry
 
 #### Scenario: The sync job reports
 
-- **WHEN** the sync job emits an event for a run whose env-prepare captured CI attributes
-- **THEN** the sync event carries the same `ciAttributes` env-prepare captured, whatever the sync job declares
+- **WHEN** the sync job emits an event for a run whose env-prepare captured the runner
+- **THEN** the sync event carries the same `RUNNER` entry env-prepare captured

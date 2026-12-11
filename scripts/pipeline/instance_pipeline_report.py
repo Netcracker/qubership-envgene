@@ -11,7 +11,6 @@ import hashlib
 import json
 import logging
 import os
-import re
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -28,9 +27,8 @@ ENV_PREPARE = "env-prepare"
 SYNC = "sync"
 # The trace id is the event's traceid, not a pipeline parameter.
 EXCLUDED_PARAMETERS = SENSITIVE_PARAMETERS | {METRICS_TRACE_ID_PARAMETER}
-# A template declares a reported CI attribute as METRICS_ATTR_<NAME>, so the name a CI variable would use.
-CI_ATTRIBUTE_PREFIX = "METRICS_ATTR_"
-CI_ATTRIBUTE_NAME = re.compile(r"[A-Za-z0-9_]{1,64}")
+# The config entry that names the runner. It is not a pipeline parameter: the CI sets it.
+RUNNER_PARAMETER = "RUNNER"
 logger = logging.getLogger(__name__)
 
 
@@ -105,23 +103,8 @@ def new_report(config: list[dict[str, Any]]) -> dict[str, Any]:
         "email": os.getenv("GITLAB_USER_EMAIL", ""),
         "config": config,
     }
-    if ci_attributes := collect_ci_attributes():
-        report["ciAttributes"] = ci_attributes
     report["stages"] = []
     return report
-
-
-def collect_ci_attributes() -> dict[str, str]:
-    attributes: dict[str, str] = {}
-    for variable in sorted(name for name in os.environ if name.startswith(CI_ATTRIBUTE_PREFIX)):
-        name = variable.removeprefix(CI_ATTRIBUTE_PREFIX)
-        if not CI_ATTRIBUTE_NAME.fullmatch(name):
-            logger.warning("%s declares %s, which is not a CI attribute name: the report carries no attribute "
-                           "for it.", variable, name)
-            continue
-        if value := os.environ[variable]:
-            attributes[name] = value
-    return attributes
 
 
 def stage(report: dict[str, Any], name: str) -> dict[str, Any]:
@@ -186,7 +169,15 @@ def config_entries(inputs: dict[str, str], params: dict[str, Any]) -> list[dict[
             entries.append({"name": name, "value": inputs[name], "source": {"kind": "INPUT_VAR"}})
         elif value not in (None, ""):
             entries.append({"name": name, "value": str(value), "source": {"kind": "DEFAULT_VAR"}})
+    if runner := ci_runner():
+        entries.append({"name": RUNNER_PARAMETER, "value": runner, "source": {"kind": "DEFAULT_VAR"}})
     return entries
+
+
+def ci_runner() -> str:
+    """The runner of the job: its GitLab description, else its GitLab ID, else its GitHub name."""
+    return (os.getenv("CI_RUNNER_DESCRIPTION") or os.getenv("CI_RUNNER_ID") or os.getenv("RUNNER_NAME")
+            or "")
 
 
 def set_stage_data(report: dict[str, Any], name: str, data: dict[str, Any]) -> None:
