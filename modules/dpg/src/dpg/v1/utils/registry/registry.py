@@ -204,7 +204,6 @@ class ArtifactoryUtils:
             "targetSnapshot": registry_info.maven_config.targetSnapshot,
             "targetStaging": registry_info.maven_config.targetStaging,
         }
-        # The library rejects empty keys; unset targets in RegDef come as "".
         repository_keys = [repo for repo in repositories.values() if repo]
 
         for k, repo in repositories.items():
