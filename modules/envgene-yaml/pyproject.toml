@@ -12,7 +12,7 @@ dependencies = [
     "ruyaml==0.91.0",
     "ruamel.yaml==0.18.5",
     "ruamel.yaml.clib==0.2.8",
-    "pyyaml==6.0.2",
+    "pyyaml==6.0.3",
     "jschon==0.11.0",
     "jschon-sort==0.2.0",
     "jsonschema==4.24.1",
