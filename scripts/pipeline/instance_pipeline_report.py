@@ -27,6 +27,8 @@ ENV_PREPARE = "env-prepare"
 SYNC = "sync"
 # The trace id is the event's traceid, not a pipeline parameter.
 EXCLUDED_PARAMETERS = SENSITIVE_PARAMETERS | {METRICS_TRACE_ID_PARAMETER}
+# The config entry that names the runner. It is not a pipeline parameter: the CI sets it.
+RUNNER_PARAMETER = "RUNNER"
 logger = logging.getLogger(__name__)
 
 
@@ -91,7 +93,7 @@ def save_report(report: dict[str, Any]) -> None:
 
 
 def new_report(config: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
+    report = {
         "kind": REPORT_KIND,
         "apiVersion": REPORT_API_VERSION,
         "url": os.getenv("CI_PIPELINE_URL", ""),
@@ -100,8 +102,9 @@ def new_report(config: list[dict[str, Any]]) -> dict[str, Any]:
         "user": os.getenv("GITLAB_USER_LOGIN", ""),
         "email": os.getenv("GITLAB_USER_EMAIL", ""),
         "config": config,
-        "stages": [],
     }
+    report["stages"] = []
+    return report
 
 
 def stage(report: dict[str, Any], name: str) -> dict[str, Any]:
@@ -166,7 +169,15 @@ def config_entries(inputs: dict[str, str], params: dict[str, Any]) -> list[dict[
             entries.append({"name": name, "value": inputs[name], "source": {"kind": "INPUT_VAR"}})
         elif value not in (None, ""):
             entries.append({"name": name, "value": str(value), "source": {"kind": "DEFAULT_VAR"}})
+    if runner := ci_runner():
+        entries.append({"name": RUNNER_PARAMETER, "value": runner, "source": {"kind": "DEFAULT_VAR"}})
     return entries
+
+
+def ci_runner() -> str:
+    """The runner of the job: its GitLab description, else its GitLab ID, else its GitHub name."""
+    return (os.getenv("CI_RUNNER_DESCRIPTION") or os.getenv("CI_RUNNER_ID") or os.getenv("RUNNER_NAME")
+            or "")
 
 
 def set_stage_data(report: dict[str, Any], name: str, data: dict[str, Any]) -> None:

@@ -31,10 +31,15 @@ and SHALL fall back to `ENVGENE_VERSION`.
 - **WHEN** `ENVGENE_VERSION` is unset and the job image names a tag
 - **THEN** the report names the tag of the image and the job log carries a warning
 
-#### Scenario: The image names no version
+#### Scenario: The image carries no tag
 
-- **WHEN** the CI job image is pinned by digest or carries no tag, or the run has no CI job image at all
-- **THEN** the report names `ENVGENE_VERSION`
+- **WHEN** the CI job image is pinned by digest or carries no tag at all
+- **THEN** the report names `ENVGENE_VERSION` and the job log carries a warning that the image carries no tag
+
+#### Scenario: The run has no CI job image
+
+- **WHEN** the run has no CI job image, for example a local or a GitHub Actions run
+- **THEN** the report names `ENVGENE_VERSION` and the job log carries no warning
 
 #### Scenario: The image cannot be read
 
@@ -189,3 +194,35 @@ when it is not.
 
 - **WHEN** the Metrics Collector is not enabled for the run
 - **THEN** the pipeline emits no report events
+
+### Requirement: The report names the runner
+
+The report SHALL carry, in `config`, an entry named `RUNNER` with source kind `DEFAULT_VAR` whose value is the
+runner the CI delivers: `CI_RUNNER_DESCRIPTION`, else `CI_RUNNER_ID` on GitLab, else `RUNNER_NAME` on GitHub.
+The report SHALL omit the entry when none of them is set. The pipeline SHALL read the runner in env-prepare and
+carry the same entry in every event of the run, including the sync job.
+
+#### Scenario: GitLab names the runner by its description
+
+- **WHEN** `CI_RUNNER_DESCRIPTION` is set and the run emits an event
+- **THEN** `config` carries `RUNNER` with that value
+
+#### Scenario: The GitLab runner has no description
+
+- **WHEN** `CI_RUNNER_DESCRIPTION` is empty, `CI_RUNNER_ID` is set, and the run emits an event
+- **THEN** `config` carries `RUNNER` with the value of `CI_RUNNER_ID`
+
+#### Scenario: GitHub names the runner
+
+- **WHEN** neither GitLab variable is set, `RUNNER_NAME` is set, and the run emits an event
+- **THEN** `config` carries `RUNNER` with the value of `RUNNER_NAME`
+
+#### Scenario: The CI names no runner
+
+- **WHEN** none of the runner variables is set and the run emits an event
+- **THEN** `config` carries no `RUNNER` entry
+
+#### Scenario: The sync job reports
+
+- **WHEN** the sync job emits an event for a run whose env-prepare captured the runner
+- **THEN** the sync event carries the same `RUNNER` entry env-prepare captured

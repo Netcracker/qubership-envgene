@@ -54,6 +54,17 @@
         "$ref": "#/definitions/configEntry"
       }
     },
+    "ciAttributes": {
+      "type": "object",
+      "description": "The CI facts the pipeline template declared, one key per declaration. Absent when the template declares none.",
+      "patternProperties": {
+        "^[A-Za-z0-9_]{1,64}$": {
+          "type": "string",
+          "description": "The value the runner delivered for the declared CI variable, as a string."
+        }
+      },
+      "additionalProperties": false
+    },
     "stages": {
       "type": "array",
       "description": "One entry per pipeline job, in run order. Each stage carries its frame and its own report.",
@@ -219,6 +230,10 @@
           }
         }
       ],
+      "ciAttributes": {
+        "CI_RUNNER": "shared-runners-2",
+        "CI_DEFAULT_BRANCH": "master"
+      },
       "stages": [
         {
           "name": "env-prepare",

@@ -108,19 +108,19 @@ The envelope `status` mirrors the pipeline `data.status`. Pipeline status values
 time of the event. The pipeline level holds the run frame, the pipeline parameters, and the list of
 stages.
 
-| Field        | Required | `start` | `running` (in progress) | `running` (finished) | `stop` | Source                                       |
-| ------------ | -------- | ------- | ----------------------- | -------------------- | ------ | -------------------------------------------- |
-| `kind`       | Yes      | Yes     | Yes                     | Yes                  | Yes    | Constant `EnvGeneInstancePipelineReport`     |
-| `apiVersion` | Yes      | Yes     | Yes                     | Yes                  | Yes    | Constant `v2`                                |
-| `url`        | Yes      | Yes     | Yes                     | Yes                  | Yes    | `CI_PIPELINE_URL`                            |
-| `status`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | Rollup of stage statuses                     |
-| `startedAt`  | Yes      | Yes     | Yes                     | Yes                  | Yes    | `CI_PIPELINE_CREATED_AT`, RFC 3339 UTC       |
-| `finishedAt` | No       | No      | No                      | No                   | Yes    | GitLab server time, RFC 3339 UTC             |
-| `time`       | No       | No      | No                      | No                   | Yes    | Pipeline duration in `H:MM:SS`               |
-| `user`       | Yes      | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_LOGIN`                          |
-| `email`      | Yes      | Yes     | Yes                     | Yes                  | Yes    | `GITLAB_USER_EMAIL`                          |
-| `config`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | See [`data.config`](#dataconfig-item-fields) |
-| `stages`     | Yes      | Yes     | Yes                     | Yes                  | Yes    | See [`data.stages`](#datastages-item-fields) |
+| Field          | Required | `start`       | `running` (in progress) | `running` (finished) | `stop`        | Source                                       |
+| -------------- | -------- | ------------- | ----------------------- | -------------------- | ------------- | -------------------------------------------- |
+| `kind`         | Yes      | Yes           | Yes                     | Yes                  | Yes           | Constant `EnvGeneInstancePipelineReport`     |
+| `apiVersion`   | Yes      | Yes           | Yes                     | Yes                  | Yes           | Constant `v2`                                |
+| `url`          | Yes      | Yes           | Yes                     | Yes                  | Yes           | `CI_PIPELINE_URL`                            |
+| `status`       | Yes      | Yes           | Yes                     | Yes                  | Yes           | Rollup of stage statuses                     |
+| `startedAt`    | Yes      | Yes           | Yes                     | Yes                  | Yes           | `CI_PIPELINE_CREATED_AT`, RFC 3339 UTC       |
+| `finishedAt`   | No       | No            | No                      | No                   | Yes           | GitLab server time, RFC 3339 UTC             |
+| `time`         | No       | No            | No                      | No                   | Yes           | Pipeline duration in `H:MM:SS`               |
+| `user`         | Yes      | Yes           | Yes                     | Yes                  | Yes           | `GITLAB_USER_LOGIN`                          |
+| `email`        | Yes      | Yes           | Yes                     | Yes                  | Yes           | `GITLAB_USER_EMAIL`                          |
+| `config`       | Yes      | Yes           | Yes                     | Yes                  | Yes           | See [`data.config`](#dataconfig-item-fields) |
+| `stages`       | Yes      | Yes           | Yes                     | Yes                  | Yes           | See [`data.stages`](#datastages-item-fields) |
 
 `status` is the rollup of the stage statuses. It is `IN_PROGRESS` while the run is ongoing. Otherwise it
 is `FAILED` when any stage failed, else `CANCELLED` when any stage was cancelled, else `UNKNOWN` when any
@@ -167,6 +167,10 @@ example `True` for `ENV_BUILDER`, not `true`. A `DEFAULT_VAR` value is the defau
 default that EnvGene computes from other parameters is also `DEFAULT_VAR`: `ENV_NAMES` built from
 `CLUSTER_NAME` and `ENVIRONMENT_NAME`, and `SD_REPO_MERGE_MODE` derived from `SD_DELTA`. The parameters
 the default came from are reported as their own entries.
+
+`config` also names the runner of env-prepare in entry `RUNNER` with source kind `DEFAULT_VAR`. It is not a
+pipeline parameter: the CI sets it. The value is `CI_RUNNER_DESCRIPTION`, else `CI_RUNNER_ID` when the GitLab
+runner has no description, else `RUNNER_NAME` on GitHub. The entry is absent when none of them is set.
 
 When the user does not pass `DEPLOYMENT_SESSION_ID`, the pipeline generates it after the `start` event. The
 `start` event omits it, and the events from `running` on carry it as `DEFAULT_VAR`.
@@ -251,16 +255,16 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
       `INPUT_VAR` when the value arrived as a pipeline input, `DEFAULT_VAR` when it was filled from a
       default. EnvGene omits `CRED_ROTATION_PAYLOAD`, `ENV_INVENTORY_CONTENT`, and
       `METRICS_COLLECTOR_TRACE_ID`. Every event of the run, including `start`, carries the full `config`.
-      EnvGene reads the values from the job environment before it normalizes them. See
-      [`data.config` item fields](#dataconfig-item-fields).
+       EnvGene reads the values from the job environment before it normalizes them. See
+       [`data.config` item fields](#dataconfig-item-fields).
 
    5. EnvGene sets `data.stages` to the stages known so far. Each stage carries its frame - `name`, `id`
-      from `CI_JOB_ID`, `url` from `CI_JOB_URL`, `status` from `CI_JOB_STATUS`, `startedAt` from
-      `CI_JOB_STARTED_AT`, `finishedAt`, and `time` - and its own report in `data`. The report grows as
-      the run adds and completes stages.
+       from `CI_JOB_ID`, `url` from `CI_JOB_URL`, `status` from `CI_JOB_STATUS`, `startedAt` from
+       `CI_JOB_STARTED_AT`, `finishedAt`, and `time` - and its own report in `data`. The report grows as
+       the run adds and completes stages.
 
    6. EnvGene sets `data.status` to the rollup of the stage statuses. It is `IN_PROGRESS` while the run is
-      ongoing. The envelope `status` mirrors `data.status`.
+       ongoing. The envelope `status` mirrors `data.status`.
 
    7. EnvGene sets the remaining event fields from [Event fields](#event-fields).
 

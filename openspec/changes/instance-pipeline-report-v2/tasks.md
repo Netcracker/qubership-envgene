@@ -82,8 +82,17 @@
 ## 8. Reported version
 
 - [x] 8.1 Report the pinned `ENVGENE_VERSION`, except when the image the job runs in names another version:
-  then report the image version with a warning naming both. Reading the image never fails the run and falls
-  back to `ENVGENE_VERSION`. Verify: the five `The reported version names the image the run executed in`
-  scenarios - the replaced image, the agreeing image, the unpinned version, the digest or untagged or absent
-  image, and the unreadable image - in
+  then report the image version with a warning naming both. Warn when the image carries no tag. Reading the
+  image never fails the run and falls back to `ENVGENE_VERSION`. Verify: the six `The reported version names
+  the image the run executed in` scenarios - the replaced image, the agreeing image, the unpinned version,
+  the digest or untagged image, the run with no CI job image, and the unreadable image - in
   `pytest --noconftest scripts/tests/pipeline/test_metrics_collector_activity.py`.
+
+## 9. Runner
+
+- [x] 9.1 Add a `RUNNER` entry with source kind `DEFAULT_VAR` to `data.config`, from
+  `CI_RUNNER_DESCRIPTION`, else `CI_RUNNER_ID`, else `RUNNER_NAME`, and omit it when none is set. The schema
+  does not change. Verify: the `The report names the runner` scenarios in
+  `pytest scripts/tests/pipeline/test_instance_pipeline_report.py`.
+- [x] 9.2 Document `RUNNER` in the activity reference. Verify: the docs read in
+  `docs/technical-design/metrics-collector-activity.md` and the doc gates pass.

@@ -24,6 +24,9 @@ def _validator() -> Draft7Validator:
     return Draft7Validator(schemas["instance-pipeline-report.schema.json"], registry=registry)
 
 
+RUNNER_VARIABLES = ("CI_RUNNER_DESCRIPTION", "CI_RUNNER_ID", "RUNNER_NAME")
+
+
 @pytest.fixture(autouse=True)
 def ci_env(monkeypatch, tmp_path):
     monkeypatch.setenv("CI_PROJECT_DIR", str(tmp_path))
@@ -37,7 +40,8 @@ def ci_env(monkeypatch, tmp_path):
     monkeypatch.setenv("CI_JOB_ID", "5550001")
     monkeypatch.setenv("CI_JOB_URL", "https://gitlab.example.com/group/repo/-/jobs/5550001")
     monkeypatch.setenv("CI_JOB_STARTED_AT", "2026-06-12T14:00:05Z")
-    for name in ("CI_SERVER_URL", "CI_SERVER_TLS_CA_FILE"):
+    # The CI the tests run in sets its own runner, which would add a RUNNER entry to every config.
+    for name in ("CI_SERVER_URL", "CI_SERVER_TLS_CA_FILE", *RUNNER_VARIABLES):
         monkeypatch.delenv(name, raising=False)
     report_module.server_time.cache_clear()
 
@@ -248,6 +252,35 @@ def test_boolean_default_is_python_str():
     config = _config({}, {"GENERATE_EFFECTIVE_SET": False})
 
     assert config["GENERATE_EFFECTIVE_SET"]["value"] == "False"
+
+
+def _runner_entry(monkeypatch, **variables):
+    for name, value in variables.items():
+        monkeypatch.setenv(name, value)
+    return _config({}, {}).get("RUNNER")
+
+
+@pytest.mark.unit
+def test_config_names_the_gitlab_runner_by_description(monkeypatch):
+    entry = _runner_entry(monkeypatch, CI_RUNNER_DESCRIPTION="docker-linux", CI_RUNNER_ID="42",
+                          RUNNER_NAME="github-runner")
+
+    assert entry == {"name": "RUNNER", "value": "docker-linux", "source": {"kind": "DEFAULT_VAR"}}
+
+
+@pytest.mark.unit
+def test_config_names_the_gitlab_runner_by_id_without_a_description(monkeypatch):
+    assert _runner_entry(monkeypatch, CI_RUNNER_DESCRIPTION="", CI_RUNNER_ID="42")["value"] == "42"
+
+
+@pytest.mark.unit
+def test_config_names_the_github_runner(monkeypatch):
+    assert _runner_entry(monkeypatch, RUNNER_NAME="github-runner")["value"] == "github-runner"
+
+
+@pytest.mark.unit
+def test_config_has_no_runner_when_the_ci_names_none(monkeypatch):
+    assert _runner_entry(monkeypatch) is None
 
 
 def _stages(*statuses):

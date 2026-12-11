@@ -147,16 +147,20 @@ def test_resolve_technical_version_falls_back_to_the_pinned_version_when_the_ima
     assert [record.levelno for record in caplog.records] == [logging.WARNING]
 
 
-@pytest.mark.parametrize("job_image", [
-    "",
-    "registry.example:5000/product/envgene",
-    "registry.example/product/envgene@sha256:" + "0" * 64,
+@pytest.mark.parametrize("job_image, warns", [
+    ("", False),
+    ("registry.example:5000/product/envgene", True),
+    ("registry.example/product/envgene@sha256:" + "0" * 64, True),
 ])
-def test_resolve_technical_version_falls_back_when_the_job_image_has_no_tag(monkeypatch, job_image):
+def test_resolve_technical_version_falls_back_when_the_job_image_has_no_tag(monkeypatch, caplog, job_image, warns):
     monkeypatch.setenv("CI_JOB_IMAGE", job_image)
     monkeypatch.setenv("ENVGENE_VERSION", "v3.38.0")
 
-    assert resolve_technical_version() == "v3.38.0"
+    with caplog.at_level(logging.WARNING):
+        assert resolve_technical_version() == "v3.38.0"
+
+    expected = [logging.WARNING] if warns else []
+    assert [record.levelno for record in caplog.records] == expected
 
 
 def test_build_structured_event_body_reports_the_version_of_the_job_image(monkeypatch):
