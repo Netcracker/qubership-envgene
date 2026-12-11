@@ -243,7 +243,7 @@ def commit_workspace_to_local_remote(workspace: EnvGeneWorkspace, monkeypatch):
     workspace.git_remote = workspace.base_dir.parent / f"{workspace.base_dir.name}-remote.git"
     _git(workspace.base_dir, "init", "-b", "local")
     _git(workspace.base_dir.parent, "init", "--bare", "-b", "local", str(workspace.git_remote))
-    workspace.git_manager = GitRepoManager(workspace.base_dir)
+    workspace.git_manager = GitRepoManager(workspace.base_dir, sbom_cache_enabled=True)
     workspace.git_manager.configure()
     remote_url = workspace.git_manager._resolve_remote_url()
     _git(workspace.base_dir, "config", f"url.{workspace.git_remote.as_uri()}.insteadOf", remote_url)

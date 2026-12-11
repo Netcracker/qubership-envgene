@@ -29,9 +29,14 @@ def make_manager(ctx=None, **kwargs):
         ctx = make_context()
     with patch("envgene.git.repo.Repo"), \
             patch.object(GitContext, "from_env", return_value=ctx):
-        manager = GitRepoManager(**kwargs)
+        manager = GitRepoManager(**{"sbom_cache_enabled": True, **kwargs})
     manager.repo.git.execute = MagicMock()
     return manager
+
+
+def test_sbom_cache_flag_is_required():
+    with pytest.raises(TypeError, match="sbom_cache_enabled"):
+        GitRepoManager()
 
 
 class TestGetExcludedPaths:
@@ -120,7 +125,7 @@ class TestResolveRemoteUrl:
 
 
 class TestStageChanges:
-    @pytest.mark.parametrize("enabled", [None, True, False])
+    @pytest.mark.parametrize("enabled", [True, False])
     @pytest.mark.parametrize("cached", [True, False])
     @pytest.mark.parametrize("regenerated", [True, False])
     def test_sbom_cache_committed_state_and_working_files(self, tmp_path, monkeypatch, enabled, cached, regenerated):
@@ -141,25 +146,25 @@ class TestStageChanges:
         repo.git.add("--all")
         repo.index.commit("Initial state")
 
-        if enabled is False and sboms.exists():
+        if not enabled and sboms.exists():
             shutil.rmtree(sboms)
         if regenerated:
             (sboms / "app").mkdir(parents=True, exist_ok=True)
             (sboms / "app" / "app-1.0.sbom.json").write_text("fresh")
 
-        manager = make_manager() if enabled is None else make_manager(sbom_cache_enabled=enabled)
+        manager = make_manager(sbom_cache_enabled=enabled)
         manager.repo = repo
         manager.stage_changes(["configuration", "sboms"])
         sha = manager.create_detached_commit("Generated environment")
         committed_paths = {item.path for item in repo.commit(sha).tree.traverse()}
-        assert ("sboms" in committed_paths) is (enabled is not False and (cached or regenerated))
+        assert ("sboms" in committed_paths) is (enabled and (cached or regenerated))
 
         snapshot = manager.snapshot_excluded_paths()
         repo.git.checkout("--force", "--detach", sha)
         manager.restore_excluded_paths(snapshot)
         if regenerated:
             assert (sboms / "app" / "app-1.0.sbom.json").read_text() == "fresh"
-        elif enabled is False:
+        elif not enabled:
             assert not sboms.exists()
 
     def test_filters_nonexistent_paths(self, tmp_path):

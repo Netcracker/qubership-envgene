@@ -79,9 +79,10 @@ class GitContext(BaseModel):
 
 
 class GitRepoManager:
-    def __init__(self, project_dir: Path | str | None = None, *, sbom_cache_enabled: bool = True):
+    def __init__(self, project_dir: Path | str | None = None, *, sbom_cache_enabled: bool):
         """`sbom_cache_enabled` is the `sbom_cache.enabled` value of config.yml. The caller reads it, so that
-        envgene-git stays free of the YAML and config packages that bootstrap.py does not install."""
+        envgene-git stays free of the YAML and config packages that bootstrap.py does not install. It has no
+        default: a caller that stages changes and forgets it would commit SBOMs that the config turns off."""
         self.sbom_cache_enabled = sbom_cache_enabled
         project_dir = Path(project_dir or os.getenv("CI_PROJECT_DIR", os.getcwd()))
         try:
