@@ -199,11 +199,15 @@ class ArtifactoryUtils:
         )
         logging.debug(f'Application info: {app_info}')
 
-        for k, repo in {
+        repositories = {
             "targetRelease": registry_info.maven_config.targetRelease,
             "targetSnapshot": registry_info.maven_config.targetSnapshot,
             "targetStaging": registry_info.maven_config.targetStaging,
-        }.items():
+        }
+        # The library rejects empty keys; unset targets in RegDef come as "".
+        repository_keys = [repo for repo in repositories.values() if repo]
+
+        for k, repo in repositories.items():
             if registry_info.auth_config is not None and "repository" in registry_info.auth_config:
                 registry_info.auth_config.repository = repo
 
@@ -211,7 +215,7 @@ class ArtifactoryUtils:
             finder = ArtifactFinder(artifact_provider=provider)
 
             try:
-                urls = finder.find_artifact_urls(artifact=artifact)
+                urls = finder.find_artifact_urls(artifact=artifact, repositories=repository_keys)
             except Exception as e:
                 if k == "targetRelease":
                     release_artifact = copy.copy(artifact)
@@ -220,7 +224,7 @@ class ArtifactoryUtils:
                     raise Exception(f"Failed during search_artifacts_on_registry due to Error: {e}")
 
                 try:
-                    urls = finder.find_artifact_urls(artifact=artifact)
+                    urls = finder.find_artifact_urls(artifact=artifact, repositories=repository_keys)
                 except Exception as e:
                     raise Exception(f"Failed during search_artifacts_on_registry due to Error: {e}")
 
