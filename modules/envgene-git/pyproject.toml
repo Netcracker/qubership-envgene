@@ -9,7 +9,7 @@ description = "EnvGene: local Git repository operations (sparse checkout, commit
 requires-python = "~=3.12"
 dependencies = [
     "envgene-common",
-    "GitPython==3.1.50",
+    "GitPython==3.1.59",
     "pydantic==2.13.2",
 ]
 
