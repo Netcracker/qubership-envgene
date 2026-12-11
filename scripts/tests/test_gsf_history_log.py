@@ -4,8 +4,10 @@ On upgrade, init.py of the package deletes the files listed in history.log and r
 A shipped file missing from the committed history.log is not replaced on upgrade, and once it is removed from
 the template it stays in instance repositories for good: the build only adds the files it sees at that moment.
 """
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -64,3 +66,24 @@ def test_hooks_code_is_shipped_without_bytecode(staged_package):
 
     assert "git_hooks/envgene/crypto/cli.py" in shipped
     assert not [path for path in shipped if "__pycache__" in path]
+
+
+def test_hooks_ship_only_the_subpackages_the_hook_imports(staged_package):
+    shipped = {path.name for path in (staged_package / "git_hooks/envgene").iterdir()}
+
+    assert shipped == {"common", "files", "yaml", "crypto"}
+
+
+def test_hooks_code_imports_only_from_git_hooks(staged_package):
+    hooks = staged_package / "git_hooks"
+    code = ("import sys, envgene.crypto.cli\n"
+            "for name, module in sys.modules.items():\n"
+            "    if name.startswith('envgene.') and getattr(module, '__file__', None):\n"
+            "        print(module.__file__)")
+    env = {**os.environ, "PYTHONPATH": str(hooks), "PYTHONDONTWRITEBYTECODE": "1"}
+    result = subprocess.run([sys.executable, "-c", code], cwd=hooks, env=env,
+                            check=True, capture_output=True, text=True)
+    loaded = [Path(line) for line in result.stdout.splitlines()]
+
+    assert loaded
+    assert [path for path in loaded if not path.is_relative_to(hooks)] == []
