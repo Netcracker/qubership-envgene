@@ -13,8 +13,8 @@ jschon==0.11.0
 jsonschema==4.24.1
 pydantic==2.13.2
 PyJWT==2.14.0
-pyyaml==6.0.2
-qubership-pipelines-common-library==2.0.14
+pyyaml==6.0.3
+qubership-pipelines-common-library==2.1.1
 ruamel.yaml.clib==0.2.8
 ruamel.yaml==0.18.5
 termcolor==2.4.0
