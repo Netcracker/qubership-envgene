@@ -2,8 +2,8 @@ import time
 import pytest
 from unittest.mock import patch
 
-from envgenehelper import cleanup_dir_by_age, is_over_size_limit
-from envgenehelper.test_helpers import TestHelpers
+from envgene.files.ops import cleanup_dir_by_age, is_over_size_limit
+from tests.test_helpers import TestHelpers
 from effective_set import sboms_retention_policy as module
 
 

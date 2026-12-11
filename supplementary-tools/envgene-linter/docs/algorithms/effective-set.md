@@ -199,7 +199,7 @@ Canonical generator code, `feature/modern-toolset` branch of `qubership-envgene`
 - Apply order (§4): `scripts/build_env/build_env.py` → `sort_paramsets_with_same_name`
 - Bindings (§2): same file, the `envSpecificParamsets` / `envSpecificE2EParamsets` /
   `envSpecificTechnicalParamsets` lookup
-- Merge (§5–§6): `modules/envgene/envgenehelper/collections_helper.py` → `dict_merge`
+- Merge (§5–§6): `modules/envgene-common/envgene/common/collections.py` → `dict_merge`
 
 If generator code and `docs/configuration-standard.md` disagree, the generator code
 wins.

@@ -3,8 +3,8 @@ import shutil
 import pytest
 
 from build_env.main import render_environment
-from envgenehelper import open_current_env_instance_store
-from envgenehelper.business_helper import NamespaceRole
+from envgene.instance.store import open_current_env_instance_store
+from envgene.instance.environment import NamespaceRole
 
 from scripts.tests.base_test import BaseTest
 

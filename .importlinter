@@ -1,0 +1,33 @@
+[importlinter]
+root_packages =
+    envgene
+
+[importlinter:contract:layers]
+name = envgene layers
+type = layers
+containers =
+    envgene
+layers =
+    instance
+    creds
+    core.models | git | gitlab | crypto
+    yaml
+    files | http | plugins
+    core.enums | core.paths | core.constants
+    common
+
+# The layers above let git, gitlab and http import envgene.yaml, but envgene-git and envgene-api depend on
+# envgene-common only (bootstrap.py installs envgene-common and envgene-git alone).
+[importlinter:contract:common-only-packages]
+name = envgene-git and envgene-api import only envgene-common
+type = forbidden
+source_modules =
+    envgene.git
+    envgene.gitlab
+    envgene.http
+forbidden_modules =
+    envgene.yaml
+    envgene.core.models
+    envgene.crypto
+    envgene.creds
+    envgene.instance

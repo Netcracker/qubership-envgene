@@ -90,7 +90,7 @@ Canonical generator files (local checkout `/home/andy-/Work_Folder/Qubership/qub
 - Staging: `scripts/build_env/main.py` → `prepare_folders_for_rendering`
 - Apply order: `scripts/build_env/build_env.py` → `sort_paramsets_with_same_name`
 - Binding: same file, `envSpecificParamsets` / `envSpecificE2EParamsets` / `envSpecificTechnicalParamsets`
-- Merge: `modules/envgene/envgenehelper/collections_helper.py` → `dict_merge`
+- Merge: `modules/envgene-common/envgene/common/collections.py` → `dict_merge`
 
 ## Out of scope (this cycle)
 

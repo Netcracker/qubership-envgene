@@ -6,10 +6,11 @@ import jsonschema
 import pytest
 import yaml
 
-from envgene_shared.crypto.cred_store import open_cred_store
-from envgenehelper import openYaml, get_cred_config, extra_creds_scope
-from envgenehelper.business_helper import render_workspace_dir
-from envgene_shared.utils.yaml_utils import get_schema
+from envgene.crypto.cred_store import open_cred_store
+from envgene.yaml.io import openYaml
+from envgene.creds.macros import get_cred_config, extra_creds_scope
+from envgene.core.paths import render_workspace_dir
+from envgene.yaml.schema import get_schema
 from pipeline.pipeline_parameters import PipelineParametersHandler
 from regdefv2_adapter.regdefv2_adapter import run_regdefv2_adapter
 

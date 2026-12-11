@@ -7,12 +7,13 @@ from typing import Any, Dict, List, Tuple, Optional, Set
 from creds_rotation.models import CredMap
 from creds_rotation.utils.yaml_utils import get_nested_target_key
 from pathlib import Path
-from envgene_shared.crypto import crypt
-from envgene_shared.crypto.cred_store import current_cred_store
-from envgenehelper import dump_as_yaml_format, extract_external_cred
-from envgene_shared.utils.logger import logger
+from envgene.crypto import crypt
+from envgene.crypto.cred_store import current_cred_store
+from envgene.yaml.io import dump_as_yaml_format
+from envgene.creds.external import extract_external_cred
+from envgene.common.logging import logger
 from creds_rotation.utils.error_constants import *
-from envgenehelper.errors import ValidationError, ValueError
+from envgene.common.errors import ValidationError, ValueError
 
 pattern  = re.compile(r"\$\{creds\.get\([\"']([^\"']+)[\"']\)\.(username|password|secret)\}")
 

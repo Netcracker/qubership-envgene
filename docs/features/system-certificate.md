@@ -93,12 +93,51 @@ contain a full chain of concatenated PEM certificates.
 
 ## Technical implementation
 
-The EnvGene orchestrator installs the certificates in its own process before the first pipeline step.
-It does this after the sparse checkout, because `configuration/certs/` exists only after the checkout.
-The orchestrator:
+The certificates are installed before the orchestrator, by `scripts/pipeline/bootstrap.py` in a separate process.
+The Metrics Collector client sends the `start` event between the two processes, so it already trusts the
+certificates.
+
+`bootstrap.py` resolves the environment names, configures Git trust for the CI server, runs the sparse checkout,
+and then installs the certificates. It installs them after the checkout, because `configuration/certs/` exists
+only after the checkout. If an earlier step fails, it still installs the certificates it finds and then exits with
+an error. To install the certificates, `bootstrap.py`:
 
 1. Copies each certificate to `/usr/local/share/ca-certificates/` under a `<basename>.crt` filename,
    so multiple certificate files do not overwrite each other.
 2. Rebuilds the trust store once with `update-ca-certificates`.
-3. Sets `REQUESTS_CA_BUNDLE` to `/etc/ssl/certs/ca-certificates.crt` and writes it to `envgene-vars.env`.
-   Commands that run after the orchestrator in the same job load this file and use the rebuilt trust store.
+3. Sets `REQUESTS_CA_BUNDLE` to `/etc/ssl/certs/ca-certificates.crt` and writes it, together with
+   `GIT_SSL_CAINFO`, to `~/.bashrc`.
+
+A child process cannot change the environment of the shell that started it. So the job sources `~/.bashrc` again
+after `bootstrap.py`. The orchestrator then writes `REQUESTS_CA_BUNDLE` to `envgene-vars.env`. Commands that run
+after the orchestrator in the same job load this file and use the rebuilt trust store.
+
+The GitLab instance pipeline runs the steps in `before_script`. The GitLab CI template is not in this repository:
+the excerpt below shows the order of the steps and must change together with the template.
+
+```yaml
+before_script:
+  - if [ -f ~/.bashrc ]; then source ~/.bashrc; fi
+  - python3 /module/scripts/pipeline/bootstrap.py && BOOTSTRAP_RC=0 || BOOTSTRAP_RC=$?
+  - if [ -f ~/.bashrc ]; then source ~/.bashrc; fi
+  - python3 -m pipeline.metrics_collector_cli job-start --job env-prepare || true
+  - test "$BOOTSTRAP_RC" -eq 0
+script:
+  - python3 /module/scripts/pipeline/orchestrator.py
+after_script:
+  - if [ -f ~/.bashrc ]; then source ~/.bashrc; fi
+  - python3 -m pipeline.metrics_collector_cli job-end --job env-prepare || true
+```
+
+`job-start` always runs, even when `bootstrap.py` fails. A Metrics Collector error does not fail the job. The job
+fails only when `bootstrap.py` returns a non-zero exit code. `job-end` always runs from `after_script`. See
+[Metrics Collector activity](/docs/technical-design/metrics-collector-activity.md) for the events.
+
+| Situation                                      | `job-start`               | `script`     | `job-end`          |
+| ---------------------------------------------- | ------------------------- | ------------ | ------------------ |
+| `bootstrap.py` succeeds                        | Runs                      | Runs         | Runs               |
+| `bootstrap.py` fails                           | Runs, an error is ignored | Does not run | Runs, job `FAILED` |
+| `source ~/.bashrc` before `bootstrap.py` fails | Not run                   | Does not run | Runs alone         |
+
+The GitHub Actions instance pipeline runs `bootstrap.py`, sources `~/.bashrc`, and then runs the orchestrator in
+the **EnvGene Execution** step. That step does not call the Metrics Collector client.

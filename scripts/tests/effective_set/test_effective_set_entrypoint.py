@@ -4,18 +4,20 @@ import sys
 from pathlib import Path
 
 import pytest
-from envgenehelper.deploy_plan_adapter import DeployPlanEntity, EnvgeneDeployPlan, GenerationType
-from envgenehelper.effective_set_helper import ESGenerationContext, ES_DIR_NAME, ES_MAPPING_FILE, GenerationMode, \
-    PartialMergeMode, EXTERNAL_CREDENTIAL_DIR, EXTERNAL_CREDENTIAL_FILE
-from envgenehelper.yaml_helper import yaml_from_string as openYamlFromStr
-from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity, GenerationType
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from envgene.instance.effective_set import (ESGenerationContext, ES_DIR_NAME, ES_MAPPING_FILE, GenerationMode,
+                                            PartialMergeMode, EXTERNAL_CREDENTIAL_DIR, EXTERNAL_CREDENTIAL_FILE)
+from envgene.yaml.io import yaml_from_string as openYamlFromStr
+from envgene.yaml.io import openYaml
 
 from effective_set import effective_set_entrypoint
-from envgene_shared.crypto.cred_store import CredStore
+from envgene.crypto.cred_store import CredStore
 from effective_set.effective_set_entrypoint import _run_deploy_plan_full, _run_deploy_plan_partial, _run_external_credential_provision_cli, \
     _run_reverse_merge, _resolve_generation_id, _save_es_app_dirs, _restore_saved_dirs, \
     _clear_uniq_for_version_dirs, run_gitlab_deploy_effective_set, \
     run_legacy_sd_effective_set as run_entrypoint
+from envgene.yaml.io import write_yaml_file
 
 
 PARAMETERS_CONTENT = '{"param": "value"}'
@@ -348,7 +350,7 @@ class TestRunReverseMerge:
         create_es_app_dirs(es, DP_1, APP_1)
         runtime_mapping_path = es / ESGenerationContext.RUNTIME.value / ES_MAPPING_FILE
         runtime_mapping_path.parent.mkdir(parents=True, exist_ok=True)
-        writeYamlToFile(runtime_mapping_path, {f"{DP_1}/{APP_1}": {"some": "mapping"}, "dp-3/app-3": {}})
+        write_yaml_file(runtime_mapping_path, {f"{DP_1}/{APP_1}": {"some": "mapping"}, "dp-3/app-3": {}})
 
         _run_reverse_merge(es, fake_plan([]), fake_plan([entry(APP_1, APP_VERSION, DP_1)]))
 
@@ -362,7 +364,7 @@ class TestRunReverseMerge:
         create_es_app_dirs(es, DP_1, APP_1)
         create_es_cleanup_dir(es, DP_1)
         cleanup_mapping_path = es / ESGenerationContext.CLEANUP.value / ES_MAPPING_FILE
-        writeYamlToFile(cleanup_mapping_path, {DP_1: "/cleanup/path"})
+        write_yaml_file(cleanup_mapping_path, {DP_1: "/cleanup/path"})
 
         _run_reverse_merge(es, fake_plan([]), fake_plan([entry(APP_1, APP_VERSION, DP_1)]))
 
@@ -520,7 +522,7 @@ class TestRunCli:
     def store(self, env_creds_path, monkeypatch):
         store = CredStore([])
         store.put(env_creds_path, {"cred": {"type": "usernamePassword", "data": {"username": "u"}}})
-        monkeypatch.setattr("envgene_shared.crypto.cred_store._open_store", store)
+        monkeypatch.setattr("envgene.crypto.cred_store._open_store", store)
         return store
 
     @pytest.fixture
@@ -556,7 +558,7 @@ class TestRunCli:
     @pytest.mark.skipif(sys.platform == "win32", reason="pass_fds and /dev/fd need POSIX")
     def test_env_without_creds_file_passes_empty_creds(self, env_creds_path, fake_cli, monkeypatch):
         store = CredStore([])
-        monkeypatch.setattr("envgene_shared.crypto.cred_store._open_store", store)
+        monkeypatch.setattr("envgene.crypto.cred_store._open_store", store)
         cmd = fake_cli(
             "with open(creds_output, 'w') as f:\n"
             "    json.dump({'es/cred.yml': {'stdin': stdin}}, f)\n"

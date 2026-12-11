@@ -4,7 +4,7 @@ import tarfile
 from pathlib import Path
 
 from deepdiff import DeepDiff
-from envgenehelper.deploy_plan_adapter import DeployPlanEntity
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity
 from sbom_generator.utils.models import Extensions
 
 TESTS_DIR = Path(__file__).resolve().parent

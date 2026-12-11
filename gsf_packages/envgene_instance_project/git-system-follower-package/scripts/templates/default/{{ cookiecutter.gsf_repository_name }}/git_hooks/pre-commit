@@ -48,9 +48,11 @@ fi
 
 export JSON_SCHEMAS_DIR
 export PYTHONPATH="$PYTHONPATH_ROOT/git_hooks"
+# No __pycache__ in git_hooks: "git add ./*" below would commit it
+export PYTHONDONTWRITEBYTECODE=1
 
 
-python -m envgene_shared.crypt_cli encrypt_all
+python -m envgene.crypto.cli encrypt_all
 
 # --- Git add if changes were made ---
 echo "✅ Create a new commit with encrypted cred files"

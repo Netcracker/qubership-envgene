@@ -52,7 +52,7 @@ INT-2 uses indexed records rather than independently scanning parameter director
 Resource Profile and Credential lookup retain their existing separate contracts.
 
 The generator references are
-[copy_path](/modules/envgene/envgenehelper/file_helper.py),
+[copy_path](/modules/envgene-common/envgene/files/ops.py),
 [create_paramset_map and sort_paramsets_with_same_name](/scripts/build_env/build_env.py), and
 [prepare_folders_for_rendering](/scripts/build_env/main.py).
 

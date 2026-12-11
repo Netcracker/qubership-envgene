@@ -5,9 +5,10 @@ from types import SimpleNamespace
 import pytest
 
 from deployment_plan.process_deployment_plan import reduce_deployment_plan
-from envgene_shared.utils.logger import logger
-from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
-from envgenehelper.deploy_plan_adapter import DeployPlanEntity, EnvgeneDeployPlan
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity
+from envgene.common.logging import logger
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from envgene.yaml.io import openYaml, write_yaml_file
 
 
 ENVIRONMENT_NAMESPACES = {
@@ -20,7 +21,7 @@ def _env_dir() -> Path:
 
 
 def _write_namespace(folder: str, name: str) -> None:
-    writeYamlToFile(_env_dir() / "Namespaces" / folder / "namespace.yml", {"name": name})
+    write_yaml_file(_env_dir() / "Namespaces" / folder / "namespace.yml", {"name": name})
 
 
 @pytest.fixture

@@ -3,11 +3,14 @@ import os
 import shutil
 
 import bg_manage.bg_manage as bg_manage
-from envgenehelper.business_helper import getEnvDefinitionPath, NamespaceRole
-from envgenehelper.deploy_plan_adapter import DeployPlanEntity, EnvgeneDeployPlan
-from envgenehelper.test_helpers import TestHelpers
-from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
+from envgene.core.paths import getEnvDefinitionPath
+from envgene.instance.environment import NamespaceRole
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from tests.test_helpers import TestHelpers
+from envgene.yaml.io import openYaml
 from scripts.tests.base_test import BaseTest
+from envgene.yaml.io import write_yaml_file
 
 FULL_ENV_NAME = "bgd-cluster/bgd-env"
 FEATURE_TEST_DIR = "test_bg_manage"
@@ -90,7 +93,7 @@ class TestBgManage(BaseTest):
         env_definition_path = getEnvDefinitionPath(self.env_path)
         env_definition = openYaml(env_definition_path)
         del env_definition["envTemplate"]["bgNsArtifacts"]["peer"]
-        writeYamlToFile(env_definition_path, env_definition)
+        write_yaml_file(env_definition_path, env_definition)
 
         bg_manage.sync_bg_ns_artifacts(NamespaceRole.ORIGIN, NamespaceRole.PEER)
 
@@ -101,7 +104,7 @@ class TestBgManage(BaseTest):
         env_definition_path = getEnvDefinitionPath(self.env_path)
         env_definition = openYaml(env_definition_path)
         del env_definition["envTemplate"]["bgNsArtifacts"]["origin"]
-        writeYamlToFile(env_definition_path, env_definition)
+        write_yaml_file(env_definition_path, env_definition)
 
         bg_manage.sync_bg_ns_artifacts(NamespaceRole.ORIGIN, NamespaceRole.PEER)
 

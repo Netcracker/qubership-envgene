@@ -10,15 +10,15 @@ from typing import Optional, Self, Any
 import yaml
 from pydantic import BaseModel, Field
 
-from envgene_shared.utils.business_utils import to_bool
-from envgene_shared.utils.logger import logger
-from envgene_shared.utils.file_utils import writeToFile
+from envgene.common.env import to_bool
+from envgene.common.logging import logger
+from envgene.files.ops import writeToFile
 from regdefv2_adapter.regdefv2_adapter import REGDEFS_DIRNAME
-from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
-from envgenehelper.effective_set_helper import GenerationMode, PartialMergeMode, resolve_es_generation_mode
-from envgenehelper.sd_helper import calculate_merge_mode
-from envgenehelper.models import PipelineType, TemplateVersionUpdateMode, OperationType, BgdOperation, \
-    DeltaDeployType, ExternalCredentialProvisioning
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from envgene.instance.effective_set import GenerationMode, PartialMergeMode, resolve_es_generation_mode
+from envgene.instance.sd import calculate_merge_mode
+from envgene.core.enums import (PipelineType, TemplateVersionUpdateMode, OperationType, BgdOperation, DeltaDeployType,
+                                ExternalCredentialProvisioning)
 from pipeline.parameter_names import METRICS_TRACE_ID_PARAMETER, SENSITIVE_PARAMETERS
 
 JOB_ENV_EXPORTS = (

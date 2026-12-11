@@ -1,7 +1,14 @@
 {
   "include": ["."],
   "extraPaths": [
-    "./modules/envgene",
+    "./modules/envgene-common",
+    "./modules/envgene-git",
+    "./modules/envgene-yaml",
+    "./modules/envgene-api",
+    "./modules/envgene-models",
+    "./modules/envgene-crypto",
+    "./modules/envgene-creds",
+    "./modules/envgene-instance",
     "./modules/artifact-searcher",
     "./modules/external-cred-provision/src",
     "./modules/sbom_generator",
