@@ -1,0 +1,280 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EnvGeneInstancePipelineReport",
+  "description": "The report the Instance pipeline sends to the Metrics Collector in the `data` of each activity event. It is a three-level object - the pipeline, its per-job stages, and each stage's own report - that grows across the run and is self-contained in the `stop` event.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "EnvGeneInstancePipelineReport"
+    },
+    "apiVersion": {
+      "const": "v2"
+    },
+    "url": {
+      "type": "string",
+      "description": "Link to the pipeline run."
+    },
+    "status": {
+      "description": "Pipeline status. `IN_PROGRESS` while the run is ongoing, otherwise the rollup of the stage statuses - `FAILED` when any stage failed, else `CANCELLED` when any was cancelled, else `UNKNOWN` when any is unknown, else `SUCCESS`. Skipped and not-started stages do not affect it.",
+      "type": "string",
+      "enum": [
+        "IN_PROGRESS",
+        "SUCCESS",
+        "FAILED",
+        "CANCELLED",
+        "UNKNOWN"
+      ]
+    },
+    "startedAt": {
+      "type": "string",
+      "description": "When the pipeline run started, as an RFC 3339 UTC timestamp."
+    },
+    "finishedAt": {
+      "type": "string",
+      "description": "When the pipeline run finished, as an RFC 3339 UTC timestamp stamped by the GitLab server clock, so it is comparable with `startedAt`. Present once the run reaches `stop`."
+    },
+    "time": {
+      "type": "string",
+      "description": "Pipeline duration from start to finish. Negative, with a leading `-`, when the finish time is before the start time, which means the clocks that stamped the two ends disagree.",
+      "pattern": "^-?[0-9]+:[0-5][0-9]:[0-5][0-9]$"
+    },
+    "user": {
+      "type": "string",
+      "description": "Login of the user who started the pipeline."
+    },
+    "email": {
+      "type": "string",
+      "description": "Email of the user who started the pipeline."
+    },
+    "config": {
+      "type": "array",
+      "description": "The pipeline parameters, each with the source that set its value.",
+      "items": {
+        "$ref": "#/definitions/configEntry"
+      }
+    },
+    "ciAttributes": {
+      "type": "object",
+      "description": "The CI facts the pipeline template declared, one key per declaration. Absent when the template declares none.",
+      "patternProperties": {
+        "^[A-Za-z0-9_]{1,64}$": {
+          "type": "string",
+          "description": "The value the runner delivered for the declared CI variable, as a string."
+        }
+      },
+      "additionalProperties": false
+    },
+    "stages": {
+      "type": "array",
+      "description": "One entry per pipeline job, in run order. Each stage carries its frame and its own report.",
+      "items": {
+        "$ref": "#/definitions/stage"
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "apiVersion",
+    "url",
+    "status",
+    "startedAt",
+    "user",
+    "email",
+    "config",
+    "stages"
+  ],
+  "definitions": {
+    "configEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Parameter name."
+        },
+        "value": {
+          "type": "string",
+          "description": "Parameter value, as a string."
+        },
+        "source": {
+          "$ref": "#/definitions/source"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "source"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the parameter value came from.",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "`INPUT_VAR` when the value arrived as a pipeline input, `DEFAULT_VAR` when it was filled from a default.",
+          "enum": [
+            "INPUT_VAR",
+            "DEFAULT_VAR"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "description": "Reserved. EnvGene does not set it."
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Stage name - the pipeline job this stage reports, such as `env-prepare` or `sync`."
+        },
+        "id": {
+          "type": "string",
+          "description": "Id of the job that produced this stage."
+        },
+        "url": {
+          "type": "string",
+          "description": "Link to the job that produced this stage."
+        },
+        "status": {
+          "type": "string",
+          "description": "Stage status - the outcome of its job. `NOT_STARTED` before the job runs, `IN_PROGRESS` while it runs, `SKIPPED` when the job is not scheduled, `UNKNOWN` when the job outcome is not known, otherwise its terminal outcome.",
+          "enum": [
+            "NOT_STARTED",
+            "IN_PROGRESS",
+            "SUCCESS",
+            "FAILED",
+            "CANCELLED",
+            "SKIPPED",
+            "UNKNOWN"
+          ]
+        },
+        "startedAt": {
+          "type": "string",
+          "description": "When the stage's job started, as an RFC 3339 UTC timestamp."
+        },
+        "finishedAt": {
+          "type": "string",
+          "description": "When the stage's job finished, as an RFC 3339 UTC timestamp stamped by the GitLab server clock, so it is comparable with `startedAt`."
+        },
+        "time": {
+          "type": "string",
+          "description": "Stage duration. Negative, with a leading `-`, when the finish time is before the start time, which means the clocks that stamped the two ends disagree.",
+          "pattern": "^-?[0-9]+:[0-5][0-9]:[0-5][0-9]$"
+        },
+        "data": {
+          "type": "object",
+          "description": "The stage's own report. The env-prepare stage carries an `EnvPrepareReport` (see env-prepare-report.schema.json). The sync stage carries the deployer's deploy report, carried through as the deployer owns it. Absent when the job has not run."
+        }
+      },
+      "required": [
+        "name",
+        "status"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "env-prepare"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "env-prepare-report.schema.json"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "kind": "EnvGeneInstancePipelineReport",
+      "apiVersion": "v2",
+      "url": "https://gitlab.example.com/platform/env-instance-repo/-/pipelines/15005120",
+      "status": "SUCCESS",
+      "startedAt": "2026-09-23T07:13:42Z",
+      "finishedAt": "2026-09-23T07:21:58Z",
+      "time": "0:08:16",
+      "user": "John Smith",
+      "email": "j.smith@example.com",
+      "config": [
+        {
+          "name": "OPERATION_TYPE",
+          "value": "DEPLOY",
+          "source": {
+            "kind": "INPUT_VAR"
+          }
+        },
+        {
+          "name": "GENERATE_EFFECTIVE_SET",
+          "value": "False",
+          "source": {
+            "kind": "DEFAULT_VAR"
+          }
+        }
+      ],
+      "ciAttributes": {
+        "CI_RUNNER": "shared-runners-2",
+        "CI_DEFAULT_BRANCH": "master"
+      },
+      "stages": [
+        {
+          "name": "env-prepare",
+          "id": "58766450",
+          "url": "https://gitlab.example.com/platform/env-instance-repo/-/jobs/58766450",
+          "status": "SUCCESS",
+          "startedAt": "2026-09-23T07:13:42Z",
+          "finishedAt": "2026-09-23T07:13:54Z",
+          "time": "0:00:12",
+          "data": {
+            "kind": "EnvPrepareReport",
+            "apiVersion": "v1",
+            "steps": [
+              {
+                "name": "env_build",
+                "status": "SUCCESS",
+                "time": "0:00:02"
+              },
+              {
+                "name": "generate_effective_set",
+                "status": "SUCCESS",
+                "time": "0:00:05"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sync",
+          "id": "58766480",
+          "url": "https://gitlab.example.com/platform/env-instance-repo/-/jobs/58766480",
+          "status": "SUCCESS",
+          "startedAt": "2026-09-23T07:14:05Z",
+          "finishedAt": "2026-09-23T07:21:58Z",
+          "time": "0:07:53",
+          "data": {
+            "kind": "deployReport",
+            "apiVersion": "v2.1",
+            "status": []
+          }
+        }
+      ]
+    }
+  ]
+}

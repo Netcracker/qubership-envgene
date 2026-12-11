@@ -36,8 +36,9 @@ from envgenehelper.models import TemplateVersionUpdateMode, OperationType
 from git_commit.git_commit import git_commit
 from inventory.env_inventory_generation import run_inventory_generation
 from pipeline.multi_env_runner import run_multi_env_pipeline
-from pipeline.metrics_collector_activity import MetricsCollectorActivity, resolve_trace_id, serialize_step_results
-from pipeline.pipeline_parameters import PipelineParametersHandler
+from pipeline.metrics_collector_activity import resolve_trace_id, serialize_step_results
+from pipeline import instance_pipeline_report
+from pipeline.pipeline_parameters import PipelineParametersHandler, snapshot_inputs
 from pipeline.resolve_env_names import build_resolved_variables, resolve_env_names
 from publish_artifacts.publish_artifacts import (
     artifacts_output_root,
@@ -55,14 +56,6 @@ class StepStatus(StrEnum):
     SUCCESS = "SUCCESS"
     FAILED = "FAILED"
     SKIPPED = "SKIPPED"
-
-
-class PipelineStatus(StrEnum):
-    SUCCESS = "SUCCESS"
-    FAILED = "FAILED"
-    CANCELLED = "CANCELLED"
-    SKIPPED = "SKIPPED"
-    UNKNOWN = "UNKNOWN"
 
 
 _STATUS_COLOR = {
@@ -417,7 +410,7 @@ class ArgoDpgExtensionStep(PipelineStep):
 
 
 @extra_creds_scope()
-def run_single_env_pipeline() -> None:
+def run_single_env_pipeline(inputs: dict[str, str] | None = None) -> None:
     logging.basicConfig(level=getenv("ENVGENE_LOG_LEVEL", "INFO").upper())
 
     if os.getenv("DOBP_METRICS_COLLECTOR_URL", "").strip():
@@ -447,26 +440,12 @@ def run_single_env_pipeline() -> None:
     final_steps: list[PipelineStep] = [GitCommitStep(), CMDB_import(), ArgoDpgExtensionStep()]
 
     results: list[StepResult] = []
-    metrics = MetricsCollectorActivity(ctx)
-    terminal_status = PipelineStatus.UNKNOWN
     try:
-        metrics.send_running()
         with open_cred_store():
             for step in steps:
                 _run_step(step, ctx, results)
         for step in final_steps:
             _run_step(step, ctx, results)
-        terminal_status = PipelineStatus.SKIPPED if all(r.status == StepStatus.SKIPPED for r in results) \
-            else PipelineStatus.SUCCESS
-    except KeyboardInterrupt:
-        terminal_status = PipelineStatus.CANCELLED
-        raise
-    except SystemExit as exc:
-        terminal_status = PipelineStatus.SUCCESS if exc.code in (0, None) else PipelineStatus.FAILED
-        raise
-    except Exception:
-        terminal_status = PipelineStatus.FAILED
-        raise
     finally:
         start = time.time_ns()
         status = StepStatus.SUCCESS
@@ -478,8 +457,6 @@ def run_single_env_pipeline() -> None:
         finally:
             duration_ms = (time.time_ns() - start) // 1_000_000
             results.append(StepResult("copy_env_artifact", status, duration_ms))
-            if terminal_status == PipelineStatus.SUCCESS and status == StepStatus.FAILED:
-                terminal_status = PipelineStatus.FAILED
             recorded = {result.name: result for result in results}
             metrics_results = [recorded.get(step.name, StepResult(step.name, StepStatus.SKIPPED)) for step in steps + final_steps]
             metrics_results.append(recorded["copy_env_artifact"])
@@ -488,10 +465,30 @@ def run_single_env_pipeline() -> None:
                     artifacts_output_root(ctx.work_dir),
                     serialize_step_results(metrics_results),
                 )
-            metrics.record_completion(str(terminal_status), metrics_results)
-            if os.getenv("ENVGENE_FAN_OUT_CHILD"):
-                metrics.send_running(str(terminal_status), results=metrics_results)
+            _record_env_prepare_report(inputs, ctx, serialize_step_results(metrics_results))
         log_pipeline_summary(results)
+
+
+def _record_env_prepare_report(inputs: dict[str, str] | None, ctx: PipelineParametersHandler,
+                               steps: list[dict]) -> None:
+    """Write the final config and the env-prepare steps into the report file. job-end sends them."""
+    if not os.getenv("DOBP_METRICS_COLLECTOR_URL", "").strip() or os.getenv("ENVGENE_FAN_OUT_CHILD"):
+        return
+    try:
+        report = instance_pipeline_report.load_report()
+        if report is None:
+            report = instance_pipeline_report.new_report([])
+            instance_pipeline_report.start_stage(report, instance_pipeline_report.ENV_PREPARE)
+        report["config"] = instance_pipeline_report.config_entries(
+            inputs if inputs is not None else snapshot_inputs(), ctx.params)
+        instance_pipeline_report.set_stage_data(report, instance_pipeline_report.ENV_PREPARE, {
+            "kind": "EnvPrepareReport",
+            "apiVersion": "v1",
+            "steps": steps,
+        })
+        instance_pipeline_report.save_report(report)
+    except Exception:
+        logger.warning("Failed to record the env-prepare stage in the Metrics Collector report.", exc_info=True)
 
 
 def prepare_job() -> list[str]:
@@ -521,11 +518,13 @@ def dispatch() -> int:
         return 0
 
     # main process
+    # The report shows the values the user passed; prepare_job() and from_env() rewrite them in os.environ.
+    inputs = snapshot_inputs() if os.getenv("DOBP_METRICS_COLLECTOR_URL", "").strip() else {}
     env_names = prepare_job()
     pipeline_status = 0
     try:
         if len(env_names) == 1:
-            run_single_env_pipeline()
+            run_single_env_pipeline(inputs)
         else:
             os.environ["ENV_NAMES"] = env_names[0]
             if os.getenv("DOBP_METRICS_COLLECTOR_URL", "").strip():
