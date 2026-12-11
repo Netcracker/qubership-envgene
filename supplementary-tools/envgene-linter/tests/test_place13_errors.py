@@ -677,7 +677,7 @@ def test_cli_writes_the_error_and_keeps_running(repo, all_rules_enabled, monkeyp
         raise RuntimeError("catalog builder failed")
 
     monkeypatch.setattr("envgene_linter.helm_catalog._generate_catalogs", fail)
-    invoked = CliRunner(mix_stderr=False).invoke(main, ["check", str(repo.root)])
+    invoked = CliRunner().invoke(main, ["check", str(repo.root)])
     assert invoked.exit_code == 0, invoked.stderr
     assert "PLACE-13 did not finish: RuntimeError: catalog builder failed" in invoked.stderr
     page = (repo.root / "envgene-linter-report.html").read_text(encoding="utf-8")
