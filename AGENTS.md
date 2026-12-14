@@ -58,7 +58,16 @@ The Instance pipeline has two jobs (`docs/envgene-pipelines.md`). `env-prepare` 
 
 ### Python module layout
 
-`modules/envgene`, `modules/envgene-shared`, `modules/artifact-searcher`, `modules/external-cred-provision`, `modules/dpg`, `modules/sbom_generator` are ordinary pip packages (`pyproject.toml` + `[build-system]`), installed editable (`pip install -e`) in dev/CI and plain (`pip install`) in the Docker image — see each `pyproject.toml`'s `[project] version`, which is a required-by-setuptools formality, not a tracked release version. None of them are ever published anywhere (no PyPI, no internal registry) — `pip install -e`/`pip install <dir>` only registers the package into the local `site-packages`, nothing leaves the machine. `scripts/` itself is not a package; it's resolved purely via `PYTHONPATH` (see `scripts/AGENTS.md`). Directory-vs-package-name note: `modules/envgene` contains package `envgenehelper`; `modules/envgene-shared` contains package `envgene_shared`; `modules/artifact-searcher` contains package `artifact_searcher`; `modules/external-cred-provision/src` contains package `external_cred_provision`; `modules/dpg/src` contains package `dpg`; `modules/sbom_generator` contains package `sbom_generator`.
+`modules/envgene`, `modules/envgene-shared`, `modules/artifact-searcher`, `modules/external-cred-provision`,
+`modules/dpg`, `modules/sbom_generator` are ordinary pip packages (`pyproject.toml` + `[build-system]`), installed
+editable (`pip install -e`) in dev/CI and plain (`pip install`) in the Docker image — see each `pyproject.toml`'s
+`[project] version`, which is a required-by-setuptools formality, not a tracked release version. None of them are ever
+published anywhere (no PyPI, no internal registry) — `pip install -e`/`pip install <dir>` only registers the package
+into the local `site-packages`, nothing leaves the machine. `scripts/` itself is not a package; it's resolved purely via
+`PYTHONPATH` (see `scripts/AGENTS.md`). Directory-vs-package-name note: `modules/envgene` contains package
+`envgenehelper`; `modules/envgene-shared` contains package `envgene_shared`; `modules/artifact-searcher` contains
+package `artifact_searcher`; `modules/external-cred-provision/src` contains package `external_cred_provision`;
+`modules/dpg/src` contains package `dpg`; `modules/sbom_generator` contains package `sbom_generator`.
 
 ### Core Concepts
 
@@ -99,7 +108,7 @@ it; without that ADR the move is a review finding, not a design choice.
 ### External boundaries
 
 | Neighbour | EnvGene takes | EnvGene gives | What EnvGene guarantees | Source |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Caller of the Instance pipeline (a parent orchestrator, a person) | pipeline parameters: `PIPELINE_TYPE`, `OPERATION_TYPE`, `APPLICATION_VERSIONS`, `SD_*`, `BG_STATE`, `CRED_ROTATION_PAYLOAD`, `ENV_NAMES` and the rest | job status, the `EnvPrepareReport` artifact | parameters as documented; the report valid against `schemas/env-prepare-report.schema.json` | `docs/instance-pipeline-parameters.md`, `docs/envgene-pipelines.md` |
 | Instance repository | the environment inventory, credentials, Cloud Passport, deploy plan, SD | the built environment instance, the Effective Set (No-CMDB v1; topology and pipeline contexts in No-CMDB v2), a commit only when a step changed something | every object it reads is validated by its schema; credential files stay encrypted at rest | `docs/envgene-objects.md`, `docs/envgene-configs.md`, `docs/envgene-pipelines.md` |
 | Template repository, through the Environment Template artifact | the template, resolved by its Artifact Definition | - | the template version comes from `env_definition.yml`; `ENV_TEMPLATE_VERSION` updates it | `docs/features/artifact-resolution.md`, `docs/envgene-objects.md` |
