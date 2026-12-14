@@ -54,6 +54,9 @@ public class BindingBaseTest {
             Cloud cloud = Cloud.builder().build();
             cloud.setTenant(new Tenant("tenant"));
             cloud.setName("cloud");
+            if (params.get("cloudApiUrl") != null) {
+                cloud.setCloudApiUrl(params.get("cloudApiUrl").toString());
+            }
             if (params.get("cloudParams") != null) {
                 cloud.setCloudParams((Map<String, Object>) params.get("cloudParams"));
             } else {

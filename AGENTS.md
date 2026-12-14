@@ -7,7 +7,7 @@ Claude Code reads it through `.claude/CLAUDE.md`, which imports this file.
 
 ## Skills and agents installation
 
-The skills and the agent of this repository are source under `.apm/skills/` and `.apm/agents/`. The
+The skills and the agents of this repository are source under `.apm/skills/` and `.apm/agents/`. The
 `apm.yml` at the repository root makes this repository an APM package, so another repository can install
 them as a dependency instead of copying them.
 
@@ -20,7 +20,7 @@ apm install --target claude,cursor,opencode,agent-skills
 ```
 
 The command deploys the skills to `.claude/skills/`, `.agents/skills/`, `.opencode/skills/` and the Cursor
-rules, and the agent to `.claude/agents/`. Paths like `.claude/skills/writing-style/` in this document
+rules, and the agents to `.claude/agents/`, `.cursor/agents/` and `.opencode/agents/`. Paths like `.claude/skills/writing-style/` in this document
 mean those deployed copies. `.apm/skills/writing-style/` is the same file in the source tree.
 
 Sixteen skills carry the `envgene-` prefix. They are the component flow of EnvGene, the overrides of the

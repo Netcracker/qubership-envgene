@@ -76,7 +76,7 @@ def test_check_saves_a_generated_catalog_next_to_the_reports(tmp_path, monkeypat
     )
     monkeypatch.setattr("envgene_linter.cli.run_check", lambda *args, **kwargs: result)
 
-    invoked = CliRunner(mix_stderr=False).invoke(main, ["check", str(repo)])
+    invoked = CliRunner().invoke(main, ["check", str(repo)])
 
     saved = repo / CATALOG_REPORT_DIRNAME
     assert invoked.exit_code == 0, invoked.output
@@ -94,7 +94,7 @@ def test_check_removes_a_stale_catalog_when_place13_has_no_descriptor(repo):
     stale.mkdir()
     (stale / "index.yaml").write_text("old: true\n", encoding="utf-8")
 
-    result = CliRunner(mix_stderr=False).invoke(main, ["check", str(repo.root)])
+    result = CliRunner().invoke(main, ["check", str(repo.root)])
 
     assert result.exit_code == 0, result.output
     assert not stale.exists()

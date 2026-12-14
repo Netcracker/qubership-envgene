@@ -128,12 +128,14 @@ public class NamespaceMap extends DynamicMap {
                                 map.put(BG_CONTROLLER_PASSWORD, buildCredentialRefMap(controller.getCredentials(), (ExternalCredentials) credentialPojo, "password", nsOrigin));
                             } else if (credentialPojo instanceof UsernamePasswordCredentials) {
                                 UsernamePasswordCredentials usernamePasswordCredentials = (UsernamePasswordCredentials) credentialPojo;
-                                map.put(BG_CONTROLLER_LOGIN, usernamePasswordCredentials.getUsername());
-                                map.put(BG_CONTROLLER_PASSWORD, usernamePasswordCredentials.getPassword());
+                                map.put(BG_CONTROLLER_LOGIN,
+                                        securedParameter(usernamePasswordCredentials.getUsername(), nsOrigin));
+                                map.put(BG_CONTROLLER_PASSWORD,
+                                        securedParameter(usernamePasswordCredentials.getPassword(), nsOrigin));
                             }
                         } else {
-                            map.put(BG_CONTROLLER_LOGIN, "bgoperator");
-                            map.put(BG_CONTROLLER_PASSWORD, "F21wuZNRpw");
+                            map.put(BG_CONTROLLER_LOGIN, securedParameter("bgoperator", nsOrigin));
+                            map.put(BG_CONTROLLER_PASSWORD, securedParameter("F21wuZNRpw", nsOrigin));
                         }
 
 //                        String rootUrl = Injector.getInstance().get(URLUtils.class).getRootUrl();
@@ -183,7 +185,7 @@ public class NamespaceMap extends DynamicMap {
                 if (binding.getDeployerInputs() != null) {
                     map.put("CLIENT_PREFIX", originalNamespace);
                     if (binding.getDeployerInputs().getSecretId() != null) {
-                        setSecretValues(map, credentialUtils);
+                        setSecretValues(map, credentialUtils, nsOrigin);
                     }
                 }
             }
@@ -209,7 +211,7 @@ public class NamespaceMap extends DynamicMap {
             if (credential instanceof ExternalCredentials) {
                 map.put(K8S_TOKEN, buildCredentialRefMap(credentialsId, (ExternalCredentials) credential, "", nsOrigin));
             } else if (credential instanceof StringCredentials) {
-                map.put(K8S_TOKEN, ((StringCredentials) credential).getSecret());
+                map.put(K8S_TOKEN, securedParameter(((StringCredentials) credential).getSecret(), nsOrigin));
             }
         }
     }
@@ -228,7 +230,7 @@ public class NamespaceMap extends DynamicMap {
         }
     }
 
-    private void setSecretValues(EscapeMap map, CredentialUtils credentialUtils) {
+    private void setSecretValues(EscapeMap map, CredentialUtils credentialUtils, String origin) {
         String credId = binding.getDeployerInputs().getSecretId();
         String credentialValue;
         if (org.apache.commons.lang.StringUtils.isNotEmpty(credId)) {
@@ -239,7 +241,7 @@ public class NamespaceMap extends DynamicMap {
             }
             credentialValue = ca.getSecret();
             credentialValue = credentialValue.replace("\r\n", "\n");
-            map.put("SSL_SECRET_VALUE", credentialValue);
+            map.put("SSL_SECRET_VALUE", securedParameter(credentialValue, origin));
             map.put("CERTIFICATE_BUNDLE_MD5SUM", DigestUtils.md5Hex(DigestUtils.getMd5Digest().digest(credentialValue.getBytes(StandardCharsets.UTF_8))));
         }
     }

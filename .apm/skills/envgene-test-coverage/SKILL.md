@@ -23,7 +23,7 @@ the command line for one run. It never edits `pom.xml`, `pyproject.toml`, Docker
 | Do the scenarios cover the use cases and the matrix? | `envgene-bdd-review`, axis 1; this skill calls it (section 6) |
 | Is the test a real test, not a mock of the subject? | `envgene-code-review` section 4 |
 | Do the suites pass against the baseline? | `envgene-verification` |
-| Does every spec scenario have a test that fails without the change? | `envgene-reviewer`, section What to check |
+| Does every spec scenario have a test that fails without the change? | `envgene-review`, axis `tests` (`references/axes.md`) |
 
 This skill adds the measured line coverage of the diff and brings the two answers into one report.
 

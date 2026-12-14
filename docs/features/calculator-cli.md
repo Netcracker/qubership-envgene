@@ -116,7 +116,7 @@ Below is a **complete** list of attributes
 | `--pipeline-consumer-specific-schema-path`/`-pcssp` | string  | no        | Path to a JSON schema defining a consumer-specific pipeline context component. Multiple attributes of this type can be provided                                                                                                                                                                               | N/A     |                                                                           |
 | `--extra_params`/`-ex`                              | string  | no        | Additional parameters used by the Calculator for effective set generation. Multiple instances of this attribute can be provided                                                                                                                                                                               | N/A     | `DEPLOYMENT_SESSION_ID=550e8400-e29b-41d4-a716-446655440000`              |
 | `--enable-traceability`/`-etr`                      | boolean | no        | Determines whether [traceability](#version-20-traceability-comments) will be enabled. If `true`, traceability comments will be added. If `false`, they will be omitted.                                                                                                                                       | `false` | `true`                                                                    |
-| `--custom-params`/`-cp`                             | string  | no        | Custom Params to inject into the Effective Set with highest priority. Applied to the deployment and runtime contexts. Treated as sensitive. JSON-in-string format; value structure described in [CUSTOM_PARAMS](/docs/instance-pipeline-parameters.md#custom_params)                                          | N/A     | `"{\"deployment\":{\"KEY\":\"val\"}}"`                                    |
+| `--custom-params`/`-cp`                             | string  | no        | Custom Params to inject into the Effective Set with highest priority. Applied to the deployment, runtime, and pipeline contexts. Treated as sensitive. JSON-in-string format; value structure described in [CUSTOM_PARAMS](/docs/instance-pipeline-parameters.md#custom_params)                               | N/A     | `"{\"deployment\":{\"KEY\":\"val\"}}"`                                    |
 | `--generate-cleanup-context`/`-gcc`                 | boolean | no        | Determines whether the cleanup context is generated for every namespace of the environment. If `true`, it is produced for all namespaces. If `false`, no cleanup context is produced                                                                                                                          | `false` | `true`                                                                    |
 | `--creds-output`                                    | string  | no        | File to write the credential files of the Effective Set to, as one JSON object of file path to content. If the attribute is not provided, the JSON goes to standard output                                                                                                                                    | N/A     | `/dev/fd/3`                                                               |
 
@@ -1264,7 +1264,9 @@ env-01-zookeeper: /environments/cluster-01/env-01/effective-set/deployment/zooke
 
 These parameters define a dedicated parameter context used for managing environment lifecycle systems, such as deployment orchestrators or CI/CD workflows.
 
-This context is constructed from parameters defined in the `e2eParameters` sections of the `Cloud` Environment Instance object. Such parameters are saved in:
+This context is constructed from parameters defined in the `e2eParameters` sections of the `Cloud`
+Environment Instance object, and from the `pipeline` section of the `--custom-params` value. Such parameters
+are saved in:
 
 - `parameters.yaml`
 - `credentials.yaml`
@@ -1286,6 +1288,10 @@ The `<value>` can be complex, such as a map or a list, whose elements can also b
 This file contains the sensitive parameters defined in the `e2eParameters` section of the `Cloud`
 Environment Instance object. For a local-category Environment Instance the values are literal secrets. For an
 external-category Environment Instance the values are VALS references, and the file stays plaintext.
+
+This file also receives the `pipeline` section of `--custom-params`. Those values are merged flat over the
+`e2eParameters` values with the highest priority. Custom Params are treated as sensitive, so a `pipeline` Custom Param
+is always written here.
 
 The structure of this file is as follows:
 

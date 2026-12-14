@@ -6,7 +6,8 @@ description: >-
   documentation, finish), the BDD skills (scenarios, implementation, review),
   the authoring crafts (writing-style, writing-docs, writing-adrs,
   reviewing-docs), the documentation audit, the diff test coverage, the
-  change-request drafter, and the envgene-reviewer agent.
+  change-request drafter, and the envgene-review-planner,
+  envgene-reviewer and envgene-review-verifier agents.
 author: "Netcracker"
 
 # Harnesses this repository deploys its own skills and agents to.

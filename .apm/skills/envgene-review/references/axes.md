@@ -1,0 +1,119 @@
+# Review axes
+
+An axis is one question a reviewer asks about the diff. One `envgene-reviewer` agent checks one axis (or the rest
+group) on one shard. `scripts/review_plan.py` picks the minimum set of main axes from the volume of the diff, its risk
+signals and its intent (section Intent); `envgene-review-planner` adds the axes the script missed. The other axes go to
+one `rest` agent per shard.
+
+| id | question | scope (files the agent is responsible for) | score from the diff |
+|---|---|---|---|
+| `spec` | Is what the specs ask for built? | code, tests, contracts | scenarios in the delta specs x 30 |
+| `design` | Is it built the way `component-design.md` decided? | code, tests, contracts | contracts `C-n` in `component-design.md` x 30 |
+| `correctness` | Does the changed code do the right thing on every input? | code | changed lines of code |
+| `tests` | Do the tests check the real thing and fail without the change? | code, tests | changed lines of tests, plus code lines without a changed test |
+| `security` | Can the change leak, inject or weaken anything? | code, tests, contracts | added lines with a security keyword (code and contracts only) x 5, plus dependency files |
+| `compat` | Do existing inputs, outputs and interfaces still work? | code, contracts | changed lines of contracts |
+| `rules` | Does the diff follow the team rules? | code, tests | a quarter of the changed lines of code and tests |
+| `docs` | Are docs, glossary, tasks and ledger true for the change? | docs, openspec | changed lines of docs |
+
+File kinds, by path: **code** (`*.py`, `*.java` outside tests), **tests** (`tests/`, `test_*.py`, `*_test.py`,
+`src/test/`, `cucumber_tests/`, `test_data/`), **contracts** (`schemas/`, pipeline and workflow YAML, `Dockerfile`,
+`pom.xml`, `pyproject.toml`, `requirements*.txt`, Jinja templates), **docs** (`docs/`, other `*.md`), **openspec**
+(`openspec/`). Lock files and generated code (`gen/`) are listed for context and not counted.
+
+## Risk signals
+
+Volume says how much changed, not how dangerous it is. The script also looks for patterns that break things with few
+lines:
+
+| signal | axis | effect |
+|---|---|---|
+| JSON or YAML keys removed or renamed in a contract file (schemas, pipeline YAML, templates) | `compat` | forces the axis |
+| `"required"` added in a JSON file | `compat` | forces the axis |
+| CLI arguments or environment variables changed (`add_argument`, `@Option`, `@Parameter`, `getenv`, `environ`) | `compat` | forces the axis |
+| error handling changed (`except`, `catch`, `raise`, `throw`, `finally`, `sys.exit`) | `correctness` | +10 per line |
+
+What these patterns cannot see (a default or a meaning changed under the same name, a step moved to another job), the
+planner adds.
+
+## Intent
+
+The lines of the diff say how much changed, not why. The script also reads the commit messages of the range, the
+branch name and the Why section of `proposal.md`:
+
+| signal | axis |
+|---|---|
+| secur, secret, vulnerab, CVE-, credential, encrypt, decrypt, sops, inject, sanitiz, leak, permission | `security` |
+| schema, migrat, backward, breaking, deprecat, upgrade, bump | `compat` |
+| bug, crash, regress, incorrect, wrong | `correctness` |
+| flaky, hermetic, coverage | `tests` |
+| commit type `fix:` / `feat:` / `test:` / `docs:` / `refactor:` | `correctness` / `spec` / `tests` / `docs` / `rules` |
+
+An axis named by a keyword is forced and gets the top score plus 2; an axis named only by the commit type, the top score plus 1.
+So the axis the change is about is always main and comes first: a security fix is reviewed first of all for security.
+
+Every agent may read any file of the repository for context. It answers for every hunk of its shard.
+
+## spec: WHAT against the specs
+
+- Every scenario of the delta specs is implemented and has a test that would fail without the change. Name the
+  scenarios without a test.
+- Every contract `C-n` of `component-design.md` is met by the diff. A contract not met, or met in another shape,
+  is a finding.
+- The CR acceptance conditions are met.
+- Where the specs are silent, judge by what a reasonable user of EnvGene expects.
+
+## design: HOW against `component-design.md`
+
+- When the ledger has `design: skipped, no contract change` (a bug fix), check only that the diff touches no
+  contract: a schema, a pipeline parameter, a CLI argument, an output format. A touched contract is an important
+  finding: the change needs the design stage.
+- The code follows the approach in Decision. A deviation is flagged so the author confirms or fixes it.
+- The Constraints hold.
+- Nothing listed in Out of Scope was built.
+
+## correctness: bugs
+
+- For each changed function: read it whole, read its callers and its callees. Do not infer from names.
+- Empty and missing input, `None`, unknown values, a rerun on the same environment, partial failure halfway.
+- Error handling: an exception swallowed, a wrong exit code, a pipeline step that passes on failure.
+- Order, merge and override of parameters; types of YAML values (string vs number vs bool).
+
+## tests: real tests
+
+- `envgene-code-review` section 4: no mock of the system under test.
+- Each behaviour change has a test that fails without it. Say which test, and why it would fail.
+- The coverage of the diff: the `diff-coverage` rows that `envgene-verification` wrote to the ledger for `head`, and
+  the report in `reports/coverage/`. A `none` location is an important finding; `unknown` is not a finding, name the
+  suite. Without rows for `head`, say so.
+- BDD scenarios or test data changed: the ledger has the `envgene-bdd-review` rows of implement with no open finding.
+- After a rename, search the whole repository for the old name; untracked tests break silently.
+
+## security
+
+- Input validation on everything that comes from a template, an inventory, a pipeline parameter or a CLI argument.
+- Secrets in code, logs, test data or error messages. Credential files left unencrypted.
+- `subprocess` with `shell=True`, `eval`, `exec`, unsafe YAML load, path joins with user input.
+- New dependencies and their versions.
+
+## compat: interfaces
+
+- Schemas: a field removed, renamed or made required breaks existing inventories.
+- Pipeline parameters, CLI arguments, environment variables: names, defaults, meaning.
+- Output of the Effective Set and of the generated environment: paths, file names, key order where it matters.
+- Docker images and build files: base image, entry point, paths the pipeline relies on.
+
+## rules: team rules
+
+- `envgene-code-review` sections 2 to 5: simplicity, surgical changes, code rules.
+- `docs/glossary.md` terms in names and messages.
+
+## docs: docs and process
+
+- Customer-visible behaviour changed: the docs change in the same change.
+- `tasks.md` ticks are true; the ledger has the `verify` rows for `head`.
+
+## rest
+
+The agent of the `rest` group checks every axis not picked as a main axis, each with the list above, on the union
+of their scopes. It reports findings per axis.
