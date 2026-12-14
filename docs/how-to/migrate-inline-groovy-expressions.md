@@ -45,8 +45,7 @@ them.
 
 ### Do
 
-- Prefer a macro or a plain value over a Jinja expression, as [TPL-15](/docs/configuration-standard.md#tpl-15---prefer-a-macro-over-a-jinja-expression-should)
-  requires. A Jinja expression adds a template file to maintain.
+- Prefer a macro or a plain value over a Jinja expression. A Jinja expression adds a template file to maintain.
 - Rename the file that holds a Jinja expression to `<name>.yml.j2`. The Template repository and the Instance repository
   both support this name.
 - Check what the expression resolves to in the Environment Instance, not only in the Effective Set. See
@@ -151,10 +150,9 @@ endpoint: a-${NAMESPACE}-b
 When to use: the parameter is for one application and holds the namespace of a deployment of another application.
 
 Take an expression that reads the `NAMESPACE` parameter of another application, in the form
-`${applications['<application>']['<deploy-postfix>'].NAMESPACE}`. Look the namespace up by its deploy postfix, as
-[TPL-14](/docs/configuration-standard.md#tpl-14---resolve-a-namespace-by-deploy-postfix-do-not-rebuild-it-should)
-requires. Do not rebuild it from the environment name. EnvGene fills `namespace_by_deploy_postfix` with the namespace of
-every deploy postfix of the environment, from the same deployment plan as the one the Effective Set generator uses for
+`${applications['<application>']['<deploy-postfix>'].NAMESPACE}`. Look the namespace up by its deploy postfix, do not
+rebuild it from the environment name. EnvGene fills `namespace_by_deploy_postfix` with the namespace of every deploy
+postfix of the environment, from the same deployment plan as the one the Effective Set generator uses for
 `${NAMESPACE}`, see [`namespace_by_deploy_postfix`](/docs/template-macros.md#namespace_by_deploy_postfix).
 
 ```yaml
@@ -168,8 +166,7 @@ kafka_namespace: "{{ namespace_by_deploy_postfix['core'] }}"
 For the namespace of a deployment of the same application, keep `${NAMESPACE}`.
 
 The same value is also available through `current_env.solution_structure`, by the name of an application and the deploy
-postfix of one of its deployments. This is the form [TPL-14](/docs/configuration-standard.md#tpl-14---resolve-a-namespace-by-deploy-postfix-do-not-rebuild-it-should)
-names as the documented interim path, so use it when your repository already reads `solution_structure` elsewhere.
+postfix of one of its deployments. Use this form when your repository already reads `solution_structure` elsewhere.
 
 ```yaml
 cdc_namespace: "{{ current_env.solution_structure['<your-application>']['<your-deploy-postfix>'].namespace }}"
@@ -249,10 +246,9 @@ topic: "{{ current_env.solution_structure['<your-application>']['<your-deploy-po
 ```
 
 > [!WARNING]
-> Do not build a namespace name from `current_env.name`. That value is the name of the Environment, not of a Namespace,
-> and [TPL-14](/docs/configuration-standard.md#tpl-14---resolve-a-namespace-by-deploy-postfix-do-not-rebuild-it-should)
-> forbids rebuilding a namespace name. No build-time value holds the name of the Namespace that is being rendered, so a
-> value that must follow a namespace takes Option A or Option B.
+> Do not build a namespace name from `current_env.name`. That value is the name of the Environment, not of a Namespace.
+> No build-time value holds the name of the Namespace that is being rendered, so a value that must follow a namespace
+> takes Option A or Option B.
 
 ```yaml
 # Not OK, this is a rebuilt namespace name
@@ -411,7 +407,6 @@ You have replaced the Groovy expressions of the environment:
 ## Related documentation
 
 - [Jinja Macros and Context Variables](/docs/template-macros.md)
-- [Configuration Standard](/docs/configuration-standard.md), rules TPL-14 and TPL-15
 - [Environment Parameters](/docs/how-to/environment-specific-parameters.md)
 - [How to Generate an Effective Set](/docs/how-to/generate-effective-set.md)
 - [Configure Blue-Green Deployment](/docs/how-to/blue-green-deployment-configure.md)
