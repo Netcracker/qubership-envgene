@@ -19,6 +19,22 @@ The source is a single `docs/features/*.md` or `docs/use-cases/*.md` path.
 - Collect the doc's cross-references. When the doc links a schema or another feature doc for a rule it
   relies on, that linked file is part of the material.
 
+### When the behavior has no use-case entry
+
+The list of `UC-*` entries is what makes the coverage of a feature checkable. A behavior that no `UC-*`
+describes requires no test, and the completeness check of `envgene-bdd-review` passes over an empty list.
+So when the change alters a behavior that `docs/use-cases/` does not describe, which is what happens to a
+new pipeline parameter or to a new mode of an existing one:
+
+1. Take the artifacts of the change as the source of the cases: its delta spec, the feature doc of the area
+   and the technical design of the step.
+2. Add the missing `UC-<PREFIX>-<N>:` entries to the use-case document of the area in the same change.
+   Without them the suite ends with a feature file that no document requires, and the next change cannot
+   tell whether it is still needed. A feature file is paired with the use-case document of the same name
+   (`envgene-bdd-implementation`, section 3), so when no document of that name exists, create it and put
+   the new entries there. Extending a grouped prefix of a neighboring document (`UC-RP-<group>-<n>`) is
+   right only when the feature file is the document's own.
+
 ## Mode: topic
 
 The source is a subject area, for example "external credentials" or "SBOM retention".

@@ -43,8 +43,8 @@ classifiers = [
 ]
 dependencies = [
   "click==8.3.3",
-  "pyyaml==6.0.2",
-  "qubership-pipelines-common-library==2.0.14",
+  "pyyaml==6.0.3",
+  "qubership-pipelines-common-library==2.1.1",
 ]
 
 [project.urls]

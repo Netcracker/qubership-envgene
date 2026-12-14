@@ -12,7 +12,7 @@ COPY --chown=quarkus:quarkus build_effective_set_generator /project
 RUN chmod +x mvnw && ./mvnw --batch-mode package -pl :vals-reference-cli -am -Dnative
 
 # Stage 1: Build Java JAR
-FROM maven:3.9-eclipse-temurin-17 AS maven-build
+FROM maven:3.9-eclipse-temurin-25 AS maven-build
 
 COPY build_effective_set_generator /build_effective_set_generator
 RUN mvn --batch-mode package -Dgpg.skip=true -pl effective-set-generator -am -f /build_effective_set_generator/pom.xml
@@ -20,20 +20,20 @@ RUN mvn --batch-mode package -Dgpg.skip=true -pl effective-set-generator -am -f 
 # Stage 2: Build minimal JRE
 FROM ghcr.io/netcracker/qubership-envgene-base-modules:1.0.5 AS jre-build
 
-ARG JDK_VERSION=17
+ARG JDK_VERSION=25
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache \
-    "openjdk17-jdk~${JDK_VERSION}" \
-    "openjdk17-jmods~${JDK_VERSION}" \
+    "openjdk25-jdk~${JDK_VERSION}" \
+    "openjdk25-jmods~${JDK_VERSION}" \
     'binutils=2.45.1-r0'
 
 COPY --from=maven-build /build_effective_set_generator/effective-set-generator/target/*.jar /deployments/app.jar
 
 RUN zip -qd /deployments/app.jar 'licenses/*' && \
-    JDK=/usr/lib/jvm/java-17-openjdk && \
+    JDK=/usr/lib/jvm/java-25-openjdk && \
     "$JDK/bin/jlink" \
-    --add-modules "$("$JDK/bin/jdeps" --ignore-missing-deps --print-module-deps --multi-release 17 /deployments/app.jar),jdk.zipfs,jdk.crypto.ec" \
+    --add-modules "$("$JDK/bin/jdeps" --ignore-missing-deps --print-module-deps --multi-release 25 /deployments/app.jar),jdk.zipfs,jdk.crypto.ec" \
     --strip-debug --no-man-pages --no-header-files --compress=2 \
     --output /opt/jre && \
     /opt/jre/bin/java -Xshare:dump && \
@@ -50,8 +50,8 @@ RUN apk add --no-cache \
     'libssl3=3.5.10-r0' \
     'openssl=3.5.10-r0' \
     'openssl-dev=3.5.10-r0' \
-    'libffi=3.8.2-r0' \
-    'libffi-dev=3.8.2-r0' \
+    'libffi=3.8.3-r0' \
+    'libffi-dev=3.8.3-r0' \
     'python3-dev=3.12.16-r0' \
     'cargo=1.91.1-r2' \
     'rust=1.91.1-r2' \
@@ -140,7 +140,7 @@ RUN apk add --no-cache \
     'libcrypto3=3.5.10-r0' \
     'libssl3=3.5.10-r0' \
     'openssl=3.5.10-r0' \
-    'libffi=3.8.2-r0' \
+    'libffi=3.8.3-r0' \
     'libgcc=15.2.0-r2'
 
 COPY --from=jre-build /opt/jre /opt/jre

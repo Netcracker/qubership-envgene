@@ -1,5 +1,5 @@
 ---
-name: writing-gherkin
+name: envgene-bdd-scenarios
 description: >-
   Generate NEW acceptance criteria or Cucumber (Gherkin) scenarios for a qubership-envgene feature or
   change, before the tests exist. Use this whenever someone wants to enumerate the cases a behavior must
@@ -9,12 +9,12 @@ description: >-
   including a specific named failure like "cover the missing-at-root case" or "every way the merge can
   fail". The source can be a change request or issue, a subject area or topic, or a single feature or
   use-case doc. Produces both a collapsed acceptance-criteria list and full Given/When/Then scenarios.
-  Do not trigger to grade or review scenarios that already exist (that is bdd-test-review), to file the
+  Do not trigger to grade or review scenarios that already exist (that is envgene-bdd-review), to file the
   CR issue itself (that is design-to-cr), to run or debug existing tests, or to write step definitions
   or other test code.
 ---
 
-# writing-gherkin
+# envgene-bdd-scenarios
 
 Turn described behavior into checkable cases. The skill reads a source, enumerates the observable cases
 the behavior must satisfy, grounds each case in an observable channel, and renders the cases as two
@@ -37,7 +37,7 @@ described at two levels of detail.
 
 | Skill                    | Its job                                             | Why not it                                            |
 |--------------------------|-----------------------------------------------------|-------------------------------------------------------|
-| `bdd-test-review`        | Validate and grade scenarios that already exist     | That reviews existing tests. This authors new cases.  |
+| `envgene-bdd-review`     | Validate and grade scenarios that already exist     | That reviews existing tests. This authors new cases.  |
 | `design-to-cr`           | File the CR issue and write its body                | That publishes the issue. This only drafts the cases. |
 | `writing-style`          | The prose voice of any text - docs, readmes, issues | That is prose voice. This is behavior enumeration.    |
 | `writing-docs`           | Author a document deliverable on that voice         | That shapes a doc. This enumerates behavior cases.    |

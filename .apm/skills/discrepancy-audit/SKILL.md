@@ -4,7 +4,7 @@ description: >-
   Explicit trigger only: /discrepancy-audit. Runs a topic-scoped, report-only audit that
   reconciles EnvGene docs against code and schema and against other docs, emitting a
   fact-oriented verdict table. Does not author or edit documentation (that is writing-docs),
-  does not review a PR through its BDD tests (that is bdd-test-review), and does not compare
+  does not review a PR through its BDD tests (that is envgene-bdd-review), and does not compare
   code against coding standards or an issue spec (that is code-review). Do not auto-fire on
   a general PR review ask, a doc editing request, or a single identifier factual question.
 ---
@@ -22,7 +22,7 @@ fact of a discrepancy plus what code or schema says, and leaves the fix directio
 | Skill                              | Its job                                              | Why not it                                                  |
 |------------------------------------|------------------------------------------------------|-------------------------------------------------------------|
 | `writing-style` (integrity)        | Verify one identifier while writing text             | Not a systematic audit, no doc-vs-doc, no verdict report    |
-| `bdd-test-review`                  | Discrepancies seen through BDD tests on a PR         | Intermediary is tests. Here there is none.                  |
+| `envgene-bdd-review`               | Discrepancies seen through BDD tests on a PR         | Intermediary is tests. Here there is none.                  |
 | `code-review` (mattpocock)         | Code vs coding standards or issue spec               | Truth is code standards, not documentation                  |
 | `design-to-cr`                     | Turn a settled decision into a CR                    | Downstream. Consumes the verdict report from this skill.    |
 
