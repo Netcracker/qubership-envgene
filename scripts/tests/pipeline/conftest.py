@@ -21,20 +21,6 @@ def pipeline_env(monkeypatch, tmp_path):
         monkeypatch.delenv(name, raising=False)
 
 
-@pytest.fixture(autouse=True)
-def job_preparation_calls(monkeypatch) -> list[tuple]:
-    calls: list[tuple] = []
-    monkeypatch.setattr(
-        "pipeline.orchestrator.run_sparse_checkout",
-        lambda env_names: calls.append(("sparse_checkout", list(env_names))),
-    )
-    monkeypatch.setattr(
-        "pipeline.orchestrator.install_certificates",
-        lambda: calls.append(("install_certificates",)),
-    )
-    return calls
-
-
 @pytest.fixture
 def mock_worktrees(monkeypatch):
     monkeypatch.setattr("pipeline.multi_env_runner._create_worktree", lambda *args: None)

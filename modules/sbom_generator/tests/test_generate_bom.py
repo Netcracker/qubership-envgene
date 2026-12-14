@@ -9,8 +9,9 @@ from artifact_searcher.utils.models import (
     AuthConfig, Application, Credentials, DockerConfig, FileExtension, HelmAppConfig, HelmAppConfigV2, MavenConfig,
     MavenConfigV2, Provider, Registry, RegistryV2,
 )
-from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan, DeployPlanEntity
-from envgenehelper.models import ArtifactCoordinateSource
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity
+from envgene.core.enums import ArtifactCoordinateSource
 from sbom_generator.generate_bom import Generator, exclude_resolved_apps, _stable_bom_ref
 from sbom_generator.utils.models import ImageType, Service
 from tests.utils import load_json, make_app, make_chart_tgz
@@ -37,7 +38,7 @@ class TestSBOMGenerator:
 
     @pytest.fixture(autouse=True)
     def mock_cred_config(self):
-        with patch("envgenehelper.get_cred_config", return_value={}):
+        with patch("effective_set.dd_downloading.get_cred_config", return_value={}):
             yield
 
     @staticmethod

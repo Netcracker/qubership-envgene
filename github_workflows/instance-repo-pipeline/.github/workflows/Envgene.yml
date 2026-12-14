@@ -182,6 +182,8 @@ jobs:
       - name: EnvGene Execution
         run: |
           set -e
+          python3 /module/scripts/pipeline/bootstrap.py
+          if [ -f ~/.bashrc ]; then . ~/.bashrc; fi
           python3 /module/scripts/pipeline/orchestrator.py
           set -a && . envgene-vars.env && set +a
           if [[ "${PIPELINE_TYPE}" == "GITLAB_DEPLOY" ]]; then

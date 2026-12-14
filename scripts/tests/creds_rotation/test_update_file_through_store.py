@@ -4,12 +4,12 @@ import pytest
 import yaml
 
 from creds_rotation.utils.cred_utils import decrypt_payload, update_file
-from envgene_shared.crypto.cred_store import current_cred_store, open_cred_store
-from envgene_shared.crypto.crypt import decrypt_file, encrypt_file
-from envgene_shared.crypto.sops_handler import encrypt_SOPS_bytes, is_encrypted_SOPS, is_encrypted_SOPS_text
-from envgene_shared.tests.crypto.test_crypt import crypt_test_data
-from envgene_shared.utils.business_utils import get_envgene_config_yaml
-from envgene_shared.utils.file_utils import writeToFile
+from envgene.crypto.cred_store import current_cred_store, open_cred_store
+from envgene.crypto.crypt import decrypt_file, encrypt_file
+from envgene.crypto.sops import encrypt_SOPS_bytes, is_encrypted_SOPS, is_encrypted_SOPS_text
+from tests.crypt_test_keys import crypt_test_data
+from envgene.yaml.config import get_envgene_config_yaml
+from envgene.files.ops import writeToFile
 
 SOPS_DATA = crypt_test_data[0]
 

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "envgene-api"
+version = "0.0.1"
+description = "EnvGene: HTTP client and GitLab API client"
+requires-python = "~=3.12"
+dependencies = [
+    "envgene-common",
+    "requests==2.32.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.5", "ruff==0.11.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["envgene*"]
+namespaces = true
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"

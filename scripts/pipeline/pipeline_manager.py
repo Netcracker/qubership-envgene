@@ -1,5 +1,6 @@
 import click
 from orchestrator import PipelineParametersHandler
+from envgene.common.logging import install_excepthook
 
 
 @click.group(chain=True)
@@ -20,4 +21,5 @@ def write_dotenv():
 
 
 if __name__ == "__main__":
+    install_excepthook()
     pipeline()

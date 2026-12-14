@@ -178,13 +178,15 @@ ${DOCKER_REGISTRY}/${DOCKER_NAMESPACE}/${ENVGENE_IMAGE}:${ENVGENE_VERSION}
 | Load environment variables from configuration files | Loads `.github/pipeline_vars.env` into `GITHUB_ENV` when the file exists                                |
 | Process Input Parameters                            | `.github/scripts/process_variables.sh` exports dispatch inputs and `GH_ADDITIONAL_PARAMS`               |
 | Set job outputs                                     | Publishes `PACKAGE_NAME` for the artifact and for `sync`                                                |
-| EnvGene Execution                                   | Certs, env-name resolution, sparse checkout, orchestrator, then optional GITLAB_DEPLOY / CMDB steps     |
+| EnvGene Execution                                   | Bootstrap (sparse checkout, certs), orchestrator, then optional GITLAB_DEPLOY / CMDB steps              |
 | Upload generated environment package                | Artifact with `environments/`, `configuration/`, `sboms/`, `templates/`, `tmp/`, `ARGO_DPG_CONTEXT.env` |
 
-The **EnvGene Execution** step always runs `python3 /module/scripts/pipeline/orchestrator.py`. Before any pipeline
-step, the orchestrator resolves the environment names, runs the sparse checkout, and installs the CA certificates
-in one process. When it installs certificates, it writes `REQUESTS_CA_BUNDLE` to `envgene-vars.env` for the
-commands that follow.
+The **EnvGene Execution** step first runs `python3 /module/scripts/pipeline/bootstrap.py`. It resolves the
+environment names, configures Git trust for the CI server, runs the sparse checkout, and installs the CA
+certificates. It installs the certificates even when the checkout fails, then exits with an error. It writes
+`GIT_SSL_CAINFO` and `REQUESTS_CA_BUNDLE` to `~/.bashrc`, so the step sources `~/.bashrc` before it runs
+`python3 /module/scripts/pipeline/orchestrator.py`. The orchestrator writes `REQUESTS_CA_BUNDLE` to
+`envgene-vars.env` for the commands that follow.
 
 When `PIPELINE_TYPE` is `GITLAB_DEPLOY` and `OPERATION_TYPE` is `DEPLOY`, or `OPERATION_TYPE` is `BGD` with
 `BGD_OPERATION=warmup`, the same step then generates Argo DPG structure and encrypts `ARGO_DPG_CONTEXT.env` with SOPS.

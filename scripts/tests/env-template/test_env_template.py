@@ -11,8 +11,8 @@ import pytest
 import responses
 from aioresponses import aioresponses
 from build_env.env_template.process_env_template import process_env_template
-from envgene_shared.crypto.cred_store import open_cred_store
-from envgenehelper.test_helpers import TestHelpers
+from envgene.crypto.cred_store import open_cred_store
+from tests.test_helpers import TestHelpers
 
 GROUP_ID = "org.qubership"
 PROJECT_GROUP_ID = "org.qubership.project"

@@ -8,9 +8,9 @@ from pytest_bdd import given, then, when, parsers
 from cucumber_tests.framework.workspace import EnvGeneWorkspace, TEST_AGE_EXTRA_PUBLIC_KEY, TEST_AGE_PUBLIC_KEY
 from cucumber_tests.shared_steps.calculator_cli_steps import _find_app_file
 from cucumber_tests.shared_steps.unified_pipeline_steps import set_pipeline_parameter
-from envgene_shared.crypto.sops_handler import is_encrypted_SOPS_text
-from envgene_shared.utils.file_utils import is_cred_file
-from envgenehelper.git_helper import GitRepoManager
+from envgene.crypto.sops import is_encrypted_SOPS_text
+from envgene.crypto.files import is_cred_file
+from envgene.git.repo import GitRepoManager
 
 
 def _cred_files(workspace: EnvGeneWorkspace):
@@ -243,7 +243,7 @@ def commit_workspace_to_local_remote(workspace: EnvGeneWorkspace, monkeypatch):
     workspace.git_remote = workspace.base_dir.parent / f"{workspace.base_dir.name}-remote.git"
     _git(workspace.base_dir, "init", "-b", "local")
     _git(workspace.base_dir.parent, "init", "--bare", "-b", "local", str(workspace.git_remote))
-    workspace.git_manager = GitRepoManager(workspace.base_dir)
+    workspace.git_manager = GitRepoManager(workspace.base_dir, sbom_cache_enabled=True)
     workspace.git_manager.configure()
     remote_url = workspace.git_manager._resolve_remote_url()
     _git(workspace.base_dir, "config", f"url.{workspace.git_remote.as_uri()}.insteadOf", remote_url)
