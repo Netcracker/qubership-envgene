@@ -49,3 +49,19 @@ Bridge between the Python orchestration layer and the Java Calculator CLI. Its a
 - `--sboms-path` — path to `sboms/` directory
 - `--effective-set-version` — from `EFFECTIVE_SET_CONFIG`
 - `--custom-params` — from `CUSTOM_PARAMS` pipeline variable
+
+## Invariants of the pipeline
+
+A diff that breaks one of these is an important finding in review. The external invariants are in the root
+`AGENTS.md`, section Architecture: boundaries and invariants.
+
+- **S-1 One calculator.** The values of the Effective Set (macro resolution and the priority merge of the layers)
+  are computed only by the Java Calculator CLI. Python builds the environment instance (rendering templates, merging
+  ParameterSets into its objects), prepares the CLI inputs and publishes the CLI output; it never computes an
+  Effective Set value a second way.
+- **S-2 Deploy plan per flow.** In `GITLAB_DEPLOY`, DEPLOY and BGD warmup pass `delta-deploy-plan.yml` to the CLI,
+  never the full plan; CLEAN passes none.
+- **S-3 Steps of one job.** The `env-prepare` job runs its steps as `PipelineStep`s through
+  `scripts/pipeline/orchestrator.py::dispatch`, each behind its `should_run` gate as
+  `docs/technical-design/instance-pipeline/flow.md` defines it. A new step is a `PipelineStep` there, not a new image
+  or job. The `sync` job runs in the deployer image and is not part of this rule.

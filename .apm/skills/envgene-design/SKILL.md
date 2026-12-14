@@ -32,6 +32,14 @@ upstream `design.md`; the stage writes `component-design.md` from `proposal.md` 
   `| <time> | design | - | - | design: skipped, no contract change @ <sha> |`, and plan works from `tasks.md` and the
   failing test alone. A change that names a contract, a module boundary or a configuration key is not a skip: write the
   design. The one who decides the skip is the developer, and the row names them.
+- **Harness mode.** When the ledger has a `mode: harness` row (see Executor mode in `envgene-orchestration`), the HOW
+  is the executor's, within the constitution. The stage writes no Work map, Approaches or Decision:
+  - a change that exposes or consumes no interface of another component closes with
+    `| <time> | design | - | - | design: skipped, harness mode @ <sha> |`;
+  - a change that does writes a short `component-design.md` with Contracts, Constraints and Out of scope only (steps
+    6 and 8 below for those sections), and closes with
+    `| <time> | design | - | - | gate: contracts <k> defined, harness mode (component-design.md @ <sha>) |`.
+  A Constraint that holds for every change goes to the constitution (`AGENTS.md` or `envgene-code-review`), not here.
 
 ## Steps
 
@@ -77,7 +85,9 @@ upstream `design.md`; the stage writes `component-design.md` from `proposal.md` 
    - **Contracts:** one line per interface the change exposes or consumes, with an id (`C-1`, `C-2`, ...), and how the
      decision meets it. A contract without a line blocks plan;
    - **Constraints:** one line per constraint specific to this change (limits, formats, compatibility, values the
-     code must keep). The team rules of `envgene-code-review` apply to every change and are not copied here.
+     code must keep). The team rules of `envgene-code-review` and the invariants of `AGENTS.md` (section
+     Architecture: boundaries and invariants) apply to every change and are not copied here; an approach that breaks
+     an invariant is not an option.
 7. **Scope check.** If the decision changes the scope, the set of tasks or a spec, stop: the change returns to the
    propose gate. A change that only refines the implementation may update `tasks.md` without a new approval.
 8. **Validate.** `openspec validate <id> --strict --no-interactive; echo "exit=$?"`, then the row:

@@ -7,7 +7,7 @@ description: >-
   the authoring crafts (writing-style, writing-docs, writing-adrs,
   reviewing-docs), the documentation audit, the diff test coverage, the
   change-request drafter, and the envgene-review-planner,
-  envgene-reviewer and envgene-review-verifier agents.
+  envgene-reviewer, envgene-review-verifier and envgene-test-author agents.
 author: "Netcracker"
 
 # Harnesses this repository deploys its own skills and agents to.

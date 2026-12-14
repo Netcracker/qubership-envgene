@@ -29,6 +29,11 @@ If any check fails, stop and say which one.
 `tasks.md`. The stage closes with `| <time> | plan | - | - | plan: skipped, <n> tasks, the failing test is the plan |`,
 named by the developer. Above three tasks, or any task that moves a contract, the plan is written.
 
+**Harness mode.** When the ledger has a `mode: harness` row (see Executor mode in `envgene-orchestration`), no
+`plan.md` is written for any class: implement maps the scenarios to failing tests itself and picks the approach within
+the constitution. The stage closes with `| <time> | plan | - | - | plan: skipped, harness mode @ <sha> |`. The
+coverage this stage checks in `guided` mode (every scenario and every contract id has a test) moves to implement.
+
 ## Steps
 
 1. **Read.** `proposal.md`, the delta specs, `tasks.md`, `component-design.md` (Decision, Contracts, Constraints, Out of scope),
