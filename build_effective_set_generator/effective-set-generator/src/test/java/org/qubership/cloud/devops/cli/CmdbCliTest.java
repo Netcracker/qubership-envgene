@@ -591,6 +591,17 @@ public class CmdbCliTest {
         assertFalse(Files.exists(outputPath) && hasAnyFile(outputPath), "no Effective Set output may be written");
     }
 
+    @Test
+    void testCredentialInRuntimeCustomParamsIsNotCheckedInVersion1(@TempDir Path tempDir) throws Exception {
+        Path outputPath = tempDir.resolve("effective-set");
+
+        int exitCode = executePl01(FileTestUtils.resource("environments"), outputPath,
+                "{\"runtime\":{\"RT_SECRET\":\"${creds.get('minio-cred').password}\"}}", "v1.0");
+
+        assertEquals(0, exitCode, capturedLog());
+        assertFalse(capturedLog().contains("The runtime section of CUSTOM_PARAMS must not contain credentials"));
+    }
+
     private Path copyEnvironments(Path tempDir) throws Exception {
         Path envsPath = tempDir.resolve("environments");
         FileUtils.copyDirectory(FileTestUtils.resource("environments").toFile(), envsPath.toFile());
@@ -627,6 +638,11 @@ public class CmdbCliTest {
     }
 
     private int executePl01(Path envsPath, Path outputPath, String customParams) throws Exception {
+        return executePl01(envsPath, outputPath, customParams, "v2.0");
+    }
+
+    private int executePl01(Path envsPath, Path outputPath, String customParams, String effectiveSetVersion)
+            throws Exception {
         System.setIn(new ByteArrayInputStream(Files.readAllBytes(
                 envsPath.resolve("cluster-01/pl-01/Credentials/credentials.yml"))));
         return new CommandLine(cli).execute(
@@ -636,7 +652,7 @@ public class CmdbCliTest {
                 "--deploy-plan-path", envsPath.resolve("cluster-01/pl-01/Inventory/deploy-plan.yml").toString(),
                 "--registries", FileTestUtils.resource("configuration/registry.yml").toString(),
                 "--output", outputPath.toString(),
-                "--effective-set-version", "v2.0",
+                "--effective-set-version", effectiveSetVersion,
                 "--extra_params", "DEPLOYMENT_SESSION_ID=6d5a6ce9-0b55-429d-8877-f7a88dae3d9c",
                 "--custom-params", customParams);
     }

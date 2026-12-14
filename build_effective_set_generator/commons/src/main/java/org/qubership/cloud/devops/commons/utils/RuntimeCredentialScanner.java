@@ -59,16 +59,12 @@ public class RuntimeCredentialScanner {
         return keys;
     }
 
-    private static void scanResolved(String path, Object node, List<String> keys) {
-        if (node instanceof Parameter param) {
-            if (param.isSecured()) {
-                keys.add(path);
-                return;
-            }
-            scanResolvedValue(path, param.getValue(), keys);
+    private static void scanResolved(String path, Parameter param, List<String> keys) {
+        if (param.isSecured()) {
+            keys.add(path);
             return;
         }
-        scanResolvedValue(path, node, keys);
+        scanResolvedValue(path, param.getValue(), keys);
     }
 
     private static void scanResolvedValue(String path, Object value, List<String> keys) {
@@ -81,7 +77,7 @@ public class RuntimeCredentialScanner {
             childParams.forEach((key, child) -> scanResolved(path + "." + key, child, keys));
         } else if (value instanceof List<?> list) {
             for (int i = 0; i < list.size(); i++) {
-                scanResolved(path + "[" + i + "]", list.get(i), keys);
+                scanResolved(path + "[" + i + "]", (Parameter) list.get(i), keys);
             }
         }
     }
