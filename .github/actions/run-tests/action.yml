@@ -40,7 +40,6 @@ runs:
         pip install --no-cache-dir --upgrade pip "setuptools==81" wheel
         pip install --no-cache-dir -r build_envgene/build/requirements.txt
         pip install --no-cache-dir -e "modules/envgene[dev]"
-        pip install --no-cache-dir -e "modules/artifact-searcher[dev]"
         pip install --no-cache-dir -e "modules/external-cred-provision"
         pip install --no-cache-dir -e "modules/envgene-shared[dev]"
         pip install --no-cache-dir -e "modules/dpg"
@@ -64,13 +63,6 @@ runs:
       run: |
         cd modules/envgene/envgenehelper
         pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../../junit_envgenehelper.xml
-        cd ../../..
-
-    - name: ARTIFACT SEARCHER test
-      shell: bash
-      run: |
-        cd modules/artifact-searcher/artifact_searcher
-        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../../junit_artifact_searcher.xml
         cd ../../..
 
     - name: EXTERNAL CRED PROVISION test

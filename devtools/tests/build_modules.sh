@@ -25,7 +25,6 @@ if [ "$IS_LOCAL_DEV_TEST_ENVGENE" = "true" ]; then
   pip install uv # pip replacer, makes this script run ~2.8x faster
 fi
 install_and_clean "envgene" "envgenehelper"
-install_and_clean "artifact-searcher" "artifact_searcher"
 install_and_clean "external-cred-provision" "external_cred_provision"
 install_and_clean "sbom_generator" "sbom_generator"
 install_and_clean "envgene-shared" "envgene_shared"

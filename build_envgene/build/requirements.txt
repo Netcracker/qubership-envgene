@@ -14,7 +14,8 @@ jsonschema==4.24.1
 pydantic==2.13.2
 PyJWT==2.14.0
 pyyaml==6.0.3
-qubership-pipelines-common-library==2.1.1
+# TEMP: fork pin until a release has the Maven provider bearer token, registry-URL content base, HTTP trace and info-level miss log (task 1.5)
+qubership-pipelines-common-library @ git+https://github.com/miyamuraga/qubership-pipelines-common-python-library@487f0d5f84dedab53e9633707b11789c8cbc8f94
 ruamel.yaml.clib==0.2.8
 ruamel.yaml==0.18.5
 termcolor==2.4.0

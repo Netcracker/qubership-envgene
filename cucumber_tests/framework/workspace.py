@@ -144,11 +144,10 @@ class EnvGeneWorkspace(BaseWorkspace):
 
         project_root = str(Path(__file__).parent.parent.parent.resolve())
         python_root = str(Path(project_root) / "python" / "envgene")
-        artifact_searcher = str(Path(project_root) / "python" / "artifact-searcher")
         integration = str(Path(project_root) / "python" / "integration")
         jschon_sort = str(Path(project_root) / "python" / "jschon-sort")
         scripts_root = str(Path(project_root) / "scripts")
-        env["PYTHONPATH"] = f"{project_root}{os.pathsep}{python_root}{os.pathsep}{artifact_searcher}{os.pathsep}{integration}{os.pathsep}{jschon_sort}{os.pathsep}{scripts_root}"
+        env["PYTHONPATH"] = f"{project_root}{os.pathsep}{python_root}{os.pathsep}{integration}{os.pathsep}{jschon_sort}{os.pathsep}{scripts_root}"
         env["PATH"] = f"{str(self.base_dir)}{os.pathsep}{env.get('PATH', '')}"
 
         import sys

@@ -1,10 +1,10 @@
-import asyncio
+import json
 import os
 import tempfile
 from pathlib import Path
 
-from artifact_searcher import artifact
-from artifact_searcher.utils.models import FileExtension, Credentials, Registry, Application
+from envgenehelper import artifact_resolver
+from envgenehelper.registry_models import FileExtension, Credentials, Registry, Application
 from build_env.render_config_env import render_obj_by_context, Context
 from envgenehelper import getEnvDefinition, fetch_cred_value, getAppDefinitionPath
 from envgenehelper import openYaml, getenv_with_error, logger, get_or_create_nested_yaml_attribute
@@ -45,64 +45,61 @@ def parse_maven_coord_from_dd(dd_config: dict) -> tuple[str, str, str]:
     return artifact_str.split(':')
 
 
-def extract_snapshot_version(url: str, snapshot_version: str) -> str:
-    base = snapshot_version.replace("-SNAPSHOT", "")
-    filename = url.split("/")[-1]
-    name = filename.rsplit(".", 1)[0]
-    pos = name.find(base)
-    return name[pos:]
+def read_dd(local_path: str) -> dict:
+    with open(local_path, encoding="utf-8") as file:
+        return json.load(file)
 
 
-def validate_url(url, group_id, artifact_id, version):
-    if not url:
-        raise ValueError(
-            f"artifact not found group_id={group_id}, "
-            f"artifact_id={artifact_id}, version={version}"
-        )
+def template_coordinates_from_dd(dd_config: dict, dd_url: str) -> tuple[str, str, str]:
+    group_id, artifact_id, version = parse_maven_coord_from_dd(dd_config)
+    logger.info(f"Parsed maven coordinates: group_id={group_id}, artifact_id={artifact_id}, version={version} from dd")
+    if not all([group_id, artifact_id, version]):
+        raise ValueError(f"Invalid maven coordinates from deployment descriptor {dd_url}")
+    return group_id, artifact_id, version
+
+
+def resolved_or_requested(version: str, resolved_version: str | None) -> str:
+    return resolved_version if "-SNAPSHOT" in version and resolved_version else version
 
 
 # logic resolving template by artifact definition
-async def resolve_artifact_new_logic(app_def: Application, app_version: str, template_unpack_dir: str, auth_headers: dict = None) -> str:
-    template_url = None
-
-    resolved_version = app_version
-    dd_artifact_info = await artifact.check_artifact_async(app_def, FileExtension.JSON, app_version, auth_headers=auth_headers)
-    if dd_artifact_info:
-        logger.info("Loading environment template artifact info from deployment descriptor...")
-        dd_url, repo_name = dd_artifact_info.source_url, dd_artifact_info.repository.value
-        logger.info(f"Resolved deployment descriptor URL: {dd_url}")
-        if "-SNAPSHOT" in app_version:
-            resolved_version = extract_snapshot_version(dd_url, app_version)
-
-        dd_config = artifact.download_json_content(dd_url, auth_headers=auth_headers)
-        group_id, artifact_id, version = parse_maven_coord_from_dd(dd_config)
-        logger.info(
-            f"Parsed maven coordinates: group_id={group_id}, artifact_id={artifact_id}, version={version} from dd")
-        if not all([group_id, artifact_id, version]):
-            raise ValueError(f"Invalid maven coordinates from deployment descriptor {dd_url}")
-
-        repo_url = dd_config.get("configurations", [{}])[0].get("maven_repository")
-
-        if not repo_url:
-            repo_url = f"{app_def.registry.maven_config.repository_domain_name}{repo_name}"
-            logger.info(f"building repo url from the repo name : {repo_url}")
-        template_url = artifact.check_artifact(repo_url, group_id, artifact_id, version, FileExtension.ZIP,
-                                                auth_headers=auth_headers)
-        validate_url(template_url, group_id, artifact_id, version)
-    else:
-        logger.info("Loading environment template artifact from zip directly...")
-        group_id, artifact_id, version = app_def.group_id, app_def.artifact_id, app_version
-        artifact_info = await artifact.check_artifact_async(app_def, FileExtension.ZIP, app_version, auth_headers=auth_headers)
-        if artifact_info:
-            template_url = artifact_info.source_url
-        validate_url(template_url, group_id, artifact_id, version)
-        if "-SNAPSHOT" in app_version:
-            resolved_version = extract_snapshot_version(template_url, app_version)
-    logger.info(f"Environment template url has been resolved: {template_url}")
-    template_zip_path = tempfile.mkstemp(suffix='.zip')[1]
-    artifact.download(template_url, template_zip_path, auth_headers=auth_headers)
-    unpack_archive(template_zip_path, template_unpack_dir)
-    return resolved_version
+def resolve_artifact_new_logic(app_def: Application, app_version: str, template_unpack_dir: str,
+                               env_creds: dict = None) -> str:
+    with tempfile.TemporaryDirectory() as download_dir:
+        try:
+            dd = artifact_resolver.resolve_and_download(app_def, app_version, FileExtension.JSON.value, download_dir,
+                                                        env_creds)
+        except ValueError as e:
+            logger.warning(f"Deployment descriptor of the environment template was not resolved: {e}")
+            dd = None
+        if dd:
+            logger.info("Loading environment template artifact info from deployment descriptor...")
+            dd_url = dd.source.source_url
+            logger.info(f"Resolved deployment descriptor URL: {dd_url}")
+            resolved_version = resolved_or_requested(app_version, dd.source.resolved_version)
+            dd_config = read_dd(dd.local_target_path)
+            group_id, artifact_id, version = template_coordinates_from_dd(dd_config, dd_url)
+            repo_url = dd_config.get("configurations", [{}])[0].get("maven_repository")
+            if not repo_url:
+                repo_url = f"{app_def.registry.maven_config.repository_domain_name}{dd.source.repository.value}"
+                logger.info(f"building repo url from the repo name : {repo_url}")
+            template_url, _, template_zip_path = artifact_resolver.resolve_in_repository(
+                repo_url, group_id, artifact_id, version, FileExtension.ZIP.value, download_dir,
+                application=app_def, env_creds=env_creds)
+        else:
+            logger.info("Loading environment template artifact from zip directly...")
+            try:
+                zip_download = artifact_resolver.resolve_and_download(app_def, app_version, FileExtension.ZIP.value,
+                                                                      download_dir, env_creds)
+            except artifact_resolver.ArtifactNotFoundError as e:
+                raise artifact_resolver.ArtifactNotFoundError(
+                    f"Environment template was not found for {app_def.name}:{app_version}: {e}") from e
+            template_url = zip_download.source.source_url
+            template_zip_path = zip_download.local_target_path
+            resolved_version = resolved_or_requested(app_version, zip_download.source.resolved_version)
+        logger.info(f"Environment template url has been resolved: {template_url}")
+        unpack_archive(template_zip_path, template_unpack_dir)
+        return resolved_version
 
 
 def render_creds() -> dict:
@@ -115,7 +112,7 @@ def render_creds() -> dict:
 
 
 # logic resolving template by exact coordinates and repo, deprecated
-async def resolve_artifact_old_logic(env_definition: dict, template_unpack_dir: str, cred_config: dict, registry_dict: dict) -> str:
+def resolve_artifact_old_logic(env_definition: dict, template_unpack_dir: str, cred_config: dict, registry_dict: dict) -> str:
     template_artifact = env_definition['envTemplate']['templateArtifact']
     artifact_info = template_artifact['artifact']
 
@@ -132,35 +129,32 @@ async def resolve_artifact_old_logic(env_definition: dict, template_unpack_dir: 
 
     repository_username = fetch_cred_value(registry.get("username"), cred_config)
     repository_password = fetch_cred_value(registry.get("password"), cred_config)
-    cred = Credentials(username=repository_username, password=repository_password)
-    auth_headers = artifact.credentials_to_headers(cred) if cred.username and cred.password else None
+    credentials = (repository_username, repository_password) if repository_username and repository_password else None
 
-    resolved_version = dd_version
-    dd_url = artifact.check_artifact(dd_repo_url, group_id, artifact_id, dd_version, FileExtension.JSON, auth_headers=auth_headers)
-    if dd_url:
-        logger.info(f"Deployment descriptor url for environment template has been resolved: {dd_url}")
-        if "-SNAPSHOT" in dd_version:
-            resolved_version = extract_snapshot_version(dd_url, dd_version)
-        dd_config = artifact.download_json_content(dd_url, auth_headers=auth_headers)
-        group_id, artifact_id, version = parse_maven_coord_from_dd(dd_config)
-        logger.info(
-            f"Parsed maven coordinates from dd: group_id={group_id}, artifact_id={artifact_id}, version={version}")
-        if not all([group_id, artifact_id, version]):
-            raise ValueError(f"Invalid maven coordinates from deployment descriptor {dd_url}")
-
-        template_url = artifact.check_artifact(repo_url, group_id, artifact_id, version, FileExtension.ZIP, auth_headers=auth_headers)
-        validate_url(template_url, group_id, artifact_id, version)
-    else:
-        logger.info("Loading environment template artifact from zip directly...")
-        template_url = artifact.check_artifact(repo_url, group_id, artifact_id, dd_version, FileExtension.ZIP, auth_headers=auth_headers)
-        validate_url(template_url, group_id, artifact_id, dd_version)
-        if "-SNAPSHOT" in dd_version:
-            resolved_version = extract_snapshot_version(template_url, dd_version)
-    logger.info(f"Environment template url has been resolved: {template_url}")
-    template_zip_path = tempfile.mkstemp(suffix='.zip')[1]
-    artifact.download(template_url, template_zip_path, auth_headers=auth_headers)
-    unpack_archive(template_zip_path, template_unpack_dir)
-    return resolved_version
+    with tempfile.TemporaryDirectory() as download_dir:
+        try:
+            dd_url, dd_resolved_version, dd_path = artifact_resolver.resolve_in_repository(
+                dd_repo_url, group_id, artifact_id, dd_version, FileExtension.JSON.value, download_dir,
+                credentials=credentials)
+        except ValueError as e:
+            logger.warning(f"Deployment descriptor of the environment template was not resolved: {e}")
+            dd_url = None
+        if dd_url:
+            logger.info(f"Deployment descriptor url for environment template has been resolved: {dd_url}")
+            resolved_version = resolved_or_requested(dd_version, dd_resolved_version)
+            group_id, artifact_id, version = template_coordinates_from_dd(read_dd(dd_path), dd_url)
+            template_url, _, template_zip_path = artifact_resolver.resolve_in_repository(
+                repo_url, group_id, artifact_id, version, FileExtension.ZIP.value, download_dir,
+                credentials=credentials)
+        else:
+            logger.info("Loading environment template artifact from zip directly...")
+            template_url, zip_resolved_version, template_zip_path = artifact_resolver.resolve_in_repository(
+                repo_url, group_id, artifact_id, dd_version, FileExtension.ZIP.value, download_dir,
+                credentials=credentials)
+            resolved_version = resolved_or_requested(dd_version, zip_resolved_version)
+        logger.info(f"Environment template url has been resolved: {template_url}")
+        unpack_archive(template_zip_path, template_unpack_dir)
+        return resolved_version
 
 
 def process_env_template() -> dict:
@@ -172,7 +166,7 @@ def process_env_template() -> dict:
         NamespaceRole.PEER: parse_artifact_appver(env_definition, 'envTemplate.bgNsArtifacts.peer'),
     }
 
-    tasks = {}
+    resolved = {}
     project_dir = getenv_with_error('CI_PROJECT_DIR')
     cred_config = render_creds()
 
@@ -188,7 +182,7 @@ def process_env_template() -> dict:
             registry_dict = openYaml(Path(f"{project_dir}/configuration/registry.yml"))
 
             logger.info('Using template resolving old logic')
-            tasks[template_type] = resolve_artifact_old_logic(env_definition, template_unpack_dir, cred_config, registry_dict)
+            resolved[template_type] = resolve_artifact_old_logic(env_definition, template_unpack_dir, cred_config, registry_dict)
             continue
 
         app_name, app_version = appver[0], appver[1]
@@ -197,13 +191,7 @@ def process_env_template() -> dict:
             raise FileNotFoundError(f"No artifact definition file found for {app_name}")
         app_def = Application.model_validate(openYaml(artifact_path))
 
-        auth_headers = app_def.registry.resolve_auth(cred_config)
-
         logger.info(f'Use template resolving new logic for {appver}')
-        tasks[template_type] = resolve_artifact_new_logic(app_def, app_version, template_unpack_dir, auth_headers)
+        resolved[template_type] = resolve_artifact_new_logic(app_def, app_version, template_unpack_dir, cred_config)
 
-    async def resolve_all():
-        results = await asyncio.gather(*tasks.values())
-        return dict(zip(tasks.keys(), results))
-
-    return asyncio.run(resolve_all())
+    return resolved

@@ -2,7 +2,7 @@ import base64
 import json
 from typing import Optional
 
-from artifact_searcher.utils.models import AuthConfig, Provider, RegistryV2
+from envgenehelper.registry_models import AuthConfig, Provider, RegistryV2
 from envgene_shared.utils.logger import logger
 from envgenehelper.creds_helper import get_cred_data
 

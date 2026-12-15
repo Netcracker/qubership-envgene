@@ -1,4 +1,4 @@
-from artifact_searcher.utils.models import Registry, RegistryV2, Application
+from envgenehelper.registry_models import Registry, RegistryV2, Application
 from sbom_generator.utils.dto import ApplicationDTO
 
 

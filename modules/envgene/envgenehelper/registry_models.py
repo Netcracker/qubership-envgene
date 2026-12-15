@@ -1,4 +1,5 @@
 from enum import Enum
+from os import getenv
 from typing import Optional
 import base64
 
@@ -8,7 +9,8 @@ from pydantic import BaseModel, ConfigDict, field_validator, Field
 from pydantic.alias_generators import to_camel
 import requests
 
-from artifact_searcher.utils.constants import DEFAULT_REQUEST_TIMEOUT
+DEFAULT_REQUEST_TIMEOUT = float(getenv("DEFAULT_REQUEST_TIMEOUT", 30))
+
 
 
 class BaseSchema(BaseModel):
@@ -237,7 +239,7 @@ class RegistryV2(BaseSchema):
     def resolve_auth(self, env_creds: Optional[dict] = None) -> Optional[dict]:
         """Returns auth headers dict for V2 registries (unified API with V1).
         Returns None if anonymous or no credentials configured."""
-        from artifact_searcher.auth_resolver import resolve_v2_auth_headers
+        from envgenehelper.registry_auth import resolve_v2_auth_headers
         return resolve_v2_auth_headers(self, env_creds or {})
 
 
@@ -262,6 +264,11 @@ class Application(BaseSchema):
         if isinstance(v, dict):
             return parse_registry(v)
         return v
+
+
+class FileExtension(str, Enum):
+    ZIP = 'zip'
+    JSON = 'json'
 
 
 class RepoType(str, Enum):
@@ -289,11 +296,6 @@ class ArtifactSource(BaseSchema):
 class ArtifactDownload(BaseSchema):
     source: ArtifactSource
     local_target_path: str
-
-
-class FileExtension(str, Enum):
-    ZIP = 'zip'
-    JSON = 'json'
 
 
 class Credentials(BaseSchema):

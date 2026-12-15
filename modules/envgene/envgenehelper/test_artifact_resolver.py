@@ -1,0 +1,826 @@
+import pytest
+
+from envgenehelper import artifact_resolver
+from envgenehelper.artifact_resolver import (
+    ArtifactNotFoundError,
+    artifact_source_from,
+    build_provider,
+    download_url,
+    get_repos,
+    get_repo_pointer,
+    ordered_repository_values,
+    read_json,
+    read_json_application,
+    resolve_and_download,
+    resolve_in_repository,
+)
+from envgenehelper.registry_models import (Application, AuthConfig, MavenConfig, MavenConfigV2, Provider, Registry,
+                                           RegistryV2, RepoType)
+
+
+def _registry(auth_config=None, **maven_kwargs):
+    maven_kwargs.setdefault("repository_domain_name", "https://registry.example.com")
+    return RegistryV2(
+        name="reg",
+        auth_config=auth_config or {},
+        maven_config=MavenConfigV2(auth_config="maven-auth", **maven_kwargs),
+    )
+
+
+def test_self_hosted_repos_keep_declared_order():
+    registry = _registry(
+        target_snapshot="snap",
+        target_staging="stag",
+        target_release="rel",
+        snapshot_group="snapgroup",
+        release_group="relgroup",
+    )
+    assert [repo.value for repo in get_repos(registry)] == ["snap", "stag", "rel", "snapgroup", "relgroup"]
+    assert [repo.type for repo in get_repos(registry)] == [
+        RepoType.TARGET_SNAPSHOT,
+        RepoType.TARGET_STAGING,
+        RepoType.TARGET_RELEASE,
+        RepoType.SNAPSHOT_GROUP,
+        RepoType.RELEASE_GROUP,
+    ]
+
+
+def test_cloud_provider_keeps_only_set_repos():
+    registry = _registry(
+        auth_config={"maven-auth": AuthConfig(provider=Provider.AWS, auth_method="secret", credentials_id="c",
+                                              aws_region="r")},
+        target_release="",
+        snapshot_group="",
+        release_group="relgroup",
+    )
+    assert [(repo.value, repo.type) for repo in get_repos(registry)] == [("relgroup", RepoType.RELEASE_GROUP)]
+
+
+def test_cloud_provider_with_no_repo_falls_back_to_repository_name():
+    registry = _registry(
+        auth_config={"maven-auth": AuthConfig(provider=Provider.GCP, auth_method="service_account",
+                                              credentials_id="c")}
+    )
+    assert [(repo.value, repo.type) for repo in get_repos(registry)] == [("", RepoType.REPOSITORY_NAME)]
+
+
+def test_repo_pointer_maps_value_to_type():
+    registry = _registry(target_release="rel", release_group="relgroup")
+    assert get_repo_pointer("rel", registry) == RepoType.TARGET_RELEASE
+    assert get_repo_pointer("relgroup", registry) == RepoType.RELEASE_GROUP
+    assert get_repo_pointer("absent", registry) is None
+
+
+def test_ordered_repository_values_drops_empty():
+    registry = _registry(target_snapshot="snap", target_release="", release_group="relgroup")
+    assert ordered_repository_values(registry) == ["snap", "relgroup"]
+
+
+def _application(**maven_kwargs):
+    return Application(name="app", artifact_id="artifact", group_id="com.example", registry=_registry(**maven_kwargs))
+
+
+def test_artifact_source_maps_matched_repository_to_its_slot():
+    app = _application(target_release="rel", release_group="relgroup")
+    source = artifact_source_from(app, "rel", "https://registry.example.com/rel/com/example/artifact/1.2.3/artifact-1.2.3.jar", "1.2.3")
+    assert source.repository.value == "rel"
+    assert source.repository.type is RepoType.TARGET_RELEASE
+    assert source.resolved_version == "1.2.3"
+    assert source.application is app
+
+
+def test_artifact_source_cloud_empty_key_maps_to_repository_name():
+    app = Application(
+        name="app",
+        artifact_id="artifact",
+        group_id="com.example",
+        registry=_registry(
+            auth_config={"maven-auth": AuthConfig(provider=Provider.AWS, auth_method="secret",
+                                                  credentials_id="c", aws_region="r")}
+        ),
+    )
+    source = artifact_source_from(app, "", "domain/repo/ns/pkg/1.0.0/asset", "1.0.0")
+    assert source.repository.type is RepoType.REPOSITORY_NAME
+
+
+def test_artifact_source_unmatched_key_falls_back_to_repository_name():
+    app = _application(target_release="rel", release_group="relgroup")
+    source = artifact_source_from(app, "aws-codeartifact-repo", "domain/repo/pkg/1.0.0/asset", "1.0.0")
+    assert source.repository.value == "aws-codeartifact-repo"
+    assert source.repository.type is RepoType.REPOSITORY_NAME
+
+
+class _FakeDownloadProvider:
+    def __init__(self, payload: str):
+        self._payload = payload
+        self.written_path = None
+
+    def download_artifact(self, resource_url, local_path, **kwargs):
+        self.written_path = local_path
+        with open(local_path, "w", encoding="utf-8") as file:
+            file.write(self._payload)
+
+
+def test_read_json_downloads_then_parses_and_cleans_up():
+    import os
+
+    provider = _FakeDownloadProvider('{"sd": [1, 2, 3]}')
+    assert read_json(provider, "https://registry.example/solution-descriptor.json") == {"sd": [1, 2, 3]}
+    assert provider.written_path is not None
+    assert not os.path.exists(provider.written_path)
+
+
+def _fake_provider_classes(captured):
+    def factory():
+        def make(name):
+            def construct(**kwargs):
+                captured.update(kwargs)
+                captured["provider"] = name
+                return name.upper()
+            return construct
+        return {
+            Provider.NEXUS: make("nexus"),
+            Provider.ARTIFACTORY: make("artifactory"),
+            Provider.AWS: make("aws"),
+            Provider.GCP: make("gcp"),
+        }
+    return factory
+
+
+def test_build_provider_nexus_basic_auth_coordinates(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured))
+    monkeypatch.setattr(artifact_resolver, "_resolve_basic_credentials", lambda ac, ec: ("user", "pass"))
+    registry = _registry(
+        auth_config={"maven-auth": AuthConfig(provider=Provider.NEXUS, auth_method="user_pass", credentials_id="c")},
+        target_release="rel", snapshot_group="snapg",
+    )
+
+    provider = build_provider(registry, {})
+
+    assert provider == "NEXUS"
+    assert captured["provider"] == "nexus"
+    assert captured["registry_url"] == "https://registry.example.com/"
+    assert captured["username"] == "user" and captured["password"] == "pass"
+    assert captured["repositories"] == ["rel", "snapg"]
+
+
+@pytest.mark.parametrize("kind", [Provider.NEXUS, Provider.ARTIFACTORY])
+def test_build_provider_self_hosted_anonymous_needs_no_credentials(monkeypatch, kind):
+    captured = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured))
+    registry = _registry(
+        auth_config={"maven-auth": AuthConfig(provider=kind, auth_method="anonymous")}, target_release="rel")
+
+    build_provider(registry, {})
+
+    assert captured["provider"] == kind.value
+    assert captured["username"] is None and captured["password"] is None
+    assert captured["repositories"] == ["rel"]
+
+
+def test_build_provider_gcp_without_secret_names_the_field():
+    registry = _registry(auth_config={"maven-auth": AuthConfig(
+        provider=Provider.GCP, auth_method="service_account", credentials_id="c",
+        gcp_reg_project="p", gcp_region="r")})
+
+    with pytest.raises(ValueError, match="secret"):
+        build_provider(registry, {"c": {"type": "secret", "data": {}}})
+
+
+_CLOUD_CREDS = {"c": {"type": "usernamePassword", "data": {"username": "key-id", "password": "key-secret"}}}
+
+
+def _cloud_token(monkeypatch, provider, method, token):
+    from envgenehelper import registry_auth
+
+    monkeypatch.setitem(registry_auth._PROVIDER_HANDLERS, (provider, method),
+                        lambda auth_cfg, cred_data: {"Authorization": f"Bearer {token}"})
+
+
+def test_build_provider_cloud_resolves_target_repositories_with_bearer_token(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured))
+    _cloud_token(monkeypatch, Provider.AWS, "secret", "aws-token")
+    registry = _registry(
+        repository_domain_name="https://dom-111.d.codeartifact.r.amazonaws.com/maven/",
+        target_snapshot="snap", target_release="rel",
+        auth_config={"maven-auth": AuthConfig(provider=Provider.AWS, auth_method="secret", credentials_id="c",
+                                              aws_region="r", aws_domain="dom")})
+
+    build_provider(registry, _CLOUD_CREDS)
+
+    assert captured["provider"] == "artifactory"
+    assert captured["registry_url"] == "https://dom-111.d.codeartifact.r.amazonaws.com/maven/"
+    assert captured["token"] == "aws-token"
+    assert captured["repositories"] == ["snap", "rel"]
+    assert captured["registry_url_is_repository"] is False
+
+
+def test_build_provider_cloud_without_target_repositories_resolves_under_the_registry_url(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured))
+    _cloud_token(monkeypatch, Provider.GCP, "service_account", "gcp-token")
+    registry = _registry(
+        repository_domain_name="https://europe-west1-maven.pkg.dev/proj/maven-repo",
+        auth_config={"maven-auth": AuthConfig(provider=Provider.GCP, auth_method="service_account",
+                                              credentials_id="c")})
+
+    build_provider(registry, _CLOUD_CREDS)
+
+    assert captured["provider"] == "artifactory"
+    assert captured["registry_url"] == "https://europe-west1-maven.pkg.dev/proj/maven-repo/"
+    assert captured["token"] == "gcp-token"
+    assert captured["repositories"] is None
+    assert captured["registry_url_is_repository"] is True
+
+
+def test_build_provider_anonymous_cloud_registry_sends_no_token(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured))
+    registry = _registry(target_release="rel", auth_config={"maven-auth": AuthConfig(
+        provider=Provider.GCP, auth_method="anonymous")})
+
+    build_provider(registry, {})
+
+    assert captured["provider"] == "artifactory"
+    assert captured["token"] is None
+
+
+def test_resolve_and_download_cloud_without_target_repositories_requests_no_repository_keys(monkeypatch):
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes({}))
+    _cloud_token(monkeypatch, Provider.GCP, "service_account", "gcp-token")
+    captured = _fake_library_models(monkeypatch, _downloaded())
+    registry = _registry(auth_config={"maven-auth": AuthConfig(
+        provider=Provider.GCP, auth_method="service_account", credentials_id="c")})
+    app = Application(name="app", artifact_id="artifact", group_id="com.example", registry=registry)
+
+    resolve_and_download(app, "1.0", "json", "/tmp", env_creds=_CLOUD_CREDS)
+
+    assert captured["request"]["repositories"] is None
+
+
+def test_find_first_url_without_repositories_requests_none():
+    finder = _FakeFinder(["https://europe-west1-maven.pkg.dev/proj/maven-repo/a.json"])
+    registry = _registry(auth_config={"maven-auth": AuthConfig(
+        provider=Provider.GCP, auth_method="service_account", credentials_id="c")})
+    app = Application(name="app", artifact_id="artifact", group_id="com.example", registry=registry)
+
+    artifact_resolver._find_first_url(finder, app, "1.0", "json")
+
+    assert finder.last_find_kwargs["repositories"] is None
+
+
+def test_build_provider_azure_oauth2_without_tenant_names_the_field():
+    registry = _registry(auth_config={"maven-auth": AuthConfig(
+        provider=Provider.AZURE, auth_method="oauth2", credentials_id="c")})
+    with pytest.raises(ValueError, match="azureTenantId"):
+        build_provider(registry, _CLOUD_CREDS)
+
+
+class _FakeFinder:
+    def __init__(self, urls, payload=None):
+        self.urls = urls
+        self._payload = payload
+        self.last_find_kwargs = None
+        self.downloaded = []
+
+    def find_artifact_urls(self, **kwargs):
+        self.last_find_kwargs = kwargs
+        return self.urls
+
+    def download_artifact(self, resource_url, local_path, artifact=None):
+        self.downloaded.append((resource_url, str(local_path)))
+        if self._payload is not None:
+            with open(local_path, "w", encoding="utf-8") as file:
+                file.write(self._payload)
+
+
+def _nexus_application(**maven_kwargs):
+    registry = _registry(
+        auth_config={"maven-auth": AuthConfig(provider=Provider.NEXUS, auth_method="user_pass", credentials_id="c")},
+        **maven_kwargs)
+    return Application(name="app", artifact_id="artifact", group_id="com.example", registry=registry)
+
+
+def _stub_nexus_provider(monkeypatch):
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes",
+                        lambda: {Provider.NEXUS: (lambda **kw: object())})
+    monkeypatch.setattr(artifact_resolver, "_resolve_basic_credentials", lambda ac, ec: ("u", "p"))
+
+
+def test_find_first_url_uses_ordered_repositories():
+    finder = _FakeFinder(["https://reg/rel/com/example/artifact/1.2.3/artifact-1.2.3.json"])
+    app = _nexus_application(target_release="rel")
+
+    url = artifact_resolver._find_first_url(finder, app, "1.2.3", "json")
+
+    assert url == "https://reg/rel/com/example/artifact/1.2.3/artifact-1.2.3.json"
+    assert finder.last_find_kwargs["repositories"] == ["rel"]
+    assert finder.last_find_kwargs["group_id"] == "com.example"
+    assert finder.last_find_kwargs["latest"] is True
+
+
+def test_find_first_url_not_found_names_the_coordinates():
+    app = _nexus_application(target_release="rel")
+
+    with pytest.raises(ArtifactNotFoundError, match="com.example:artifact:9.9.9"):
+        artifact_resolver._find_first_url(_FakeFinder([]), app, "9.9.9", "json")
+
+
+def test_read_json_application_downloads_then_parses(monkeypatch):
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes",
+                        lambda: {Provider.NEXUS: (lambda **kw: _FakeDownloadProvider('{"sd": [7]}'))})
+    monkeypatch.setattr(artifact_resolver, "_resolve_basic_credentials", lambda ac, ec: ("u", "p"))
+    monkeypatch.setattr(artifact_resolver, "_artifact_finder", lambda provider: _FakeFinder(["https://reg/sd.json"]))
+    app = _nexus_application(target_release="rel")
+
+    assert read_json_application(app, version="1.0.0", env_creds={}) == {"sd": [7]}
+
+
+def test_resolve_and_download_maps_metadata_to_artifact_source(monkeypatch):
+    _stub_nexus_provider(monkeypatch)
+    monkeypatch.setattr(
+        artifact_resolver, "_bulk_download_one",
+        lambda provider, app, version, ext, download_dir, target_name:
+        ("https://reg/rel/com/example/artifact/1.2.3/artifact-1.2.3.json", "rel", "1.2.3", "/tmp/dd.json"))
+    app = _nexus_application(target_release="rel")
+
+    download = resolve_and_download(app, version="1.2.3", extension="json", target_dir="/tmp", env_creds={})
+
+    assert download.local_target_path == "/tmp/dd.json"
+    assert download.source.source_url == "https://reg/rel/com/example/artifact/1.2.3/artifact-1.2.3.json"
+    assert download.source.repository.value == "rel"
+    assert download.source.repository.type is RepoType.TARGET_RELEASE
+    assert download.source.resolved_version == "1.2.3"
+    assert download.source.application is app
+
+
+def test_resolve_and_download_propagates_missing_artifact(monkeypatch):
+    _stub_nexus_provider(monkeypatch)
+
+    def boom(provider, app, version, ext, download_dir, target_name):
+        raise ValueError("not found")
+
+    monkeypatch.setattr(artifact_resolver, "_bulk_download_one", boom)
+    app = _nexus_application(target_release="rel")
+
+    with pytest.raises(ValueError):
+        resolve_and_download(app, version="9.9.9", extension="json", target_dir="/tmp", env_creds={})
+
+
+def test_bulk_download_one_requests_ordered_repositories_and_reports_metadata(monkeypatch):
+    import sys
+    from types import ModuleType
+
+    class _Status:
+        DOWNLOADED = "downloaded"
+        NOT_FOUND = "not_found"
+
+    class _Result:
+        status = "downloaded"
+        succeeded = True
+        resolved_url = "https://reg/rel/a-1.2.3.json"
+        repository = "rel"
+        resolved_version = "1.2.3-20240101.1"
+        local_path = "/tmp/a.json"
+
+    class _Report:
+        results = [_Result()]
+
+    captured = {}
+
+    class _FakeArtifact:
+        def __init__(self, **kwargs):
+            captured["artifact"] = kwargs
+
+    class _FakeRequest:
+        def __init__(self, **kwargs):
+            captured["request"] = kwargs
+
+    class _FakeFinderSync:
+        def download_artifacts_sync(self, requests, download_dir, failfast=False, **kwargs):
+            captured["download_dir"] = download_dir
+            captured["failfast"] = failfast
+            return _Report()
+
+    artifact_mod = ModuleType("artifact"); artifact_mod.Artifact = _FakeArtifact
+    request_mod = ModuleType("artifact_request"); request_mod.ArtifactRequest = _FakeRequest
+    report_mod = ModuleType("bulk_download_report"); report_mod.BulkDownloadStatus = _Status
+    base = "qubership_pipelines_common_library.v2.artifacts_finder.model"
+    monkeypatch.setitem(sys.modules, base + ".artifact", artifact_mod)
+    monkeypatch.setitem(sys.modules, base + ".artifact_request", request_mod)
+    monkeypatch.setitem(sys.modules, base + ".bulk_download_report", report_mod)
+    monkeypatch.setattr(artifact_resolver, "_artifact_finder", lambda provider: _FakeFinderSync())
+
+    app = _nexus_application(target_release="rel", snapshot_group="snapg")
+    url, repository, resolved_version, local_path = artifact_resolver._bulk_download_one(
+        object(), app, "1.2.3", "json", "/tmp")
+
+    assert (url, repository, resolved_version, local_path) == (
+        "https://reg/rel/a-1.2.3.json", "rel", "1.2.3-20240101.1", "/tmp/a.json")
+    assert captured["artifact"] == {"group_id": "com.example", "artifact_id": "artifact",
+                                    "version": "1.2.3", "extension": "json"}
+    assert captured["request"]["repositories"] == ["rel", "snapg"]
+    assert captured["download_dir"] == "/tmp"
+
+
+def test_download_url_downloads_a_known_url_to_path(tmp_path, monkeypatch):
+    _stub_nexus_provider(monkeypatch)
+    finder = _FakeFinder([], payload="chart-bytes")
+    monkeypatch.setattr(artifact_resolver, "_artifact_finder", lambda provider: finder)
+    app = _nexus_application(target_release="rel")
+    target = tmp_path / "chart.tgz"
+
+    result = download_url(app, "https://reg/charts/app-1.0.0.tgz", str(target), env_creds={})
+
+    assert result == str(target)
+    assert finder.downloaded == [("https://reg/charts/app-1.0.0.tgz", str(target))]
+    assert target.read_text(encoding="utf-8") == "chart-bytes"
+
+
+def _fake_library_models(monkeypatch, result):
+    import sys
+    from types import ModuleType
+
+    class _Status:
+        DOWNLOADED = "downloaded"
+        NOT_FOUND = "not_found"
+        FAILED = "failed"
+
+    class _Report:
+        results = [result]
+
+    captured = {}
+
+    class _FakeArtifact:
+        def __init__(self, **kwargs):
+            captured["artifact"] = kwargs
+
+    class _FakeRequest:
+        def __init__(self, **kwargs):
+            captured["request"] = kwargs
+
+    class _FakeFinderSync:
+        def download_artifacts_sync(self, requests, download_dir, **kwargs):
+            captured["download_dir"] = download_dir
+            return _Report()
+
+    artifact_mod = ModuleType("artifact"); artifact_mod.Artifact = _FakeArtifact
+    request_mod = ModuleType("artifact_request"); request_mod.ArtifactRequest = _FakeRequest
+    report_mod = ModuleType("bulk_download_report"); report_mod.BulkDownloadStatus = _Status
+    base = "qubership_pipelines_common_library.v2.artifacts_finder.model"
+    monkeypatch.setitem(sys.modules, base + ".artifact", artifact_mod)
+    monkeypatch.setitem(sys.modules, base + ".artifact_request", request_mod)
+    monkeypatch.setitem(sys.modules, base + ".bulk_download_report", report_mod)
+    monkeypatch.setattr(artifact_resolver, "_artifact_finder", lambda provider: _FakeFinderSync())
+    return captured
+
+
+class _Outcome:
+    def __init__(self, status, resolved_url=None, repository=None, resolved_version=None, local_path=None):
+        self.status = status
+        self.resolved_url = resolved_url
+        self.repository = repository
+        self.resolved_version = resolved_version
+        self.local_path = local_path
+        self.error = "reason"
+
+
+def test_resolve_and_download_saves_under_the_requested_file_name(monkeypatch):
+    _stub_nexus_provider(monkeypatch)
+    captured = _fake_library_models(monkeypatch, _downloaded())
+    app = _nexus_application(target_release="rel")
+
+    resolve_and_download(app, "1.0", "json", "/tmp", target_name="dd.json")
+
+    assert captured["request"]["target_path"] == "dd.json"
+
+
+def test_bulk_download_one_not_found_raises_artifact_not_found(monkeypatch):
+    _fake_library_models(monkeypatch, _Outcome("not_found"))
+    app = _nexus_application(target_release="rel")
+
+    with pytest.raises(ArtifactNotFoundError) as error:
+        artifact_resolver._bulk_download_one(object(), app, "1.2.3", "json", "/tmp")
+    assert "com.example:artifact:1.2.3" in str(error.value)
+    assert "reason" in str(error.value)
+
+
+def test_bulk_download_one_failed_raises_plain_error(monkeypatch):
+    _fake_library_models(monkeypatch, _Outcome("failed"))
+    app = _nexus_application(target_release="rel")
+
+    with pytest.raises(ValueError) as error:
+        artifact_resolver._bulk_download_one(object(), app, "1.2.3", "json", "/tmp")
+    assert not isinstance(error.value, ArtifactNotFoundError)
+    assert "com.example:artifact:1.2.3" in str(error.value)
+    assert "failed" in str(error.value)
+    assert "reason" in str(error.value)
+
+
+def _downloaded(url="https://reg/repository/stg/a.zip", version="1.0-20250101.1"):
+    return _Outcome("downloaded", resolved_url=url, repository="stg", resolved_version=version, local_path="/tmp/a.zip")
+
+
+def test_resolve_in_repository_nexus_url_targets_that_repository(monkeypatch):
+    captured_provider = {}
+    probed = []
+    monkeypatch.setattr(MavenConfig, "is_nexus", staticmethod(lambda url: probed.append(url) or True))
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured_provider))
+    captured = _fake_library_models(monkeypatch, _downloaded())
+
+    result = resolve_in_repository("https://nexus.example.com/repository/stg/", "org.x", "tmpl", "1.0-SNAPSHOT", "zip",
+                                   "/tmp", credentials=("u", "p"))
+
+    assert captured_provider == {"provider": "nexus", "registry_url": "https://nexus.example.com/repository",
+                                 "username": "u", "password": "p", "repositories": ["stg"]}
+    assert captured["request"]["repositories"] == ["stg"]
+    assert captured["artifact"] == {"group_id": "org.x", "artifact_id": "tmpl", "version": "1.0-SNAPSHOT",
+                                    "extension": "zip"}
+    assert result == ("https://reg/repository/stg/a.zip", "1.0-20250101.1", "/tmp/a.zip")
+    assert probed == ["https://nexus.example.com/repository/"]
+
+
+def test_resolve_in_repository_repository_url_that_is_not_nexus_uses_artifactory(monkeypatch):
+    captured_provider = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured_provider))
+    monkeypatch.setattr(MavenConfig, "is_nexus", staticmethod(lambda url: False))
+    _fake_library_models(monkeypatch, _downloaded())
+
+    resolve_in_repository("https://artifactory.example.com/repository/stg", "org.x", "tmpl", "1.0", "zip", "/tmp")
+
+    assert captured_provider["provider"] == "artifactory"
+    assert captured_provider["registry_url"] == "https://artifactory.example.com/repository"
+
+
+def test_resolve_in_repository_other_url_uses_artifactory(monkeypatch):
+    captured_provider = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured_provider))
+    _fake_library_models(monkeypatch, _downloaded())
+
+    resolve_in_repository("https://artifactory.example.com/mvn.staging", "org.x", "tmpl", "1.0", "zip", "/tmp")
+
+    assert captured_provider == {"provider": "artifactory", "registry_url": "https://artifactory.example.com",
+                                 "username": None, "password": None, "repositories": ["mvn.staging"]}
+
+
+def test_resolve_in_repository_takes_provider_and_credentials_from_application(monkeypatch):
+    captured_provider = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured_provider))
+    monkeypatch.setattr(artifact_resolver, "_resolve_basic_credentials", lambda ac, ec: ("app-user", "app-pass"))
+    _fake_library_models(monkeypatch, _downloaded())
+    app = _nexus_application(target_release="rel")
+
+    resolve_in_repository("https://artifactory.example.com/mvn.staging", "org.x", "tmpl", "1.0", "zip", "/tmp",
+                          application=app, env_creds={})
+
+    assert captured_provider["provider"] == "nexus"
+    assert captured_provider["registry_url"] == "https://artifactory.example.com"
+    assert (captured_provider["username"], captured_provider["password"]) == ("app-user", "app-pass")
+    assert captured_provider["repositories"] == ["mvn.staging"]
+
+
+def test_resolve_in_repository_cloud_registry_resolves_under_the_given_url(monkeypatch):
+    captured_provider = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured_provider))
+    _cloud_token(monkeypatch, Provider.AWS, "secret", "aws-token")
+    captured = _fake_library_models(monkeypatch, _downloaded())
+    registry = _registry(target_release="rel", auth_config={"maven-auth": AuthConfig(
+        provider=Provider.AWS, auth_method="secret", credentials_id="c", aws_region="us-east-1", aws_domain="dom")})
+    app = Application(name="app", artifact_id="artifact", group_id="com.example", registry=registry)
+
+    resolve_in_repository("https://dom-111.d.codeartifact.us-east-1.amazonaws.com/maven/templates/", "org.x", "tmpl",
+                          "1.0", "zip", "/tmp", application=app, env_creds=_CLOUD_CREDS)
+
+    assert captured_provider["provider"] == "artifactory"
+    assert captured_provider["registry_url"] == "https://dom-111.d.codeartifact.us-east-1.amazonaws.com/maven/templates/"
+    assert captured_provider["token"] == "aws-token"
+    assert captured_provider["registry_url_is_repository"] is True
+    assert captured["request"]["repositories"] is None
+
+
+def _v1_registry(credentials_id="cred", domain="https://artifactory.example.com"):
+    return Registry(name="reg", credentials_id=credentials_id, maven_config=MavenConfig(
+        repository_domain_name=domain, target_snapshot="snap", target_staging="stg", target_release="rel"))
+
+
+_V1_CREDS = {"cred": {"type": "usernamePassword", "data": {"username": "v1-user", "password": "v1-pass"}}}
+
+
+def test_build_provider_v1_non_nexus_domain_is_artifactory_with_its_credentials(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured))
+    monkeypatch.setattr(MavenConfig, "is_nexus", staticmethod(lambda domain: False))
+
+    build_provider(_v1_registry(), _V1_CREDS)
+
+    assert captured == {"provider": "artifactory", "registry_url": "https://artifactory.example.com",
+                        "username": "v1-user", "password": "v1-pass", "repositories": ["snap", "stg", "rel"]}
+
+
+def test_build_provider_v1_nexus_domain_is_nexus(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured))
+    probed = []
+    monkeypatch.setattr(MavenConfig, "is_nexus", staticmethod(lambda domain: probed.append(domain) or True))
+
+    build_provider(_v1_registry(domain="https://nexus.example.com/repository"), _V1_CREDS)
+
+    assert probed == ["https://nexus.example.com/repository/"]
+    assert captured["provider"] == "nexus"
+    assert captured["registry_url"] == "https://nexus.example.com/repository"
+
+
+def test_build_provider_v1_without_credentials_is_anonymous(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured))
+    monkeypatch.setattr(MavenConfig, "is_nexus", staticmethod(lambda domain: False))
+
+    build_provider(_v1_registry(credentials_id=""), {})
+
+    assert (captured["username"], captured["password"]) == (None, None)
+
+
+def test_resolve_in_repository_v1_application_uses_url_form_and_its_credentials(monkeypatch):
+    captured_provider = {}
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes(captured_provider))
+    _fake_library_models(monkeypatch, _downloaded())
+    app = Application(name="app", artifact_id="artifact", group_id="com.example", registry=_v1_registry())
+
+    resolve_in_repository("https://artifactory.example.com/mvn.staging", "org.x", "tmpl", "1.0", "zip", "/tmp",
+                          application=app, env_creds=_V1_CREDS)
+
+    assert captured_provider == {"provider": "artifactory", "registry_url": "https://artifactory.example.com",
+                                 "username": "v1-user", "password": "v1-pass", "repositories": ["mvn.staging"]}
+
+
+def test_download_url_registry_error_is_a_value_error_naming_the_url(tmp_path, monkeypatch):
+    from qubership_pipelines_common_library.v2.artifacts_finder.model.artifact_provider import ArtifactProviderError
+
+    class _FailingFinder:
+        def download_artifact(self, url, target_path):
+            raise ArtifactProviderError(f"GET {url} -> HTTP 404 Not Found", status_code=404)
+
+    _stub_nexus_provider(monkeypatch)
+    monkeypatch.setattr(artifact_resolver, "_artifact_finder", lambda provider: _FailingFinder())
+    app = _nexus_application(target_release="rel")
+
+    with pytest.raises(ValueError, match="https://reg/charts/app-1.0.0.tgz"):
+        download_url(app, "https://reg/charts/app-1.0.0.tgz", str(tmp_path / "chart.tgz"), env_creds={})
+
+
+_PARTIAL_CREDS = {"c": {"type": "usernamePassword", "data": {"username": "only-user"}}}
+
+
+def test_build_provider_self_hosted_without_password_is_rejected(monkeypatch):
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes({}))
+    registry = _registry(auth_config={"maven-auth": AuthConfig(
+        provider=Provider.NEXUS, auth_method="user_pass", credentials_id="c")})
+
+    with pytest.raises(ValueError, match="username and password"):
+        build_provider(registry, _PARTIAL_CREDS)
+
+
+def test_build_provider_unknown_auth_config_key_names_the_available_keys():
+    registry = _registry(auth_config={"other-auth": AuthConfig(
+        provider=Provider.NEXUS, auth_method="user_pass", credentials_id="c")})
+
+    with pytest.raises(ValueError, match="maven-auth.*other-auth"):
+        build_provider(registry, {})
+
+
+@pytest.mark.parametrize("provider, method, repository", [
+    (Provider.AWS, "assume_role", {"aws_role_arn": "arn:aws:iam::1:role/r", "aws_domain": "dom"}),
+    (Provider.GCP, "federation", {"gcp_oidc": {"URL": "https://oidc.example.com"}}),
+])
+def test_build_provider_cloud_auth_method_not_supported_yet(monkeypatch, provider, method, repository):
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes({}))
+    registry = _registry(auth_config={"maven-auth": AuthConfig(
+        provider=provider, auth_method=method, credentials_id="c", **repository)})
+
+    with pytest.raises(NotImplementedError, match=method):
+        build_provider(registry, _CLOUD_CREDS)
+
+
+def test_build_provider_aws_secret_without_password_is_rejected(monkeypatch):
+    monkeypatch.setattr(artifact_resolver, "_artifact_provider_classes", _fake_provider_classes({}))
+    registry = _registry(auth_config={"maven-auth": AuthConfig(
+        provider=Provider.AWS, auth_method="secret", credentials_id="c", aws_domain="dom")})
+
+    with pytest.raises(ValueError, match="AWS secret auth"):
+        build_provider(registry, _PARTIAL_CREDS)
+
+
+_CLOUD_DOMAIN = "https://dom-111.d.codeartifact.r.amazonaws.com/maven/"
+_CLOUD_PATH = "com/example/artifact/1.0/artifact-1.0.json"
+
+
+def _cloud_application(provider=Provider.AWS, auth_method="secret", **maven_kwargs):
+    auth = AuthConfig(provider=provider, auth_method=auth_method, credentials_id="c", aws_region="r",
+                      azure_tenant_id="t")
+    return Application(name="app", artifact_id="artifact", group_id="com.example",
+                       registry=_registry(repository_domain_name=_CLOUD_DOMAIN, auth_config={"maven-auth": auth},
+                                          **maven_kwargs))
+
+
+def test_resolve_and_download_cloud_without_repositories_through_the_library(monkeypatch, tmp_path):
+    import responses
+
+    _cloud_token(monkeypatch, Provider.AWS, "secret", "aws-token")
+    url = f"{_CLOUD_DOMAIN}{_CLOUD_PATH}"
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        mock.add(responses.HEAD, url, status=200)
+        mock.add(responses.GET, url, body=b'{"name": "dd"}', status=200)
+
+        download = resolve_and_download(_cloud_application(), "1.0", "json", str(tmp_path), _CLOUD_CREDS)
+
+        assert mock.calls[0].request.headers["Authorization"] == "Bearer aws-token"
+    assert download.source.source_url == url
+    assert download.source.repository.value == ""
+    assert download.source.repository.type is RepoType.REPOSITORY_NAME
+
+
+def test_resolve_and_download_cloud_target_repository_through_the_library(monkeypatch, tmp_path):
+    import responses
+
+    _cloud_token(monkeypatch, Provider.GCP, "service_account", "gcp-token")
+    url = f"{_CLOUD_DOMAIN}rel/{_CLOUD_PATH}"
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        mock.add(responses.HEAD, url, status=200)
+        mock.add(responses.GET, url, body=b'{"name": "dd"}', status=200)
+
+        download = resolve_and_download(_cloud_application(Provider.GCP, "service_account", target_release="rel"),
+                                        "1.0", "json", str(tmp_path), _CLOUD_CREDS)
+
+        assert mock.calls[0].request.headers["Authorization"] == "Bearer gcp-token"
+    assert download.source.source_url == url
+    assert download.source.repository.type is RepoType.TARGET_RELEASE
+
+
+def test_resolve_in_repository_cloud_through_the_library(monkeypatch, tmp_path):
+    import responses
+
+    _cloud_token(monkeypatch, Provider.AWS, "secret", "aws-token")
+    url = f"{_CLOUD_DOMAIN}{_CLOUD_PATH}"
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        mock.add(responses.HEAD, url, status=200)
+        mock.add(responses.GET, url, body=b'{"name": "dd"}', status=200)
+
+        resolved_url, _, _ = resolve_in_repository(_CLOUD_DOMAIN, "com.example", "artifact", "1.0", "json",
+                                                   str(tmp_path), application=_cloud_application(),
+                                                   env_creds=_CLOUD_CREDS)
+
+        assert mock.calls[0].request.headers["Authorization"] == "Bearer aws-token"
+    assert resolved_url == url
+
+
+def test_resolve_and_download_anonymous_azure_registry_resolves_without_a_token(tmp_path):
+    import responses
+
+    url = f"{_CLOUD_DOMAIN}rel/{_CLOUD_PATH}"
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        mock.add(responses.HEAD, url, status=200)
+        mock.add(responses.GET, url, body=b'{"name": "dd"}', status=200)
+
+        download = resolve_and_download(_cloud_application(Provider.AZURE, "anonymous", target_release="rel"),
+                                        "1.0", "json", str(tmp_path), {})
+
+        assert "Authorization" not in mock.calls[0].request.headers
+    assert download.source.source_url == url
+    assert download.source.repository.value == "rel"
+    assert download.source.repository.type is RepoType.TARGET_RELEASE
+
+
+def test_resolve_and_download_azure_registry_without_repositories_is_not_found(tmp_path):
+    with pytest.raises(ArtifactNotFoundError):
+        resolve_and_download(_cloud_application(Provider.AZURE, "anonymous"), "1.0", "json", str(tmp_path), {})
+
+
+def test_artifact_source_without_a_repository_key_names_no_repository():
+    app = _cloud_application()
+
+    source = artifact_source_from(app, None, f"{_CLOUD_DOMAIN}{_CLOUD_PATH}")
+
+    assert source.repository.value == ""
+    assert source.repository.type is RepoType.REPOSITORY_NAME
+
+
+def test_resolve_in_repository_anonymous_azure_registry_resolves_without_a_token(tmp_path):
+    import responses
+
+    url = f"{_CLOUD_DOMAIN}{_CLOUD_PATH}"
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        mock.add(responses.HEAD, url, status=200)
+        mock.add(responses.GET, url, body=b'{"name": "dd"}', status=200)
+
+        resolved_url, _, _ = resolve_in_repository(_CLOUD_DOMAIN, "com.example", "artifact", "1.0", "json",
+                                                   str(tmp_path), application=_cloud_application(
+                                                       Provider.AZURE, "anonymous"), env_creds={})
+
+    assert resolved_url == url
+
+
+def test_build_provider_azure_oauth2_is_not_implemented():
+    with pytest.raises(NotImplementedError, match="Azure OAuth2"):
+        build_provider(_cloud_application(Provider.AZURE, "oauth2").registry, _CLOUD_CREDS)

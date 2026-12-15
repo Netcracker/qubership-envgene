@@ -76,6 +76,24 @@ def test_downloads_dds_for_all_apps_and_generates_only_missing_sboms(sboms_dir):
     ctx.deploy_plan_delta.write.assert_not_called()
 
 
+def test_snapshot_without_resolved_version_keeps_requested_version(sboms_dir):
+    ctx = make_ctx(["app:1.0-SNAPSHOT"])
+    ctx.deploy_plan_delta = MagicMock(entities=[])
+    unresolved_artifact = MagicMock()
+    unresolved_artifact.source.resolved_version = None
+
+    with patch.object(module, "resolve_dd_artifacts", return_value=[unresolved_artifact]), \
+            patch.object(module, "download_dd_and_chart_artifacts", return_value=[MagicMock()]) as download, \
+            patch.object(module.Generator, "generate_bom_by_content",
+                         return_value=MagicMock(sboms={}, registries={})), \
+            patch.object(module, "logger") as log:
+        generate_sboms(ctx)
+
+    assert download.call_args.args[0] == ["app:1.0-SNAPSHOT"]
+    assert [app.version for app in ctx.deploy_plan.entities] == ["app:1.0-SNAPSHOT"]
+    log.warning.assert_called_once()
+
+
 def test_resolves_snapshot_before_excluding_existing_sboms(sboms_dir):
     ctx = make_ctx(["app:1.0-SNAPSHOT"])
     ctx.deploy_plan_delta = MagicMock(entities=[

@@ -1,11 +1,11 @@
-import asyncio
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import envgenehelper as helper
-from artifact_searcher import artifact
-from artifact_searcher.utils.models import ArtifactDownload, ArtifactSource, FileExtension
+from envgenehelper.artifact_resolver import ArtifactNotFoundError, download_url, resolve_and_download
+from envgenehelper.registry_models import ArtifactDownload, ArtifactSource, FileExtension
 from envgenehelper.business_helper import get_app_artifacts_dir, get_version
 from envgenehelper.models import ArtifactCoordinateSource
 from envgenehelper.file_helper import unpack_archive
@@ -17,18 +17,20 @@ from sd.process_sd import get_appdef_for_app
 
 APP_DEF_GETTER_PLUGINS_DIR = '/module/scripts/plugins/handle_sd_plugins'
 CHART_ARCHIVE_NAME = 'chart.tgz'
+DD_FILE_NAME = 'dd.json'
+DD_MAX_WORKERS = 8
 
 
-async def resolve_dd_info(appver: str, app_artifacts_dir: str, env_creds: dict,
-                          plugins: PluginEngine, ctx=None) -> ArtifactDownload:
+def _resolve_dd_info(appver: str, app_artifacts_dir: str, env_creds: dict,
+                     plugins: PluginEngine, ctx=None) -> ArtifactDownload:
     app_name, version = get_version(appver)
     app_def = get_appdef_for_app(appver, plugins, ctx=ctx)
-    auth_headers = app_def.registry.resolve_auth(env_creds)
-
-    dd_source = await artifact.check_artifact_async(app_def, FileExtension.JSON, version, auth_headers=auth_headers)
-    if not dd_source:
-        raise ValueError(f"Deployment descriptor was not found for {app_name}:{version}")
-    return ArtifactDownload(source=dd_source, local_target_path=f'{app_artifacts_dir}/{app_name}/{version}/dd.json')
+    target_dir = f'{app_artifacts_dir}/{app_name}/{version}'
+    try:
+        return resolve_and_download(app_def, version, FileExtension.JSON.value, target_dir, env_creds=env_creds,
+                                    target_name=DD_FILE_NAME)
+    except ArtifactNotFoundError as e:
+        raise ArtifactNotFoundError(f"Deployment descriptor was not found for {appver}: {e}") from e
 
 
 def resolve_dd_artifacts(app_versions: list[str], ctx=None) -> list[ArtifactDownload]:
@@ -36,15 +38,12 @@ def resolve_dd_artifacts(app_versions: list[str], ctx=None) -> list[ArtifactDown
     app_artifacts_dir = get_app_artifacts_dir()
     app_def_getter_plugins = PluginEngine(plugins_dir=APP_DEF_GETTER_PLUGINS_DIR)
 
-    async def _gather() -> list[ArtifactDownload]:
-        return await asyncio.gather(*(
-            resolve_dd_info(appver, app_artifacts_dir, env_creds, app_def_getter_plugins, ctx=ctx)
-            for appver in app_versions
-        ))
-
     logger.info(f"Start resolving DD URLs for {len(app_versions)} applications")
     start_time = time.perf_counter()
-    dd_artifacts = asyncio.run(_gather())
+    with ThreadPoolExecutor(max_workers=DD_MAX_WORKERS) as executor:
+        dd_artifacts = list(executor.map(
+            lambda appver: _resolve_dd_info(appver, app_artifacts_dir, env_creds, app_def_getter_plugins, ctx=ctx),
+            app_versions))
     logger.info(f"Resolved DD URLs for {len(app_versions)} applications: {time.perf_counter() - start_time:.6f} sec")
     return dd_artifacts
 
@@ -89,15 +88,17 @@ def resolve_chart_artifact(dd_artifact: ArtifactDownload, appver: str, helm_map_
     return ArtifactDownload(source=chart_source, local_target_path=str(dd_path.parent / CHART_ARCHIVE_NAME))
 
 
-async def _download_chart(chart_artifact: ArtifactDownload) -> None:
+def _download_chart(chart_artifact: ArtifactDownload, env_creds: dict) -> None:
     try:
-        await artifact.download_all_async([chart_artifact])
+        download_url(chart_artifact.source.application, chart_artifact.source.source_url,
+                     chart_artifact.local_target_path, env_creds=env_creds)
     except ValueError:
         raise ValueError(f"App chart was not downloaded from {chart_artifact.source.source_url}") from None
 
 
-async def _download_charts(chart_artifacts: list[ArtifactDownload]) -> None:
-    await asyncio.gather(*(_download_chart(chart_artifact) for chart_artifact in chart_artifacts))
+def _download_charts(chart_artifacts: list[ArtifactDownload], env_creds: dict) -> None:
+    with ThreadPoolExecutor(max_workers=DD_MAX_WORKERS) as executor:
+        list(executor.map(lambda chart_artifact: _download_chart(chart_artifact, env_creds), chart_artifacts))
 
 
 def extract_charts(chart_artifacts: list[ArtifactDownload]) -> None:
@@ -111,9 +112,6 @@ def download_dd_and_chart_artifacts(
         ctx=None, unresolved_app_versions: list[str] | None = None
 ) -> list[ArtifactDownload]:
     dd_artifacts = resolve_dd_artifacts(app_versions, ctx=ctx)
-    start_time = time.perf_counter()
-    asyncio.run(artifact.download_all_async(dd_artifacts))
-    logger.info(f"Downloaded {len(dd_artifacts)} DD artifacts: {time.perf_counter() - start_time:.6f} sec")
 
     chart_app_versions = set(app_versions if unresolved_app_versions is None else unresolved_app_versions)
     chart_artifacts = [
@@ -121,8 +119,9 @@ def download_dd_and_chart_artifacts(
         for app_version, dd_artifact in zip(app_versions, dd_artifacts)
         if app_version in chart_app_versions
     ]
+    env_creds = helper.get_cred_config()
     start_time = time.perf_counter()
-    asyncio.run(_download_charts(chart_artifacts))
+    _download_charts(chart_artifacts, env_creds)
     extract_charts(chart_artifacts)
     logger.info(f"Downloaded and unpacked {len(chart_artifacts)} app charts: "
                 f"{time.perf_counter() - start_time:.6f} sec")
