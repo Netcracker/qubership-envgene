@@ -15,7 +15,7 @@ from inventory_template_cli.source import SourceObject, read_source_environment
 from inventory_template_cli.yaml_io import dump, load_round_trip, write_text
 
 DEFAULT_RULE = ExportRule.REQUIRE
-PARAM_SET_IDENTITY_FIELDS = ("name", "version")
+PARAM_SET_STRUCTURAL_RULES = {"name": ExportRule.KEEP, "version": ExportRule.EXCLUDE}
 README_TEMPLATE = Path(__file__).resolve().parent / "schema_readme.md"
 
 YAML_HEADER = """\
@@ -103,8 +103,8 @@ def _object_yaml_draft(obj: SourceObject, warnings: list[str]) -> dict:
     is_param_set = obj.ref.obj_type is PARAM_SETS
 
     def rule_of(path: ParamPath) -> str:
-        if is_param_set and len(path) == 1 and path[0] in PARAM_SET_IDENTITY_FIELDS:
-            return ExportRule.KEEP.value
+        if is_param_set and len(path) == 1 and path[0] in PARAM_SET_STRUCTURAL_RULES:
+            return PARAM_SET_STRUCTURAL_RULES[path[0]].value
         return DEFAULT_RULE.value
     return _mirror(obj.content, (), rule_of)
 
