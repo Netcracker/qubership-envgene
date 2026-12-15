@@ -125,7 +125,10 @@ def _chip(value: str) -> str:
 
 
 def _file_html(item: Finding, root: Path) -> str:
-    if item.key in {"missing-schema", "unaccepted", "absent-catalog"}:
+    if item.key == "missing-schema":
+        files = dict.fromkeys(relative_path(loc.path, root) for loc in item.file_locations())
+        return "<br>\n".join(f'<span class="file">{html.escape(path)}</span>' for path in files)
+    if item.key in {"unaccepted", "absent-catalog"}:
         counts: dict[str, int] = {}
         for loc in item.file_locations():
             text = relative_path(loc.path, root)

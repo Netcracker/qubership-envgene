@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.2.7](#127)
 - [1.2.6](#126)
 - [1.2.5](#125)
 - [1.2.4](#124)
@@ -19,6 +20,16 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.7
+
+- Report a downloaded Helm chart that is missing `values.schema.json` as one Review.
+  The card names each application version and the services without a schema.
+  It does not list the parameters.
+  The files on the card are the solution descriptors that name those applications.
+  One application version stays one sentence, including when several environments deploy it.
+  The suggestion asks to add `values.schema.json` for that application's Helm chart, one line per application version.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.6
 
