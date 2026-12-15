@@ -30,12 +30,8 @@ public class ExceptionAdditionalInfoMessages {
 
     public static final String ENTITY_NOT_FOUND_PARAMS = "%s data is unavailable.Check if file is present or logs for any errors.Might impact some parameters";
 
-    public static final String RUNTIME_TECHNICAL_PARAMS_CREDENTIALS = "technicalConfigurationParameters must not contain"
-            + " credentials, because runtime parameters are stored in plaintext. Parameters that use a credential macro"
-            + " (creds.get) or a Credential Reference (credRef): %s. Move them to deployParameters.";
-    public static final String RUNTIME_CUSTOM_PARAMS_CREDENTIALS = "The runtime section of CUSTOM_PARAMS must not contain"
-            + " credentials, because runtime parameters are stored in plaintext. Keys that use a credential macro"
-            + " (creds.get) or a Credential Reference (credRef): %s. CUSTOM_PARAMS cannot carry a credential in any"
-            + " section: credential macros are not resolved in CUSTOM_PARAMS, and a secret must not be passed as plain"
-            + " text. Reference the credential in deployParameters of the Environment Instance instead.";
+    public static final String RUNTIME_TECHNICAL_PARAMS_CREDENTIALS = "Credentials are not allowed in"
+            + " technicalConfigurationParameters, which are stored in plaintext. Move them to deployParameters:%n%s";
+    public static final String RUNTIME_CUSTOM_PARAMS_CREDENTIALS = "Credentials are not allowed in CUSTOM_PARAMS."
+            + " Move them to deployParameters:%n%s";
 }

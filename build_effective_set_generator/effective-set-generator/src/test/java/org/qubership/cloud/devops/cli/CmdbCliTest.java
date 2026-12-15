@@ -460,7 +460,7 @@ public class CmdbCliTest {
         int exitCode = executePl01(envsPath, tempDir.resolve("effective-set"), "@config.json");
 
         assertNotEquals(0, exitCode);
-        assertTrue(capturedLog().contains("RUNTIME_DB_URL"), capturedLog());
+        assertTrue(capturedLog().contains("  - RUNTIME_DB_URL, from the Application"), capturedLog());
     }
 
     @Test
@@ -588,7 +588,7 @@ public class CmdbCliTest {
         String log = capturedLog();
         assertTrue(log.contains("RT_SECRET"), log);
         assertTrue(log.contains("CUSTOM_PARAMS"), log);
-        assertTrue(log.contains("Reference the credential in deployParameters of the Environment Instance"), log);
+        assertTrue(log.contains("Credentials are not allowed in CUSTOM_PARAMS. Move them to deployParameters:"), log);
         assertFalse(log.contains("minio-cred"), "the error must not contain the value");
         assertFalse(Files.exists(outputPath) && hasAnyFile(outputPath), "no Effective Set output may be written");
     }
@@ -601,7 +601,7 @@ public class CmdbCliTest {
                 "{\"runtime\":{\"RT_SECRET\":\"${creds.get('minio-cred').password}\"}}", "v1.0");
 
         assertEquals(0, exitCode, capturedLog());
-        assertFalse(capturedLog().contains("The runtime section of CUSTOM_PARAMS must not contain credentials"));
+        assertFalse(capturedLog().contains("Credentials are not allowed in CUSTOM_PARAMS"));
     }
 
     private Path copyEnvironments(Path tempDir) throws Exception {

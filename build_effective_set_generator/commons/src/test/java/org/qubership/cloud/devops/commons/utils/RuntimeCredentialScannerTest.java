@@ -44,6 +44,31 @@ class RuntimeCredentialScannerTest {
         assertFalse(String.join(",", keys).contains("s3cr3t"));
     }
 
+    private static Parameter secretFrom(String origin) {
+        return Parameter.builder().origin(origin).value("s3cr3t").secured(true).build();
+    }
+
+    @Test
+    void resolvedKeyNamesWhereItsTopLevelParameterIsDefined() {
+        Parameter nested = Parameter.builder().origin("Env/Namespace/App/config-server: t/c/ns/app")
+                .value(params("INNER", secret("s3cr3t"))).build();
+
+        assertEquals(List.of("NESTED.INNER, from the Application", "SET, from ParameterSet db-params",
+                        "CLOUD_APP, from the Cloud for application app", "CUSTOM", "BLANK"),
+                RuntimeCredentialScanner.findInResolved(params(
+                        "NESTED", nested,
+                        "SET", secretFrom("Params/Cloud/Apps: t/c/db-params/app"),
+                        "CLOUD_APP", secretFrom("Env/Cloud/App/config-server: t/c/app"),
+                        "CUSTOM", secretFrom("Custom"),
+                        "BLANK", secretFrom(""))));
+    }
+
+    @Test
+    void keysAreListedOnePerLine() {
+        assertEquals("  - A, from the Application" + System.lineSeparator() + "  - B",
+                RuntimeCredentialScanner.asList(List.of("A, from the Application", "B")));
+    }
+
     @Test
     void resolvedCredentialReferenceIsReported() {
         Map<String, Parameter> ref = params("$type", plain("credRef"), "credId", plain("db-cred"));

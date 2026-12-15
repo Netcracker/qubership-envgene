@@ -366,7 +366,7 @@ public class ParametersCalculationServiceV2 {
         List<String> credentialKeys = RuntimeCredentialScanner.findInResolved(parameters);
         if (!credentialKeys.isEmpty()) {
             throw new IllegalArgumentException(
-                    String.format(RUNTIME_TECHNICAL_PARAMS_CREDENTIALS, String.join(", ", credentialKeys)));
+                    String.format(RUNTIME_TECHNICAL_PARAMS_CREDENTIALS, RuntimeCredentialScanner.asList(credentialKeys)));
         }
     }
 
