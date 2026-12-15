@@ -512,7 +512,8 @@ public class CmdbCliTest {
         assertNotEquals(0, exitCode);
         String log = capturedLog();
         assertTrue(log.contains("Failed to process application vals-app from namespace ns-test"), log);
-        assertTrue(log.contains("Unsupported credentials type"), log);
+        assertTrue(log.contains("Failed to resolve parameter RUNTIME_DB_PASSWORD: Credential app-db-cred has a type"
+                + " that the credential macro (creds.get) cannot resolve"), log);
     }
 
     @Test
@@ -587,6 +588,7 @@ public class CmdbCliTest {
         String log = capturedLog();
         assertTrue(log.contains("RT_SECRET"), log);
         assertTrue(log.contains("CUSTOM_PARAMS"), log);
+        assertTrue(log.contains("Reference the credential in deployParameters of the Environment Instance"), log);
         assertFalse(log.contains("minio-cred"), "the error must not contain the value");
         assertFalse(Files.exists(outputPath) && hasAnyFile(outputPath), "no Effective Set output may be written");
     }

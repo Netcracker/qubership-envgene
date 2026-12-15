@@ -35,5 +35,7 @@ public class ExceptionAdditionalInfoMessages {
             + " (creds.get) or a Credential Reference (credRef): %s. Move them to deployParameters.";
     public static final String RUNTIME_CUSTOM_PARAMS_CREDENTIALS = "The runtime section of CUSTOM_PARAMS must not contain"
             + " credentials, because runtime parameters are stored in plaintext. Keys that use a credential macro"
-            + " (creds.get) or a Credential Reference (credRef): %s. Pass sensitive values in the deployment section.";
+            + " (creds.get) or a Credential Reference (credRef): %s. CUSTOM_PARAMS cannot carry a credential in any"
+            + " section: credential macros are not resolved in CUSTOM_PARAMS, and a secret must not be passed as plain"
+            + " text. Reference the credential in deployParameters of the Environment Instance instead.";
 }
