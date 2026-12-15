@@ -42,13 +42,13 @@ schema.
 
 ### Scope
 
-| Item                                  | Change type                                                                                  |
-|---------------------------------------|----------------------------------------------------------------------------------------------|
-| Inventory Template CLI (working name) | New: commands `init-schemas`, `generate-inventory-template`, `init-values`, `generate-env`   |
-| Inventory export schema               | New                                                                                          |
-| Inventory Template                    | New                                                                                          |
-| Inventory values                      | New                                                                                          |
-| `env_build`                           | Change: check for `envgeneNullValue` in `env_definition.yml`                                 |
+| Item                                  | Change type                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Inventory Template CLI (working name) | New: commands `init-schemas`, `generate-inventory-template`, `init-values`, `generate-env` |
+| Inventory export schema               | New                                                                                        |
+| Inventory Template                    | New                                                                                        |
+| Inventory values                      | New                                                                                        |
+| `env_build`                           | Change: check for `envgeneNullValue` in `env_definition.yml`                               |
 
 ### Constraints
 
@@ -71,13 +71,13 @@ schema.
 
 ## Solution Architecture
 
-| Component                          | Status   | Purpose                                                                     |
-|------------------------------------|----------|-----------------------------------------------------------------------------|
-| CLI: `init-schemas`                | New      | Creates draft export schemas from the reference environment                 |
-| CLI: `generate-inventory-template` | New      | Exports the reference environment Inventory to a template using the schemas |
-| CLI: `init-values`                 | New      | Creates a draft of Inventory values for the target environment              |
-| CLI: `generate-env`                | New      | Creates or updates the target environment from the template and Inventory values |
-| `env_build`                        | Changed  | Does not build the environment while `env_definition.yml` contains `envgeneNullValue` |
+| Component                          | Status  | Purpose                                                                               |
+| ---------------------------------- | ------- | ------------------------------------------------------------------------------------- |
+| CLI: `init-schemas`                | New     | Creates draft export schemas from the reference environment                           |
+| CLI: `generate-inventory-template` | New     | Exports the reference environment Inventory to a template using the schemas           |
+| CLI: `init-values`                 | New     | Creates a draft of Inventory values for the target environment                        |
+| CLI: `generate-env`                | New     | Creates or updates the target environment from the template and Inventory values      |
+| `env_build`                        | Changed | Does not build the environment while `env_definition.yml` contains `envgeneNullValue` |
 
 - The Inventory Template CLI writes the target environment files itself and does not commit them.
 - The CLI follows EnvGene rules for finding Inventory objects and for write paths. The CLI does not use
@@ -90,12 +90,12 @@ schema.
 
 Artifacts and their owners:
 
-| Artifact                       | Created by                      | Set by hand                                | Read by                                                      | Location                                                            |
-|--------------------------------|---------------------------------|--------------------------------------------|--------------------------------------------------------------|---------------------------------------------------------------------|
-| Export schema directory        | `init-schemas`                  | Rules and parameter descriptions           | `generate-inventory-template`, `init-values`, `generate-env` | CLI workspace                                                       |
-| Inventory Template             | `generate-inventory-template`   | —                                          | `generate-env`                                               | CLI workspace                                                       |
-| Inventory values directory     | `init-values`                   | Parameter values of the target environment | `generate-env`                                               | CLI workspace, one directory per target environment. Outside `environments/`, the build does not read it |
-| Target environment Inventory   | `generate-env`                  | Values after the environment is created    | `env_build`                                                  | Instance repository                                                 |
+| Artifact                     | Created by                    | Set by hand                                | Read by                                                      | Location                                                                                                 |
+| ---------------------------- | ----------------------------- | ------------------------------------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Export schema directory      | `init-schemas`                | Rules and parameter descriptions           | `generate-inventory-template`, `init-values`, `generate-env` | CLI workspace                                                                                            |
+| Inventory Template           | `generate-inventory-template` | —                                          | `generate-env`                                               | CLI workspace                                                                                            |
+| Inventory values directory   | `init-values`                 | Parameter values of the target environment | `generate-env`                                               | CLI workspace, one directory per target environment. Outside `environments/`, the build does not read it |
+| Target environment Inventory | `generate-env`                | Values after the environment is created    | `env_build`                                                  | Instance repository                                                                                      |
 
 Workflow:
 
@@ -111,12 +111,12 @@ Workflow:
 
 ![Inventory Template objects](/docs/images/inventory-template-objects-v2.png)
 
-| #   | Object                          | Description                                                                                     | Created by                     |
-|-----|---------------------------------|-------------------------------------------------------------------------------------------------|--------------------------------|
-| 1   | Export schema                   | Export rules and parameter descriptions of one Inventory object                                 | `init-schemas`                 |
-| 2   | Inventory Template              | Inventory of the reference environment after the export schemas are applied                     | `generate-inventory-template`  |
-| 3   | Inventory values                | Values of one object of the target environment                                                  | `init-values`                  |
-| 4   | Environment Inventory objects   | Existing EnvGene objects: Environment Inventory and the objects it references (Environment Specific ParameterSet, Shared Credentials File, Shared Template Variable File) | —                              |
+| #   | Object                        | Description                                                                                                                                                               | Created by                    |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| 1   | Export schema                 | Export rules and parameter descriptions of one Inventory object                                                                                                           | `init-schemas`                |
+| 2   | Inventory Template            | Inventory of the reference environment after the export schemas are applied                                                                                               | `generate-inventory-template` |
+| 3   | Inventory values              | Values of one object of the target environment                                                                                                                            | `init-values`                 |
+| 4   | Environment Inventory objects | Existing EnvGene objects: Environment Inventory and the objects it references (Environment Specific ParameterSet, Shared Credentials File, Shared Template Variable File) | —                             |
 
 ## Components
 
@@ -133,11 +133,11 @@ Defines the export rule and the description of each parameter of an Inventory ob
 
 **Export rules** define what goes into the Inventory Template:
 
-| Rule      | Purpose                                   | In the template                   |
-|-----------|-------------------------------------------|-----------------------------------|
-| `keep`    | The value is common to the model          | Value of the reference environment |
-| `require` | Each environment has its own value        | `envgeneNullValue`                |
-| `exclude` | Not transferred                           | Absent                            |
+| Rule      | Purpose                            | In the template                    |
+| --------- | ---------------------------------- | ---------------------------------- |
+| `keep`    | The value is common to the model   | Value of the reference environment |
+| `require` | Each environment has its own value | `envgeneNullValue`                 |
+| `exclude` | Not transferred                    | Absent                             |
 
 How the rules work when the target environment is created and updated is described in the `generate-env` section.
 
@@ -146,7 +146,7 @@ The directory structure follows the Inventory structure in EnvGene: the subdirec
 name defines the object name.
 
 | File path                              | Inventory object                  |
-|----------------------------------------|-----------------------------------|
+| -------------------------------------- | --------------------------------- |
 | `env_definition.yml`                   | Environment Inventory             |
 | `parameters/<name>.yml`                | Environment Specific ParameterSet |
 | `credentials/<name>.yml`               | Shared Credentials File           |
@@ -154,16 +154,16 @@ name defines the object name.
 
 **Format.** A schema is a YAML file. One object per file.
 
-| Attribute                      | Description                                                                                       |
-|--------------------------------|---------------------------------------------------------------------------------------------------|
-| `apiVersion`                   | `v1`                                                                                              |
-| `kind`                         | `InventoryExportSchema`                                                                           |
-| `metadata.objectType`          | Object type: Environment Inventory, ParameterSet, Shared Credentials File, Shared Template Variable File |
-| `metadata.name`                | Object name. Matches the file name                                                                |
-| `metadata.source`              | Reference environment: `<cluster>/<env>`                                                          |
-| `spec`                         | Object structure: the same parameters as in the object, without values                            |
-| `spec.<parameter>._rule`       | Export rule: `keep`, `require` or `exclude`                                                       |
-| `spec.<parameter>._description` | Parameter description                                                                            |
+| Attribute                       | Description                                                                                              |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `apiVersion`                    | `v1`                                                                                                     |
+| `kind`                          | `InventoryExportSchema`                                                                                  |
+| `metadata.objectType`           | Object type: Environment Inventory, ParameterSet, Shared Credentials File, Shared Template Variable File |
+| `metadata.name`                 | Object name. Matches the file name                                                                       |
+| `metadata.source`               | Reference environment: `<cluster>/<env>`                                                                 |
+| `spec`                          | Object structure: the same parameters as in the object, without values                                   |
+| `spec.<parameter>._rule`        | Export rule: `keep`, `require` or `exclude`                                                              |
+| `spec.<parameter>._description` | Parameter description                                                                                    |
 
 **How the rule of a parameter is resolved.** `_rule` is set in `spec` on a parameter or on a parent element, that is,
 the map that contains the parameters. The root of `spec` can also have `_rule`. The short form `<parameter>: <rule>`
@@ -189,12 +189,12 @@ spec:
     apiUrl: require
 ```
 
-| ParameterSet parameter                     | Rule      | Source                            |
-|--------------------------------------------|-----------|-----------------------------------|
-| `version`                                  | `keep`    | Own                               |
-| `name` (not in the schema)                 | `require` | Root of `spec`                    |
-| `parameters.replicas` (not in the schema)  | `keep`    | Parent element `parameters`       |
-| `parameters.apiUrl`                        | `require` | Own                               |
+| ParameterSet parameter                    | Rule      | Source                      |
+| ----------------------------------------- | --------- | --------------------------- |
+| `version`                                 | `keep`    | Own                         |
+| `name` (not in the schema)                | `require` | Root of `spec`              |
+| `parameters.replicas` (not in the schema) | `keep`    | Parent element `parameters` |
+| `parameters.apiUrl`                       | `require` | Own                         |
 
 **Parameter description.** `_description` is set on a parameter and is written as a comment above it in the template,
 in Inventory values and in the target environment files. An empty description is not written.
@@ -225,24 +225,24 @@ spec:
 **Default Environment Inventory schema.** It is part of the CLI, and the user can change it. Parameters that are not in
 the table get `require`.
 
-| Parameter                                                                                                  | Rule      | Reason                                              |
-|------------------------------------------------------------------------------------------------------------|-----------|-----------------------------------------------------|
-| `metadata`, `generatedVersions`, `security`                                                                | `exclude` | Not set by hand                                     |
-| `inventory.environmentName`                                                                                | `exclude` | Taken from the environment directory name           |
-| `inventory.tenantName`, `cloudName`, `cloudPassport`                                                       | `exclude` | Specific to the environment, not transferred from the reference |
-| `inventory.clusterUrl`, `inventory.noCmdbVersion`                                                          | `require` | Specific to the environment                         |
-| `inventory.deployer`                                                                                       | `exclude` | CMDB only. Not transferred, not an error            |
-| `inventory.description`, `inventory.owners`                                                                | `exclude` | Describe the reference environment                  |
-| `inventory.config.updateCredIdsWithEnvName`, `updateRPOverrideNameWithEnvName`, `mergeEnvSpecificResourceProfiles` | `exclude` | Settings of the reference environment               |
-| `envTemplate.name`, `envTemplate.artifact`                                                                 | `require` | Name and version of the Environment Template        |
-| `envTemplate.templateArtifact.artifact.version`                                                            | `require` | Rule not confirmed                                  |
-| `envTemplate.templateArtifact` (except the version)                                                        | `keep`    | Rule not confirmed                                  |
-| `envTemplate.bgNsArtifacts.origin`, `envTemplate.bgNsArtifacts.peer`                                       | `require` | Versions of the Blue-Green environment              |
-| `envTemplate.additionalTemplateVariables`                                                                  | `require` | Template variables without a contract               |
-| `envTemplate.envSpecificParamsets`, `envSpecificE2EParamsets`, `envSpecificTechnicalParamsets`             | `keep`    | ParameterSet names by namespace                     |
-| `envTemplate.sharedTemplateVariables`, `sharedMasterCredentialFiles`                                       | `keep`    | Names of shared files                               |
-| `envTemplate.envSpecificResourceProfiles`                                                                  | `exclude` | Resource Profile Overrides are not supported        |
-| `envTemplate.generatedProfileDefaults`                                                                     | `exclude` | Written by `env_build`                              |
+| Parameter                                                                                                          | Rule      | Reason                                                          |
+| ------------------------------------------------------------------------------------------------------------------ | --------- | --------------------------------------------------------------- |
+| `metadata`, `generatedVersions`, `security`                                                                        | `exclude` | Not set by hand                                                 |
+| `inventory.environmentName`                                                                                        | `exclude` | Taken from the environment directory name                       |
+| `inventory.tenantName`, `cloudName`, `cloudPassport`                                                               | `exclude` | Specific to the environment, not transferred from the reference |
+| `inventory.clusterUrl`, `inventory.noCmdbVersion`                                                                  | `require` | Specific to the environment                                     |
+| `inventory.deployer`                                                                                               | `exclude` | CMDB only. Not transferred, not an error                        |
+| `inventory.description`, `inventory.owners`                                                                        | `exclude` | Describe the reference environment                              |
+| `inventory.config.updateCredIdsWithEnvName`, `updateRPOverrideNameWithEnvName`, `mergeEnvSpecificResourceProfiles` | `exclude` | Settings of the reference environment                           |
+| `envTemplate.name`, `envTemplate.artifact`                                                                         | `require` | Name and version of the Environment Template                    |
+| `envTemplate.templateArtifact.artifact.version`                                                                    | `require` | Rule not confirmed                                              |
+| `envTemplate.templateArtifact` (except the version)                                                                | `keep`    | Rule not confirmed                                              |
+| `envTemplate.bgNsArtifacts.origin`, `envTemplate.bgNsArtifacts.peer`                                               | `require` | Versions of the Blue-Green environment                          |
+| `envTemplate.additionalTemplateVariables`                                                                          | `require` | Template variables without a contract                           |
+| `envTemplate.envSpecificParamsets`, `envSpecificE2EParamsets`, `envSpecificTechnicalParamsets`                     | `keep`    | ParameterSet names by namespace                                 |
+| `envTemplate.sharedTemplateVariables`, `sharedMasterCredentialFiles`                                               | `keep`    | Names of shared files                                           |
+| `envTemplate.envSpecificResourceProfiles`                                                                          | `exclude` | Resource Profile Overrides are not supported                    |
+| `envTemplate.generatedProfileDefaults`                                                                             | `exclude` | Written by `env_build`                                          |
 
 #### Finding the reference environment objects
 
@@ -284,18 +284,18 @@ the command.
 The reference environment Inventory after the export schemas are applied: the Environment Inventory and all objects it
 references, in one file.
 
-| Attribute                                                                                     | Type                         | Required   | Description                                                                        |
-|-----------------------------------------------------------------------------------------------|------------------------------|------------|------------------------------------------------------------------------------------|
-| `apiVersion`                                                                                  | string                       | Yes        | `v1`                                                                               |
-| `kind`                                                                                        | string                       | Yes        | `InventoryTemplate`                                                                |
-| `metadata.name`                                                                               | string                       | Yes        | Template name                                                                      |
-| `metadata.source`                                                                             | string                       | Yes        | `<cluster>/<env>@<commit>` of the reference environment                            |
-| `metadata.generatedAt`                                                                        | string (date-time)           | Yes        | Export time                                                                        |
-| `spec.envDefinition.content`                                                                  | object                       | Yes        | Environment Inventory                                                              |
-| `spec.paramSets`, `spec.credentials`, `spec.sharedTemplateVariables`                         | list of entries              | No         | Inventory objects. The block defines the object type                               |
-| Entry: `name`                                                                                 | string                       | Yes        | Object name                                                                        |
-| Entry: `place`                                                                                | `env` \| `cluster` \| `site` | Yes        | Object level in the reference environment                                          |
-| Entry: `content`                                                                              | object                       | Yes        | Object content                                                                     |
+| Attribute                                                            | Type                         | Required | Description                                             |
+| -------------------------------------------------------------------- | ---------------------------- | -------- | ------------------------------------------------------- |
+| `apiVersion`                                                         | string                       | Yes      | `v1`                                                    |
+| `kind`                                                               | string                       | Yes      | `InventoryTemplate`                                     |
+| `metadata.name`                                                      | string                       | Yes      | Template name                                           |
+| `metadata.source`                                                    | string                       | Yes      | `<cluster>/<env>@<commit>` of the reference environment |
+| `metadata.generatedAt`                                               | string (date-time)           | Yes      | Export time                                             |
+| `spec.envDefinition.content`                                         | object                       | Yes      | Environment Inventory                                   |
+| `spec.paramSets`, `spec.credentials`, `spec.sharedTemplateVariables` | list of entries              | No       | Inventory objects. The block defines the object type    |
+| Entry: `name`                                                        | string                       | Yes      | Object name                                             |
+| Entry: `place`                                                       | `env` \| `cluster` \| `site` | Yes      | Object level in the reference environment               |
+| Entry: `content`                                                     | object                       | Yes      | Object content                                          |
 
 The template contains values but not rules. Credentials are transferred as structure only: Credential ID, `type` and
 `data` field names with the value `envgeneNullValue`.
@@ -379,12 +379,12 @@ spec:
 
 How a parameter value goes into the template depends on its type:
 
-| Value type                      | Export                                                       |
-|---------------------------------|--------------------------------------------------------------|
-| Map                             | Each child parameter separately, with its own rule           |
+| Value type                                                                                                       | Export                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Map                                                                                                              | Each child parameter separately, with its own rule                                              |
 | List of maps where each element has a unique `appName` or `name` (for example, `applications` in a ParameterSet) | By element: an element is identified by `appName` or `name`, its parameters use their own rules |
-| Other list                      | As a whole, as one value                                     |
-| Empty map, empty list, `null`   | A regular value. YAML `null` is not `envgeneNullValue`       |
+| Other list                                                                                                       | As a whole, as one value                                                                        |
+| Empty map, empty list, `null`                                                                                    | A regular value. YAML `null` is not `envgeneNullValue`                                          |
 
 - `require` on a list replaces the whole list with one `envgeneNullValue` and can break the object format. Set
   `require` on scalar parameters.
@@ -407,22 +407,22 @@ Files.
 The Inventory values directory has the same structure as the export schema directory: one file per object, the
 subdirectory defines the object type, the file name defines the object name. There is no `credentials/` subdirectory.
 
-| Attribute             | Type   | Required   | Description                                               |
-|-----------------------|--------|------------|-----------------------------------------------------------|
-| `apiVersion`          | string | Yes        | `v1`                                                      |
-| `kind`                | string | Yes        | `InventoryValues`                                         |
-| `metadata.objectType` | string | Yes        | Object type, as in the export schema                      |
-| `metadata.name`       | string | Yes        | Object name. Matches the file name                        |
-| `spec`                | object | Yes        | Object structure from the export schema, with values      |
+| Attribute             | Type   | Required | Description                                          |
+| --------------------- | ------ | -------- | ---------------------------------------------------- |
+| `apiVersion`          | string | Yes      | `v1`                                                 |
+| `kind`                | string | Yes      | `InventoryValues`                                    |
+| `metadata.objectType` | string | Yes      | Object type, as in the export schema                 |
+| `metadata.name`       | string | Yes      | Object name. Matches the file name                   |
+| `spec`                | object | Yes      | Object structure from the export schema, with values |
 
 Content of `spec`:
 
-| Element     | Rule                                                                                                        |
-|-------------|-------------------------------------------------------------------------------------------------------------|
-| Parameters  | All parameters of the export schema, whatever their rule                                                    |
+| Element     | Rule                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parameters  | All parameters of the export schema, whatever their rule                                                                                    |
 | Value       | Any YAML value. On creation, `envgeneNullValue`. `envgeneNullValue` means "not set"; any other value, including an empty string, is a value |
-| Description | A comment above the parameter, from the description in the export schema                                    |
-| List        | As in the export schema                                                                                     |
+| Description | A comment above the parameter, from the description in the export schema                                                                    |
+| List        | As in the export schema                                                                                                                     |
 
 Inventory values contain all parameters of the schema, not only `require` ones, and do not contain rules: if a rule
 changes in the schema, new Inventory values are not needed. `generate-env` applies the rule.
@@ -499,14 +499,14 @@ created in the `configuration/` directory of this level.
 
 An environment is new if it has no `env_definition.yml`.
 
-| Environment   | Object file in the target environment           | Action                                                                                         |
-|---------------|-------------------------------------------------|------------------------------------------------------------------------------------------------|
-| New           | None                                            | `create`                                                                                       |
-| New           | Exists (shared object at `cluster` or `site`)   | Not changed                                                                                    |
-| Existing      | None                                            | `create`                                                                                       |
-| Existing      | Exists                                          | `merge` if there are changes or missing descriptions. Otherwise not changed                    |
-| Existing      | Exists, no entry in the template                | Not changed                                                                                    |
-| Any           | Only at another level                           | Error                                                                                          |
+| Environment | Object file in the target environment         | Action                                                                      |
+| ----------- | --------------------------------------------- | --------------------------------------------------------------------------- |
+| New         | None                                          | `create`                                                                    |
+| New         | Exists (shared object at `cluster` or `site`) | Not changed                                                                 |
+| Existing    | None                                          | `create`                                                                    |
+| Existing    | Exists                                        | `merge` if there are changes or missing descriptions. Otherwise not changed |
+| Existing    | Exists, no entry in the template              | Not changed                                                                 |
+| Any         | Only at another level                         | Error                                                                       |
 
 - `create` creates a file from the template entry, with descriptions above all parameters. `keep` parameters get the
   reference environment value, `require` parameters get the value from Inventory values or `envgeneNullValue`, and
@@ -532,15 +532,15 @@ An environment is new if it has no `env_definition.yml`.
 `V` is the value in the template, `Vt` is a different value in the target environment, `N` is `envgeneNullValue`,
 "none" means the parameter does not exist. The table shows the result without Inventory values.
 
-| Rule      | Template | Environment before | After         | Comment                                      |
-|-----------|----------|--------------------|---------------|----------------------------------------------|
-| `keep`    | `V`      | none               | `V`           | Added                                        |
-| `keep`    | `V`      | `V`                | `V`           | No change                                    |
-| `keep`    | `V`      | `Vt` or `N`        | `V`           | Overwritten                                  |
-| `require` | `N`      | none               | `N`           | Added, build blocked                         |
-| `require` | `N`      | `Vt` or `N`        | No change     | Environment value is kept                    |
-| `exclude` | none     | Any                | No change     |                                              |
-| None      | none     | `Vt`               | `Vt`          | Exists only in the environment and is kept   |
+| Rule      | Template | Environment before | After     | Comment                                    |
+| --------- | -------- | ------------------ | --------- | ------------------------------------------ |
+| `keep`    | `V`      | none               | `V`       | Added                                      |
+| `keep`    | `V`      | `V`                | `V`       | No change                                  |
+| `keep`    | `V`      | `Vt` or `N`        | `V`       | Overwritten                                |
+| `require` | `N`      | none               | `N`       | Added, build blocked                       |
+| `require` | `N`      | `Vt` or `N`        | No change | Environment value is kept                  |
+| `exclude` | none     | Any                | No change |                                            |
+| None      | none     | `Vt`               | `Vt`      | Exists only in the environment and is kept |
 
 A map is updated by child parameters, so a namespace of the target environment in `envSpecificParamsets` is kept.
 
@@ -549,13 +549,13 @@ A map is updated by child parameters, so a namespace of the target environment i
 `generate-env` resolves the parameter value by the table above, then applies Inventory values. The rule comes from the
 export schema. `C` is a value in Inventory values other than `N`.
 
-| Rule      | Value before Inventory values are applied | Inventory values | After         | Comment                                                                      |
-|-----------|-------------------------------------------|------------------|---------------|------------------------------------------------------------------------------|
-| `require` | `N`                                       | `C`              | `C`           | Set from Inventory values                                                    |
-| `require` | `Vt`                                      | `C`              | `Vt`          | The environment value wins                                                   |
-| `keep`    | Any                                       | `C`              | No change     | Not applied                                                                  |
-| `exclude` | Any                                       | `C`              | No change     | Not applied                                                                  |
-| Any       | Any                                       | `N`              | No change     |                                                                              |
+| Rule      | Value before Inventory values are applied | Inventory values | After     | Comment                    |
+| --------- | ----------------------------------------- | ---------------- | --------- | -------------------------- |
+| `require` | `N`                                       | `C`              | `C`       | Set from Inventory values  |
+| `require` | `Vt`                                      | `C`              | `Vt`      | The environment value wins |
+| `keep`    | Any                                       | `C`              | No change | Not applied                |
+| `exclude` | Any                                       | `C`              | No change | Not applied                |
+| Any       | Any                                       | `N`              | No change |                            |
 
 A value from Inventory values is not applied if:
 
@@ -580,29 +580,29 @@ Without Inventory values `generate-env` leaves `require` parameters without a va
 
 All checks run before the first write. If there are errors, no file is written, and all errors are printed together.
 
-| Command                                         | Condition                                                                                     |
-|-------------------------------------------------|-----------------------------------------------------------------------------------------------|
-| `init-schemas`, `generate-inventory-template`   | The reference environment does not exist                                                     |
-| `init-schemas`, `generate-inventory-template`   | A referenced object is missing in the repository                                              |
-| `init-schemas`, `generate-inventory-template`   | A reference environment file is invalid YAML                                                  |
-| `init-schemas`, `generate-inventory-template`   | A schema does not match the format                                                            |
-| `generate-inventory-template`                   | The `keep` rule is set for a `data` value in credentials                                      |
-| `generate-inventory-template`                   | One `appName` occurs several times in `applications` of a ParameterSet                        |
-| `generate-inventory-template`, `generate-env`   | A ParameterSet after the rules are applied does not match the EnvGene format (`paramset.schema.json`), or `name` does not match the file name |
-| `init-values`, `generate-env`                   | An Inventory values file is invalid YAML, does not match the format, or `metadata.name` does not match the file name |
-| `generate-env`                                  | The template does not match the format                                                        |
-| `generate-env`                                  | A referenced object is missing both in the template and in the repository                     |
-| `generate-env`                                  | An object exists in the target environment only at another level                              |
-| `generate-env`                                  | `merge` into an encrypted credentials file                                                    |
-| `generate-env`                                  | The Inventory values directory contains a `credentials/` subdirectory                         |
-| `env_build`                                     | `env_definition.yml` contains `envgeneNullValue`                                              |
+| Command                                       | Condition                                                                                                                                     |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init-schemas`, `generate-inventory-template` | The reference environment does not exist                                                                                                      |
+| `init-schemas`, `generate-inventory-template` | A referenced object is missing in the repository                                                                                              |
+| `init-schemas`, `generate-inventory-template` | A reference environment file is invalid YAML                                                                                                  |
+| `init-schemas`, `generate-inventory-template` | A schema does not match the format                                                                                                            |
+| `generate-inventory-template`                 | The `keep` rule is set for a `data` value in credentials                                                                                      |
+| `generate-inventory-template`                 | One `appName` occurs several times in `applications` of a ParameterSet                                                                        |
+| `generate-inventory-template`, `generate-env` | A ParameterSet after the rules are applied does not match the EnvGene format (`paramset.schema.json`), or `name` does not match the file name |
+| `init-values`, `generate-env`                 | An Inventory values file is invalid YAML, does not match the format, or `metadata.name` does not match the file name                          |
+| `generate-env`                                | The template does not match the format                                                                                                        |
+| `generate-env`                                | A referenced object is missing both in the template and in the repository                                                                     |
+| `generate-env`                                | An object exists in the target environment only at another level                                                                              |
+| `generate-env`                                | `merge` into an encrypted credentials file                                                                                                    |
+| `generate-env`                                | The Inventory values directory contains a `credentials/` subdirectory                                                                         |
+| `env_build`                                   | `env_definition.yml` contains `envgeneNullValue`                                                                                              |
 
 ## Changes to Existing Components
 
-| Component              | Change                                                                                           |
-|------------------------|--------------------------------------------------------------------------------------------------|
+| Component              | Change                                                                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `env_build`            | Check for `envgeneNullValue` in `env_definition.yml`. Environments with `envgeneNullValue` in `env_definition.yml` that build today will start to fail |
-| Inventory Template CLI | New: `init-schemas`, `generate-inventory-template`, `init-values`, `generate-env`                |
+| Inventory Template CLI | New: `init-schemas`, `generate-inventory-template`, `init-values`, `generate-env`                                                                      |
 
 Existing behavior that affects the solution:
 
@@ -624,13 +624,13 @@ The target repository has no `bss-prod` environment, but it has a shared `bss-db
 `DB_HOST: db.onsite.local` and `DB_POOL: 40`. In Inventory values the engineer set `noCmdbVersion`, `envTemplate.name`,
 `artifact` and `DB_HOST: db.new.local`, and in `bss-tuning` the values from the Inventory values example.
 
-| Object               | Action        | Result                                                                                                          |
-|----------------------|---------------|-----------------------------------------------------------------------------------------------------------------|
-| `env_definition.yml` | `create`      | `noCmdbVersion`, `name`, `artifact` from Inventory values                                                       |
-| `bss-tuning` (`env`) | `create`      | `replicas: 2` (`keep`, the value `5` from Inventory values is not applied), `timeout: 30`, `apiUrl` from Inventory values, with descriptions |
-| `bss-creds` (`env`)  | `create`      | Structure of `db-admin`, values `envgeneNullValue`, plain text                                                  |
-| `site-vars` (`site`) | `create`      | `SITE_DOMAIN` is `envgeneNullValue`: no schema, no Inventory values                                             |
-| `bss-db` (`cluster`) | Not changed   | `DB_HOST: db.onsite.local`, `DB_POOL: 40`. The shared object already exists: it is not changed, and the value from Inventory values is not applied |
+| Object               | Action      | Result                                                                                                                                             |
+| -------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env_definition.yml` | `create`    | `noCmdbVersion`, `name`, `artifact` from Inventory values                                                                                          |
+| `bss-tuning` (`env`) | `create`    | `replicas: 2` (`keep`, the value `5` from Inventory values is not applied), `timeout: 30`, `apiUrl` from Inventory values, with descriptions       |
+| `bss-creds` (`env`)  | `create`    | Structure of `db-admin`, values `envgeneNullValue`, plain text                                                                                     |
+| `site-vars` (`site`) | `create`    | `SITE_DOMAIN` is `envgeneNullValue`: no schema, no Inventory values                                                                                |
+| `bss-db` (`cluster`) | Not changed | `DB_HOST: db.onsite.local`, `DB_POOL: 40`. The shared object already exists: it is not changed, and the value from Inventory values is not applied |
 
 `env_definition.yml` does not contain `envgeneNullValue`, so `env_build` does not block the build. The engineer sets the
 values of `bss-creds` and `SITE_DOMAIN` in the environment.
@@ -641,19 +641,19 @@ In the reference environment: `replicas: 3`, new `cpuLimit: 2` (`keep`) and `api
 removed, `DB_POOL: 60`, and `bss-cache` is added to `envSpecificParamsets.bss`. In the target environment the engineer
 added `bss-tuning.localFlag: true`. Inventory values are not passed.
 
-| Parameter                  | Before                   | After                                          | Reason                                        |
-|----------------------------|--------------------------|------------------------------------------------|-----------------------------------------------|
-| `name`, `artifact`         | Set by the engineer      | No change                                      | `require`                                     |
-| `envSpecificParamsets.bss` | `bss-db`, `bss-tuning`   | `bss-db`, `bss-tuning`, `bss-cache`            | `keep`, the list is replaced as a whole       |
-| `bss-tuning.replicas`      | 2                        | 3                                              | `keep`                                        |
-| `bss-tuning.cpuLimit`      | None                     | 2                                              | `keep`, new parameter                         |
-| `bss-tuning.apiToken`      | None                     | `envgeneNullValue`                             | `require`, new. Build blocked                 |
-| `bss-tuning.timeout`       | 30                       | 30                                             | Removed in the reference, not removed here    |
-| `bss-tuning.apiUrl`        | Set by the engineer      | No change                                      | `require`                                     |
-| `bss-tuning.localFlag`     | true                     | true                                           | Exists only in the target environment         |
-| `bss-db.DB_POOL` (shared)  | 40                       | 60, for all environments of `onsite-cluster`   | `keep`, shared object                         |
-| `bss-cache`                | None                     | Created (`create`)                             | New object                                    |
-| `bss-creds`, `site-vars`   | Values set               | No change                                      | `require`                                     |
+| Parameter                  | Before                 | After                                        | Reason                                     |
+| -------------------------- | ---------------------- | -------------------------------------------- | ------------------------------------------ |
+| `name`, `artifact`         | Set by the engineer    | No change                                    | `require`                                  |
+| `envSpecificParamsets.bss` | `bss-db`, `bss-tuning` | `bss-db`, `bss-tuning`, `bss-cache`          | `keep`, the list is replaced as a whole    |
+| `bss-tuning.replicas`      | 2                      | 3                                            | `keep`                                     |
+| `bss-tuning.cpuLimit`      | None                   | 2                                            | `keep`, new parameter                      |
+| `bss-tuning.apiToken`      | None                   | `envgeneNullValue`                           | `require`, new. Build blocked              |
+| `bss-tuning.timeout`       | 30                     | 30                                           | Removed in the reference, not removed here |
+| `bss-tuning.apiUrl`        | Set by the engineer    | No change                                    | `require`                                  |
+| `bss-tuning.localFlag`     | true                   | true                                         | Exists only in the target environment      |
+| `bss-db.DB_POOL` (shared)  | 40                     | 60, for all environments of `onsite-cluster` | `keep`, shared object                      |
+| `bss-cache`                | None                   | Created (`create`)                           | New object                                 |
+| `bss-creds`, `site-vars`   | Values set             | No change                                    | `require`                                  |
 
 To set `apiToken` through Inventory values, run `init-values` again with the `bss-prod` Inventory values directory: the
 parameter is added to Inventory values, and the other Inventory values do not change. The engineer sets the value and
@@ -663,29 +663,29 @@ A second `generate-env` with the same template and Inventory values changes noth
 
 ## Non-Functional Requirements
 
-| ID    | Requirement                               | Acceptance criterion                                                                                                                   |
-|-------|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
-| NFR-1 | Validation before write                   | If a check fails, no file is created or changed. All errors are printed                                                                |
-| NFR-2 | Write failure                             | Written files are not rolled back and are listed in the log. A second `generate-env` brings the environment in line with the template   |
-| NFR-3 | Security                                  | The template, Inventory values and the log do not contain credential values. `generate-inventory-template` works without a decryption key |
-| NFR-4 | Rerun of `generate-env`                   | With the same template, schemas and Inventory values, files do not change                                                              |
-| NFR-5 | Environment values are kept               | After `generate-env` these do not change: `require` parameters with a value other than `envgeneNullValue`, `exclude` parameters, and parameters that are not in the template |
-| NFR-6 | Comments are kept                         | `generate-env` does not change existing comments                                                                                       |
-| NFR-7 | Observability                             | The command report shows parameters with the value `envgeneNullValue` and values from Inventory values that were not applied            |
-| NFR-8 | Rerun of `init-schemas`                   | Only new objects and parameters are added. Rules, descriptions and comments do not change                                              |
-| NFR-9 | Rerun of `init-values`                    | Only new objects and parameters are added to Inventory values. Values and comments in Inventory values do not change                   |
+| ID    | Requirement                 | Acceptance criterion                                                                                                                                                         |
+| ----- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NFR-1 | Validation before write     | If a check fails, no file is created or changed. All errors are printed                                                                                                      |
+| NFR-2 | Write failure               | Written files are not rolled back and are listed in the log. A second `generate-env` brings the environment in line with the template                                        |
+| NFR-3 | Security                    | The template, Inventory values and the log do not contain credential values. `generate-inventory-template` works without a decryption key                                    |
+| NFR-4 | Rerun of `generate-env`     | With the same template, schemas and Inventory values, files do not change                                                                                                    |
+| NFR-5 | Environment values are kept | After `generate-env` these do not change: `require` parameters with a value other than `envgeneNullValue`, `exclude` parameters, and parameters that are not in the template |
+| NFR-6 | Comments are kept           | `generate-env` does not change existing comments                                                                                                                             |
+| NFR-7 | Observability               | The command report shows parameters with the value `envgeneNullValue` and values from Inventory values that were not applied                                                 |
+| NFR-8 | Rerun of `init-schemas`     | Only new objects and parameters are added. Rules, descriptions and comments do not change                                                                                    |
+| NFR-9 | Rerun of `init-values`      | Only new objects and parameters are added to Inventory values. Values and comments in Inventory values do not change                                                         |
 
 ## Open Questions
 
-| #   | Question | Impact on implementation |
-|-----|----------|--------------------------|
-| 1   | Where and how is the CLI run: by hand on the user's workstation or automatically. Expected run frequency: daily | How run parameters are passed, who commits the result |
-| 2   | Where are the export schemas, the Inventory Template and Inventory values stored, and how do they get to the target environment repository. Today the CLI writes them to the workspace that the user specifies | Where `generate-env` takes its input files from |
-| 3   | A schema is selected by object type and name. Can a reference environment have two objects of the same type with the same name at different levels (for example, a ParameterSet with the same name in the environment and in the cluster), and does each of them then need its own schema | Schema file name, schema selection |
-| 4   | Which export rule to set for `envTemplate.templateArtifact` in `env_definition`. The parameter is in the EnvGene JSON Schema, but not in the EnvGene documentation or in the agreed rule table | Default `env_definition` export schema |
-| 5   | `envSpecificParamsets` of the target environment has a namespace that the reference environment does not have. Remove it on `generate-env` or keep it. Today it is kept | Content of `env_definition.yml` of the target environment |
-| 6   | The reference and target environments have a credential with the same name but a different `type` (for example, `usernamePassword` and `secret`). What does `generate-env` do: replace the type and the `data` fields, keep the credential as is, or fail with an error | `data` fields of the target environment credential |
-| 7   | A shared object (for example, a cluster ParameterSet) is used by several target environments created from different reference environments. What to do if the template requires a `require` parameter in it that the existing object does not have. Today an existing shared object is not changed | The target environment build can fail |
-| 8   | Is protection needed against running commands for the same environment at the same time (for example, two users run `generate-env`), and which one: a lock, or a check that the environment has not changed since the run started | The result of one run overwrites the result of the other |
-| 9   | Today `init-schemas` creates schemas for all objects of the reference environment. Should it create a schema for a single object if schemas have different owners (for example, the DCL owner maintains only their own schema). Who creates and updates schemas and writes parameter descriptions | `init-schemas` parameters, rerun of `init-schemas` |
-| 10  | Inventory values contain a parameter that is not in the schema (for example, a typo in the name). Skip it with a warning (today) or fail with an error | Checks in `init-values` and `generate-env` |
+| #   | Question                                                                                                                                                                                                                                                                                           | Impact on implementation                                  |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| 1   | Where and how is the CLI run: by hand on the user's workstation or automatically. Expected run frequency: daily                                                                                                                                                                                    | How run parameters are passed, who commits the result     |
+| 2   | Where are the export schemas, the Inventory Template and Inventory values stored, and how do they get to the target environment repository. Today the CLI writes them to the workspace that the user specifies                                                                                     | Where `generate-env` takes its input files from           |
+| 3   | A schema is selected by object type and name. Can a reference environment have two objects of the same type with the same name at different levels (for example, a ParameterSet with the same name in the environment and in the cluster), and does each of them then need its own schema          | Schema file name, schema selection                        |
+| 4   | Which export rule to set for `envTemplate.templateArtifact` in `env_definition`. The parameter is in the EnvGene JSON Schema, but not in the EnvGene documentation or in the agreed rule table                                                                                                     | Default `env_definition` export schema                    |
+| 5   | `envSpecificParamsets` of the target environment has a namespace that the reference environment does not have. Remove it on `generate-env` or keep it. Today it is kept                                                                                                                            | Content of `env_definition.yml` of the target environment |
+| 6   | The reference and target environments have a credential with the same name but a different `type` (for example, `usernamePassword` and `secret`). What does `generate-env` do: replace the type and the `data` fields, keep the credential as is, or fail with an error                            | `data` fields of the target environment credential        |
+| 7   | A shared object (for example, a cluster ParameterSet) is used by several target environments created from different reference environments. What to do if the template requires a `require` parameter in it that the existing object does not have. Today an existing shared object is not changed | The target environment build can fail                     |
+| 8   | Is protection needed against running commands for the same environment at the same time (for example, two users run `generate-env`), and which one: a lock, or a check that the environment has not changed since the run started                                                                  | The result of one run overwrites the result of the other  |
+| 9   | Today `init-schemas` creates schemas for all objects of the reference environment. Should it create a schema for a single object if schemas have different owners (for example, the DCL owner maintains only their own schema). Who creates and updates schemas and writes parameter descriptions  | `init-schemas` parameters, rerun of `init-schemas`        |
+| 10  | Inventory values contain a parameter that is not in the schema (for example, a typo in the name). Skip it with a warning (today) or fail with an error                                                                                                                                             | Checks in `init-values` and `generate-env`                |

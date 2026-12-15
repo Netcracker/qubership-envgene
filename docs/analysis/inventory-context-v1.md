@@ -44,11 +44,11 @@ these files. For many target environments this is slow and error-prone.
 
 ### Scope
 
-| Item                   | Type of change                                   |
-|------------------------|--------------------------------------------------|
-| Inventory context      | New                                              |
-| Inventory Template CLI | New command `init-context`                       |
-| Inventory Template CLI | Change: option `--context` of `generate-env`     |
+| Item                   | Type of change                               |
+| ---------------------- | -------------------------------------------- |
+| Inventory context      | New                                          |
+| Inventory Template CLI | New command `init-context`                   |
+| Inventory Template CLI | Change: option `--context` of `generate-env` |
 
 ### Constraints
 
@@ -61,10 +61,10 @@ these files. For many target environments this is slow and error-prone.
 
 ## Solution architecture
 
-| Component                          | Status  | Input                                                                                            | Output                                                        |
-|------------------------------------|---------|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
-| CLI: `init-context`                | New     | Export schema folder, context folder if it exists                                                | Context folder of the target environment                      |
-| CLI: `generate-env`                | Changed | Inventory template, export schema folder, context folder, Inventory of the target environment    | Created and updated Inventory files of the target environment |
+| Component           | Status  | Input                                                                                         | Output                                                        |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| CLI: `init-context` | New     | Export schema folder, context folder if it exists                                             | Context folder of the target environment                      |
+| CLI: `generate-env` | Changed | Inventory template, export schema folder, context folder, Inventory of the target environment | Created and updated Inventory files of the target environment |
 
 ```mermaid
 %%{init: {"flowchart": {"curve": "linear"}}}%%
@@ -116,28 +116,28 @@ same layout as the export schema folder: one file per object, the subfolder sets
 the object name. The folder has no `credentials/` subfolder.
 
 | File                                   | Inventory object                  |
-|----------------------------------------|-----------------------------------|
+| -------------------------------------- | --------------------------------- |
 | `env_definition.yml`                   | Environment Inventory             |
 | `parameters/<name>.yml`                | Environment Specific ParameterSet |
 | `resource_profiles/<name>.yml`         | Resource Profile Override         |
 | `shared_template_variables/<name>.yml` | Shared Template Variable File     |
 
-| Attribute             | Type   | Mandatory | Description                                                       |
-|-----------------------|--------|-----------|-------------------------------------------------------------------|
-| `apiVersion`          | string | Yes       | `v1`                                                              |
-| `kind`                | string | Yes       | `InventoryContext`                                                |
-| `metadata.objectType` | string | Yes       | Object type, as in the export schema                              |
-| `metadata.name`       | string | Yes       | Object name. Equals the filename                                  |
-| `spec`                | object | Yes       | Structure of the object from the export schema, with values       |
+| Attribute             | Type   | Mandatory | Description                                                 |
+| --------------------- | ------ | --------- | ----------------------------------------------------------- |
+| `apiVersion`          | string | Yes       | `v1`                                                        |
+| `kind`                | string | Yes       | `InventoryContext`                                          |
+| `metadata.objectType` | string | Yes       | Object type, as in the export schema                        |
+| `metadata.name`       | string | Yes       | Object name. Equals the filename                            |
+| `spec`                | object | Yes       | Structure of the object from the export schema, with values |
 
 Content of `spec`:
 
-| Element      | Rule                                                                                         |
-|--------------|----------------------------------------------------------------------------------------------|
-| Parameters   | All parameters of the export schema, whatever their rule                                     |
-| Value        | Any YAML value. `init-context` writes `envgeneNullValue`                                     |
-| Description  | A comment above the parameter, from the description in the export schema. Empty is not written |
-| List         | As in the export schema                                                                      |
+| Element     | Rule                                                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| Parameters  | All parameters of the export schema, whatever their rule                                       |
+| Value       | Any YAML value. `init-context` writes `envgeneNullValue`                                       |
+| Description | A comment above the parameter, from the description in the export schema. Empty is not written |
+| List        | As in the export schema                                                                        |
 
 The context contains all parameters of the schema, not only `require`, so that a change of a rule in the schema does
 not require a new context.
@@ -167,54 +167,54 @@ spec:
 a value in the context other than `N`, `Vt` is a value in the target environment, `N` is `envgeneNullValue`, and `absent` means the
 parameter does not exist.
 
-| Rule      | Environment before | Context    | After | Comment                                                              |
-|-----------|--------------------|------------|-------|----------------------------------------------------------------------|
-| `require` | absent or `N`      | `C`        | `C`   | Set from the context                                                 |
-| `require` | absent or `N`      | `N`        | `N`   | Listed in the log, the build is blocked                              |
-| `require` | `Vt`               | Any        | `Vt`  | The value of the environment wins. If `C` differs from `Vt`, warning |
-| `keep`    | Any                | `C`        | Value from the template | Context not applied, warning                       |
-| `exclude` | Any                | `C`        | No change | Context not applied, warning                                     |
-| Any       | Any                | `N`        | As without a context | No warning                                            |
+| Rule      | Environment before | Context | After                   | Comment                                                              |
+| --------- | ------------------ | ------- | ----------------------- | -------------------------------------------------------------------- |
+| `require` | absent or `N`      | `C`     | `C`                     | Set from the context                                                 |
+| `require` | absent or `N`      | `N`     | `N`                     | Listed in the log, the build is blocked                              |
+| `require` | `Vt`               | Any     | `Vt`                    | The value of the environment wins. If `C` differs from `Vt`, warning |
+| `keep`    | Any                | `C`     | Value from the template | Context not applied, warning                                         |
+| `exclude` | Any                | `C`     | No change               | Context not applied, warning                                         |
+| Any       | Any                | `N`     | As without a context    | No warning                                                           |
 
 ### Shared Inventory objects
 
 The context of the target environment contains the shared objects (levels `cluster` and `site`) that the environment
 references, because they have export schemas.
 
-| Case                                      | Behavior                                                                                          |
-|-------------------------------------------|---------------------------------------------------------------------------------------------------|
-| New environment, the shared object exists | Not changed, as in the HLD v3. Context values are not applied, warning                            |
-| The shared object does not exist          | Created with the values of the context. Other environments that use the object later get these values |
+| Case                                      | Behavior                                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| New environment, the shared object exists | Not changed, as in the HLD v3. Context values are not applied, warning                                 |
+| The shared object does not exist          | Created with the values of the context. Other environments that use the object later get these values  |
 | Existing environment                      | By the table in [Value of a parameter](#value-of-a-parameter): only parameters without a value are set |
 
 ### Shared Credentials File
 
-| Command        | Rule                                                                                 |
-|----------------|--------------------------------------------------------------------------------------|
-| `init-context` | Does not create a context for Shared Credentials Files                               |
-| `generate-env` | A context folder with a `credentials/` subfolder is an error                         |
+| Command        | Rule                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `init-context` | Does not create a context for Shared Credentials Files                                        |
+| `generate-env` | A context folder with a `credentials/` subfolder is an error                                  |
 | `generate-env` | `data` values of credentials are processed as in the HLD v3. The context does not change them |
 
 ### Edge cases
 
-| Case                                                         | Behavior                                                                                  |
-|--------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| A parameter changed from `keep` to `require` after the context was filled | The context already contains the parameter. Its value is applied if the environment has no value; otherwise the value of the environment wins |
-| A parameter changed from `require` to `keep`                 | The context value is not applied, warning                                                 |
-| A new parameter in the schema, the context was created before | The parameter is not in the context and gets `N`. A repeated `init-context` adds it      |
-| A parameter was removed from the schema, or its name in the context has a typo | Path not in the schema: not applied, warning                            |
-| A context file for an object that has no schema              | Not applied, warning                                                                      |
-| A context file for an object that the template does not contain | Not applied, warning                                                                   |
+| Case                                                                           | Behavior                                                                                                                                      |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| A parameter changed from `keep` to `require` after the context was filled      | The context already contains the parameter. Its value is applied if the environment has no value; otherwise the value of the environment wins |
+| A parameter changed from `require` to `keep`                                   | The context value is not applied, warning                                                                                                     |
+| A new parameter in the schema, the context was created before                  | The parameter is not in the context and gets `N`. A repeated `init-context` adds it                                                           |
+| A parameter was removed from the schema, or its name in the context has a typo | Path not in the schema: not applied, warning                                                                                                  |
+| A context file for an object that has no schema                                | Not applied, warning                                                                                                                          |
+| A context file for an object that the template does not contain                | Not applied, warning                                                                                                                          |
 
 ## Processes
 
 ### init-context
 
-| Item       | Value                                                                  |
-|------------|------------------------------------------------------------------------|
-| Started by | Engineer of the target environment                                     |
-| Input      | Export schema folder, context folder                                   |
-| Output     | Context files, log                                                     |
+| Item       | Value                                |
+| ---------- | ------------------------------------ |
+| Started by | Engineer of the target environment   |
+| Input      | Export schema folder, context folder |
+| Output     | Context files, log                   |
 
 1. Reads the export schemas, except the schemas of Shared Credentials Files.
 2. For an object without a context file, creates the file: all parameters of the schema with `envgeneNullValue` and
@@ -237,21 +237,21 @@ All checks run before the first write, as in the HLD v3.
 
 **Errors:**
 
-| Command                        | Condition                                                         |
-|--------------------------------|-------------------------------------------------------------------|
-| `init-context`, `generate-env` | A context file is invalid YAML or does not match the format       |
-| `init-context`, `generate-env` | `metadata.name` differs from the filename                         |
-| `generate-env`                 | The context folder contains `credentials/`                        |
+| Command                        | Condition                                                   |
+| ------------------------------ | ----------------------------------------------------------- |
+| `init-context`, `generate-env` | A context file is invalid YAML or does not match the format |
+| `init-context`, `generate-env` | `metadata.name` differs from the filename                   |
+| `generate-env`                 | The context folder contains `credentials/`                  |
 
 **Warnings:**
 
-| Command                        | Condition                                                         |
-|--------------------------------|-------------------------------------------------------------------|
-| `init-context`, `generate-env` | A path in the context is not in the schema                        |
+| Command                        | Condition                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| `init-context`, `generate-env` | A path in the context is not in the schema                                |
 | `generate-env`                 | A context file for an object without a schema or without a template entry |
-| `generate-env`                 | A context value for a `keep` or `exclude` parameter               |
-| `generate-env`                 | A context value differs from the value already set in the environment |
-| `generate-env`                 | New environment: a context value for a shared object that exists  |
+| `generate-env`                 | A context value for a `keep` or `exclude` parameter                       |
+| `generate-env`                 | A context value differs from the value already set in the environment     |
+| `generate-env`                 | New environment: a context value for a shared object that exists          |
 
 ## Use cases
 
@@ -299,58 +299,58 @@ The engineer set `tenantName`, `cloudName`, `artifact` in `env_definition.yml`, 
 `bss-tuning.yml`, and `DB_HOST` in `bss-db.yml`. The target repository has a shared `bss-db` with
 `DB_HOST: db.onsite.local`.
 
-| Parameter                          | Result                       | Reason                                         |
-|------------------------------------|------------------------------|------------------------------------------------|
-| `tenantName`, `cloudName`, `artifact` | Values of the context     | `require`, no value in the environment         |
-| `bss-tuning.apiUrl`                | Value of the context         | `require`                                      |
-| `bss-tuning.replicas`              | 2                            | `keep`: value from the template, warning       |
-| `bss-db.DB_HOST`                   | `db.onsite.local`            | Shared object exists, not changed, warning     |
-| `bss-creds`                        | `envgeneNullValue`           | Credentials have no context                    |
-| `site-vars.SITE_DOMAIN`            | `envgeneNullValue`           | No schema, no context                          |
+| Parameter                             | Result                | Reason                                     |
+| ------------------------------------- | --------------------- | ------------------------------------------ |
+| `tenantName`, `cloudName`, `artifact` | Values of the context | `require`, no value in the environment     |
+| `bss-tuning.apiUrl`                   | Value of the context  | `require`                                  |
+| `bss-tuning.replicas`                 | 2                     | `keep`: value from the template, warning   |
+| `bss-db.DB_HOST`                      | `db.onsite.local`     | Shared object exists, not changed, warning |
+| `bss-creds`                           | `envgeneNullValue`    | Credentials have no context                |
+| `site-vars.SITE_DOMAIN`               | `envgeneNullValue`    | No schema, no context                      |
 
 A repeated `generate-env --context` with the same context changes nothing.
 
 ## Non-functional requirements
 
-| ID    | Requirement                      | Acceptance criterion                                                                 |
-|-------|----------------------------------|--------------------------------------------------------------------------------------|
-| NFR-1 | Check before write               | On a context error, no file is created or changed. All errors are reported           |
-| NFR-2 | Security                         | The context and the log contain no credential values                                 |
-| NFR-3 | Repeated `init-context`          | Only new objects and parameters are added. Values and comments do not change         |
-| NFR-4 | Repeated `generate-env --context` | With the same template, schemas, and context, files do not change                   |
-| NFR-5 | Environment values are preserved | A value set in the environment is not changed by the context                         |
-| NFR-6 | Observability                    | The log lists the values set from the context and the values not applied, with the reason |
+| ID    | Requirement                       | Acceptance criterion                                                                      |
+| ----- | --------------------------------- | ----------------------------------------------------------------------------------------- |
+| NFR-1 | Check before write                | On a context error, no file is created or changed. All errors are reported                |
+| NFR-2 | Security                          | The context and the log contain no credential values                                      |
+| NFR-3 | Repeated `init-context`           | Only new objects and parameters are added. Values and comments do not change              |
+| NFR-4 | Repeated `generate-env --context` | With the same template, schemas, and context, files do not change                         |
+| NFR-5 | Environment values are preserved  | A value set in the environment is not changed by the context                              |
+| NFR-6 | Observability                     | The log lists the values set from the context and the values not applied, with the reason |
 
 ## Changes to the HLD and the CLI
 
 When this document is merged into the HLD v3:
 
-| HLD section                   | Change                                                                 |
-|-------------------------------|------------------------------------------------------------------------|
-| Scope                         | Add the Inventory context and `init-context`                           |
-| Solution architecture         | Add `init-context`, the input `--context` of `generate-env`, the diagram |
-| Objects                       | Add the Inventory context                                              |
-| Processing rules              | Add [Value of a parameter](#value-of-a-parameter) after Update parameters (existing environment) |
-| Processes                     | Add `init-context`, update `generate-env`                              |
-| Errors and warnings           | Add the context checks                                                 |
-| Non-functional requirements   | Add NFR-3 and NFR-6 of this document, extend NFR-1, NFR-4, NFR-5       |
+| HLD section                 | Change                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| Scope                       | Add the Inventory context and `init-context`                                                     |
+| Solution architecture       | Add `init-context`, the input `--context` of `generate-env`, the diagram                         |
+| Objects                     | Add the Inventory context                                                                        |
+| Processing rules            | Add [Value of a parameter](#value-of-a-parameter) after Update parameters (existing environment) |
+| Processes                   | Add `init-context`, update `generate-env`                                                        |
+| Errors and warnings         | Add the context checks                                                                           |
+| Non-functional requirements | Add NFR-3 and NFR-6 of this document, extend NFR-1, NFR-4, NFR-5                                 |
 
 Changes to the CLI:
 
-| Module                     | Change                                                                          |
-|----------------------------|---------------------------------------------------------------------------------|
-| Command line               | New command `init-context`, new option `--context` of `generate-env`            |
-| Context generation         | New: build context files from the export schemas, add missing parameters        |
-| Context reading and checks | New: format, `metadata.name`, `credentials/`, paths against the schemas         |
+| Module                     | Change                                                                             |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| Command line               | New command `init-context`, new option `--context` of `generate-env`               |
+| Context generation         | New: build context files from the export schemas, add missing parameters           |
+| Context reading and checks | New: format, `metadata.name`, `credentials/`, paths against the schemas            |
 | `generate-env` planning    | Apply context values by the table in [Value of a parameter](#value-of-a-parameter) |
-| Log                        | Values set from the context, values not applied with the reason                 |
+| Log                        | Values set from the context, values not applied with the reason                    |
 
 ## Open questions
 
-| #   | Question                                                                                      | Impact on implementation                    |
-|-----|-----------------------------------------------------------------------------------------------|---------------------------------------------|
-| 1   | `init-context` as a separate command or as part of `generate-inventory-template`              | Command line, when the context is created   |
-| 2   | A path in the context that is not in the schema: warning or error                             | Checks of `generate-env`                    |
-| 3   | Whether a context value is applied to an `exclude` parameter                                  | Table in [Value of a parameter](#value-of-a-parameter) |
-| 4   | Whether the context must name its target environment and the CLI must check it                | Format of the context                       |
-| 5   | Where the context folders are stored (CLI workspace, separate repository)                     | Input of `generate-env`                     |
+| #   | Question                                                                         | Impact on implementation                               |
+| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 1   | `init-context` as a separate command or as part of `generate-inventory-template` | Command line, when the context is created              |
+| 2   | A path in the context that is not in the schema: warning or error                | Checks of `generate-env`                               |
+| 3   | Whether a context value is applied to an `exclude` parameter                     | Table in [Value of a parameter](#value-of-a-parameter) |
+| 4   | Whether the context must name its target environment and the CLI must check it   | Format of the context                                  |
+| 5   | Where the context folders are stored (CLI workspace, separate repository)        | Input of `generate-env`                                |

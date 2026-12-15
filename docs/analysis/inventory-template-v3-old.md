@@ -57,13 +57,13 @@ flowchart TD
     R --> B([env_build, UC-4])
 ```
 
-| Part                        | Location                                   | Status   | What it does                                                                                                         |
-|-----------------------------|--------------------------------------------|----------|----------------------------------------------------------------------------------------------------------------------|
-| export                      | Inventory Template CLI                     | new      | Reads the source environment and the schemas, applies the transfer rules, outputs the template                       |
-| generate / update: planner  | Inventory Template CLI                     | new      | Checks the template and the destination, decides `create`, `merge`, or skip per file, builds a plan                   |
-| generate / update: executor | `env_inventory_generation` logic           | extended | Executes the plan in the `ENV_INVENTORY_CONTENT` format                                                              |
-| Transfer schemas            | Input of all operations                    | new      | Define the transfer rule and the description of each key                                                            |
-| Build check                 | `env_build`                                | extended | Stops the build if `env_definition.yml` contains `envgeneNullValue`                                                  |
+| Part                        | Location                         | Status   | What it does                                                                                        |
+| --------------------------- | -------------------------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| export                      | Inventory Template CLI           | new      | Reads the source environment and the schemas, applies the transfer rules, outputs the template      |
+| generate / update: planner  | Inventory Template CLI           | new      | Checks the template and the destination, decides `create`, `merge`, or skip per file, builds a plan |
+| generate / update: executor | `env_inventory_generation` logic | extended | Executes the plan in the `ENV_INVENTORY_CONTENT` format                                             |
+| Transfer schemas            | Input of all operations          | new      | Define the transfer rule and the description of each key                                            |
+| Build check                 | `env_build`                      | extended | Stops the build if `env_definition.yml` contains `envgeneNullValue`                                 |
 
 The planner does not write files. The executor makes no decisions. The existing `ENV_INVENTORY_CONTENT` contract stays
 the only way to write Inventory files.
@@ -90,20 +90,20 @@ sequenceDiagram
 
 ## Inputs and outputs
 
-| Input                                                         | export      | generate        | update               |
-|---------------------------------------------------------------|-------------|-----------------|----------------------|
-| `<cluster>/<env>`                                             | Source      | New destination | Existing destination |
-| Source `env_definition.yml` and the files it references       | yes         | -               | -                    |
-| Transfer schemas                                              | yes         | yes             | yes                  |
-| Template                                                      | - (output)  | yes             | yes                  |
-| Destination repository                                        | -           | yes             | yes                  |
+| Input                                                   | export     | generate        | update               |
+| ------------------------------------------------------- | ---------- | --------------- | -------------------- |
+| `<cluster>/<env>`                                       | Source     | New destination | Existing destination |
+| Source `env_definition.yml` and the files it references | yes        | -               | -                    |
+| Transfer schemas                                        | yes        | yes             | yes                  |
+| Template                                                | - (output) | yes             | yes                  |
+| Destination repository                                  | -          | yes             | yes                  |
 
-| Operation       | Output                                                                                                      |
-|-----------------|-------------------------------------------------------------------------------------------------------------|
-| export          | Template file. The source repository does not change.                                                       |
-| generate        | New files of the destination environment                                                                    |
-| update          | Changed and new files of the destination environment                                                        |
-| All operations  | Log: warnings, keys without a schema, keys with `envgeneNullValue`, skipped files, files without a reference |
+| Operation      | Output                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------ |
+| export         | Template file. The source repository does not change.                                                        |
+| generate       | New files of the destination environment                                                                     |
+| update         | Changed and new files of the destination environment                                                         |
+| All operations | Log: warnings, keys without a schema, keys with `envgeneNullValue`, skipped files, files without a reference |
 
 The CLI command and option names are not defined yet.
 
@@ -113,11 +113,11 @@ The CLI command and option names are not defined yet.
 
 A transfer schema is the JSON Schema of one Inventory file with these extension fields:
 
-| Field                                 | Value                                                                       |
-|---------------------------------------|-----------------------------------------------------------------------------|
-| `x-transfer`                          | `keep`, `require`, or `exclude`. The transfer rule of the attribute.        |
-| `x-default-transfer` (working name)   | The rule for nested attributes that have no `x-transfer`                    |
-| `description`                         | Description of the parameter                                                |
+| Field                               | Value                                                                |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `x-transfer`                        | `keep`, `require`, or `exclude`. The transfer rule of the attribute. |
+| `x-default-transfer` (working name) | The rule for nested attributes that have no `x-transfer`             |
+| `description`                       | Description of the parameter                                         |
 
 The `x-` prefix marks a vendor extension. JSON Schema validators ignore such fields, so a transfer schema stays a valid
 JSON Schema. The attribute names are working names.
@@ -134,11 +134,11 @@ A `keep` rule on a map or a list replaces the whole value.
 
 ### Transfer rules
 
-| Rule      | Owner of the value | In the template          | generate                     | update                                         |
-|-----------|--------------------|--------------------------|------------------------------|------------------------------------------------|
-| `keep`    | Source             | Value of the source      | Value of the template        | Value of the template overwrites the destination |
-| `require` | Destination        | `envgeneNullValue`       | `envgeneNullValue`           | Value of the destination is kept                |
-| `exclude` | Nobody             | No key                   | No key                       | Destination key is not changed                 |
+| Rule      | Owner of the value | In the template     | generate              | update                                           |
+| --------- | ------------------ | ------------------- | --------------------- | ------------------------------------------------ |
+| `keep`    | Source             | Value of the source | Value of the template | Value of the template overwrites the destination |
+| `require` | Destination        | `envgeneNullValue`  | `envgeneNullValue`    | Value of the destination is kept                 |
+| `exclude` | Nobody             | No key              | No key                | Destination key is not changed                   |
 
 A `require` value blocks the build until the engineer sets it (UC-4).
 
@@ -162,25 +162,25 @@ A `require` value blocks the build until the engineer sets it (UC-4).
 
 Objects follow `schemas/env-definition.schema.json`.
 
-| Object                                                                                                                            | Rule                     | Reason                                                                     |
-|-----------------------------------------------------------------------------------------------------------------------------------|--------------------------|----------------------------------------------------------------------------|
-| `inventory.environmentName`                                                                                                       | `exclude`                | The name comes from the environment folder                                 |
-| `inventory.tenantName`                                                                                                            | `require`                | Each environment has its own tenant                                        |
-| `inventory.cloudName`, `inventory.cloudPassport`                                                                                  | `require`                | The destination can be on another cluster                                  |
-| `inventory.clusterUrl`                                                                                                            | `require`                | Each cluster has its own URL                                               |
-| `inventory.deployer`                                                                                                              | -                        | If set, export fails (E1)                                                  |
-| `inventory.noCmdbVersion`                                                                                                         | `keep`                   | If not set, v1 is used. A v2 source switches the destination to v2.        |
-| `inventory.description`, `inventory.owners`                                                                                       | `exclude`                | They describe the source                                                   |
-| `inventory.config`                                                                                                                | `keep`                   | The flags are the same for all environments of the model                  |
-| `envTemplate.name`                                                                                                                | `keep`                   | One Environment Template                                                   |
-| `envTemplate.artifact`, `envTemplate.templateArtifact.artifact.version`                                                           | `require`                | The version is set per environment                                         |
-| `envTemplate.templateArtifact`: `registry`, `repository`, `templateRepository`, `artifact.group_id`, `artifact.artifact_id`       | `keep`                   | The artifact coordinates are the same                                      |
-| `envTemplate.bgNsArtifacts.origin`, `envTemplate.bgNsArtifacts.peer`                                                              | `require`                | Blue-Green versions are set per environment                                |
-| `envTemplate.additionalTemplateVariables`                                                                                         | `require` for each value | The variables have no contract                                             |
-| `envSpecificParamsets`, `envSpecificTechnicalParamsets`, `envSpecificE2EParamsets`, `sharedTemplateVariables`, `sharedMasterCredentialFiles` | `keep`  | Lists of file names. The destination gets the source list as a whole.      |
-| `envSpecificResourceProfiles`                                                                                                     | open question            | See [Open questions](#open-questions)                                      |
-| `metadata`, `security`                                                                                                            | `exclude`                | Not set by hand, per the schema                                            |
-| `generatedVersions` (root level)                                                                                                  | `exclude`                | Written by EnvGene                                                         |
+| Object                                                                                                                                       | Rule                     | Reason                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------- |
+| `inventory.environmentName`                                                                                                                  | `exclude`                | The name comes from the environment folder                            |
+| `inventory.tenantName`                                                                                                                       | `require`                | Each environment has its own tenant                                   |
+| `inventory.cloudName`, `inventory.cloudPassport`                                                                                             | `require`                | The destination can be on another cluster                             |
+| `inventory.clusterUrl`                                                                                                                       | `require`                | Each cluster has its own URL                                          |
+| `inventory.deployer`                                                                                                                         | -                        | If set, export fails (E1)                                             |
+| `inventory.noCmdbVersion`                                                                                                                    | `keep`                   | If not set, v1 is used. A v2 source switches the destination to v2.   |
+| `inventory.description`, `inventory.owners`                                                                                                  | `exclude`                | They describe the source                                              |
+| `inventory.config`                                                                                                                           | `keep`                   | The flags are the same for all environments of the model              |
+| `envTemplate.name`                                                                                                                           | `keep`                   | One Environment Template                                              |
+| `envTemplate.artifact`, `envTemplate.templateArtifact.artifact.version`                                                                      | `require`                | The version is set per environment                                    |
+| `envTemplate.templateArtifact`: `registry`, `repository`, `templateRepository`, `artifact.group_id`, `artifact.artifact_id`                  | `keep`                   | The artifact coordinates are the same                                 |
+| `envTemplate.bgNsArtifacts.origin`, `envTemplate.bgNsArtifacts.peer`                                                                         | `require`                | Blue-Green versions are set per environment                           |
+| `envTemplate.additionalTemplateVariables`                                                                                                    | `require` for each value | The variables have no contract                                        |
+| `envSpecificParamsets`, `envSpecificTechnicalParamsets`, `envSpecificE2EParamsets`, `sharedTemplateVariables`, `sharedMasterCredentialFiles` | `keep`                   | Lists of file names. The destination gets the source list as a whole. |
+| `envSpecificResourceProfiles`                                                                                                                | open question            | See [Open questions](#open-questions)                                 |
+| `metadata`, `security`                                                                                                                       | `exclude`                | Not set by hand, per the schema                                       |
+| `generatedVersions` (root level)                                                                                                             | `exclude`                | Written by EnvGene                                                    |
 
 Excerpt of the schema:
 
@@ -284,7 +284,7 @@ spec:
 ```
 
 | Field                     | Value                                                                  |
-|---------------------------|------------------------------------------------------------------------|
+| ------------------------- | ---------------------------------------------------------------------- |
 | `apiVersion`              | Version of the template format, `v1`                                   |
 | `metadata.name`           | Name of the template                                                   |
 | `metadata.source`         | Source environment and commit                                          |
@@ -371,20 +371,20 @@ A file is created on its `place` level, as in the source. The paths follow the "
 
 ### Examples
 
-| #   | Case                                   | Source                                   | Destination before generate            | Planner decision                    | `ENV_INVENTORY_CONTENT` action           | Result                                                                  |
-|-----|----------------------------------------|------------------------------------------|----------------------------------------|-------------------------------------|------------------------------------------|-------------------------------------------------------------------------|
-| 1   | `keep` value                           | `replicas: 2`                            | No environment                         | Create with the template value      | `paramSets[]: create`                    | `replicas: 2`                                                           |
-| 2   | `require` value                        | `tenantName: tenant-ref`                 | No environment                         | Create                              | `envDefinition: create`                  | `tenantName: envgeneNullValue`. The build fails until it is set (UC-4). |
-| 3   | `exclude` key                          | `environmentName: ref-env`               | No environment                         | Key not in the template             | `envDefinition: create`                  | No key. The name comes from the folder.                                 |
-| 4   | Key not described by the schema        | `debugMode: true`                        | No environment                         | Create, warning W1 at export        | `paramSets[]: create`                    | `debugMode: envgeneNullValue`                                           |
-| 5   | Credentials                            | `dbPassword: <secret>`                   | No environment                         | Create without secrets              | `credentials[]: create`                  | `dbPassword: envgeneNullValue`. `id`, `type`, and fields as in the source. |
-| 6   | Environment-level paramset             | `bss-tuning`, place `env`                | No environment                         | Create                              | `paramSets[]: create`, `place: env`      | Created in the environment folder                                       |
-| 7   | Cluster-level paramset, no file        | `bss-db`, place `cluster`                | No file                                | Create on the same level            | `paramSets[]: create`, `place: cluster`  | Created in the cluster folder                                           |
-| 8   | Cluster-level paramset, file exists    | `bss-db`, place `cluster`, `DB_POOL: 50` | `bss-db`, `DB_POOL: 10`                | Skip, warn                          | Not in the plan                          | No change, `DB_POOL: 10`                                                |
-| 9   | Same file name only on another level   | `bss-db`, place `cluster`                | `bss-db` in `environments/parameters/` | Error E4                            | No plan                                  | No files changed                                                        |
-| 10  | List of references                     | `bss: [bss-db, bss-tuning]`              | No environment                         | Copy the list                       | `envDefinition: create`                  | `bss: [bss-db, bss-tuning]`                                             |
-| 11  | Paramset from the Environment Template | `bss-e2e` in `fromEnvironmentTemplate`   | -                                      | Reference only                      | Not in the plan                          | Reference in `env_definition`. `env_build` resolves it.                 |
-| 12  | Environment exists                     | -                                        | `env_definition.yml` exists            | Error E2                            | No plan                                  | No files changed                                                        |
+| #   | Case                                   | Source                                   | Destination before generate            | Planner decision               | `ENV_INVENTORY_CONTENT` action          | Result                                                                     |
+| --- | -------------------------------------- | ---------------------------------------- | -------------------------------------- | ------------------------------ | --------------------------------------- | -------------------------------------------------------------------------- |
+| 1   | `keep` value                           | `replicas: 2`                            | No environment                         | Create with the template value | `paramSets[]: create`                   | `replicas: 2`                                                              |
+| 2   | `require` value                        | `tenantName: tenant-ref`                 | No environment                         | Create                         | `envDefinition: create`                 | `tenantName: envgeneNullValue`. The build fails until it is set (UC-4).    |
+| 3   | `exclude` key                          | `environmentName: ref-env`               | No environment                         | Key not in the template        | `envDefinition: create`                 | No key. The name comes from the folder.                                    |
+| 4   | Key not described by the schema        | `debugMode: true`                        | No environment                         | Create, warning W1 at export   | `paramSets[]: create`                   | `debugMode: envgeneNullValue`                                              |
+| 5   | Credentials                            | `dbPassword: <secret>`                   | No environment                         | Create without secrets         | `credentials[]: create`                 | `dbPassword: envgeneNullValue`. `id`, `type`, and fields as in the source. |
+| 6   | Environment-level paramset             | `bss-tuning`, place `env`                | No environment                         | Create                         | `paramSets[]: create`, `place: env`     | Created in the environment folder                                          |
+| 7   | Cluster-level paramset, no file        | `bss-db`, place `cluster`                | No file                                | Create on the same level       | `paramSets[]: create`, `place: cluster` | Created in the cluster folder                                              |
+| 8   | Cluster-level paramset, file exists    | `bss-db`, place `cluster`, `DB_POOL: 50` | `bss-db`, `DB_POOL: 10`                | Skip, warn                     | Not in the plan                         | No change, `DB_POOL: 10`                                                   |
+| 9   | Same file name only on another level   | `bss-db`, place `cluster`                | `bss-db` in `environments/parameters/` | Error E4                       | No plan                                 | No files changed                                                           |
+| 10  | List of references                     | `bss: [bss-db, bss-tuning]`              | No environment                         | Copy the list                  | `envDefinition: create`                 | `bss: [bss-db, bss-tuning]`                                                |
+| 11  | Paramset from the Environment Template | `bss-e2e` in `fromEnvironmentTemplate`   | -                                      | Reference only                 | Not in the plan                         | Reference in `env_definition`. `env_build` resolves it.                    |
+| 12  | Environment exists                     | -                                        | `env_definition.yml` exists            | Error E2                       | No plan                                 | No files changed                                                           |
 
 ## Update operation
 
@@ -434,18 +434,18 @@ Result:
 `V` is the value of the template, `Vd` is another value on the destination, `null` is `envgeneNullValue`, `-` is no
 key.
 
-| #   | Rule                      | Template | Destination before | Destination after | Note                                 |
-|-----|---------------------------|----------|--------------------|-------------------|--------------------------------------|
-| 1   | `keep`                    | `V`      | `-`                | `V`               | Added                                |
-| 2   | `keep`                    | `V`      | `V`                | `V`               | No change                            |
-| 3   | `keep`                    | `V`      | `Vd`               | `V`               | Overwritten                          |
-| 4   | `keep`                    | `V`      | `null`             | `V`               | Overwritten                          |
-| 5   | `require`                 | `null`   | `-`                | `null`            | Added, blocks the build (UC-4)       |
-| 6   | `require`                 | `null`   | `Vd`               | `Vd`              | Destination value kept               |
-| 7   | `require`                 | `null`   | `null`             | `null`            | No change                            |
-| 8   | `exclude`                 | `-`      | any                | no change         |                                      |
-| 9   | Key not in the template   | `-`      | `Vd`               | `Vd`              | Treated as site-specific, not removed |
-| 10  | Key not in the template   | `-`      | `-`                | `-`               |                                      |
+| #   | Rule                    | Template | Destination before | Destination after | Note                                  |
+| --- | ----------------------- | -------- | ------------------ | ----------------- | ------------------------------------- |
+| 1   | `keep`                  | `V`      | `-`                | `V`               | Added                                 |
+| 2   | `keep`                  | `V`      | `V`                | `V`               | No change                             |
+| 3   | `keep`                  | `V`      | `Vd`               | `V`               | Overwritten                           |
+| 4   | `keep`                  | `V`      | `null`             | `V`               | Overwritten                           |
+| 5   | `require`               | `null`   | `-`                | `null`            | Added, blocks the build (UC-4)        |
+| 6   | `require`               | `null`   | `Vd`               | `Vd`              | Destination value kept                |
+| 7   | `require`               | `null`   | `null`             | `null`            | No change                             |
+| 8   | `exclude`               | `-`      | any                | no change         |                                       |
+| 9   | Key not in the template | `-`      | `Vd`               | `Vd`              | Treated as site-specific, not removed |
+| 10  | Key not in the template | `-`      | `-`                | `-`               |                                       |
 
 Because there is no merge base, update cannot tell a key removed from the source from a key added on the destination,
 or a change in the source from a change on the destination. As a result:
@@ -455,12 +455,12 @@ or a change in the source from a change on the destination. As a result:
 
 ### Files and references
 
-| Object                           | Template           | Destination        | Result                                          |
-|----------------------------------|--------------------|--------------------|-------------------------------------------------|
-| File                             | exists             | does not exist     | Create                                          |
-| File                             | exists             | exists             | Merge key by key                                |
-| File name in an `env_definition` list | removed       | in the list        | Removed from the list. The file stays, warning. |
-| File                             | not referenced     | exists             | Not changed                                     |
+| Object                                | Template       | Destination    | Result                                          |
+| ------------------------------------- | -------------- | -------------- | ----------------------------------------------- |
+| File                                  | exists         | does not exist | Create                                          |
+| File                                  | exists         | exists         | Merge key by key                                |
+| File name in an `env_definition` list | removed        | in the list    | Removed from the list. The file stays, warning. |
+| File                                  | not referenced | exists         | Not changed                                     |
 
 ### Shared files
 
@@ -482,16 +482,16 @@ The other four environments must keep working with the changed paramset.
 The destination was created from a template. The engineer set the `require` values. Then the source changed, and a new
 template was created. Paramset `bss-tuning` is on the `env` level. Paramset `bss-db` is on the `cluster` level.
 
-| #   | Key                                | Rule      | New template                      | Destination before update         | Destination after update                                       |
-|-----|------------------------------------|-----------|-----------------------------------|-----------------------------------|----------------------------------------------------------------|
-| 1   | `envTemplate.artifact`             | `require` | `envgeneNullValue`                | `bss-template:1.4.0`              | `bss-template:1.4.0`                                           |
-| 2   | `inventory.description`            | `exclude` | -                                 | `Stage BSS`                       | `Stage BSS`                                                    |
-| 3   | `bss-tuning.replicas`              | `keep`    | `3`                               | `2`                               | `3`                                                            |
-| 4   | `bss-tuning.timeout`               | `keep`    | `30`                              | `60` (set on the destination)     | `30`                                                           |
-| 5   | `bss-tuning.apiToken`              | `require` | `envgeneNullValue`                | -                                 | `envgeneNullValue`. The build is blocked (UC-4).               |
-| 6   | `bss-tuning.debugMode`             | -         | - (removed from the source)       | `true`                            | `true`                                                         |
-| 7   | `bss-db.DB_POOL` (`cluster` level) | `keep`    | `60`                              | `50`                              | `60`. All environments that use `bss-db` get the new value.    |
-| 8   | `envSpecificParamsets.bss`         | `keep`    | `[bss-db, bss-tuning, bss-cache]` | `[bss-db, bss-tuning, bss-old]`   | `[bss-db, bss-tuning, bss-cache]`. `bss-cache` is created. `bss-old` stays without a reference, warning. |
+| #   | Key                                | Rule      | New template                      | Destination before update       | Destination after update                                                                                 |
+| --- | ---------------------------------- | --------- | --------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 1   | `envTemplate.artifact`             | `require` | `envgeneNullValue`                | `bss-template:1.4.0`            | `bss-template:1.4.0`                                                                                     |
+| 2   | `inventory.description`            | `exclude` | -                                 | `Stage BSS`                     | `Stage BSS`                                                                                              |
+| 3   | `bss-tuning.replicas`              | `keep`    | `3`                               | `2`                             | `3`                                                                                                      |
+| 4   | `bss-tuning.timeout`               | `keep`    | `30`                              | `60` (set on the destination)   | `30`                                                                                                     |
+| 5   | `bss-tuning.apiToken`              | `require` | `envgeneNullValue`                | -                               | `envgeneNullValue`. The build is blocked (UC-4).                                                         |
+| 6   | `bss-tuning.debugMode`             | -         | - (removed from the source)       | `true`                          | `true`                                                                                                   |
+| 7   | `bss-db.DB_POOL` (`cluster` level) | `keep`    | `60`                              | `50`                            | `60`. All environments that use `bss-db` get the new value.                                              |
+| 8   | `envSpecificParamsets.bss`         | `keep`    | `[bss-db, bss-tuning, bss-cache]` | `[bss-db, bss-tuning, bss-old]` | `[bss-db, bss-tuning, bss-cache]`. `bss-cache` is created. `bss-old` stays without a reference, warning. |
 
 The plan holds `merge` for rows 3, 4, 5, 7, and 8, and `create` for `bss-cache`. Rows 1, 2, and 6 are not in the plan.
 
@@ -533,14 +533,14 @@ New behavior:
 
 ## Non-functional requirements
 
-| ID    | Attribute              | Condition                                      | Acceptance criterion                                                                         |
-|-------|------------------------|------------------------------------------------|----------------------------------------------------------------------------------------------|
-| NFR-1 | Repeated run           | generate for an existing environment           | No files changed (E2)                                                                        |
-| NFR-2 | Atomicity              | Any check of UC-1, UC-2, or UC-3 fails         | No file changed, no template created                                                         |
-| NFR-3 | Security               | export, update                                 | No credential values in the template or the log. No SOPS key needed for export.              |
-| NFR-4 | Backward compatibility | Existing `ENV_INVENTORY_CONTENT` calls         | `env_inventory_generation` regression tests pass without changes                             |
-| NFR-5 | Idempotent update      | Repeated update with the same template         | Empty plan, no files changed                                                                 |
-| NFR-6 | Destination data       | update                                         | `require` values, `exclude` keys, and keys that are not in the template are not changed      |
+| ID    | Attribute              | Condition                              | Acceptance criterion                                                                    |
+| ----- | ---------------------- | -------------------------------------- | --------------------------------------------------------------------------------------- |
+| NFR-1 | Repeated run           | generate for an existing environment   | No files changed (E2)                                                                   |
+| NFR-2 | Atomicity              | Any check of UC-1, UC-2, or UC-3 fails | No file changed, no template created                                                    |
+| NFR-3 | Security               | export, update                         | No credential values in the template or the log. No SOPS key needed for export.         |
+| NFR-4 | Backward compatibility | Existing `ENV_INVENTORY_CONTENT` calls | `env_inventory_generation` regression tests pass without changes                        |
+| NFR-5 | Idempotent update      | Repeated update with the same template | Empty plan, no files changed                                                            |
+| NFR-6 | Destination data       | update                                 | `require` values, `exclude` keys, and keys that are not in the template are not changed |
 
 ## Dependencies
 
