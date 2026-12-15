@@ -11,8 +11,8 @@ Use every authored `.yml`, `.yaml`, and `.j2` file under `templates/` and `confi
 This is [the shared configuration walk](/supplementary-tools/envgene-linter/docs/algorithms/tpl1.md#repository-and-file-selection),
 limited to those two directories.
 A name such as `parameters.yml.j2` is included because it ends in `.j2`.
-Generated output stays outside the walk.
-`environments/` is not scanned for literals.
+Generated output stays outside that walk.
+`environments/` is not scanned for template literals.
 The check reads each environment and builds the `current_env` scalars that generation fills in
 `scripts/build_env/templates/env_config.yml.j2`.
 When the instance and the template are separate repositories, pass both paths:
@@ -25,6 +25,21 @@ envgene-linter check -i /path/to/instance-repository -t /path/to/template-reposi
 `-t` is the template repository root, or its `templates/` directory.
 The reports are written in the instance.
 A repository that already contains `environments/` and `templates/` needs only that one path.
+
+The Effective Set calculator expands `${...}` from parameter maps on the instance objects it reads:
+`tenant.yml`, `cloud.yml`, `Namespaces/<folder>/namespace.yml`, and application YAML under `Applications/`.
+Inside `deployParameters`, `e2eParameters`, `technicalConfigurationParameters`, or
+`globalE2EParameters.environmentParameters`, a repeated environment name points at the parameter that already holds it.
+The source is `environmentName` when that key is present, otherwise `ENVIRONMENT_NAME`, otherwise `DEPLOYMENT_ENV`.
+`inventory.environmentName` is not a calculator parameter, so a single copy of the name stays silent.
+`{{ current_env.name }}` stays the hint for a template.
+
+Inside `deployParameters`, a literal equal to the cluster public host points at `${CLOUD_PUBLIC_HOST}`.
+One copy is enough. The calculator fills that macro from Cloud `publicUrl`, and from the cluster
+public host when `cloud.yml` is not generated yet. `publicUrl` is that source, so the field stays
+silent. The key `CLOUD_PUBLIC_HOST` stays silent as well, because a value there replaces the macro
+instead of reading it. `e2eParameters` and `technicalConfigurationParameters` do not receive the macro.
+
 A template repository with no `environments/` directory still runs TPL-11.
 TPL-1, TPL-4, TPL-6, and TPL-11 are the checks that run on that repository.
 
