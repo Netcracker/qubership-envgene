@@ -30,3 +30,8 @@ MD033: false
 
 # MD051 - Link fragments should be valid
 MD051: false
+
+# MD024 - Multiple headings with the same content
+MD024:
+  # Allow identical headings as long as they are not siblings (parallel subsections per command/version)
+  siblings_only: true
