@@ -110,8 +110,8 @@ description is not written.
 ## Next steps
 
 ```text
-python -m inventory_template_cli generate-inventory-template --env <reference env folder> --schema <this folder> --template template.yml
-python -m inventory_template_cli generate-env                --env <target env folder>    --schema <this folder> --template template.yml
+python -m inventory_template generate-inventory-template --env <reference env folder> --schema <this folder> --template template.yml
+python -m inventory_template generate-env                --env <target env folder>    --schema <this folder> --template template.yml
 ```
 
 Run `init-schemas` again after the reference environment changes: it adds new objects and parameters and keeps your

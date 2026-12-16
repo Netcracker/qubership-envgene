@@ -4,15 +4,15 @@ from typing import Any
 
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
-from inventory_template_cli.export_rules import (CREDENTIAL_DATA_KEY, CREDENTIAL_TYPE_KEY, SOPS_KEY, ExportSchema,
+from inventory_template.export_rules import (CREDENTIAL_DATA_KEY, CREDENTIAL_TYPE_KEY, SOPS_KEY, ExportSchema,
                                                  is_nested_map)
-from inventory_template_cli.models import (ENV_DEFINITION_OBJECT_NAME, PARAM_SETS, CliError, Diagnostics,
+from inventory_template.models import (ENV_DEFINITION_OBJECT_NAME, PARAM_SETS, CliError, Diagnostics,
                                            EnvLocation, ExportRule, ItemStep, Mark, ParamPath, ReportLine,
                                            find_item, format_path, identity_key, is_keyed_list, relative)
-from inventory_template_cli.rules import (BRANCH_RULE_KEY, DESCRIPTION_YAML_KEY, README_NAME, OBJECT_TYPE_NAMES,
+from inventory_template.rules import (BRANCH_RULE_KEY, DESCRIPTION_YAML_KEY, README_NAME, OBJECT_TYPE_NAMES,
                                           SCHEMA_API_VERSION, SCHEMA_KIND, SchemaDirRules, find_schema_file, object_dir)
-from inventory_template_cli.source import SourceObject, read_source_environment
-from inventory_template_cli.yaml_io import dump, load_round_trip, write_text
+from inventory_template.source import SourceObject, read_source_environment
+from inventory_template.yaml_io import dump, load_round_trip, write_text
 
 DEFAULT_RULE = ExportRule.REQUIRE
 PARAM_SET_STRUCTURAL_RULES = {"name": ExportRule.KEEP, "version": ExportRule.EXCLUDE}

@@ -2,10 +2,10 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
-from inventory_template_cli.export_rules import DESCRIPTION_KEY, ITEMS_KEY, RULE_KEY, ExportSchema
-from inventory_template_cli.models import (ENV_DEFINITION_OBJECT_NAME, OBJECT_TYPES_BY_BLOCK, CliError, ExportRule,
+from inventory_template.export_rules import DESCRIPTION_KEY, ITEMS_KEY, RULE_KEY, ExportSchema
+from inventory_template.models import (ENV_DEFINITION_OBJECT_NAME, OBJECT_TYPES_BY_BLOCK, CliError, ExportRule,
                                            identity_key)
-from inventory_template_cli.yaml_io import read_plain
+from inventory_template.yaml_io import read_plain
 
 BRANCH_RULE_KEY = "_rule"
 DESCRIPTION_YAML_KEY = "_description"

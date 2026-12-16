@@ -110,9 +110,9 @@ Resource Profile Overrides are not supported: `envSpecificResourceProfiles` is `
 ## Next steps
 
 ```text
-python -m inventory_template_cli generate-inventory-template --env <reference env directory> --workspace <workspace>
-python -m inventory_template_cli init-values                 --env <target env directory>    --workspace <workspace>
-python -m inventory_template_cli generate-env                --env <target env directory>    --workspace <workspace>
+python -m inventory_template generate-inventory-template --env <reference env directory> --workspace <workspace>
+python -m inventory_template init-values                 --env <target env directory>    --workspace <workspace>
+python -m inventory_template generate-env                --env <target env directory>    --workspace <workspace>
 ```
 
 Run `init-schemas` again after the reference environment changes: it adds new objects and parameters and keeps your

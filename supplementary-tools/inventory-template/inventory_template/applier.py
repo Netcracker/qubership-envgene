@@ -1,9 +1,9 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from inventory_template_cli.models import (ENV_DEFINITION_BLOCK, OBJECT_TYPES, Action, InventoryObjectType,
+from inventory_template.models import (ENV_DEFINITION_BLOCK, OBJECT_TYPES, Action, InventoryObjectType,
                                            Diagnostics, Place, env_definition_path, relative)
-from inventory_template_cli.yaml_io import (add_descriptions, dump, is_sops_encrypted, load_round_trip, merge_into,
+from inventory_template.yaml_io import (add_descriptions, dump, is_sops_encrypted, load_round_trip, merge_into,
                                             quote_strings, to_commented, write_text)
 
 

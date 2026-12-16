@@ -8,18 +8,18 @@ import json
 from jsonschema import Draft7Validator
 from ruamel.yaml.comments import CommentedMap
 
-from inventory_template_cli.export_rules import ExportSchema, RuleResolver, is_nested_map, planning_rule_resolver
-from inventory_template_cli.locator import find_copies, find_object
-from inventory_template_cli.models import (ENV_DEFINITION_BLOCK, ENV_DEFINITION_OBJECT_NAME, OBJECT_TYPES, PARAM_SETS,
+from inventory_template.export_rules import ExportSchema, RuleResolver, is_nested_map, planning_rule_resolver
+from inventory_template.locator import find_copies, find_object
+from inventory_template.models import (ENV_DEFINITION_BLOCK, ENV_DEFINITION_OBJECT_NAME, OBJECT_TYPES, PARAM_SETS,
                                            Action, Diagnostics, EnvLocation, ExportRule, InventoryObjectType,
                                            ItemStep, Mark, ObjectRef, ParamPath, Place, ReportLine, child_at,
                                            env_definition_path, find_item, format_path, identity_key, is_keyed_list,
                                            relative)
-from inventory_template_cli.object_format import param_set_problems
-from inventory_template_cli.references import collect_references
-from inventory_template_cli.rules import RuleSet
-from inventory_template_cli.values import ObjectKey, ValuesInfo, value_at
-from inventory_template_cli.yaml_io import (find_null_value_paths, is_null_value, is_sops_encrypted, load_round_trip,
+from inventory_template.object_format import param_set_problems
+from inventory_template.references import collect_references
+from inventory_template.rules import RuleSet
+from inventory_template.values import ObjectKey, ValuesInfo, value_at
+from inventory_template.yaml_io import (find_null_value_paths, is_null_value, is_sops_encrypted, load_round_trip,
                                             merge_into, read_plain)
 
 TEMPLATE_SCHEMA_PATH = Path(__file__).resolve().parent / "schemas" / "inventory-template.schema.json"

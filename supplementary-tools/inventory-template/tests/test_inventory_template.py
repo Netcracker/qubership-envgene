@@ -3,7 +3,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from inventory_template_cli.__main__ import main
+from inventory_template.__main__ import main
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TARGET_ENV = Path("environments") / "target-cluster" / "new-env"

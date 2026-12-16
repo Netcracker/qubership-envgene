@@ -8,7 +8,7 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.error import YAMLError
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString, LiteralScalarString
 
-from inventory_template_cli.models import ENVGENE_NULL_VALUE, ItemStep, child_at, find_item, identity_key, is_keyed_list
+from inventory_template.models import ENVGENE_NULL_VALUE, ItemStep, child_at, find_item, identity_key, is_keyed_list
 
 _SAFE_YAML = YAML(typ="safe", pure=True)
 

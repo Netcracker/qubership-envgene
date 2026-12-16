@@ -2,7 +2,7 @@ import os
 import sys
 from typing import TextIO
 
-from inventory_template_cli.models import Diagnostics, Mark, ReportLine
+from inventory_template.models import Diagnostics, Mark, ReportLine
 
 SYMBOLS = {Mark.CREATED: "+", Mark.MERGED: "~", Mark.UNCHANGED: "=", Mark.SKIPPED: "-", Mark.EXPORTED: "+"}
 SUMMARY_ORDER = (Mark.EXPORTED, Mark.CREATED, Mark.MERGED, Mark.UNCHANGED, Mark.SKIPPED)

@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from inventory_template_cli.export_rules import ExportSchema
-from inventory_template_cli.locator import find_copies, find_object
-from inventory_template_cli.models import Diagnostics, EnvLocation, ObjectRef, Place, env_definition_path, relative
-from inventory_template_cli.references import collect_references
-from inventory_template_cli.yaml_io import read_plain
+from inventory_template.export_rules import ExportSchema
+from inventory_template.locator import find_copies, find_object
+from inventory_template.models import Diagnostics, EnvLocation, ObjectRef, Place, env_definition_path, relative
+from inventory_template.references import collect_references
+from inventory_template.yaml_io import read_plain
 
 
 @dataclass(frozen=True)

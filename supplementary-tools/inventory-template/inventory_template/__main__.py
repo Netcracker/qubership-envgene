@@ -2,16 +2,16 @@ import argparse
 import sys
 from pathlib import Path
 
-from inventory_template_cli.applier import apply_content
-from inventory_template_cli.exporter import export_template
-from inventory_template_cli.models import (CliError, Command, CommandFailed, Diagnostics, EnvLocation,
+from inventory_template.applier import apply_content
+from inventory_template.exporter import export_template
+from inventory_template.models import (CliError, Command, CommandFailed, Diagnostics, EnvLocation,
                                            env_definition_path)
-from inventory_template_cli.planner import plan
-from inventory_template_cli.report import Style, color_enabled, print_report, render
-from inventory_template_cli.rules import README_NAME, load_rules
-from inventory_template_cli.schema_drafts import init_schemas
-from inventory_template_cli.values import apply_values, init_values, load_values, values_dir_of
-from inventory_template_cli.yaml_io import dump, read_plain, write_text
+from inventory_template.planner import plan
+from inventory_template.report import Style, color_enabled, print_report, render
+from inventory_template.rules import README_NAME, load_rules
+from inventory_template.schema_drafts import init_schemas
+from inventory_template.values import apply_values, init_values, load_values, values_dir_of
+from inventory_template.yaml_io import dump, read_plain, write_text
 
 SCHEMAS_DIR = "schemas"
 TEMPLATE_DIR = "template"
@@ -44,7 +44,7 @@ class Workspace:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="inventory_template_cli", description="Inventory Template CLI")
+    parser = argparse.ArgumentParser(prog="inventory_template", description="Inventory Template CLI")
     commands = parser.add_subparsers(dest="command", required=True)
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--env", type=Path, required=True,

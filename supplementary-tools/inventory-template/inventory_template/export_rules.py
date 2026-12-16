@@ -2,7 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from inventory_template_cli.models import (ENV_DEFINITION_OBJECT_NAME, ENVGENE_NULL_VALUE,
+from inventory_template.models import (ENV_DEFINITION_OBJECT_NAME, ENVGENE_NULL_VALUE,
                                            ITEM_IDENTITY_KEYS, ExportRule, ItemStep, ParamPath,
                                            identity_key, is_keyed_list)
 
@@ -37,7 +37,7 @@ class ExportSchema:
 
     @classmethod
     def shipped_env_definition(cls) -> "ExportSchema":
-        from inventory_template_cli.rules import load_schema_file
+        from inventory_template.rules import load_schema_file
         return load_schema_file(SHIPPED_ENV_DEFINITION_SCHEMA)
 
     def description_for(self, path: ParamPath) -> str | None:

@@ -3,14 +3,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from inventory_template_cli.export_rules import SHIPPED_ENV_DEFINITION_SCHEMA, ExportSchema, is_nested_map
-from inventory_template_cli.models import (CREDENTIALS, ENV_DEFINITION_BLOCK, ENV_DEFINITION_OBJECT_NAME,
+from inventory_template.export_rules import SHIPPED_ENV_DEFINITION_SCHEMA, ExportSchema, is_nested_map
+from inventory_template.models import (CREDENTIALS, ENV_DEFINITION_BLOCK, ENV_DEFINITION_OBJECT_NAME,
                                            ENVGENE_NULL_VALUE, OBJECT_TYPES, CliError, Diagnostics, EnvLocation,
                                            ExportRule, ItemStep, Mark, ParamPath, ReportLine, child_at, find_item,
                                            format_path, identity_key, is_keyed_list, relative)
-from inventory_template_cli.rules import (BRANCH_RULE_KEY, DESCRIPTION_YAML_KEY, OBJECT_TYPE_NAMES,
+from inventory_template.rules import (BRANCH_RULE_KEY, DESCRIPTION_YAML_KEY, OBJECT_TYPE_NAMES,
                                           YAML_SUFFIXES, RuleSet, find_schema_file, object_dir)
-from inventory_template_cli.yaml_io import add_descriptions, dump, is_null_value, load_round_trip, read_plain, write_text
+from inventory_template.yaml_io import add_descriptions, dump, is_null_value, load_round_trip, read_plain, write_text
 
 VALUES_API_VERSION = "v1"
 VALUES_KIND = "InventoryValues"

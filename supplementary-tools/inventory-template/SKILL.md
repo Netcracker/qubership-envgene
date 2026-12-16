@@ -24,10 +24,10 @@ not a judgement step. The judgement is in the export schemas and the Inventory v
 ## Invoke
 
 ```sh
-python3 -m inventory_template_cli init-schemas                --env <reference-env> --workspace <workspace>
-python3 -m inventory_template_cli generate-inventory-template --env <reference-env> --workspace <workspace>
-python3 -m inventory_template_cli init-values                 --env <target-env>    --workspace <workspace>
-python3 -m inventory_template_cli generate-env                --env <target-env>    --workspace <workspace>
+python3 -m inventory_template init-schemas                --env <reference-env> --workspace <workspace>
+python3 -m inventory_template generate-inventory-template --env <reference-env> --workspace <workspace>
+python3 -m inventory_template init-values                 --env <target-env>    --workspace <workspace>
+python3 -m inventory_template generate-env                --env <target-env>    --workspace <workspace>
 ```
 
 Run from this directory. Between the commands, the schemas and the Inventory values are edited by hand. See

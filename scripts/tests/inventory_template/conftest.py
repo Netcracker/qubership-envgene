@@ -1,11 +1,16 @@
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
 from envgene_shared.utils.business_utils import get_envgene_config_yaml
+
+# The Inventory Template CLI package lives under supplementary-tools, outside the test PYTHONPATH (repo root + scripts);
+# put it on sys.path so `inventory_template` imports during collection.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "supplementary-tools" / "inventory-template"))
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[3] / "schemas"
 

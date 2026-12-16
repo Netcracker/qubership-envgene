@@ -16,10 +16,10 @@ updates target environments from it. Self-contained, with no network and no EnvG
 Run from this directory:
 
 ```sh
-python3 -m inventory_template_cli init-schemas                --env <reference-env> --workspace <workspace>
-python3 -m inventory_template_cli generate-inventory-template --env <reference-env> --workspace <workspace>
-python3 -m inventory_template_cli init-values                 --env <target-env>    --workspace <workspace>
-python3 -m inventory_template_cli generate-env                --env <target-env>    --workspace <workspace>
+python3 -m inventory_template init-schemas                --env <reference-env> --workspace <workspace>
+python3 -m inventory_template generate-inventory-template --env <reference-env> --workspace <workspace>
+python3 -m inventory_template init-values                 --env <target-env>    --workspace <workspace>
+python3 -m inventory_template generate-env                --env <target-env>    --workspace <workspace>
 ```
 
 - `--env`: the environment directory, `<instance-repo>/environments/<cluster>/<environment>`. The reference

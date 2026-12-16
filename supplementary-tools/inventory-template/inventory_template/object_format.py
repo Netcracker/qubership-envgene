@@ -4,7 +4,7 @@ from pathlib import Path
 
 from jsonschema import Draft7Validator
 
-from inventory_template_cli.models import identity_key
+from inventory_template.models import identity_key
 
 PARAM_SET_SCHEMA_PATH = Path(__file__).resolve().parent / "schemas" / "paramset.schema.json"
 

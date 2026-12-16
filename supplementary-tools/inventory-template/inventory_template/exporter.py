@@ -4,14 +4,14 @@ from pathlib import Path
 
 from ruamel.yaml.comments import CommentedMap
 
-from inventory_template_cli.export_rules import ExportSchema, export_credentials, export_object
-from inventory_template_cli.models import (ENV_DEFINITION_BLOCK, OBJECT_TYPES, PARAM_SETS,
+from inventory_template.export_rules import ExportSchema, export_credentials, export_object
+from inventory_template.models import (ENV_DEFINITION_BLOCK, OBJECT_TYPES, PARAM_SETS,
                                            TEMPLATE_API_VERSION, TEMPLATE_KIND, Diagnostics, EnvLocation, ExportRule,
                                            Mark, ParamPath, Place, ReportLine, format_path, relative)
-from inventory_template_cli.object_format import duplicate_applications, param_set_problems
-from inventory_template_cli.rules import RuleSet
-from inventory_template_cli.source import read_source_environment
-from inventory_template_cli.yaml_io import add_descriptions, find_null_value_paths, quote_strings, to_commented
+from inventory_template.object_format import duplicate_applications, param_set_problems
+from inventory_template.rules import RuleSet
+from inventory_template.source import read_source_environment
+from inventory_template.yaml_io import add_descriptions, find_null_value_paths, quote_strings, to_commented
 
 UNKNOWN_COMMIT = "unknown"
 ENV_DEFINITION_CONTENT_COLUMN = 6

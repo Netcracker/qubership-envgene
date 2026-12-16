@@ -23,10 +23,10 @@ target/                                      Instance repository with the target
 Commands, run from this directory:
 
 ```text
-python -m inventory_template_cli init-schemas                --env reference/environments/ref-cluster/ref-env    --workspace workspace
-python -m inventory_template_cli generate-inventory-template --env reference/environments/ref-cluster/ref-env    --workspace workspace
-python -m inventory_template_cli init-values                 --env target/environments/target-cluster/new-env --workspace workspace
-python -m inventory_template_cli generate-env                --env target/environments/target-cluster/new-env --workspace workspace
+python -m inventory_template init-schemas                --env reference/environments/ref-cluster/ref-env    --workspace workspace
+python -m inventory_template generate-inventory-template --env reference/environments/ref-cluster/ref-env    --workspace workspace
+python -m inventory_template init-values                 --env target/environments/target-cluster/new-env --workspace workspace
+python -m inventory_template generate-env                --env target/environments/target-cluster/new-env --workspace workspace
 ```
 
 ## How a parameter goes from the reference to the target environment

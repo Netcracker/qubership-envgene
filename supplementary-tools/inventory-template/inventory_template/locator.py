@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from inventory_template_cli.models import LEVELS, InventoryObjectType, ObjectRef, Place, level_dir
-from inventory_template_cli.yaml_io import find_yaml_file, find_yaml_files
+from inventory_template.models import LEVELS, InventoryObjectType, ObjectRef, Place, level_dir
+from inventory_template.yaml_io import find_yaml_file, find_yaml_files
 
 
 @dataclass(frozen=True)

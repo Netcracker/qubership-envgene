@@ -1,8 +1,8 @@
 from typing import Any
 
-from inventory_template_cli.export_rules import RuleResolver
-from inventory_template_cli.models import OBJECT_TYPES, ExportRule, ObjectRef, ParamPath
-from inventory_template_cli.yaml_io import is_null_value
+from inventory_template.export_rules import RuleResolver
+from inventory_template.models import OBJECT_TYPES, ExportRule, ObjectRef, ParamPath
+from inventory_template.yaml_io import is_null_value
 
 
 def collect_references(env_definition: dict, rule_of: RuleResolver | None = None) -> list[ObjectRef]:
