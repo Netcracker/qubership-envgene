@@ -80,3 +80,40 @@ def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = 
     deploy_plan = EnvgeneDeployPlan(entities=entities)
     deploy_plan.write(output_path)
     return deploy_plan
+
+
+def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict) -> EnvgeneDeployPlan:
+    if not saved_plan.entities:
+        return saved_plan
+    if not namespace_map:
+        raise ValueError(
+            "The rendered namespace set is empty while the saved Deploy Plan still references "
+            "namespaces - refusing to treat every namespace as removed. Check the Environment "
+            "Template rendering."
+        )
+
+    kept: list[DeployPlanEntity] = []
+
+    for entity in saved_plan.entities:
+        postfix = entity.deploy_postfix
+        new_name = namespace_map.get(postfix) if postfix else None
+
+        if not postfix or isinstance(new_name, dict) or new_name == entity.namespace:
+            kept.append(entity)
+            continue
+
+        app = entity.version.split(":")[0]
+        if new_name is None:
+            logger.warning(f"deployPostfix '{postfix}' is no longer rendered by the Environment "
+                           f"Template - dropping the Deploy Plan entry of application '{app}' "
+                           f"in namespace '{entity.namespace}'")
+            continue
+
+        logger.warning(f"Namespace of deployPostfix '{postfix}' is renamed "
+                       f"'{entity.namespace}' -> '{new_name}' - updating the saved Deploy Plan "
+                       f"entry of application '{app}' to the new namespace")
+        entity.namespace = new_name
+        kept.append(entity)
+
+    saved_plan.entities = kept
+    return saved_plan

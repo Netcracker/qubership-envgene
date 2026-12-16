@@ -9,7 +9,7 @@ from envgenehelper.business_helper import (
 from envgene_shared.utils.collections_utils import split_multi_value_param
 from envgene_shared.utils.logger import logger
 from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
-from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan, resolve_namespace_entry
+from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan, reconcile_deploy_plan, resolve_namespace_entry
 
 from build_env.namespace_render import NAMESPACE_MAP_FILE
 from pipeline.pipeline_parameters import PipelineParametersHandler
@@ -89,6 +89,7 @@ def merge_deployment_plan(ctx: PipelineParametersHandler) -> None:
     )
 
     delta = EnvgeneDeployPlan(entities=filtered_deploy_plan.entities)
+    reconcile_deploy_plan(ctx.deploy_plan, namespace_map)
     merged = DeploymentPlanCalculator.merge(source=ctx.deploy_plan, dest=delta)
     ctx.deploy_plan = EnvgeneDeployPlan(entities=merged.entities)
     ctx.deploy_plan.write()

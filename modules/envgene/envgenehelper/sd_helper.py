@@ -3,6 +3,7 @@ from pathlib import Path
 
 from envgene_shared.utils.business_utils import to_bool
 from envgene_shared.utils.logger import logger
+from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
 from envgenehelper.business_helper import INVENTORY_DIR_NAME, get_current_env_dir_from_env_vars, get_env_dir_by_env_cluster_name
 
 SD_FILE_NAME = "sd.yaml"
@@ -163,3 +164,35 @@ def get_sd_dir() -> Path:
 def get_sd_dir_by_env_cluster_name(cluster_name, environment_name) -> Path:
     instance_dir = get_env_dir_by_env_cluster_name(cluster_name, environment_name)
     return Path(f'{instance_dir}/{INVENTORY_DIR_NAME}/solution-descriptor/')
+
+
+def trim_committed_solution_descriptor(sd_path: Path, namespace_map: dict) -> None:
+    sd_data = openYaml(sd_path, safe_load=True, allow_default=True, default_yaml=dict) or {}
+    applications = sd_data.get("applications") or []
+    if not applications:
+        return
+    if not namespace_map:
+        raise ValueError(
+            "The rendered namespace set is empty while the committed Solution Descriptor still "
+            "references namespaces - refusing to treat every namespace as removed. Check the "
+            "Environment Template rendering."
+        )
+
+    kept = []
+    removed_count = 0
+    for app in applications:
+        deploy_postfix = app.get("deployPostfix") if isinstance(app, dict) else None
+        if isinstance(deploy_postfix, str) and deploy_postfix not in namespace_map:
+            removed_count += 1
+            logger.warning(f"Removing application '{app.get('version')}' from the committed Solution Descriptor: "
+                           f"deployPostfix '{deploy_postfix}' is no longer rendered by the Environment "
+                           f"Template")
+        else:
+            kept.append(app)
+    if not removed_count:
+        return
+
+    sd_data["applications"] = kept
+    writeYamlToFile(sd_path, sd_data)
+    logger.info(f"Trimmed the committed Solution Descriptor at {sd_path}: "
+                f"{removed_count} of {len(applications)} application(s) removed")
