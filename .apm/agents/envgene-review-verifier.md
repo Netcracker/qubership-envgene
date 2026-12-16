@@ -29,6 +29,8 @@ Never change the working tree, the index, HEAD or branches. Do not dispatch othe
 5. Decide:
    - `confirmed`: the trace holds. Keep or correct the severity, with the reason.
    - `rejected`: the code, the trace, the premise or the rule is wrong. Give your own trace or quote that shows it.
+   - `rejected` also when the finding re-raises a decision row of the ledger or a minor finding the ledger lists as
+     not fixed: name the row.
    - `unverified`: you cannot decide from the repository (needs a live cluster, an external registry). Say what
      would decide it.
 
