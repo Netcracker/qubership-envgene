@@ -87,6 +87,10 @@ summary.rule-id {
 }
 .chip-fix { background: #e8f0fe; border-color: #9db7e8; }
 .chip-review { background: #eee; border-color: #bbb; }
+.chip-ai { background: #e6f4ea; border-color: #8cc79b; }
+.chip-approval { background: #fff4d6; border-color: #e0b84d; }
+.fx { margin: 0.4rem 0 0; }
+.fx + .suggestion { margin-top: 0.45rem; }
 .execution-errors { border: 2px solid #9b1c1c; background: #fdecec; padding: 0.8rem; margin-bottom: 1rem; }
 .execution-errors h2 { margin-top: 0; font-size: 1.15rem; }
 .skipped-checks { border: 2px solid #b97800; background: #fff8e8; padding: 0.8rem; margin-bottom: 1rem; }
@@ -159,12 +163,112 @@ def _prose(text: str) -> str:
     return marked.replace("\n", "<br>\n")
 
 
+_APPROVAL_HINT = re.compile(
+    r"\AUser Approval Required\n\nProposed action: (?P<action>.*)\n\nOutcome: (?P<outcome>.*)\Z",
+    re.DOTALL,
+)
+_RECORD_HINT = re.compile(
+    r"\ANo Approval Required\n\nAction: (?P<action>.*)\n\nOutcome: (?P<outcome>.*)\Z",
+    re.DOTALL,
+)
+_INLINE = re.compile(r"(`[^`]*`|\*\*.+?\*\*)", re.DOTALL)
+_FILE_NAME = re.compile(r"[\w.-]+\.ya?ml")
+
+
+_PLACE12_BLOCKED = (
+    "Template relocation proposal not generated.",
+    "no keys can be merged or reused",
+    "Stop here. Fix the template input, then run the check again.",
+)
+_PLACE12_EDIT = (
+    "Create file:",
+    "Merge into file:",
+    "Whole ParameterSet transfer",
+    "create ParameterSet",
+    "delete the same",
+)
+
+
+def _suggestion(item: Finding) -> str:
+    if item.rule == "PLACE-13":
+        framed = _place13_suggestion(item.hint)
+        if framed is not None:
+            return framed
+    if item.rule == "PLACE-12" and item.hint:
+        return _place12_suggestion(item.hint)
+    return _prose(item.hint)
+
+
+def _place12_suggestion(hint: str) -> str:
+    blocked = any(marker in hint for marker in _PLACE12_BLOCKED)
+    proposes_edit = any(marker in hint for marker in _PLACE12_EDIT)
+    if blocked and not proposes_edit:
+        chip_class, chip_text, lead, outcome = (
+            "chip-ai",
+            "No Approval Required",
+            "Action",
+            "Recorded. No files changed.",
+        )
+        sentence = "No ParameterSet change is proposed. The notes below say why."
+    else:
+        chip_class, chip_text, lead, outcome = (
+            "chip-approval",
+            "User Approval Required",
+            "Proposed action",
+            "Awaiting approval. No file changed.",
+        )
+        sentence = "Follow this recipe only after someone confirms these values belong in the template."
+    return (
+        f'<span class="chip {chip_class}">{html.escape(chip_text)}</span>'
+        f'<p class="fx"><strong>{html.escape(lead)}:</strong> {html.escape(sentence)}</p>'
+        f"{_prose(hint)}"
+        f'<p class="fx"><strong>Outcome:</strong> {html.escape(outcome)}</p>'
+    )
+
+
+def _place13_suggestion(hint: str) -> str | None:
+    approval = _APPROVAL_HINT.match(hint)
+    if approval:
+        return _framed("chip-approval", "User Approval Required", "Proposed action", approval)
+    recorded = _RECORD_HINT.match(hint)
+    if recorded:
+        return _framed("chip-ai", "No Approval Required", "Action", recorded)
+    return None
+
+
+def _framed(chip_class: str, chip_text: str, lead: str, match: re.Match[str]) -> str:
+    return (
+        f'<span class="chip {chip_class}">{html.escape(chip_text)}</span>'
+        f'<p class="fx"><strong>{html.escape(lead)}:</strong> {_inline(match.group("action"))}</p>'
+        f'<p class="fx"><strong>Outcome:</strong> {_inline(match.group("outcome"))}</p>'
+    )
+
+
+def _inline(text: str) -> str:
+    pieces: list[str] = []
+    cursor = 0
+    for match in _INLINE.finditer(text):
+        pieces.append(_plain_inline(text[cursor:match.start()]))
+        token = match.group(0)
+        if token.startswith("`"):
+            pieces.append(f"<code>{html.escape(token[1:-1])}</code>")
+        else:
+            pieces.append(f"<em>{html.escape(token[2:-2])}</em>")
+        cursor = match.end()
+    pieces.append(_plain_inline(text[cursor:]))
+    return "".join(pieces)
+
+
+def _plain_inline(text: str) -> str:
+    return _FILE_NAME.sub(r'<span class="file">\g<0></span>', html.escape(text))
+
+
 def _card(item: Finding, root: Path) -> list[str]:
     rows = (
         ("FILE", _file_html(item, root)),
         ("ISSUE", _prose(item.message)),
         ("ACTION", _chip(item.action.value)),
-        ("FIX SUGGESTION", _prose(item.hint)),
+        ("FIX SUGGESTION", _suggestion(item)),
     )
     parts = ['<div class="finding">']
     for label, value in rows:

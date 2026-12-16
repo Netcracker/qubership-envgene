@@ -27,7 +27,10 @@ The finding cards stay inside the section.
 Checks run and reports list rules in this order: PLACE-4, PLACE-13, PLACE-12, PLACE-6, PLACE-8, PLACE-10, then the remaining rules in their previous catalog order.
 JSON serializes each finding with its related locations, preserving the shared rule order.
 HTML preserves multiline recommendations in escaped, wrapping preformatted blocks.
+A PLACE-13 Review suggestion is a chip, an action, and an outcome, not a preformatted block.
 PLACE-12 groups compatible shared values into one recommendation.
+Its HTML suggestion keeps that recipe in a preformatted block and adds the same approval chip and outcome.
+JSON keeps the recipe text.
 Both modes show actual values in ParameterSet YAML.
 Without template context, the recommendation identifies a logical association and append-only reference item,
 using a name substitution slot without inventing destination files.

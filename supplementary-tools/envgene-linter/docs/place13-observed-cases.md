@@ -81,12 +81,13 @@ linter does not edit files.
 10. Environment with no solution descriptor. Cloud and namespace keys produce a skipped check, not an
     accept or reject finding. An `applications[]` entry can still be judged for that one application.
     About 550 environments have no solution descriptor applications.
-11. No reached application accepts the key. Review, and the review calls the key a delete candidate. The
-    repositories cannot show this. The generated schemas must refuse one key on purpose.
+11. No reached application accepts the key. Review. The suggestion proposes removing the key and waits
+    for approval. It does not change the file. The repositories cannot show this. The generated schemas
+    must refuse one key on purpose.
 12. A reached application has a service with no `values.schema.json`. Review. The card names the
-    application version and that service. It does not list the parameters. The suggestion asks to add
-    `values.schema.json` for that application's Helm chart. The repositories cannot show this. One
-    generated application must ship an unresolved service.
+    application version and that service. It does not list the parameters. The suggestion records the
+    service as having no `values.schema.json` and does not ask for a schema to be created. The
+    repositories cannot show this. One generated application must ship an unresolved service.
 13. The catalog marks the key `internal` or `envSpecific`. No PLACE-13 finding, even when other reached
     applications do not list the key.
 14. The key is a child of a map with `additionalProperties: true`. That application accepts the key.

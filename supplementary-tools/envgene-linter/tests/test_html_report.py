@@ -207,6 +207,63 @@ def test_ensure_report_ignored_skips_when_present(tmp_path):
     assert gitignore.read_bytes() == before
 
 
+def test_place13_approval_suggestion_is_a_chip_and_two_paragraphs():
+    hint = (
+        "User Approval Required\n"
+        "\n"
+        "Proposed action: Remove the 2 keys listed in this finding from env-specific-param.yml.\n"
+        "\n"
+        "Outcome: Awaiting approval. No file changed."
+    )
+    body = render_html([_finding(rule="PLACE-13", action=Action.REVIEW, hint=hint)], Path("/repo"))
+    assert "chip-approval" in body
+    assert ">User Approval Required</span>" in body
+    assert "<strong>Proposed action:</strong>" in body
+    assert '<span class="file">env-specific-param.yml</span>' in body
+    assert "Awaiting approval. No file changed." in body
+    assert "<pre" not in body
+
+
+def test_place13_record_suggestion_escapes_code_and_marks_the_application():
+    hint = (
+        "No Approval Required\n"
+        "\n"
+        "Action: Remove `<tag>` (value `<b>`) is not used. Record `sample-notes` for **sample-gamma**.\n"
+        "\n"
+        "Outcome: Recorded. No files changed."
+    )
+    body = render_html([_finding(rule="PLACE-13", action=Action.REVIEW, hint=hint)], Path("/repo"))
+    assert "chip-ai" in body
+    assert ">No Approval Required</span>" in body
+    assert "<code>&lt;tag&gt;</code>" in body
+    assert "<code>&lt;b&gt;</code>" in body
+    assert "<em>sample-gamma</em>" in body
+    assert "<tag>" not in body
+    assert "**" not in body
+
+
+def test_place12_recipe_keeps_yaml_and_asks_for_approval():
+    hint = 'REVIEW ONLY.\nParameterSet YAML:\nname: "example"\nparameters:\n  SETTING: "<script>example</script>"'
+    body = render_html([_finding(rule="PLACE-12", action=Action.REVIEW, hint=hint)], Path("/repo"))
+    assert "chip-approval" in body
+    assert ">User Approval Required</span>" in body
+    assert "Proposed action:" in body
+    assert "Awaiting approval. No file changed." in body
+    assert "<pre" in body
+    assert "SETTING: &quot;&lt;script&gt;example&lt;/script&gt;&quot;" in body
+    assert "<script>example</script>" not in body
+
+
+def test_place12_blocked_recipe_needs_no_approval():
+    hint = "Template relocation proposal not generated.\nReview: the descriptor is dynamic."
+    body = render_html([_finding(rule="PLACE-12", action=Action.REVIEW, hint=hint)], Path("/repo"))
+    assert "chip-ai" in body
+    assert ">No Approval Required</span>" in body
+    assert "Recorded. No files changed." in body
+    assert ">User Approval Required</span>" not in body
+    assert "Template relocation proposal not generated." in body
+
+
 def test_multiline_guidance_preserves_yaml_indentation_and_escapes_content():
     hint = 'ParameterSet YAML:\nname: "example"\nparameters:\n  SETTING: "<script>example</script>"'
     body = render_html([_finding(hint=hint)], Path("/repo"))

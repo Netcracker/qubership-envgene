@@ -30,6 +30,13 @@
   copy of the cluster public host.
   The public-host hint is `${CLOUD_PUBLIC_HOST}`.
   Pass `-t` when the template is a separate repository.
+- PLACE-13 review suggestions say whether a change waits for approval
+  or only records a fact.
+  The HTML card shows that as a chip, an action, and an outcome.
+  The issue text is unchanged.
+- PLACE-12 keeps its recipe.
+  The HTML report adds the same chip and outcome around that recipe.
+  JSON keeps the recipe text.
 - No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.7
