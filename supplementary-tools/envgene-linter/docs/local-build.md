@@ -143,11 +143,15 @@ Both report locations appear in the terminal:
 ```text
 HTML report saved here: /path/to/instance-repository/envgene-linter-report.html
 JSON report saved here: /path/to/instance-repository/envgene-linter-report.json
+Helm parameter catalog saved here: /path/to/instance-repository/envgene-linter-helm-parameter-catalog
 ```
 
 Open the HTML report in your browser. Use the JSON report for automated processing or AI tools.
 Add `--console` if you also want findings in the terminal.
 Each successful check replaces both reports in the checked repository and adds their filenames to its `.gitignore`.
+When PLACE-13 uses a Helm parameter catalog, that check also writes
+`envgene-linter-helm-parameter-catalog` next to the reports.
+The catalog notice appears only for that run. A later check with no catalog removes the directory.
 Recommendations do not change configuration files.
 For template-only checks and the complete option reference, see
 [Choosing the repository to check](/supplementary-tools/envgene-linter/README.md#choosing-the-repository-to-check).

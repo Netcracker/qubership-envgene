@@ -78,6 +78,8 @@ HTML report saved here: /path/to/instance-repository/envgene-linter-report.html
 JSON report saved here: /path/to/instance-repository/envgene-linter-report.json
 ```
 
+When the check uses a Helm parameter catalog, the same directory also receives
+`envgene-linter-helm-parameter-catalog/`.
 Open the HTML file in a browser. Use the JSON file for automated processing or AI tools.
 To also print findings in the terminal:
 
@@ -266,9 +268,14 @@ Skipped checks appear in a visible `Incomplete checks` section. A skip-only repo
 On each check:
 
 1. The linter creates or overwrites `<REPO>/envgene-linter-report.html` and `<REPO>/envgene-linter-report.json`.
-2. After writing both reports, it adds their filenames to `<REPO>/.gitignore` if needed.
+   When PLACE-13 uses a Helm parameter catalog, it also writes `<REPO>/envgene-linter-helm-parameter-catalog/`
+   with `index.yaml` and one YAML file per application version.
+   A later check that has no catalog removes that directory.
+2. After writing the reports, it adds their filenames to `<REPO>/.gitignore` if needed.
+   The catalog directory name is added when the catalog is written.
    Existing ignore entries are preserved.
 3. It prints `HTML report saved here: <absolute-path>` and `JSON report saved here: <absolute-path>` to stderr.
+   A saved catalog adds `Helm parameter catalog saved here: <absolute-path>`.
 
 The `--console` flag adds a terminal report. Configuration files are not changed.
 The `--html` flag was removed in `0.0.2`. Remove it from existing commands.

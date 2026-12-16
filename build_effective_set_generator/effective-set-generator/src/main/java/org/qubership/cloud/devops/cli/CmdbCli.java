@@ -148,10 +148,10 @@ public class CmdbCli implements Callable<Integer> {
         ObjectMapper mapper = new ObjectMapper();
         JsonNode root = mapper.readTree(customParams);
         boolean hasNamespaces = root.has("namespaces");
-        boolean hasGlobal = root.has("deployment") || root.has("runtime");
+        boolean hasGlobal = root.has("deployment") || root.has("runtime") || root.has("pipeline");
         if (hasNamespaces && hasGlobal) {
             throw new IllegalArgumentException(
-                    "CUSTOM_PARAMS cannot contain both top-level deployment/runtime and namespaces keys");
+                    "CUSTOM_PARAMS cannot contain both top-level deployment/runtime/pipeline and namespaces keys");
         }
         if (hasNamespaces) {
             parseNamespaceScopedCustomParams(mapper, root.get("namespaces"));
@@ -163,6 +163,10 @@ public class CmdbCli implements Callable<Integer> {
         }
         if (root.has("runtime")) {
             sharedData.setCustomRuntimeParamMap(mapper.convertValue(root.get("runtime"), new TypeReference<>() {
+            }));
+        }
+        if (root.has("pipeline")) {
+            sharedData.setCustomPipelineParamMap(mapper.convertValue(root.get("pipeline"), new TypeReference<>() {
             }));
         }
     }
@@ -178,6 +182,10 @@ public class CmdbCli implements Callable<Integer> {
             String namespace = entry.getKey();
             namespaceKeys.add(namespace);
             JsonNode namespaceNode = entry.getValue();
+            if (namespaceNode.has("pipeline")) {
+                throw new IllegalArgumentException("CUSTOM_PARAMS namespaces." + namespace
+                        + " cannot contain 'pipeline'; it is only allowed at the top level");
+            }
             if (namespaceNode.has("deployment")) {
                 deployByNamespace.put(namespace, mapper.convertValue(namespaceNode.get("deployment"), new TypeReference<>() {
                 }));

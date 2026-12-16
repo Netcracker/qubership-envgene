@@ -1,0 +1,12 @@
+{
+  "pipeline": {
+    "DISABLE_CRD": "true"
+  },
+  "namespaces": {
+    "pg": {
+      "deployment": {
+        "username": "minio-cred_username"
+      }
+    }
+  }
+}

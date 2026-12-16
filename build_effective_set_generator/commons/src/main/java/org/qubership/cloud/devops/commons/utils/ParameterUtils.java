@@ -20,7 +20,6 @@ import lombok.experimental.UtilityClass;
 import org.apache.commons.collections4.MapUtils;
 import org.qubership.cloud.devops.commons.exceptions.ExternalCredProcessingException;
 import org.qubership.cloud.devops.commons.pojo.extcreds.ExtCredEntities;
-import org.qubership.cloud.devops.commons.pojo.parameterset.CustomParameterDTO;
 import org.qubership.cloud.devops.commons.utils.extcreds.ExternalCredUtils;
 
 import java.util.*;
@@ -105,6 +104,18 @@ public class ParameterUtils {
                 .secured(original.isSecured())
                 .translated(original.getTranslated())
                 .build();
+    }
+
+    public static void mergeCustomIntoSecured(Map<String, Object> plainParams,
+                                              Map<String, Object> securedParams,
+                                              Map<String, Object> customParams) {
+        if (MapUtils.isEmpty(customParams)) {
+            return;
+        }
+        customParams.forEach((key, value) -> {
+            plainParams.remove(key);
+            securedParams.put(key, value);
+        });
     }
 
     public static void splitBgDomainParams(Map<String, Object> bgDomainMap,

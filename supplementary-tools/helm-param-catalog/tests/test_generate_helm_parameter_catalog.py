@@ -290,7 +290,10 @@ def test_generate_catalog_is_deterministic_and_records_missing_schemas(
             "reason": "values.schema.json not found",
         }
     ]
-    assert generated["services"][0]["serviceName"] == "sample-service"
+    assert [item["serviceName"] for item in generated["services"]] == ["sample-service"]
+    assert "helper-image" not in {
+        item["serviceName"] for item in generated["services"] + generated["unresolvedServices"]
+    }
     assert generated["source"]["artifact"]["charts"][0]["fullChartName"] == (
         "https://artifacts.example.test/nc.helm.charts/Sample-App-1.2.3.tgz"
     )

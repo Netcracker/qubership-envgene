@@ -21,7 +21,7 @@ def test_cli_reports_incomplete_jinja_checks_without_disclosing_source(tmp_path)
           '# template\n# second line\n{{ synthetic_private_name + }}\n')
     write(tmp_path, 'templates/valid.yml.j2', '{% include "missing.j2" %}\n')
 
-    result = CliRunner(mix_stderr=False).invoke(main, ['check', str(tmp_path)])
+    result = CliRunner().invoke(main, ['check', str(tmp_path)])
 
     assert result.exit_code == 0, result.output
     html = (tmp_path / 'envgene-linter-report.html').read_text()

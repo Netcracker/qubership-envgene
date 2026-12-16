@@ -1,5 +1,10 @@
 # EnvGene Linter changelog
 
+- [1.2.7](#127)
+- [1.2.6](#126)
+- [1.2.5](#125)
+- [1.2.4](#124)
+- [1.2.3](#123)
 - [1.2.2](#122)
 - [1.2.1](#121)
 - [1.2.0](#120)
@@ -15,6 +20,68 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.7
+
+- Report a downloaded Helm chart that is missing `values.schema.json` as one Review.
+  The card names each application version and the services without a schema.
+  It does not list the parameters.
+  The files on the card are the solution descriptors that name those applications.
+  One application version stays one sentence, including when several environments deploy it.
+  The suggestion asks to add `values.schema.json` for that application's Helm chart, one line per application version.
+- In an instance object the Effective Set reads, point a repeated environment name at the
+  parameter that already holds it.
+  The hint is `${environmentName}`, `${ENVIRONMENT_NAME}`, or `${DEPLOYMENT_ENV}`, in that order.
+  The maps are `deployParameters`, `e2eParameters`, `technicalConfigurationParameters`, and
+  `globalE2EParameters.environmentParameters`.
+  `inventory.environmentName` is not a calculator parameter, so a single copy stays silent.
+- In `deployParameters` on an instance object the Effective Set reads, point a literal cluster
+  public host at `${CLOUD_PUBLIC_HOST}`.
+  One copy is enough. `publicUrl` is the source and stays silent.
+  The key `CLOUD_PUBLIC_HOST` stays silent, because that entry replaces the macro.
+- No configuration migration is required. The command does not modify configuration files.
+
+## 1.2.6
+
+- Leave an application out of parameter comparison when its Helm chart did not load.
+  A download failure stays one Review.
+  A chart that was downloaded but could not be read is also one Review.
+  The card names the application version, the error, and the solution descriptors.
+  Only `env-specific-param.yml` is still compared, including its cloud parameters.
+  The Review names that exception.
+  Other parameter files are not compared when that application has no Helm chart.
+- No configuration migration is required. The command does not modify configuration files.
+
+## 1.2.5
+
+- Accept a parent parameter that sets a value on a direct Helm dependency.
+  The catalog reads that dependency's `values.schema.json` from the parent `Chart.yaml`.
+  It prefixes those keys with the dependency name, or with its alias when the dependency has one.
+- Report deployment artifacts that could not be downloaded as one Review.
+  The card names each application version and the solution descriptors that name it.
+  Parameters for those applications are not compared with a Helm schema.
+- Group parameters in one file that no application accepts into one Review.
+  Group parameters in one file that reach an application absent from the catalog into one Review.
+  A file with one such parameter keeps a Review for that parameter.
+  The grouped card lists the parameter names and does not repeat their values.
+- No configuration migration is required. The command does not modify configuration files.
+
+## 1.2.4
+
+- Skip Deployment Descriptor entries whose `image_type` is `image` when building the Helm parameter catalog.
+  Those entries are container images and have no `values.schema.json`.
+  A missing schema on a Helm service is still unresolved.
+- Report parameters blocked by a missing `values.schema.json` as one Review.
+  The card names each application, the services without a schema, and the parameters that reach it.
+  It does not repeat each parameter value.
+- No configuration migration is required. The command does not modify configuration files.
+
+## 1.2.3
+
+- Save the Helm parameter catalog YAML next to the HTML and JSON reports.
+  The directory is `envgene-linter-helm-parameter-catalog`. It holds `index.yaml` and one file per application version.
+  A later check with no catalog removes that directory. Its name is added to `.gitignore`.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.2
 

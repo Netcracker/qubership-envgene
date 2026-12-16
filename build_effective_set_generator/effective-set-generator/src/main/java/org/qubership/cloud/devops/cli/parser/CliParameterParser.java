@@ -211,7 +211,8 @@ public class CliParameterParser {
     }
 
     private void generateE2EOutput(String tenantName, String cloudName, Map<String, String> k8TokenMap, ExtCredEntities extCredEntities) throws IOException {
-        ParameterBundle parameterBundle = parametersServiceV2.getCliE2EParameter(tenantName, cloudName, extCredEntities);
+        ParameterBundle parameterBundle = parametersServiceV2.getCliE2EParameter(tenantName, cloudName, extCredEntities,
+                sharedData.getCustomPipelineParamMap());
         if (parameterBundle.getE2eParams() == null) {
             parameterBundle.setE2eParams(new HashMap<>());
         }

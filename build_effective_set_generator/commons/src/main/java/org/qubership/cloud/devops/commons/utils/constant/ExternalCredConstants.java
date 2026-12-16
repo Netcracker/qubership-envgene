@@ -16,7 +16,6 @@
 
 package org.qubership.cloud.devops.commons.utils.constant;
 
-import java.util.regex.Pattern;
 
 public class ExternalCredConstants {
 

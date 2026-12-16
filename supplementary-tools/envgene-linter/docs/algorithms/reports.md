@@ -71,7 +71,15 @@ A run with structured skips produces a nonempty JSON array. When there are no fi
 Disabled and inapplicable rules have no JSON entries. Neither report includes a finding `type` field.
 
 The CLI keeps separate `HTML report saved here:` and `JSON report saved here:` notices and its current exit codes.
-Skip diagnostics remain nonfatal. The report filenames are added to `.gitignore` without changing existing entries.
+When PLACE-13 uses a Helm parameter catalog, the same check writes
+`envgene-linter-helm-parameter-catalog` beside those reports.
+That directory holds `index.yaml` and one YAML file per application version.
+A supplied catalog is copied there unless the supplied path is already that directory.
+A later check with no catalog removes the directory.
+The CLI then prints `Helm parameter catalog saved here:`.
+Skip diagnostics remain nonfatal.
+The report filenames, and the catalog directory name when it is written,
+are added to `.gitignore` without changing existing entries.
 Recoverable input failures still replace both reports and retain independent findings.
 The [input error algorithm](/supplementary-tools/envgene-linter/docs/algorithms/input-errors.md) defines parser boundaries,
 rule association, and merge uncertainty.

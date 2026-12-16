@@ -26,7 +26,8 @@ already in `openspec/changes/archive/<date>-<id>/` resumes at **Archive**, step 
    base moved, run `envgene-verification` again before going on.
 2. **Push** after the developer's yes. Never force-push a branch others use; ask first if a rebase needs it.
 3. **Make the PR ready**: take it out of draft and fill `.github/pull_request_template.md`: what changed and why (from
-   `proposal.md`), the link to the GitLab MR, the `verify` rows and the docs gate result. Reviewer: the owner from
+   `proposal.md`), the link to the GitLab MR, the `verify` rows, the table of `reports/coverage/diff-coverage.md` (the report folder
+   is never committed, so the PR carries it) and the docs gate result. Reviewer: the owner from
    `CODEOWNERS`.
 4. **Wait for the checks** (GitHub Actions, super-linter among them). Red or missing: go to `component-debugging`;
    never ask for an approval or a merge on red checks.
@@ -43,8 +44,8 @@ The GitLab MR waits for this part to end.
    the one recorded in A.6.
 2. **Push** after the developer's yes, as in A.2.
 3. **Make the MR ready**: take it out of draft, with what changed and why (from `proposal.md`), the link to the change
-   folder, the upstream spec or ticket, the GitHub PR and image when part A ran, the `verify` rows and the docs gate
-   result. Reviewer: the component owner.
+   folder, the upstream spec or ticket, the GitHub PR and image when part A ran, the `verify` rows, the table of
+   `reports/coverage/diff-coverage.md` and the docs gate result. Reviewer: the component owner.
 4. **Wait for the pipeline** of HEAD. Red or missing: go to `component-debugging`.
 5. **The owner approves the code** in the MR. Comments go back as in A.5. Read the approval from GitLab, then append
    the finish gate row (format: Gate rows of `envgene-orchestration/references/ledger.md`).

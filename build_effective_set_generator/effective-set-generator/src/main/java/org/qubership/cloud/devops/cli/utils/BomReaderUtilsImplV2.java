@@ -16,7 +16,6 @@
 
 package org.qubership.cloud.devops.cli.utils;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -25,8 +24,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Property;
-import org.cyclonedx.model.component.data.ComponentData;
-import org.cyclonedx.model.component.data.Content;
 import org.qubership.cloud.devops.cli.exceptions.MandatoryParameterException;
 import org.qubership.cloud.devops.cli.pojo.dto.shared.SharedData;
 import org.qubership.cloud.devops.commons.exceptions.AppChartValidationException;
@@ -39,7 +36,6 @@ import org.qubership.cloud.devops.commons.repository.interfaces.FileDataConverte
 import org.qubership.cloud.devops.commons.service.interfaces.ProfileService;
 import org.qubership.cloud.devops.commons.service.interfaces.RegistryConfigurationService;
 import org.qubership.cloud.devops.commons.utils.ServiceArtifactType;
-import org.qubership.cloud.devops.commons.utils.constant.ApplicationConstants;
 
 import java.io.File;
 import java.util.*;

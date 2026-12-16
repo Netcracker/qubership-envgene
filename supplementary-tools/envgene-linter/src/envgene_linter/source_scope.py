@@ -53,6 +53,10 @@ def is_generated_output(index: RepoIndex, path: Path) -> bool:
 
 
 def finding_in_scope(index: RepoIndex, finding: Finding) -> bool:
+    # TPL-11 instance hints name a parameter the Effective Set calculator expands.
+    # Those objects are the generated tenant, cloud, namespace, and application files.
+    if finding.rule == 'TPL-11' and finding.scope == 'instance':
+        return True
     return not is_generated_output(index, finding.path) and all(
         not is_generated_output(index, location.path) for location in finding.file_locations()
     )

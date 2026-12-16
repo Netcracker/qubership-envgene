@@ -5,5 +5,10 @@
   },
   "runtime": {
     "password": "pass-placeholder"
+  },
+  "pipeline": {
+    "DISABLE_CRD": "true",
+    "username": "minio-cred_username",
+    "CLOUD_LEVEL_PARAM_1": "custom-cloud-level-value"
   }
 }

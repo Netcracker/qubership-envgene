@@ -63,8 +63,9 @@ public class ParametersCalculationServiceV2 {
                 customParams, extCredEntities);
     }
 
-    public ParameterBundle getCliE2EParameter(String tenantName, String cloudName, ExtCredEntities extCredEntities) {
-        return getE2EParameterBundle(tenantName, cloudName, extCredEntities);
+    public ParameterBundle getCliE2EParameter(String tenantName, String cloudName, ExtCredEntities extCredEntities,
+                                              Map<String, Object> customPipelineParams) {
+        return getE2EParameterBundle(tenantName, cloudName, extCredEntities, customPipelineParams);
     }
 
     public ParameterBundle getCleanupParameterBundle(String tenantName, String cloudName, String namespaceName,
@@ -191,9 +192,11 @@ public class ParametersCalculationServiceV2 {
         parameters.getDeployParams().remove(COMMON_DEPLOY_DESC);
     }
 
-    private ParameterBundle getE2EParameterBundle(String tenantName, String cloudName, ExtCredEntities extCredEntities) {
+    private ParameterBundle getE2EParameterBundle(String tenantName, String cloudName, ExtCredEntities extCredEntities,
+                                                  Map<String, Object> customPipelineParams) {
         Params parameters = parametersProcessor.processE2EParameters(tenantName, cloudName, null, null, null, null);
         ParameterBundle parameterBundle = ParameterBundle.builder().build();
+        parameterBundle.setCustomPipelineParameters(customPipelineParams);
         prepareSecureInsecureParams(parameters.getE2eParams(), parameterBundle, ParameterType.E2E, extCredEntities);
         return parameterBundle;
     }
@@ -202,7 +205,9 @@ public class ParametersCalculationServiceV2 {
             , ParameterType parameterType, ExtCredEntities extCredEntities) {
         Map<String, Parameter> securedParams = new TreeMap<>();
         Map<String, Parameter> inSecuredParams = new TreeMap<>();
-        if (MapUtils.isEmpty(parameters) && MapUtils.isEmpty(parameterBundle.getCustomTechParameters())) {
+        if (MapUtils.isEmpty(parameters)
+                && MapUtils.isEmpty(parameterBundle.getCustomTechParameters())
+                && MapUtils.isEmpty(parameterBundle.getCustomPipelineParameters())) {
             LOGGER.debug("No Parameters found. Check if the input values are correct");
             return;
         }
@@ -215,29 +220,20 @@ public class ParametersCalculationServiceV2 {
         Map<String, Object> finalSecuredParams = ParametersProcessor.convertParameterMapToObject(securedParams);
         Map<String, Object> inSecuredParamsAsObject = ParametersProcessor.convertParameterMapToObject(inSecuredParams);
         if (parameterType == ParameterType.E2E) {
-            parameterBundle.setSecuredE2eParams(finalSecuredParams);
+            ParameterUtils.mergeCustomIntoSecured(inSecuredParamsAsObject, finalSecuredParams,
+                    parameterBundle.getCustomPipelineParameters());
+            parameterBundle.setSecuredE2eParams(new TreeMap<>(finalSecuredParams));
             parameterBundle.setE2eParams(inSecuredParamsAsObject);
         } else if (parameterType == ParameterType.DEPLOY) {
             handleDeployParameters(parameterBundle, finalSecuredParams, inSecuredParamsAsObject, extCredEntities);
         } else if (parameterType == ParameterType.TECHNICAL) {
-            prepareCustomTechSecureParams(parameterBundle, finalSecuredParams);
+            ParameterUtils.mergeCustomIntoSecured(inSecuredParamsAsObject, finalSecuredParams,
+                    parameterBundle.getCustomTechParameters());
+            parameterBundle.setSecuredConfigParams(new TreeMap<>(finalSecuredParams));
             parameterBundle.setConfigServerParams(inSecuredParamsAsObject);
         } else if (parameterType == ParameterType.CLEANUP) {
-            finalSecuredParams.put(K8S_TOKEN, inSecuredParamsAsObject.remove(K8S_TOKEN));
             parameterBundle.setCleanupSecureParameters(finalSecuredParams);
             parameterBundle.setCleanupParameters(inSecuredParamsAsObject);
-        }
-    }
-
-    private static void prepareCustomTechSecureParams(ParameterBundle parameterBundle, Map<String, Object> finalSecuredParams) {
-        if (MapUtils.isEmpty(parameterBundle.getCustomTechParameters())) {
-            return;
-        }
-        Map<String, Object> customTechParams = ParametersProcessor.convertParameterMapToObject(parameterBundle.getCustomTechParameters());
-        if (MapUtils.isEmpty(finalSecuredParams)) {
-            parameterBundle.setSecuredConfigParams(new TreeMap<>(customTechParams));
-        } else {
-            parameterBundle.getSecuredConfigParams().putAll(customTechParams);
         }
     }
 
@@ -253,7 +249,6 @@ public class ParametersCalculationServiceV2 {
 
         inSecuredParamsAsObject.remove(ESO_SUPPORT);
 
-        copyParams(finalSecuredParams, inSecuredParamsAsObject);
         prepareBundleParameters(finalSecuredParams, inSecuredParamsAsObject);
         Map<String, Object> finalInsecureParams = prepareFinalParams(inSecuredParamsAsObject, parameterBundle.isProcessPerServiceParams(),
                 deployCollisionParams);
@@ -275,15 +270,6 @@ public class ParametersCalculationServiceV2 {
         if (!finalInsecureParams.containsKey(SSL_SECRET)) {
             finalInsecureParams.put(SSL_SECRET, "defaultsslcertificate");
         }
-    }
-
-    private void copyParams(Map<String, Object> finalSecParams, Map<String, Object> finalInsecureParams) {
-        SECURED_KEYS.stream()
-                .filter(finalInsecureParams::containsKey)
-                .forEach(key -> {
-                    finalSecParams.put(key, finalInsecureParams.get(key));
-                    finalInsecureParams.remove(key);
-                });
     }
 
     private Map<String, Object> getCollisionParams(Map<String, Object> parameters) {

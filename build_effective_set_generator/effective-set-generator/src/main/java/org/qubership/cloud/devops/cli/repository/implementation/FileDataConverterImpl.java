@@ -39,7 +39,6 @@ import org.qubership.cloud.devops.cli.utils.yaml.AdaptiveYaml;
 import java.io.*;
 import java.util.Base64;
 import java.util.Map;
-import java.util.TreeMap;
 
 import static org.qubership.cloud.devops.commons.utils.ConsoleLogger.*;
 

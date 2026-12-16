@@ -102,6 +102,9 @@ HTML report saved here: /path/to/instance-repository/envgene-linter-report.html
 JSON report saved here: /path/to/instance-repository/envgene-linter-report.json
 ```
 
+When the check uses a Helm parameter catalog, the same directory also receives
+`envgene-linter-helm-parameter-catalog/`.
+
 Open the HTML file in your browser. Each finding shows the affected file, the issue, and a suggested action.
 When several parameters share the same files, they appear in one finding.
 The issue names every parameter, and each file appears once.
@@ -109,6 +112,8 @@ Use the JSON file for automated processing. It is an array of findings with `rul
 An empty result is `[]`.
 
 Every successful check replaces both reports. Their filenames are added to the repository's `.gitignore`.
+A saved Helm parameter catalog is written beside them, and its directory name is added to `.gitignore`.
+A later check with no catalog removes that directory.
 Exit code `0` means the check completed, including runs with findings.
 Exit code `2` means the command or its arguments could not be completed.
 

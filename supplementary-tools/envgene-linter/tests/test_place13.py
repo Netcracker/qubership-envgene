@@ -16,9 +16,13 @@ OTHER_SD = "environments/demo-cluster/other-env/Inventory/solution-descriptor/sd
 
 
 def _findings(repo: Path):
+    return _findings_from(repo, CATALOG)
+
+
+def _findings_from(repo: Path, catalog: Path):
     index = build_index(repo)
     full = {env.full_name: compute(index, env) for env in index.environments}
-    return check(index, full, compute_connections(index), CATALOG)
+    return check(index, full, compute_connections(index), catalog)
 
 
 def test_fixture_covers_each_place13_outcome():
@@ -31,7 +35,7 @@ def test_fixture_covers_each_place13_outcome():
         ("demo-cluster/demo-env", "config.path", Action.REVIEW, "cloud-deploy.yml"),
         ("demo-cluster/demo-env", "legacyFlag", Action.REVIEW, "cloud-deploy.yml"),
         ("demo-cluster/demo-env, demo-cluster/other-env", "role", Action.REVIEW, "shared-deploy.yml"),
-        ("demo-cluster/demo-env", "role", Action.REVIEW, "gamma-deploy.yml"),
+        ("demo-cluster/demo-env", "missing-schema", Action.REVIEW, "gamma-deploy.yml"),
     }
     assert not any(item.key in {"replicaCount", "traceToken", "CLOUD_API_HOST"} for item in findings)
 
@@ -64,19 +68,117 @@ def test_shared_review_names_environments_and_the_local_owner():
 
 def test_missing_schema_names_the_service_and_does_not_name_the_rule():
     findings = _findings(ROOT / "instance")
-    item = next(item for item in findings if item.path.name == "gamma-deploy.yml")
-    assert (
-        "**role** is set here. The Helm chart for **sample-gamma** includes **sample-notes**, "
-        "and that service has no values.schema.json."
-    ) in item.message
-    assert "Value: **gamma**" in item.message
+    grouped = [item for item in findings if item.key == "missing-schema"]
+    assert len(grouped) == 1
+    item = grouped[0]
+    assert item.path.name == "gamma-deploy.yml"
+    assert item.message == (
+        "**sample-gamma:1.0.1** was downloaded, but **sample-notes** has no values.schema.json. "
+        "The check will not produce results for this application."
+    )
+    assert "**note**" not in item.message
+    assert "**role**" not in item.message
+    assert "Value:" not in item.message
     assert "(application)" not in item.message
     assert "(service)" not in item.message
+    assert "PLACE-13" not in item.message
     assert "PLACE-13" not in item.hint
+    assert item.hint == "Add a values.schema.json for **sample-gamma:1.0.1** related Helm chart."
+    page = render_html([item], ROOT / "instance")
+    assert "gamma-deploy.yml" in page
+    assert "gamma-deploy.yml (2)" not in page
+    assert "<em>sample-gamma:1.0.1</em>" in page
+    assert "<em>sample-notes</em>" in page
+    assert "**" not in page
+
+
+def _solution_descriptor(root: Path, env: str, versions: list[str]) -> None:
+    directory = root / "environments" / "cluster-a" / env / "Inventory" / "solution-descriptor"
+    directory.mkdir(parents=True)
+    lines = ['version: "2.1"', "type: solutionDeploy", "applications:"]
+    for version in versions:
+        lines.append(f"  - version: {version}")
+        lines.append("    deployPostfix: records")
+    (directory / "sd.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _catalog(directory: Path, name: str, version: str, services: list[str]) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    listed = "\n".join(
+        f"  - serviceName: {service}\n    reason: values.schema.json not found" for service in services
+    )
+    text = (
+        "schemaVersion: 1\n"
+        "application:\n"
+        f"  name: {name}\n"
+        f'  version: "{version}"\n'
+        f"  appVersion: {name}:{version}\n"
+        "supportedParameters: []\n"
+        "unresolvedServices:\n"
+        f"{listed}\n"
+    )
+    (directory / f"{name}.yaml").write_text(text, encoding="utf-8")
+
+
+def test_missing_schema_card_names_each_application_once(repo):
+    repo.env("cluster-a", "env-notes", deploy={"cloud": ["app-deploy"]})
+    repo.env("cluster-a", "env-new", deploy={"cloud": ["app-deploy"]})
+    repo.env_paramset("cluster-a", "env-notes", "app-deploy", {"replicaCount": "2", "extraFlag": "yes"})
+    repo.env_paramset("cluster-a", "env-new", "app-deploy", {"replicaCount": "2", "extraFlag": "yes"})
+    _solution_descriptor(repo.root, "env-notes", ["sample-gamma:1.0.1"])
+    _solution_descriptor(repo.root, "env-new", ["sample-gamma:1.0.1", "sample-delta:1.0.1"])
+    catalog = repo.root / "catalog"
+    _catalog(catalog, "sample-gamma", "1.0.1", ["sample-queue", "sample-notes"])
+    _catalog(catalog, "sample-delta", "1.0.1", ["sample-invoices"])
+    findings = _findings_from(repo.root, catalog)
+    grouped = [item for item in findings if item.key == "missing-schema"]
+    assert len(grouped) == 1
+    item = grouped[0]
+    assert item.scope == "cluster-a/env-new, cluster-a/env-notes"
+    assert item.message == (
+        "**sample-delta:1.0.1** was downloaded, but **sample-invoices** has no values.schema.json. "
+        "The check will not produce results for this application.\n"
+        "**sample-gamma:1.0.1** was downloaded, but **sample-notes** and **sample-queue** "
+        "have no values.schema.json. The check will not produce results for this application."
+    )
+    assert item.hint == (
+        "Add a values.schema.json for **sample-delta:1.0.1** related Helm chart.\n"
+        "Add a values.schema.json for **sample-gamma:1.0.1** related Helm chart."
+    )
+    assert "replicaCount" not in item.message
+    assert "extraFlag" not in item.message
+    assert item.message.count("sample-gamma:1.0.1") == 1
+    notes = "environments/cluster-a/env-notes/Inventory/solution-descriptor/sd.yaml"
+    new = "environments/cluster-a/env-new/Inventory/solution-descriptor/sd.yaml"
+    assert [loc.path.name for loc in item.file_locations()] == ["sd.yaml", "sd.yaml"]
+    page = render_html([item], repo.root)
+    assert notes in page
+    assert new in page
+    assert "app-deploy.yml" not in page
+    assert "(1)" not in page
+    assert "<br>" in page
+    assert "**" not in page
+
+
+def test_missing_schema_card_keeps_an_application_absent_from_the_catalog(repo):
+    repo.env("cluster-a", "env-notes", deploy={"cloud": ["env-specific-param"]})
+    repo.env_paramset("cluster-a", "env-notes", "env-specific-param", {"replicaCount": "2"})
+    _solution_descriptor(repo.root, "env-notes", ["sample-gamma:1.0.1", "sample-site:1.0.1"])
+    catalog = repo.root / "catalog"
+    _catalog(catalog, "sample-gamma", "1.0.1", ["sample-notes"])
+    findings = _findings_from(repo.root, catalog)
+    grouped = [item for item in findings if item.key == "missing-schema"]
+    assert len(grouped) == 1
+    item = grouped[0]
+    assert "sample-gamma:1.0.1" in item.message
     assert (
-        "Add values.schema.json for **sample-notes** to the Helm chart, "
-        "rebuild the Helm parameter catalog, and run the check again."
-    ) in item.hint
+        "**sample-site:1.0.1** is not in the Helm parameter catalog. "
+        "The check will not produce results for this application."
+    ) in item.message
+    assert "replicaCount" not in item.message
+    assert "Add a values.schema.json for **sample-gamma:1.0.1** related Helm chart." in item.hint
+    assert "Add **sample-site:1.0.1** to the Helm parameter catalog." in item.hint
+    assert not any(finding.key == "absent-catalog" for finding in findings)
 
 
 def test_priority_conflict_names_both_places_and_values():

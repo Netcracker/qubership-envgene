@@ -151,6 +151,7 @@ Open the job in the Actions run and expand **Summary** to read them.
 | [/.github/scripts/pypi/set_pyproject_version.py](/.github/scripts/pypi/set_pyproject_version.py)                       | Updates `[project].version` in `pyproject.toml`                       |
 | [/.github/scripts/pypi/set_release_drafter_pypi_version.py](/.github/scripts/pypi/set_release_drafter_pypi_version.py) | Updates the PyPI version link in `.github/release-drafter-config.yml` |
 | [/.github/scripts/pypi/retry_command.sh](/.github/scripts/pypi/retry_command.sh)                                       | Shared retry helper for transient PyPI failures                       |
+| [/.github/scripts/pypi/push_version_sync.sh](/.github/scripts/pypi/push_version_sync.sh)                               | Pushes the version commit, rebasing when the branch moved             |
 
 Exit codes from `check_pypi_version.py`:
 
@@ -184,6 +185,9 @@ workflow. Preflight checks reachability and token shape only. Upload authorizati
 If `GH_BUMP_VERSION_APP_ID` or `GH_BUMP_VERSION_APP_KEY` is missing on protected `main`, the sync push fails or
 is rejected. Configure both app settings (same as the EnvGene release workflow) or adjust branch protection rules,
 or commit the version bump manually.
+
+If another commit lands on the branch while publication is running, the sync fetches that tip, rebases the version
+commit onto it, and pushes again. The push is not forced. A content conflict still fails the job.
 
 ### Build-only on a fork when you expected publish
 

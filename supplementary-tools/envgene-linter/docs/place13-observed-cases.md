@@ -83,9 +83,10 @@ linter does not edit files.
     About 550 environments have no solution descriptor applications.
 11. No reached application accepts the key. Review, and the review calls the key a delete candidate. The
     repositories cannot show this. The generated schemas must refuse one key on purpose.
-12. A reached application has a service with no `values.schema.json`. Review, and the review says
-    acceptance cannot be decided. The repositories cannot show this. One generated application must ship
-    an unresolved service.
+12. A reached application has a service with no `values.schema.json`. Review. The card names the
+    application version and that service. It does not list the parameters. The suggestion asks to add
+    `values.schema.json` for that application's Helm chart. The repositories cannot show this. One
+    generated application must ship an unresolved service.
 13. The catalog marks the key `internal` or `envSpecific`. No PLACE-13 finding, even when other reached
     applications do not list the key.
 14. The key is a child of a map with `additionalProperties: true`. That application accepts the key.

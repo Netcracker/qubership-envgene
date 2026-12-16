@@ -48,6 +48,10 @@ extracted from the charts. Each catalog holds:
   `internal`, and `envSpecific`.
 - `unresolvedServices`: services whose `values.schema.json` was not found. A partial unresolved set makes
   `supportedParameters` incomplete for that application.
+- `services[]` entries with `image_type` `image` are container images. The catalog does not match them to a
+  schema and does not list them in `unresolvedServices`.
+- A direct Helm dependency in the parent `Chart.yaml` adds that chart's `values.schema.json`.
+  Those keys are prefixed with the dependency name, or with its alias when the dependency has one.
 
 ## Constraints
 

@@ -463,3 +463,223 @@ def test_cloud_template_literals_feed_calculator_macros_until_cloud_is_generated
         (3, "CLOUD_API_HOST", "Replace it with ${CLOUD_API_HOST}."),
         (4, "API_DBAAS_ADDRESS", "Replace it with ${API_DBAAS_ADDRESS}."),
     }
+
+
+def _instance(tmp_path, name="env01"):
+    env = tmp_path / "environments" / "lab-cluster" / name
+    inventory = env / "Inventory"
+    inventory.mkdir(parents=True)
+    (inventory / "env_definition.yml").write_text(
+        f"inventory:\n  environmentName: {name}\nenvTemplate:\n  name: composite\n",
+        encoding="utf-8",
+    )
+    return env
+
+
+def test_repeated_environment_name_points_at_the_parameter(tmp_path):
+    env = _instance(tmp_path)
+    cloud = env / "cloud.yml"
+    cloud.write_text(
+        "name: sample-cloud\n"
+        "deployParameters:\n"
+        "  environmentName: env01\n"
+        "  DEPLOYMENT_ENV: env01\n"
+        "  ENVIRONMENT_NAME: env01\n"
+        "e2eParameters:\n"
+        "  DEPLOYMENT_ENV: env01\n",
+        encoding="utf-8",
+    )
+    parameters = env / "Inventory" / "parameters"
+    parameters.mkdir()
+    (parameters / "local.yml").write_text(
+        "deployParameters:\n  environmentName: env01\n  DEPLOYMENT_ENV: env01\n",
+        encoding="utf-8",
+    )
+    application = env / "Namespaces" / "sample-ns" / "Applications" / "sample-app.yml"
+    application.parent.mkdir(parents=True)
+    application.write_text(
+        "name: sample-app\n"
+        "deployParameters:\n"
+        "  ENVIRONMENT_NAME: env01\n"
+        "  DEPLOYMENT_ENV: env01\n",
+        encoding="utf-8",
+    )
+
+    found = {
+        (item.path, item.line, item.key, item.hint)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    }
+
+    assert found == {
+        (cloud, 4, "DEPLOYMENT_ENV", "Replace it with ${environmentName}."),
+        (cloud, 5, "ENVIRONMENT_NAME", "Replace it with ${environmentName}."),
+        (application, 4, "DEPLOYMENT_ENV", "Replace it with ${ENVIRONMENT_NAME}."),
+    }
+
+
+def test_public_host_literal_points_at_the_calculator_macro(tmp_path):
+    env = _instance(tmp_path)
+    cloud = env / "cloud.yml"
+    cloud.write_text(
+        "name: sample-cloud\n"
+        "publicUrl: sample.test\n"
+        "apiUrl: api.sample.test\n"
+        "deployParameters:\n"
+        "  public_cluster_host: sample.test\n"
+        "  CLOUD_PUBLIC_HOST: sample.test\n"
+        "  noted: ${CLOUD_PUBLIC_HOST}\n"
+        "  gateway: https://sample.test\n"
+        "  other_host: apps.sample.test\n"
+        "e2eParameters:\n"
+        "  public_cluster_host: sample.test\n"
+        "technicalConfigurationParameters:\n"
+        "  public_cluster_host: sample.test\n",
+        encoding="utf-8",
+    )
+    application = env / "Namespaces" / "sample-ns" / "Applications" / "sample-app.yml"
+    application.parent.mkdir(parents=True)
+    application.write_text(
+        "deployParameters:\n"
+        "  endpoint: sample.test\n",
+        encoding="utf-8",
+    )
+    parameters = env / "Inventory" / "parameters"
+    parameters.mkdir()
+    (parameters / "local.yml").write_text(
+        "deployParameters:\n  public_cluster_host: sample.test\n",
+        encoding="utf-8",
+    )
+
+    found = {
+        (item.path, item.line, item.key, item.scope, item.hint, item.message)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    }
+
+    message = "**{key}** repeats the cluster public host.\n\nValue: **sample.test**"
+    assert found == {
+        (
+            cloud, 5, "public_cluster_host", "instance",
+            "Replace it with ${CLOUD_PUBLIC_HOST}.",
+            message.format(key="public_cluster_host"),
+        ),
+        (
+            application, 2, "endpoint", "instance",
+            "Replace it with ${CLOUD_PUBLIC_HOST}.",
+            message.format(key="endpoint"),
+        ),
+    }
+
+
+def test_public_host_follows_the_cluster_until_cloud_sets_public_url(tmp_path):
+    env = _instance(tmp_path, name="sample-env")
+    (env / "Inventory" / "env_definition.yml").write_text(
+        "inventory:\n"
+        "  environmentName: sample-env\n"
+        "  clusterUrl: https://api.sample.test:9443\n"
+        "  cloudPassport: lab-passport\n",
+        encoding="utf-8",
+    )
+    passport = env.parent / "cloud-passport" / "lab-passport.yml"
+    passport.parent.mkdir(parents=True)
+    passport.write_text(
+        "cloud:\n"
+        "  CLOUD_PUBLIC_HOST: apps.sample.test\n"
+        "  CLOUD_API_HOST: api.sample.test\n",
+        encoding="utf-8",
+    )
+    namespace = env / "Namespaces" / "sample-ns" / "namespace.yml"
+    namespace.parent.mkdir(parents=True)
+    namespace.write_text(
+        "deployParameters:\n"
+        "  public_cluster_host: sample.test\n"
+        "  passport_copy: apps.sample.test\n",
+        encoding="utf-8",
+    )
+
+    derived = run_check(tmp_path, rules=("TPL-11",)).findings
+    assert [(item.path, item.line, item.key) for item in derived] == [
+        (namespace, 2, "public_cluster_host"),
+    ]
+
+    (env / "cloud.yml").write_text(
+        "name: sample-cloud\n"
+        "deployParameters:\n"
+        "  public_cluster_host: sample.test\n",
+        encoding="utf-8",
+    )
+    assert run_check(tmp_path, rules=("TPL-11",)).findings == []
+
+    (env / "cloud.yml").write_text(
+        "name: sample-cloud\n"
+        "publicUrl: apps.sample.test\n"
+        "deployParameters:\n"
+        "  public_cluster_host: sample.test\n"
+        "  endpoint: apps.sample.test\n",
+        encoding="utf-8",
+    )
+    cloud = env / "cloud.yml"
+    overridden = run_check(tmp_path, rules=("TPL-11",)).findings
+    assert [(item.path, item.line, item.key) for item in overridden] == [
+        (namespace, 3, "passport_copy"),
+        (cloud, 5, "endpoint"),
+    ]
+
+
+def test_repeated_environment_name_covers_each_calculator_map(tmp_path):
+    env = _instance(tmp_path)
+    tenant = env / "tenant.yml"
+    tenant.write_text(
+        "name: sample-tenant\n"
+        "technicalConfigurationParameters:\n"
+        "  environmentName: env01\n"
+        "  DEPLOYMENT_ENV: env01\n",
+        encoding="utf-8",
+    )
+    namespace = env / "Namespaces" / "sample-ns" / "namespace.yaml"
+    namespace.parent.mkdir(parents=True)
+    namespace.write_text(
+        "name: sample-ns\n"
+        "e2eParameters:\n"
+        "  ENVIRONMENT_NAME: env01\n"
+        "  DEPLOYMENT_ENV: env01\n",
+        encoding="utf-8",
+    )
+    application = env / "Applications" / "sample-catalog.yml"
+    application.parent.mkdir(parents=True)
+    application.write_text(
+        "name: sample-catalog\n"
+        "globalE2EParameters:\n"
+        "  environmentParameters:\n"
+        "    environmentName: env01\n"
+        "    ENVIRONMENT_NAME: env01\n"
+        "    DEPLOYMENT_ENV: env01\n",
+        encoding="utf-8",
+    )
+
+    found = {
+        (item.path, item.line, item.key, item.hint, item.scope)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    }
+
+    assert found == {
+        (tenant, 4, "DEPLOYMENT_ENV", "Replace it with ${environmentName}.", "instance"),
+        (namespace, 4, "DEPLOYMENT_ENV", "Replace it with ${ENVIRONMENT_NAME}.", "instance"),
+        (application, 5, "ENVIRONMENT_NAME", "Replace it with ${environmentName}.", "instance"),
+        (application, 6, "DEPLOYMENT_ENV", "Replace it with ${environmentName}.", "instance"),
+    }
+
+
+def test_environment_name_reference_and_a_single_copy_stay_silent(tmp_path):
+    env = _instance(tmp_path)
+    (env / "namespace-ignored").mkdir()
+    (env / "tenant.yml").write_text(
+        "name: sample-tenant\n"
+        "deployParameters:\n"
+        "  environmentName: env01\n"
+        "  DEPLOYMENT_ENV: ${environmentName}\n"
+        "technicalConfigurationParameters:\n"
+        "  DEPLOYMENT_ENV: other-name\n",
+        encoding="utf-8",
+    )
+
+    assert run_check(tmp_path, rules=("TPL-11",)).findings == []

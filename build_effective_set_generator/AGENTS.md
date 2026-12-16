@@ -26,4 +26,9 @@ cd build_effective_set_generator
 ./mvnw -pl effective-set-generator -am test -Dtest=CmdbCliTest   # single test class
 ```
 
-Requires JDK 17 + Maven. Main tests: `CmdbCliTest` (end-to-end via `FileTestUtils.compareFolders` against fixtures in `effective-set-generator/src/test/resources/environments/`).
+Requires JDK 25 + Maven. Main tests: `CmdbCliTest` (end-to-end via `FileTestUtils.compareFolders` against fixtures in `effective-set-generator/src/test/resources/environments/`).
+
+## Invariant
+
+The Calculator CLI is the only place where Effective Set values are computed (`scripts/AGENTS.md`, S-1). A rule of
+the calculation that a change needs goes here, never into the Python layer.

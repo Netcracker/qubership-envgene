@@ -6,6 +6,7 @@ import click
 
 from .discovery import DiscoveryError
 from .engine import run_check
+from .helm_catalog import CATALOG_REPORT_DIRNAME, publish_catalog, release_temporary_catalog
 from .html_report import ensure_report_ignored, render_html, report_path
 from .report import JSON_REPORT_FILENAME, render, render_json
 from .rule_config import RuleConfigError
@@ -119,11 +120,26 @@ def check_cmd(
             click.echo(f"cannot write {label} report {path}: {exc}", err=True)
             raise SystemExit(2) from exc
     try:
-        ensure_report_ignored(repo, JSON_REPORT_FILENAME)
+        catalog_path = publish_catalog(result.helm_parameter_catalog, repo)
+    except OSError as exc:
+        release_temporary_catalog(
+            result.helm_parameter_catalog if result.discard_helm_parameter_catalog else None
+        )
+        click.echo(f"cannot write Helm parameter catalog {repo / CATALOG_REPORT_DIRNAME}: {exc}", err=True)
+        raise SystemExit(2) from exc
+    if result.discard_helm_parameter_catalog:
+        release_temporary_catalog(result.helm_parameter_catalog)
+    ignored = [JSON_REPORT_FILENAME]
+    if catalog_path is not None:
+        ignored.append(CATALOG_REPORT_DIRNAME)
+    try:
+        ensure_report_ignored(repo, *ignored)
     except (OSError, UnicodeDecodeError) as exc:
         click.echo(f"cannot update .gitignore {repo / '.gitignore'}: {exc}", err=True)
     for label, path, _, _ in reports:
         click.echo(f"{label} report saved here: {path}", err=True)
+    if catalog_path is not None:
+        click.echo(f"Helm parameter catalog saved here: {catalog_path}", err=True)
 
 
 def _selected_rules(values: tuple[str, ...]) -> tuple[str, ...] | None:

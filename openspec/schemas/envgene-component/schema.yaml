@@ -32,7 +32,7 @@ artifacts:
     template: spec.md
     instruction: |
       Create the delta spec files that define WHAT the system must do, one per capability the proposal names,
-      rendered from the exploration brief's Intended-behavior cases. Fill each per the writing-gherkin OpenSpec
+      rendered from the exploration brief's Intended-behavior cases. Fill each per the envgene-bdd-scenarios OpenSpec
       delta-spec projection:
 
       - Group requirements under a delta header: ## ADDED Requirements, ## MODIFIED Requirements,
@@ -45,7 +45,7 @@ artifacts:
         an existing capability has no Purpose section.
 
       Enumerate observable cases, one per distinct outcome, the discriminating precondition in the WHEN, every
-      THEN on an observable channel. Honor the writing-gherkin grounding and the `writing-style` voice.
+      THEN on an observable channel. Honor the envgene-bdd-scenarios grounding and the `writing-style` voice.
     requires:
       - proposal
 

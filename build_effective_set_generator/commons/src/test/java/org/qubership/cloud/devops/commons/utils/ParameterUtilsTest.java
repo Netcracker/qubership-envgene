@@ -221,4 +221,40 @@ class ParameterUtilsTest {
         assertThrows(ExternalCredProcessingException.class,
                 () -> split(params("values", plain(values))));
     }
+
+    @Test
+    void mergeCustomIntoSecuredAddsNewKeyToSecuredOnly() {
+        Map<String, Object> plain = new HashMap<>(Map.of("PLAIN", "p"));
+        Map<String, Object> secured = new HashMap<>(Map.of("SECRET", "s"));
+        ParameterUtils.mergeCustomIntoSecured(plain, secured, Map.of("DISABLE_CRD", "true"));
+        assertEquals(Map.of("PLAIN", "p"), plain);
+        assertEquals(Map.of("SECRET", "s", "DISABLE_CRD", "true"), secured);
+    }
+
+    @Test
+    void mergeCustomIntoSecuredMovesOverriddenPlainKeyToSecured() {
+        Map<String, Object> plain = new HashMap<>(Map.of("KEY", "plain-value", "OTHER", "o"));
+        Map<String, Object> secured = new HashMap<>();
+        ParameterUtils.mergeCustomIntoSecured(plain, secured, Map.of("KEY", "custom-value"));
+        assertEquals(Map.of("OTHER", "o"), plain);
+        assertEquals(Map.of("KEY", "custom-value"), secured);
+    }
+
+    @Test
+    void mergeCustomIntoSecuredCustomValueWinsOverSecuredValue() {
+        Map<String, Object> plain = new HashMap<>();
+        Map<String, Object> secured = new HashMap<>(Map.of("KEY", "secured-value"));
+        ParameterUtils.mergeCustomIntoSecured(plain, secured, Map.of("KEY", "custom-value"));
+        assertEquals(Map.of("KEY", "custom-value"), secured);
+    }
+
+    @Test
+    void mergeCustomIntoSecuredIgnoresEmptyAndNullCustomParams() {
+        Map<String, Object> plain = new HashMap<>(Map.of("PLAIN", "p"));
+        Map<String, Object> secured = new HashMap<>(Map.of("SECRET", "s"));
+        ParameterUtils.mergeCustomIntoSecured(plain, secured, Collections.emptyMap());
+        ParameterUtils.mergeCustomIntoSecured(plain, secured, null);
+        assertEquals(Map.of("PLAIN", "p"), plain);
+        assertEquals(Map.of("SECRET", "s"), secured);
+    }
 }
