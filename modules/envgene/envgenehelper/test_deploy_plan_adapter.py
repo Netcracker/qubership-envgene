@@ -1,6 +1,10 @@
+import logging
+
 import pytest
 
-from .deploy_plan_adapter import EnvgeneDeployPlan, adapt_sd_to_deploy_plan
+from dpg.v1.internal.deployment_plan.deployment_plan import DeploymentPlanCalculator
+
+from .deploy_plan_adapter import EnvgeneDeployPlan, adapt_sd_to_deploy_plan, reconcile_deploy_plan
 from .errors import ReferenceError
 from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
 
@@ -104,3 +108,94 @@ class TestEnvgeneDeployPlanDpPath:
 
         assert plan.dp_path == EnvgeneDeployPlan.path()
         assert EnvgeneDeployPlan.path().is_file()
+
+
+class TestReconcileDeployPlan:
+    @pytest.mark.unit
+    def test_drops_entries_of_removed_namespace(self):
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-a:1.0", "deployPostfix": "kept-ns", "namespace": "billing"},
+            {"version": "app-b:2.0", "deployPostfix": "gone-ns", "namespace": "old-name"},
+        ])
+
+        reconciled = reconcile_deploy_plan(saved, {"kept-ns": "billing"})
+
+        assert [(e.version, e.namespace) for e in reconciled.entities] == [("app-a:1.0", "billing")]
+
+    @pytest.mark.unit
+    def test_moves_entries_to_new_name_when_namespace_renamed_and_app_not_redeployed(self):
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-c:1.0", "deployPostfix": "renamed-ns", "namespace": "old-name"},
+        ])
+
+        reconciled = reconcile_deploy_plan(saved, {"renamed-ns": "new-name"})
+
+        assert [(e.version, e.namespace) for e in reconciled.entities] == [("app-c:1.0", "new-name")]
+
+    @pytest.mark.unit
+    def test_drops_renamed_entry_when_run_redeploys_the_application(self):
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-c:1.0", "deployPostfix": "renamed-ns", "namespace": "old-name"},
+            {"version": "app-e:1.0", "deployPostfix": "renamed-ns", "namespace": "old-name"},
+        ])
+        current = EnvgeneDeployPlan.from_dict([
+            {"version": "app-e:2.0", "deployPostfix": "renamed-ns", "namespace": "new-name"},
+        ])
+
+        reconciled = reconcile_deploy_plan(saved, {"renamed-ns": "new-name"}, current_plan=current)
+
+        assert [(e.version, e.namespace) for e in reconciled.entities] == [("app-c:1.0", "new-name")]
+
+        # the merge that follows keeps a single entry for the redeployed application
+        merged = DeploymentPlanCalculator.merge(source=reconciled, dest=current)
+        app_e = [e for e in merged.entities if e.version.startswith("app-e")]
+        assert len(app_e) == 1
+        assert app_e[0].version == "app-e:2.0"
+        assert app_e[0].namespace == "new-name"
+
+    @pytest.mark.unit
+    def test_keeps_blue_green_entries_untouched(self):
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-d:1.0", "deployPostfix": "bg-ns", "namespace": "bg-origin"},
+        ])
+
+        reconciled = reconcile_deploy_plan(saved, {"bg-ns": {"origin": "bg-origin", "peer": "bg-peer"}})
+
+        assert [(e.version, e.namespace) for e in reconciled.entities] == [("app-d:1.0", "bg-origin")]
+
+    @pytest.mark.unit
+    def test_keeps_entries_without_deploy_postfix(self):
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-f:1.0", "namespace": "billing"},
+        ])
+
+        reconciled = reconcile_deploy_plan(saved, {"other-ns": "billing"})
+
+        assert [(e.version, e.namespace) for e in reconciled.entities] == [("app-f:1.0", "billing")]
+
+    @pytest.mark.unit
+    def test_empty_namespace_map_with_saved_entries_raises(self):
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-a:1.0", "deployPostfix": "kept-ns", "namespace": "billing"},
+        ])
+
+        with pytest.raises(ValueError, match="empty"):
+            reconcile_deploy_plan(saved, {})
+
+    @pytest.mark.unit
+    def test_warns_once_per_removed_or_renamed_namespace(self, caplog, monkeypatch):
+        from envgene_shared.utils.logger import logger
+        monkeypatch.setattr(logger, "propagate", True)
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-b:1.0", "deployPostfix": "gone-ns", "namespace": "old-name"},
+            {"version": "app-b:2.0", "deployPostfix": "gone-ns", "namespace": "old-name"},
+            {"version": "app-c:1.0", "deployPostfix": "renamed-ns", "namespace": "old-name"},
+        ])
+
+        with caplog.at_level(logging.WARNING):
+            reconcile_deploy_plan(saved, {"renamed-ns": "new-name"})
+
+        warnings = [record.getMessage() for record in caplog.records
+                    if record.levelno >= logging.WARNING]
+        assert sum("gone-ns" in message for message in warnings) == 1
+        assert sum("renamed-ns" in message for message in warnings) == 1

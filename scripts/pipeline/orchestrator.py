@@ -18,7 +18,7 @@ from envgenehelper import delete_dir_if_exists, detect_credential_mode, get_curr
 from envgenehelper.plugin_engine import PluginEngine
 from envgenehelper.effective_set_helper import GenerationMode, resolve_partial_merge_mode, is_committed_sd_enabled, \
     apply_no_sd_mode, ES_DIR_NAME
-from envgenehelper.sd_helper import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir
+from envgenehelper.sd_helper import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir, trim_committed_solution_descriptor
 
 from bg_manage.bg_manage import run_change_bg_state, run_warmup
 from build_env.appregdef_render import run_appregdef_render
@@ -199,7 +199,10 @@ class MigrateSdToDeployPlanStep(PipelineStep):
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
         if ctx.params.get('ENV_BUILDER'):
-            ctx.namespace_by_deploy_postfix = compute_namespace_map()
+            ctx.namespace_by_deploy_postfix = ctx.namespace_by_deploy_postfix or compute_namespace_map()
+            if not ctx.has_sd_input():
+                trim_committed_solution_descriptor(get_sd_dir().joinpath(SD_FILE_NAME),
+                                                   ctx.namespace_by_deploy_postfix)
         else:
             ctx.namespace_by_deploy_postfix = {ns.postfix: ns.name for ns in get_namespaces()}
 
