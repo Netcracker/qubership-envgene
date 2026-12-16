@@ -99,7 +99,8 @@ class _SharedView:
 @dataclass(frozen=True)
 class _GapApp:
     name: str
-    sd_paths: tuple[str, ...]
+    version: str
+    sources: tuple[Path, ...]
     services: tuple[str, ...]
 
 
@@ -818,39 +819,77 @@ def _schema_gap(env: EnvModel, leaf, names: list[str], catalogs: _Catalogs, depl
     apps: list[_GapApp] = []
     saw_schema = False
     for name in names:
-        catalog = _unresolved_catalog(catalogs.matching(name, deployed))
-        paths = tuple(_report_path(path) for path in _sd_paths(name, [deployed]))
-        services = tuple(catalog.unresolved) if catalog is not None and catalog.unresolved else ()
-        if services:
-            saw_schema = True
-        apps.append(_GapApp(name, paths, services))
+        for app in _gap_apps(name, catalogs, deployed):
+            if app.services:
+                saw_schema = True
+            apps.append(app)
     if not saw_schema:
         return None
     return _SchemaGap(env.full_name, leaf, tuple(apps))
 
 
+def _gap_apps(name: str, catalogs: _Catalogs, deployed: Sequence[DeployedApp]) -> list[_GapApp]:
+    versions = sorted({app.version for app in deployed if app.name == name and app.version})
+    if not versions:
+        versions = _fallback_versions(name, catalogs)
+    if not versions:
+        return [_GapApp(name, "", (), ())]
+    found: list[_GapApp] = []
+    for version in versions:
+        catalog = catalogs._get(name, version) if version else catalogs._plain.get(name)
+        if catalog is not None and not catalog.unresolved:
+            continue
+        services = tuple(catalog.unresolved) if catalog is not None else ()
+        found.append(_GapApp(name, version, _sources_for(name, version, deployed), services))
+    return found
+
+
+def _fallback_versions(name: str, catalogs: _Catalogs) -> list[str]:
+    versions = sorted(version for app_name, version in catalogs._by_version if app_name == name)
+    if len(versions) == 1:
+        return versions
+    if versions:
+        return []
+    if name in catalogs._plain:
+        return [""]
+    return []
+
+
+def _sources_for(name: str, version: str, deployed: Sequence[DeployedApp]) -> tuple[Path, ...]:
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for app in deployed:
+        if app.name != name or (version and app.version != version) or app.source in seen:
+            continue
+        seen.add(app.source)
+        found.append(app.source)
+    return tuple(found)
+
+
 def _group_schema_gaps(gaps: list[_SchemaGap]) -> Finding | None:
     if not gaps:
         return None
-    ordered = sorted(
-        gaps,
-        key=lambda gap: (
-            gap.leaf.provenance.file.path.as_posix(),
-            gap.leaf.provenance.position,
-            gap.leaf.key,
-            gap.env_name,
-        ),
-    )
-    locations = tuple(_location(gap.leaf) for gap in ordered)
-    buckets: dict[tuple[str, tuple[str, ...], tuple[str, ...]], list[str]] = {}
-    for gap in ordered:
+    merged: dict[tuple[str, str], tuple[list[Path], list[str]]] = {}
+    for gap in gaps:
         for app in gap.apps:
-            identity = (app.name, app.sd_paths, app.services)
-            buckets.setdefault(identity, []).append(gap.leaf.key)
-    lines = [_schema_gap_intro(len(ordered))]
-    for name, paths, services in sorted(buckets):
-        lines.append(_schema_gap_bullet(name, paths, services, buckets[(name, paths, services)]))
-    envs = sorted({gap.env_name for gap in ordered})
+            paths, services = merged.setdefault((app.name, app.version), ([], []))
+            for source in app.sources:
+                if source not in paths:
+                    paths.append(source)
+            for service in app.services:
+                if service not in services:
+                    services.append(service)
+    rows = [
+        (
+            name,
+            version,
+            tuple(sorted(services)),
+            tuple(sorted(paths, key=lambda item: item.as_posix())),
+        )
+        for (name, version), (paths, services) in sorted(merged.items())
+    ]
+    locations = _schema_gap_locations(gaps, rows)
+    envs = sorted({gap.env_name for gap in gaps})
     return Finding(
         rule=RULE,
         severity=Severity.WARNING,
@@ -861,63 +900,72 @@ def _group_schema_gaps(gaps: list[_SchemaGap]) -> Finding | None:
         column=locations[0].column,
         key="missing-schema",
         scope=", ".join(envs),
-        message="\n".join(lines),
-        hint=_schema_gap_hint(buckets),
+        message="\n".join(_schema_gap_sentence(name, version, services) for name, version, services, _paths in rows),
+        hint="\n".join(_schema_gap_hint_line(name, version, services) for name, version, services, _paths in rows),
         locations=locations,
     )
 
 
-def _schema_gap_intro(count: int) -> str:
-    if count == 1:
+def _schema_gap_locations(
+    gaps: list[_SchemaGap],
+    rows: list[tuple[str, str, tuple[str, ...], tuple[Path, ...]]],
+) -> tuple[Location, ...]:
+    sources: list[Path] = []
+    seen: set[Path] = set()
+    for _name, _version, _services, paths in rows:
+        for path in paths:
+            resolved = path.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            sources.append(path)
+    if sources:
+        sources.sort(key=lambda item: item.as_posix())
+        return tuple(Location(path, 1, 1) for path in sources)
+    ordered = sorted(
+        gaps,
+        key=lambda gap: (
+            gap.leaf.provenance.file.path.as_posix(),
+            gap.leaf.provenance.position,
+            gap.leaf.key,
+        ),
+    )
+    locations: list[Location] = []
+    seen_paths: set[Path] = set()
+    for gap in ordered:
+        loc = _location(gap.leaf)
+        resolved = loc.path.resolve()
+        if resolved in seen_paths:
+            continue
+        seen_paths.add(resolved)
+        locations.append(loc)
+    return tuple(locations)
+
+
+def _app_label(name: str, version: str) -> str:
+    return _em(f"{name}:{version}" if version else name)
+
+
+def _schema_gap_sentence(name: str, version: str, services: tuple[str, ...]) -> str:
+    label = _app_label(name, version)
+    if not services:
         return (
-            "PLACE-13 cannot judge this parameter. "
-            "The Helm chart is missing values.schema.json for one or more services."
+            f"{label} is not in the Helm parameter catalog. "
+            "The check will not produce results for this application."
         )
+    listed = _join(_em(service) for service in services)
+    verb = "has" if len(services) == 1 else "have"
     return (
-        f"PLACE-13 cannot judge these {count} parameters. "
-        "The Helm chart is missing values.schema.json for one or more services, "
-        "so every parameter that reaches that chart is reported once."
+        f"{label} was downloaded, but {listed} {verb} no values.schema.json. "
+        "The check will not produce results for this application."
     )
 
 
-def _schema_gap_bullet(name: str, paths: tuple[str, ...], services: tuple[str, ...], keys: list[str]) -> str:
-    if paths:
-        noun = "the solution descriptor" if len(paths) == 1 else "the solution descriptors"
-        label = f"{_em(name)}, described in {noun} {_join(_em(path) for path in paths)},"
-    else:
-        label = f"{_em(name)}"
+def _schema_gap_hint_line(name: str, version: str, services: tuple[str, ...]) -> str:
+    label = _app_label(name, version)
     if services:
-        listed = _join(_em(service) for service in services)
-        if len(services) == 1:
-            fact = f"includes {listed}, and that service has no values.schema.json"
-        else:
-            fact = f"includes {listed}, and those services have no values.schema.json"
-    else:
-        fact = "is not in the Helm parameter catalog"
-    return f"- {label} {fact}. {_parameter_phrase(keys)}"
-
-
-def _parameter_phrase(keys: list[str]) -> str:
-    unique = sorted(set(keys))
-    if len(keys) == 1:
-        return f"1 parameter: {_em(unique[0])}."
-    shown = unique[:7]
-    return f"{len(keys)} parameters, including {_join(_em(key) for key in shown)}."
-
-
-def _schema_gap_hint(buckets: dict[tuple[str, tuple[str, ...], tuple[str, ...]], list[str]]) -> str:
-    missing = any(not services for _, _, services in buckets)
-    named = [service for _, _, services in sorted(buckets) for service in services]
-    services = list(dict.fromkeys(named))
-    schema = (
-        "Add values.schema.json for the services named above, rebuild the Helm parameter catalog, "
-        "and run the check again."
-    )
-    if services and missing:
-        return f"Add the missing application to the Helm parameter catalog. {schema}"
-    if services:
-        return schema
-    return "Add the missing application to the Helm parameter catalog and run the check again."
+        return f"Add a values.schema.json for {label} related Helm chart."
+    return f"Add {label} to the Helm parameter catalog."
 
 
 def _unresolved_finding(env: EnvModel, leaf, names: list[str], catalogs: _Catalogs, deployed) -> Finding:

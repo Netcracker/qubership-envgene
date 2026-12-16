@@ -60,8 +60,12 @@ Reports list it in that same place.
    A key every reached application accepts is silent.
    Credential macros are compared as text.
    Parameters blocked because a reached application has a service with no `values.schema.json` join one Review
-   for the whole repository. The card names each such application, the services without a schema, and the
-   parameters that reach it. It does not repeat each parameter value.
+   for the whole repository. The card names each application version and the services without a schema.
+   It does not list the parameters.
+   The files on the card are the solution descriptors that name those applications.
+   One application version stays one sentence, including when several environments deploy it.
+   The suggestion asks to add `values.schema.json` for that application's Helm chart, one line per
+   application version.
    Parameters in one file that no application accepts are one Review for that file.
    `env-specific-param.yml` groups parameters that reach an application absent from the catalog into one Review.
    A file with one such parameter keeps a Review for that parameter.
@@ -93,7 +97,11 @@ A Helm chart that downloaded but could not be read becomes one Review for that v
 The card names the application version, the error, and the solution descriptors.
 `env-specific-param.yml` is still compared.
 Any other parameter file is not compared when that application has no loaded Helm chart.
-A loaded chart that is missing `values.schema.json` stays one Review.
+A loaded chart that is missing `values.schema.json` stays one Review for the repository.
+The card names each application version and the services without a schema.
+It does not list the parameters.
+The files on the card are the solution descriptors that name those applications.
+The suggestion asks to add `values.schema.json` for that application's Helm chart, one line per application version.
 A failure before any catalog is built, such as a temporary directory that cannot be created, fails PLACE-13 for the repository.
 The same happens when every artifact fails to load. The other rules still run.
 

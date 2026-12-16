@@ -1155,6 +1155,34 @@ DEPLOYMENT_ENV: "{{ current_env.name }}"
 CLOUD_NAME: "{{ current_env.cloud }}"
 ```
 
+On an instance object the Effective Set reads, a repeated environment name points at the parameter
+that already holds it. The calculator expands that `${...}` reference. It does not read
+`inventory.environmentName`, and it does not render `{{ current_env.name }}` in those files.
+
+```yaml
+# Not OK - the same name copied inside one parameter map
+deployParameters:
+  environmentName: env-1
+  DEPLOYMENT_ENV: env-1
+# OK
+deployParameters:
+  environmentName: env-1
+  DEPLOYMENT_ENV: ${environmentName}
+```
+
+The cluster public host has a calculator macro. A literal on another `deployParameters` key points
+at `${CLOUD_PUBLIC_HOST}`. `publicUrl` is the source and stays as written. The key
+`CLOUD_PUBLIC_HOST` stays as written, because that entry replaces the macro.
+
+```yaml
+# Not OK - the public host copied onto another parameter
+deployParameters:
+  public_cluster_host: demo.example
+# OK
+deployParameters:
+  public_cluster_host: ${CLOUD_PUBLIC_HOST}
+```
+
 ### TPL-12 - Reference the current namespace with a macro (SHOULD)
 
 Under TPL-11, when a value must contain the current namespace's name, read it from `${NAMESPACE}`, which

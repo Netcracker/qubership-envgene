@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.2.7](#127)
 - [1.2.6](#126)
 - [1.2.5](#125)
 - [1.2.4](#124)
@@ -19,6 +20,26 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.7
+
+- Report a downloaded Helm chart that is missing `values.schema.json` as one Review.
+  The card names each application version and the services without a schema.
+  It does not list the parameters.
+  The files on the card are the solution descriptors that name those applications.
+  One application version stays one sentence, including when several environments deploy it.
+  The suggestion asks to add `values.schema.json` for that application's Helm chart, one line per application version.
+- In an instance object the Effective Set reads, point a repeated environment name at the
+  parameter that already holds it.
+  The hint is `${environmentName}`, `${ENVIRONMENT_NAME}`, or `${DEPLOYMENT_ENV}`, in that order.
+  The maps are `deployParameters`, `e2eParameters`, `technicalConfigurationParameters`, and
+  `globalE2EParameters.environmentParameters`.
+  `inventory.environmentName` is not a calculator parameter, so a single copy stays silent.
+- In `deployParameters` on an instance object the Effective Set reads, point a literal cluster
+  public host at `${CLOUD_PUBLIC_HOST}`.
+  One copy is enough. `publicUrl` is the source and stays silent.
+  The key `CLOUD_PUBLIC_HOST` stays silent, because that entry replaces the macro.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.6
 
