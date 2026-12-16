@@ -15,7 +15,20 @@ Generated output stays outside that walk.
 `environments/` is not scanned for template literals.
 The check reads each environment and builds the `current_env` scalars that generation fills in
 `scripts/build_env/templates/env_config.yml.j2`.
-When the instance and the template are separate repositories, pass both paths:
+The instance macros do not need a template.
+Run them with `-i`, or from the instance repository root:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -r TPL-11
+envgene-linter check -r TPL-11
+```
+
+The second command uses the current directory.
+Both report a repeated environment name and a `deployParameters` copy of the cluster public host.
+`${CLOUD_PUBLIC_HOST}` is that public-host macro.
+Reports are written in the instance.
+
+When the template is a separate repository, pass it as well:
 
 ```bash
 envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
@@ -23,7 +36,6 @@ envgene-linter check -i /path/to/instance-repository -t /path/to/template-reposi
 
 `-i` is the instance. It supplies the `current_env` values.
 `-t` is the template repository root, or its `templates/` directory.
-The reports are written in the instance.
 A repository that already contains `environments/` and `templates/` needs only that one path.
 
 The Effective Set calculator expands `${...}` from parameter maps on the instance objects it reads:

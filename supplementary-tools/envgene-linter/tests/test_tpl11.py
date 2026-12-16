@@ -1,5 +1,13 @@
+import json
+
+import pytest
+from click.testing import CliRunner
+
+from envgene_linter.cli import main
 from envgene_linter.engine import run_check
+from envgene_linter.html_report import REPORT_FILENAME
 from envgene_linter.model import Action, Severity
+from envgene_linter.report import JSON_REPORT_FILENAME
 
 
 def _findings(root):
@@ -683,3 +691,60 @@ def test_environment_name_reference_and_a_single_copy_stay_silent(tmp_path):
     )
 
     assert run_check(tmp_path, rules=("TPL-11",)).findings == []
+
+
+def _instance_without_template(tmp_path):
+    instance = tmp_path / "instance"
+    env = _instance(instance)
+    (env / "Inventory" / "env_definition.yml").write_text(
+        "inventory:\n"
+        "  environmentName: env01\n"
+        "  clusterUrl: https://api.sample.test:6443\n",
+        encoding="utf-8",
+    )
+    namespace = env / "Namespaces" / "sample-ns" / "namespace.yml"
+    namespace.parent.mkdir(parents=True)
+    namespace.write_text(
+        "name: sample-ns\n"
+        "deployParameters:\n"
+        "  environmentName: env01\n"
+        "  DEPLOYMENT_ENV: env01\n"
+        "  public_cluster_host: sample.test\n",
+        encoding="utf-8",
+    )
+    return instance
+
+
+def test_instance_without_a_template_reports_calculator_macros(tmp_path):
+    instance = _instance_without_template(tmp_path)
+
+    result = run_check(instance, rules=("TPL-11",))
+
+    assert not (instance / "templates").exists()
+    assert "TPL-11" not in result.not_applicable_rules
+    assert [(item.line, item.key, item.hint, item.scope) for item in result.findings] == [
+        (4, "DEPLOYMENT_ENV", "Replace it with ${environmentName}.", "instance"),
+        (5, "public_cluster_host", "Replace it with ${CLOUD_PUBLIC_HOST}.", "instance"),
+    ]
+
+
+@pytest.mark.parametrize("mode", ["flag", "cwd"])
+def test_instance_only_cli_reports_calculator_macros(tmp_path, monkeypatch, mode):
+    instance = _instance_without_template(tmp_path)
+    if mode == "flag":
+        monkeypatch.chdir(tmp_path)
+        args = ["check", "-i", str(instance), "-r", "TPL-11"]
+    else:
+        monkeypatch.chdir(instance)
+        args = ["check", "-r", "TPL-11"]
+
+    result = CliRunner().invoke(main, args)
+
+    assert result.exit_code == 0, result.output
+    assert (instance / REPORT_FILENAME).is_file()
+    assert not (tmp_path / REPORT_FILENAME).exists()
+    payload = json.loads((instance / JSON_REPORT_FILENAME).read_text(encoding="utf-8"))
+    assert {item["fix_suggestion"] for item in payload} == {
+        "Replace it with ${environmentName}.",
+        "Replace it with ${CLOUD_PUBLIC_HOST}.",
+    }

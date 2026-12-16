@@ -117,6 +117,13 @@ envgene-linter check -i /path/to/instance-repository -t /path/to/template-reposi
 
 `-i` is the instance and supplies `current_env`. `-t` is the template. Reports stay in the instance.
 
+Instance macros run without a template. Pass only `-i`, or run the command from the instance repository:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -r TPL-11
+envgene-linter check -r TPL-11
+```
+
 The long options are `--instance-repo` and `--template-repo`.
 To run one or more rules, pass `-r` / `--rule`. Repeat the option or separate IDs with commas.
 A named rule runs even when its build flag is off. Without `-r`, every enabled rule runs.
