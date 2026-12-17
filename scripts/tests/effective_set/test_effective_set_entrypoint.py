@@ -404,6 +404,66 @@ class TestCleanupContextFlag:
         assert "--generate-cleanup-context" not in command
 
 
+def write_stale_runtime_credentials(effective_set_dir: Path, deploy_postfix: str, app_name: str,
+                                    generation_id: str = None) -> Path:
+    runtime_dir = effective_set_dir / ESGenerationContext.RUNTIME.value / deploy_postfix / app_name
+    if generation_id:
+        runtime_dir = runtime_dir / generation_id
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+    stale = runtime_dir / "credentials.yaml"
+    stale.write_text("password: stale-secret\n")
+    return stale
+
+
+class TestRemoveStaleRuntimeCredentials:
+    @pytest.fixture(autouse=True)
+    def env(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("FULL_ENV_NAME", FULL_ENV_NAME)
+        monkeypatch.setattr(effective_set_entrypoint, "get_current_env_dir_from_env_vars", lambda: tmp_path)
+        monkeypatch.setattr(effective_set_entrypoint, "get_sd_dir", lambda: tmp_path)
+        monkeypatch.setattr(effective_set_entrypoint, "_run_external_credential_provision_cli", lambda *a: None)
+
+    @pytest.mark.unit
+    def test_partial_generation_removes_stale_file_outside_delta(self, tmp_path, monkeypatch):
+        es = tmp_path / ES_DIR_NAME
+        create_es_app_dirs(es, DP_2, APP_2)
+        stale = write_stale_runtime_credentials(es, DP_2, APP_2)
+        deployment_creds = es / ESGenerationContext.DEPLOYMENT.value / DP_2 / APP_2 / "values" / "credentials.yaml"
+        deployment_creds.write_text("password: deploy-secret\n")
+        mock_cli(monkeypatch, on_run=lambda: create_es_app_dirs(es, DP_1, APP_1))
+
+        class Ctx:
+            es_generation_mode = GenerationMode.PARTIAL
+            partial_merge_mode = PartialMergeMode.FORWARD
+            deploy_plan = fake_plan([])
+            deploy_plan_delta = fake_plan([entry(APP_1, APP_VERSION, DP_1)])
+
+            def is_gitlab_deploy(self):
+                return False
+
+        run_entrypoint(Ctx())
+
+        assert not stale.exists()
+        assert (es / ESGenerationContext.RUNTIME.value / DP_2 / APP_2 / "parameters.yaml").exists()
+        assert deployment_creds.exists()
+
+    @pytest.mark.unit
+    def test_gitlab_deploy_removes_stale_file(self, tmp_path, monkeypatch):
+        es = tmp_path / ES_DIR_NAME
+        create_es_app_dirs(es, DP_1, APP_1, generation_id=OLD_RUN_ID)
+        stale = write_stale_runtime_credentials(es, DP_1, APP_1, generation_id=OLD_RUN_ID)
+        mock_cli(monkeypatch, on_run=lambda: create_es_app_dirs(es, DP_1, APP_1, generation_id=RUN_ID))
+
+        class Ctx:
+            deploy_plan_delta = fake_plan([
+                entry(APP_1, APP_VERSION, DP_1, generation_type=GenerationType.UNIQ_FOR_RUN, generation_id=RUN_ID),
+            ])
+
+        run_gitlab_deploy_effective_set(Ctx())
+
+        assert not stale.exists()
+
+
 class TestEffectiveSetEntrypointDispatch:
     @pytest.mark.unit
     def test_reverse_mode_calls_cleanup_not_generation(self, tmp_path, monkeypatch):

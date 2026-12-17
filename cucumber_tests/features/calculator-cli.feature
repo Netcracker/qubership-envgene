@@ -174,16 +174,15 @@ Feature: Calculator CLI
 
   # why: Custom Params applies to deployment, runtime and cleanup; only deployment is covered.
   # Per docs/features/calculator-cli.md Runtime Parameter Context: --custom-params values for
-  # "runtime" are written to runtime/<ns>/<app>/credentials.yaml, which for a local-category
-  # instance is encrypted whole (non-deterministic AES256_Fernet), so the plaintext value cannot
-  # be pinned - only the key name is checked, but scoped to credentials.yaml specifically (not
-  # any *.yaml under runtime/) so a stray key elsewhere can't satisfy it.
+  # "runtime" are written in plaintext to runtime/<ns>/<app>/parameters.yaml, and the runtime
+  # context has no credentials.yaml, so the value itself is pinned.
   Scenario: UC-CC-CP-7: CUSTOM_PARAMS Injected into Runtime Context
     Given the workspace is initialized with test data from "e2e/uc_cc_cp_7"
     And the pipeline parameter "CUSTOM_PARAMS" is set to "{\"runtime\":{\"runtime_key\":\"from-custom\"}}"
     When the unified pipeline orchestrator runs
     Then the effective set is generated successfully
-    And the effective set runtime credentials contain "runtime_key:"
+    And the effective set runtime parameters file contains "runtime_key: from-custom"
+    And the effective set runtime context has no credentials file
 
   # why: CP-2/CP-3 cover only the namespace-scoped failure paths; the success path is uncovered
   # why: a single-namespace fixture cannot tell namespace-scoped injection apart from global
@@ -393,6 +392,15 @@ Feature: Calculator CLI
     And the effective set deployment parameters contain "url: https://example.com"
     And the effective set deployment credentials contain "username:"
     And the effective set deployment parameters do not contain "password:"
+
+  # why: runtime parameters reach Consul in plaintext, so a credential macro in
+  # technicalConfigurationParameters must fail generation and point the author to deployParameters
+  Scenario: UC-CC-SC-3: creds.get in Technical Configuration Parameters Fails Generation
+    Given the workspace is initialized with test data from "e2e/uc_cc_sc_3"
+    When the unified pipeline orchestrator runs
+    Then the pipeline fails
+    And the pipeline log shows "RUNTIME_DB_PASSWORD"
+    And the pipeline log shows "Move them to deployParameters"
 
   # ── Collision Handling (UC-CC-CO-*) ───────────────────────────────────────────
 

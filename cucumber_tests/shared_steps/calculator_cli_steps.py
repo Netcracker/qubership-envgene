@@ -269,16 +269,23 @@ def effective_set_deployment_credentials_contain(workspace: EnvGeneWorkspace, ke
     )
 
 
-@then(parsers.parse('the effective set runtime credentials contain "{key_value}"'))
-def effective_set_runtime_credentials_contain(workspace: EnvGeneWorkspace, key_value: str) -> None:
+@then(parsers.parse('the effective set runtime parameters file contains "{key_value}"'))
+def effective_set_runtime_parameters_file_contains(workspace: EnvGeneWorkspace, key_value: str) -> None:
     es_dir = _es_root(workspace) / "runtime"
     assert es_dir.exists(), f"effective-set/runtime directory does not exist at {es_dir}"
-    cred_files = [p for p in es_dir.rglob("credentials.yaml")]
-    found = any(key_value in workspace.get_decrypted_text(p) for p in cred_files)
+    param_files = list(es_dir.rglob("parameters.yaml"))
+    found = any(key_value in p.read_text(encoding="utf-8") for p in param_files)
     assert found, (
-        f"'{key_value}' not found in any credentials.yaml under {es_dir}.\n"
-        f"credentials.yaml files: {[str(p) for p in cred_files]}"
+        f"'{key_value}' not found in any parameters.yaml under {es_dir}.\n"
+        f"parameters.yaml files: {[str(p) for p in param_files]}"
     )
+
+
+@then('the effective set runtime context has no credentials file')
+def effective_set_runtime_has_no_credentials(workspace: EnvGeneWorkspace) -> None:
+    es_dir = _es_root(workspace) / "runtime"
+    cred_files = list(es_dir.rglob("credentials.yaml"))
+    assert not cred_files, f"runtime credentials.yaml files exist: {[str(p) for p in cred_files]}"
 
 
 @then(parsers.parse('the effective set pipeline credentials contain "{key_value}"'))

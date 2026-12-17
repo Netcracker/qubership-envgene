@@ -22,12 +22,15 @@ from envgene_shared.utils.yaml_utils import writeYamlToFile, openYaml
 from effective_set.handle_effective_set_config import handle_effective_set_config
 from envgenehelper.models import ExternalCredentialProvisioning
 
+ES_CREDENTIALS_FILE = "credentials.yaml"
+
 
 def run_gitlab_deploy_effective_set(ctx):
     full_env_name = getenv("FULL_ENV_NAME")
     effective_set_dir = get_current_env_dir_from_env_vars() / ES_DIR_NAME
 
     _run_deploy_plan_full(effective_set_dir, full_env_name, ctx.deploy_plan_delta)
+    _remove_runtime_credentials(effective_set_dir)
 
     deleteFileIfExists(get_sd_dir().joinpath(DELTA_SD_FILE_NAME))
 
@@ -44,10 +47,23 @@ def run_legacy_sd_effective_set(ctx):
         _run_deploy_plan_partial(effective_set_dir, full_env_name, ctx.deploy_plan_delta)
     elif ctx.partial_merge_mode == PartialMergeMode.REVERSE:
         _run_reverse_merge(effective_set_dir, ctx.deploy_plan, ctx.deploy_plan_delta)
+    _remove_runtime_credentials(effective_set_dir)
 
     deleteFileIfExists(get_sd_dir().joinpath(DELTA_SD_FILE_NAME))
 
     _run_external_credential_provision_cli(effective_set_dir)
+
+
+def _remove_runtime_credentials(effective_set_dir):
+    # The runtime context reaches Consul in plaintext, so it holds no credentials file. Earlier runs may have left
+    # one in folders that this generation keeps, such as generation-specific folders or applications outside the
+    # delta.
+    runtime_dir = effective_set_dir / ESGenerationContext.RUNTIME.value
+    if not runtime_dir.is_dir():
+        return
+    for credentials_file in runtime_dir.rglob(ES_CREDENTIALS_FILE):
+        logger.info(f"Removing runtime credentials file left by an earlier run: {credentials_file}")
+        credentials_file.unlink()
 
 
 def _run_deploy_plan_full(effective_set_dir, full_env_name, deploy_plan: EnvgeneDeployPlan):

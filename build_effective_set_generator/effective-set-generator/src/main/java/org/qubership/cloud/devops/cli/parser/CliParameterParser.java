@@ -51,6 +51,7 @@ import org.qubership.cloud.devops.commons.utils.CredentialUtils;
 import org.qubership.cloud.devops.commons.utils.HelmNameNormalizer;
 import org.qubership.cloud.devops.commons.utils.Parameter;
 import org.qubership.cloud.devops.commons.utils.ParameterUtils;
+import org.qubership.cloud.devops.commons.utils.RuntimeCredentialScanner;
 import org.qubership.cloud.devops.commons.utils.constant.ParametersConstants;
 import org.qubership.cloud.devops.commons.utils.extcreds.ExternalCredUtils;
 import org.qubership.cloud.parameters.processor.dto.DeployerInputs;
@@ -68,6 +69,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static org.qubership.cloud.devops.cli.exceptions.constants.ExceptionMessage.APP_PARSE_ERROR;
 import static org.qubership.cloud.devops.cli.exceptions.constants.ExceptionMessage.APP_PROCESS_FAILED;
 import static org.qubership.cloud.devops.commons.exceptions.constant.ExceptionAdditionalInfoMessages.ENTITY_NOT_FOUND;
+import static org.qubership.cloud.devops.commons.exceptions.constant.ExceptionAdditionalInfoMessages.RUNTIME_CUSTOM_PARAMS_CREDENTIALS;
 import static org.qubership.cloud.devops.commons.utils.ConsoleLogger.*;
 import static org.qubership.cloud.devops.commons.utils.constant.ExternalCredConstants.VALS;
 
@@ -104,6 +106,7 @@ public class CliParameterParser {
         credentialFiles.clear();
         checkIfEntitiesExist();
         validateNamespaceScopedCustomParams();
+        validateRuntimeCustomParams();
         String tenantName = inputData.getTenantDTO().getName();
         String cloudName = inputData.getCloudDTO().getName();
         Map<String, NamespaceDTO> namespaceDTOMap = inputData.getNamespaceDTOMap();
@@ -391,6 +394,24 @@ public class CliParameterParser {
         }
     }
 
+    private void validateRuntimeCustomParams() {
+        if (EffectiveSetVersion.V2_0 != sharedData.getEffectiveSetVersion()) {
+            return;
+        }
+        List<String> credentialKeys = new ArrayList<>();
+        if (sharedData.isNamespaceScopedCustomParams()) {
+            new TreeMap<>(sharedData.getNamespaceCustomRuntimeParamMap()).forEach((namespace, runtimeParams) ->
+                    credentialKeys.addAll(RuntimeCredentialScanner.findInRaw(
+                            "namespaces." + namespace + ".runtime", runtimeParams)));
+        } else {
+            credentialKeys.addAll(RuntimeCredentialScanner.findInRaw("runtime", sharedData.getCustomRuntimeParamMap()));
+        }
+        if (!credentialKeys.isEmpty()) {
+            throw new IllegalArgumentException(
+                    String.format(RUNTIME_CUSTOM_PARAMS_CREDENTIALS, RuntimeCredentialScanner.asList(credentialKeys)));
+        }
+    }
+
     private ExtCredEntities getExtCredEntities() {
         return ExtCredEntities.builder().isExternalOnly(inputData.isExternalOnly()).build();
     }
@@ -421,7 +442,6 @@ public class CliParameterParser {
 
             //runtime parameters
             fileDataConverter.writeToFile(parameterBundle.getConfigServerParams(), runtimeDir, "parameters.yaml");
-            putCredentialFile(parameterBundle.getSecuredConfigParams(), runtimeDir, "credentials.yaml");
             fileDataConverter.writeToFile(parameterBundle.getCustomDeployParameters(), deploymentDir, "custom-params.yaml");
 
         } else {
