@@ -112,17 +112,18 @@ the developer in chat):
   a search returns no URL, so a caller can tell a missing artifact from a registry error; `FAILED` stays a plain error.
   The template deployment descriptor lookup catches both and falls back to the ZIP.
 - C-11 | consumes (external) | additions to the library, on the fork branch `feat/maven-url-token-and-direct-base`
-  (commits `5531b39`, `dca621c`, `6b83a3b` and `487f0d5`, from 2.1.2): a `token` argument of the Maven
-  providers sent as `Authorization: Bearer <token>`; `registry_url_is_repository`, which makes `registry_url` itself
-  the content base when no repository is given; and a DEBUG trace of every provider HTTP request and response on the
-  logger `qubership_pipelines_common_library.http`, secret headers masked and URL queries dropped, as
-  `artifact_searcher` traced; and a miss at a direct URL logged at INFO with its HTTP status, as `artifact_searcher`
-  logged each repository. The resolution of the providers does not change. `envgene_shared` routes that logger to the
-  `envgene` handlers and level.
+  (commits `5531b39` to `0c2d715`, from 2.1.2): a `token` argument of the Maven providers sent as
+  `Authorization: Bearer <token>` through the session auth, so neither a password nor `.netrc` replaces it;
+  `registry_url_is_repository`, which makes `registry_url` itself the content base when no repository is given and
+  then never calls the search API, so a miss is an empty result; and a DEBUG trace of every provider HTTP request and
+  response on the logger `qubership_pipelines_common_library.http`, secret headers masked and URL user info and queries
+  dropped, as `artifact_searcher` traced; and a miss at a direct URL logged at INFO with its HTTP status, as
+  `artifact_searcher` logged each repository. The resolution of the providers does not change. `envgene_shared` routes
+  that logger to the `envgene` handlers and level.
 
 ## Order and dependencies
 
-The resolver, its callers and the consumers run on a temporary pin to the library fork commit `487f0d5`, which is
+The resolver, its callers and the consumers run on a temporary pin to the library fork commit `0c2d715`, which is
 2.1.2 plus C-11. The pin is marked TEMP in the four declarations (`build_envgene/build/requirements.txt` and the
 `modules/envgene`, `modules/dpg` and `modules/external-cred-provision` `pyproject.toml` files), it never reaches
 `main`, and task 1.5 replaces it with a library release that carries C-11 before merge. `modules/artifact-searcher` is

@@ -140,6 +140,7 @@
 | 2026-12-16 | verify | CI E2E BDD Tests (GitHub Actions run 49736605656) | 0 | success @ 49b58dda; tasks 8.3 and 10.1 done |
 | 2026-12-16 | verify | CI Unit Tests, Linting / run-lint (super-linter), Link Checking, Build EnvGene, Build GSF Instance and Discovery | 0 | success @ 49b58dda |
 | 2026-12-16 | docs | - | - | gate: docs check passes @ 49b58dda (coverage 9/9 closed, reviewing-docs pass, audit no contradiction, super-linter success in CI) |
+| 2026-12-17 | review | library fork `python -m pytest tests/v2/artifacts_finder`; `test_artifact_resolver.py` | 0 | library PR review fixed in the fork: token through session auth, no user info in logged URLs, no search API when `registry_url` is a repository, vendor `+json` bodies traced, API key headers masked, GCP sessions traced; 169 passed @ 0c2d715; resolver 52 passed on the new pin |
 
 ## Hand-off (state after the fourth review round, 2026-12-16)
 
@@ -148,7 +149,7 @@ tests and super-linter are green in CI @ 49b58dda. The `artifact_searcher` modul
 answered. AWS, GCP and anonymous Azure keep the `artifact_searcher` logic through the library Maven provider; the
 RegDef v2 schema is unchanged. No new BDD scenarios (decision row).
 
-The library runs on a temporary pin to the fork commit `487f0d5` (branch `feat/maven-url-token-and-direct-base` of
+The library runs on a temporary pin to the fork commit `0c2d715` (branch `feat/maven-url-token-and-direct-base` of
 `miyamuraga/qubership-pipelines-common-python-library`, 2.1.2 plus C-11), marked `TEMP` in four declarations:
 `build_envgene/build/requirements.txt` and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision`
 `pyproject.toml` files.
@@ -157,7 +158,7 @@ The library runs on a temporary pin to the fork commit `487f0d5` (branch `feat/m
 
 1. Done: BDD green in CI (task 8.3, 10.1); review and docs gates passed.
 2. Done: the developer confirmed the MR (review gate). Next: finish, the component owner's approval of the MR.
-3. Task 1.5 (external, before merge to main) - upstream PR for `5531b39`, `dca621c`, `6b83a3b` and `487f0d5`, a library release
+3. Task 1.5 (external, before merge to main) - upstream PR for `5531b39` to `0c2d715`, a library release
    carrying them, then the four TEMP pins replaced with the release. Do not merge the fork pin to main.
 4. Follow-up issue for R-8.
 
