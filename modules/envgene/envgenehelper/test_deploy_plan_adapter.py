@@ -183,7 +183,7 @@ class TestReconcileDeployPlan:
             reconcile_deploy_plan(saved, {})
 
     @pytest.mark.unit
-    def test_warns_once_per_removed_or_renamed_namespace(self, caplog, monkeypatch):
+    def test_warns_per_removed_or_renamed_entry(self, caplog, monkeypatch):
         from envgene_shared.utils.logger import logger
         monkeypatch.setattr(logger, "propagate", True)
         saved = EnvgeneDeployPlan.from_dict([
@@ -197,5 +197,8 @@ class TestReconcileDeployPlan:
 
         warnings = [record.getMessage() for record in caplog.records
                     if record.levelno >= logging.WARNING]
-        assert sum("gone-ns" in message for message in warnings) == 1
+        # one warning per dropped entry, naming the application and its namespace
+        gone_warnings = [message for message in warnings if "gone-ns" in message]
+        assert len(gone_warnings) == 2
+        assert all("app-b" in message and "old-name" in message for message in gone_warnings)
         assert sum("renamed-ns" in message for message in warnings) == 1

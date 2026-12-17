@@ -83,18 +83,10 @@ def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = 
 
 
 def _deployed_now(current_plan: "EnvgeneDeployPlan | None") -> set[tuple[str, str]]:
-    """The (deployPostfix, application) pairs the plan generated for this run carries."""
     if not current_plan:
         return set()
     return {(entity.deploy_postfix, entity.version.split(":")[0])
             for entity in current_plan.entities}
-
-
-def _warn_once(warned: set[str], key: str, message: str) -> None:
-    """Log the warning for a namespace removal or rename once, not once per saved entry."""
-    if key not in warned:
-        warned.add(key)
-        logger.warning(message)
 
 
 def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict,
@@ -109,7 +101,6 @@ def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict,
         )
 
     deployed_now = _deployed_now(current_plan)
-    warned: set[str] = set()
     kept: list[DeployPlanEntity] = []
 
     for entity in saved_plan.entities:
@@ -120,24 +111,22 @@ def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict,
             kept.append(entity)
             continue
 
+        app = entity.version.split(":")[0]
         if new_name is None:
-            _warn_once(warned, postfix,
-                       f"deployPostfix '{postfix}' is no longer rendered by the Environment "
-                       f"Template - dropping the Deploy Plan entries of namespace "
-                       f"'{entity.namespace}'")
+            logger.warning(f"deployPostfix '{postfix}' is no longer rendered by the Environment "
+                           f"Template - dropping the Deploy Plan entry of application '{app}' "
+                           f"in namespace '{entity.namespace}'")
             continue
 
-        if (postfix, entity.version.split(":")[0]) in deployed_now:
-            _warn_once(warned, postfix,
-                       f"Namespace of deployPostfix '{postfix}' is renamed "
-                       f"'{entity.namespace}' -> '{new_name}' - this run re-deploys the "
-                       f"application, dropping the stale Deploy Plan entries")
+        if (postfix, app) in deployed_now:
+            logger.warning(f"Namespace of deployPostfix '{postfix}' is renamed "
+                           f"'{entity.namespace}' -> '{new_name}' - this run re-deploys the "
+                           f"application '{app}', dropping the stale Deploy Plan entries")
             continue
 
-        _warn_once(warned, postfix,
-                   f"Namespace of deployPostfix '{postfix}' is renamed "
-                   f"'{entity.namespace}' -> '{new_name}' - updating the saved Deploy Plan "
-                   f"entries to the new namespace")
+        logger.warning(f"Namespace of deployPostfix '{postfix}' is renamed "
+                       f"'{entity.namespace}' -> '{new_name}' - updating the saved Deploy Plan "
+                       f"entry of application '{app}' to the new namespace")
         entity.namespace = new_name
         kept.append(entity)
 

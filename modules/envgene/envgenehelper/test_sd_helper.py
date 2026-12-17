@@ -47,7 +47,6 @@ class TestSDHelper:
 
         assert read_applications(sd_path) == [{"version": "app-a:1.0", "deployPostfix": "kept-ns"}]
 
-
     @pytest.mark.unit
     def test_empty_namespace_map_with_applications_raises(self, tmp_path):
         sd_path = write_sd(tmp_path, [{"version": "app-a:1.0", "deployPostfix": "kept-ns"}])

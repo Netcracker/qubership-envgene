@@ -179,23 +179,20 @@ def trim_committed_solution_descriptor(sd_path: Path, namespace_map: dict) -> No
         )
 
     kept = []
-    removed = []
+    removed_count = 0
     for app in applications:
         deploy_postfix = app.get("deployPostfix") if isinstance(app, dict) else None
         if isinstance(deploy_postfix, str) and deploy_postfix not in namespace_map:
-            removed.append(app)
+            removed_count += 1
+            logger.warning(f"Removing application '{app.get('version')}' from the committed Solution Descriptor: "
+                           f"deployPostfix '{deploy_postfix}' is no longer rendered by the Environment "
+                           f"Template")
         else:
             kept.append(app)
-    if not removed:
+    if not removed_count:
         return
 
-    for app in removed:
-        version = app.get("version")
-        deploy_postfix = app.get("deployPostfix")
-        logger.warning(f"Removing application '{version}' from the committed Solution Descriptor: "
-                       f"deployPostfix '{deploy_postfix}' is no longer rendered by the Environment "
-                       f"Template")
     sd_data["applications"] = kept
     writeYamlToFile(sd_path, sd_data)
     logger.info(f"Trimmed the committed Solution Descriptor at {sd_path}: "
-                f"{len(removed)} of {len(applications)} application(s) removed")
+                f"{removed_count} of {len(applications)} application(s) removed")

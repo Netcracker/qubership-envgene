@@ -89,9 +89,6 @@ def merge_deployment_plan(ctx: PipelineParametersHandler) -> None:
     )
 
     delta = EnvgeneDeployPlan(entities=filtered_deploy_plan.entities)
-    # Reconcile the saved Deploy Plan to the topology rendered this run before the operation's
-    # plan is merged into it: entries of a removed namespace are dropped, entries of a renamed
-    # namespace are brought to the new namespace name, blue-green entries are left untouched.
     reconcile_deploy_plan(ctx.deploy_plan, namespace_map, current_plan=delta)
     merged = DeploymentPlanCalculator.merge(source=ctx.deploy_plan, dest=delta)
     ctx.deploy_plan = EnvgeneDeployPlan(entities=merged.entities)
