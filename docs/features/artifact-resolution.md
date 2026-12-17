@@ -23,7 +23,7 @@ coordinates and registry endpoint and credentials come from objects that differ 
 
 ## Version forms
 
-The `version` in the coordinates takes one of three forms:
+The `version` in the coordinates takes one of four forms:
 
 - **Non-unique snapshot version.** Ends with `-SNAPSHOT`. It denotes the latest snapshot build, not a specific
   one. For example: `1.0.0-SNAPSHOT`.
@@ -31,7 +31,12 @@ The `version` in the coordinates takes one of three forms:
 - **Unique snapshot version.** A build published under its timestamped name `<base>-<timestamp>-<buildNumber>`,
   matching `^(.*)-\d{8}\.\d{6}-\d+$`. It names one exact build. For example: `1.0.0-20260720.122600-1`.
 
-- **Release version.** Any version that is neither of the above. It names one exact released artifact. For
+- **Version with a wildcard.** Contains `*`, which matches any characters. It denotes the newest version that
+  matches the whole pattern. For example: `1.0.0-*` matches `1.0.0-20261216094059` but not
+  `release-26.3-1.0.0-20261216094059`, and `release-26.3-1.0.0-*` matches the latter. Only Nexus and Artifactory
+  registries resolve it.
+
+- **Release version.** Any version that is none of the above. It names one exact released artifact. For
   example: `1.0.0`.
 
 These forms classify the version string, not the artifact behind it. The unique snapshot form is ambiguous:
@@ -69,6 +74,13 @@ version form is searched across all of them. The version form sets the folder to
 For a Nexus registry, a request that misses the content path is repeated through the Nexus browse view
 (`/service/rest/repository/browse/`) before the search API is used.
 
+A version with a wildcard has no content path. EnvGene resolves it through the search API alone: Artifactory
+`/api/search/gavc` or Nexus `/service/rest/v1/search/assets`. The registry narrows the versions by the pattern, then
+every version is matched against the whole pattern, and the newest match is downloaded. Nexus narrows the versions only
+by a trailing `*` with at least three characters before it. Otherwise it returns every version of the artifact and the
+match is slower. The search covers every repository of the registry, not only those `mavenConfig` names, so the newest
+match can come from another repository.
+
 ### Public cloud registries
 
 AWS, GCP, and Azure. When `mavenConfig` names target or group repositories, EnvGene requests the content path
@@ -83,6 +95,9 @@ folder to request:
 - **Unique snapshot version.** EnvGene tries both folders, each requested directly: `<base>-SNAPSHOT` (the
   `-<timestamp>-<buildNumber>` suffix replaced with `-SNAPSHOT`) and `<version>`.
 - **Release version.** The folder is `<version>`, requested directly.
+
+A version with a wildcard is not supported: the Maven endpoint has no search API, and the request fails with an
+error that names the artifact.
 
 For step-by-step instructions on configuring AWS CodeArtifact and GCP Artifact Registry, see
 [Configure cloud artifact registries](/docs/how-to/configure-cloud-artifact-registries.md).

@@ -96,6 +96,11 @@
   download steps, on the baseline and on the change. Verify: no new failure against baseline, recorded in the ledger
   verify row.
 
+- [x] 10.2 Test a version with a wildcard: the template, SD, and DD on Nexus and Artifactory resolve the newest match
+  through the search API, and an AWS or GCP registry fails naming the artifact. Fix the two search URLs the tests
+  found: the trailing slash of a RegDef v2 `repositoryDomainName`, and `/repository` in a Nexus repository URL.
+  Verify: `test_artifact_resolver.py`, the wildcard tests fail on the code before the fix.
+
 ## 11. Documentation
 
 - [x] 11.1 Drop the `artifact-searcher` module from the module map and update the instance-pipeline flow note to name

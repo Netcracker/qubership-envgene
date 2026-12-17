@@ -36,6 +36,18 @@ build.
 - **THEN** the first resolves from the content path directly and the second resolves through the search API, and both
   return a usable download URL
 
+#### Scenario: A version with a wildcard resolves to the newest match on Nexus and Artifactory
+
+- **WHEN** the pipeline resolves from a Nexus or Artifactory registry an artifact whose version contains `*`, such as
+  `1.0.0-*` or `release-26.3-1.0.0-*`
+- **THEN** resolution queries the registry search API and downloads the newest version that matches the whole pattern,
+  so `1.0.0-*` does not match `release-26.3-1.0.0-20261216094059`
+
+#### Scenario: A version with a wildcard fails on a public cloud registry
+
+- **WHEN** the pipeline resolves from an AWS or GCP registry an artifact whose version contains `*`
+- **THEN** resolution fails with an error naming the `application:version`, and no request reaches the registry
+
 #### Scenario: A public cloud registry miss is not found without a search
 
 - **WHEN** the pipeline resolves from an AWS or GCP registry an artifact that no content path holds
