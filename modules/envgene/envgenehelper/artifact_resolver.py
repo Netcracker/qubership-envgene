@@ -149,8 +149,9 @@ def build_provider(registry, env_creds: Optional[dict] = None):
     auth_cfg = _auth_config_for(registry)
     if auth_cfg.provider in (Provider.NEXUS, Provider.ARTIFACTORY):
         username, password = _resolve_basic_credentials(auth_cfg, env_creds)
+        # The search API path is appended to registry_url, so the trailing slash MavenConfigV2 adds is dropped.
         return _artifact_provider_classes()[auth_cfg.provider](
-            registry_url=registry.maven_config.repository_domain_name,
+            registry_url=registry.maven_config.repository_domain_name.rstrip("/"),
             username=username,
             password=password,
             repositories=ordered_repository_values(registry),
@@ -254,6 +255,9 @@ def _repository_provider(repository_url: str, application: Optional[Application]
     base, name = repository_url.rstrip("/").rsplit("/", 1)
     if application is None:
         provider_kind = Provider.NEXUS if MavenConfig.is_nexus(f"{base}/") else Provider.ARTIFACTORY
+    if provider_kind is Provider.NEXUS:
+        # The Nexus search API sits at the server root, not under /repository; the content path is the same either way.
+        base = base.removesuffix("/repository")
     username, password = credentials or (None, None)
     provider = _artifact_provider_classes()[provider_kind](
         registry_url=base, username=username, password=password, repositories=[name])

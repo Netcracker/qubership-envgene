@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from envgenehelper import artifact_resolver
@@ -161,7 +164,7 @@ def test_build_provider_nexus_basic_auth_coordinates(monkeypatch):
 
     assert provider == "NEXUS"
     assert captured["provider"] == "nexus"
-    assert captured["registry_url"] == "https://registry.example.com/"
+    assert captured["registry_url"] == "https://registry.example.com"
     assert captured["username"] == "user" and captured["password"] == "pass"
     assert captured["repositories"] == ["rel", "snapg"]
 
@@ -532,7 +535,7 @@ def test_resolve_in_repository_nexus_url_targets_that_repository(monkeypatch):
     result = resolve_in_repository("https://nexus.example.com/repository/stg/", "org.x", "tmpl", "1.0-SNAPSHOT", "zip",
                                    "/tmp", credentials=("u", "p"))
 
-    assert captured_provider == {"provider": "nexus", "registry_url": "https://nexus.example.com/repository",
+    assert captured_provider == {"provider": "nexus", "registry_url": "https://nexus.example.com",
                                  "username": "u", "password": "p", "repositories": ["stg"]}
     assert captured["request"]["repositories"] == ["stg"]
     assert captured["artifact"] == {"group_id": "org.x", "artifact_id": "tmpl", "version": "1.0-SNAPSHOT",
@@ -838,3 +841,95 @@ def test_resolve_in_repository_anonymous_azure_registry_resolves_without_a_token
 def test_build_provider_azure_oauth2_is_not_implemented():
     with pytest.raises(NotImplementedError, match="Azure OAuth2"):
         build_provider(_cloud_application(Provider.AZURE, "oauth2").registry, _CLOUD_CREDS)
+
+
+_WILDCARD_VERSIONS = ("1.0.0-20261216094059", "1.0.0-20261217101500", "release-26.3-1.0.0-20261218000000")
+_ARTIFACTORY = "https://artifactory.example.com/artifactory"
+_NEXUS = "https://nexus.example.com"
+
+
+def _wildcard_application(provider: Provider, url: str) -> Application:
+    registry = _registry(repository_domain_name=url, target_release="rel",
+                         auth_config={"maven-auth": AuthConfig(provider=provider, auth_method="anonymous")})
+    return Application(name="env-templates", artifact_id="env-templates", group_id="com.example", registry=registry)
+
+
+def _artifact_path(version: str, extension: str) -> str:
+    return f"com/example/env-templates/{version}/env-templates-{version}.{extension}"
+
+
+def _mock_wildcard_search(mock, provider: Provider, extension: str):
+    import responses
+
+    if provider is Provider.ARTIFACTORY:
+        results = [{"uri": f"{_ARTIFACTORY}/api/storage/rel/{_artifact_path(version, extension)}"}
+                   for version in _WILDCARD_VERSIONS]
+        mock.add(responses.GET, f"{_ARTIFACTORY}/api/search/gavc", json={"results": results})
+        return lambda version: f"{_ARTIFACTORY}/rel/{_artifact_path(version, extension)}"
+    items = [{"downloadUrl": f"{_NEXUS}/repository/rel/{_artifact_path(version, extension)}", "repository": "rel",
+              "maven2": {"version": version}} for version in _WILDCARD_VERSIONS]
+    mock.add(responses.GET, f"{_NEXUS}/service/rest/v1/search/assets", json={"items": items, "continuationToken": None})
+    return lambda version: f"{_NEXUS}/repository/rel/{_artifact_path(version, extension)}"
+
+
+@pytest.mark.parametrize("provider, url", [(Provider.ARTIFACTORY, _ARTIFACTORY), (Provider.NEXUS, _NEXUS)],
+                         ids=["artifactory", "nexus"])
+@pytest.mark.parametrize("pattern, expected", [
+    ("1.0.0-*", "1.0.0-20261217101500"),
+    ("release-26.3-1.0.0-*", "release-26.3-1.0.0-20261218000000"),
+], ids=["semver-timestamp", "tag-semver-timestamp"])
+def test_resolve_and_download_wildcard_version_downloads_the_newest_match(tmp_path, provider, url, pattern, expected):
+    import responses
+
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        download_url = _mock_wildcard_search(mock, provider, "json")
+        mock.add(responses.GET, download_url(expected), body=b'{"name": "dd"}')
+
+        download = resolve_and_download(_wildcard_application(provider, url), pattern, "json", str(tmp_path))
+
+        assert download.source.source_url == download_url(expected)
+        assert [call.request.url for call in mock.calls][-1] == download_url(expected)
+    assert json.loads(Path(download.local_target_path).read_text()) == {"name": "dd"}
+
+
+@pytest.mark.parametrize("provider, url", [(Provider.ARTIFACTORY, _ARTIFACTORY), (Provider.NEXUS, _NEXUS)],
+                         ids=["artifactory", "nexus"])
+def test_read_json_application_wildcard_version_reads_the_newest_match(provider, url):
+    import responses
+
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        download_url = _mock_wildcard_search(mock, provider, "json")
+        mock.add(responses.GET, download_url("1.0.0-20261217101500"), body=b'{"applications": []}')
+
+        content = read_json_application(_wildcard_application(provider, url), "1.0.0-*")
+
+    assert content == {"applications": []}
+
+
+def test_resolve_in_repository_wildcard_version_downloads_the_newest_match(tmp_path):
+    import responses
+
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        mock.add(responses.GET, f"{_NEXUS}/service/rest/v1/status", status=200)
+        download_url = _mock_wildcard_search(mock, Provider.NEXUS, "zip")
+        mock.add(responses.GET, download_url("1.0.0-20261217101500"), body=b"zip")
+
+        url, _, local_path = resolve_in_repository(f"{_NEXUS}/repository/rel", "com.example", "env-templates",
+                                                   "1.0.0-*", "zip", str(tmp_path))
+
+    assert url == download_url("1.0.0-20261217101500")
+    assert Path(local_path).read_bytes() == b"zip"
+
+
+@pytest.mark.parametrize("target_release", ["", "rel"], ids=["registry-url", "target-repository"])
+def test_resolve_and_download_cloud_wildcard_version_fails_naming_the_artifact(monkeypatch, tmp_path, target_release):
+    import responses
+
+    _cloud_token(monkeypatch, Provider.AWS, "secret", "aws-token")
+    with responses.RequestsMock() as mock:
+        with pytest.raises(ValueError, match="com.example:artifact:1.0.0-\\*") as error:
+            resolve_and_download(_cloud_application(target_release=target_release), "1.0.0-*", "json", str(tmp_path),
+                                 _CLOUD_CREDS)
+
+        assert [call.request.url for call in mock.calls] == []
+    assert "version without wildcards" in str(error.value)
