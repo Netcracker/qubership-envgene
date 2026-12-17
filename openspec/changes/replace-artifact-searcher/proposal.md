@@ -17,17 +17,17 @@ blocked the swap are closed and the resolver can be unified.
   `ArtifactFinder`. The resolved coordinates, the download URL, and the per-registry authentication are produced by the
   common library. The pipeline steps that consume them keep the same inputs and the same outputs.
 - Resolution keeps its current observable behaviour: an exact release version resolves directly, a `-SNAPSHOT`
-  version resolves to its latest build, an exact hit on a repository's content path is preferred and the registry
-  search API is the fallback, and a request that several registries can serve is answered by the first registry that
+  version resolves to its latest build, an exact hit on a repository's content path is preferred and the search API
+  of a Nexus or Artifactory registry is the fallback, and a request that several registries can serve is answered by the first registry that
   has it without one failing registry breaking the search.
 - A Solution Descriptor or Application Definition that the pipeline reads as parsed content is fetched to a local file
   and read from it, because the common library downloads to a file rather than to memory. The parsed content the
   pipeline receives is unchanged. Resolution also reports the repository key and the resolved snapshot version a request
   matched, because the SBOM generator and the deployment-descriptor chart download read them.
 - The self-hosted provider kind comes from the RegDef v2 `provider` field, and for a RegDef v1 from the existing
-  `MavenConfig.is_nexus` status probe of the registry URL. AWS and GCP resolve as before: under the RegDef
-  `repositoryDomainName` and its target repositories, with the cloud access token sent as a bearer token. The RegDef v2
-  schema does not change.
+  `MavenConfig.is_nexus` status probe of the registry URL. AWS and GCP resolve as before, through their Maven
+  endpoint: under the RegDef `repositoryDomainName` and its target repositories, with the cloud access token sent as a
+  bearer token and no search API, so a miss there is not found. The RegDef v2 schema does not change.
 - The `artifact_searcher` module is removed from the source tree, the build image, the CI test action, and the BDD
   workspace once no caller resolves through it. **BREAKING** for any external consumer that imported
   `artifact_searcher` directly. Within EnvGene all callers are migrated in this change.
@@ -53,6 +53,6 @@ blocked the swap are closed and the resolver can be unified.
   and importing `artifact_searcher`.
 - Docs: the module map and the instance-pipeline flow note drop the `artifact-searcher` module and name the common
   library as the resolver.
-- External: the matched repository and resolved version ship on the result in 2.1.2. Two library additions are
-  needed so AWS and GCP keep their logic: a bearer token and a content base that is the registry URL itself. They are
-  authored in the library fork and wait for a library release before merge.
+- External: the matched repository and resolved version ship on the result in 2.1.2. One library addition is needed
+  so AWS and GCP keep their logic: `MavenHttpProvider`, a Maven repository over HTTP read by the Maven layout with a
+  bearer token and no search API. It is authored in the library fork and waits for a library release before merge.
