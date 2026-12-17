@@ -45,7 +45,7 @@ dependencies = [
   "click==8.3.3",
   "pyyaml==6.0.3",
   # TEMP: fork pin until a release has the Maven provider bearer token, registry-URL content base, HTTP trace and info-level miss log (task 1.5)
-  "qubership-pipelines-common-library @ git+https://github.com/miyamuraga/qubership-pipelines-common-python-library@fa0f903566937ac76cbedcc3d097a2faee1bb11d",
+  "qubership-pipelines-common-library @ git+https://github.com/miyamuraga/qubership-pipelines-common-python-library@840aecfda884a5264a225ea63686e3ec4ec1f4e3",
 ]
 
 [project.urls]
