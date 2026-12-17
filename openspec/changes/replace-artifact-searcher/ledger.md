@@ -147,6 +147,7 @@
 | 2026-12-17 | implement | - | - | decision (the developer, chat): a version with a wildcard (`1.0.0-*`) is supported on Nexus and Artifactory only, through their search API; AWS and GCP read the Maven endpoint and fail it with an error (native cloud providers are the follow-up) |
 | 2026-12-17 | implement | `python -m pytest envgenehelper/test_artifact_resolver.py` | 0 | 63 passed; task 10.2: the wildcard tests found search URLs `<url>//api/search/gavc` (trailing slash of RegDef v2) and `<nexus>/repository/service/rest/...` (Nexus repository URL), both fixed; 7 wildcard tests fail on the code before |
 | 2026-12-17 | implement | library `tests/v2/artifacts_finder`; `test_artifact_resolver.py` | 0 | the two search URL defects are fixed in the library too (decision, the developer, chat), commit `840aecf`: 172 passed, 4 search URL cases fail on 2.1.2; resolver 63 passed on the new pin; the EnvGene workarounds stay |
+| 2026-12-17 | implement | library `tests/v2/artifacts_finder`; `test_artifact_resolver.py` | 0 | review of #108: a 5xx at a direct URL was logged at INFO (2.1.2: DEBUG; `artifact_searcher`: WARNING); fork commit `de8096c` logs 404 and 410 at INFO, any other status at WARNING; a not-found result stays as in `artifact_searcher` (decision, the developer, chat); 175 passed, 2 cases fail before; resolver 63 passed on the new pin |
 
 ## Hand-off (state after the fourth review round, 2026-12-16)
 
@@ -155,7 +156,7 @@ tests and super-linter are green in CI @ 49b58dda. The `artifact_searcher` modul
 answered. AWS, GCP and anonymous Azure keep the `artifact_searcher` logic through the library Maven provider; the
 RegDef v2 schema is unchanged. No new BDD scenarios (decision row).
 
-The library runs on a temporary pin to the fork commit `840aecf` (branch `feat/maven-url-token-and-direct-base` of
+The library runs on a temporary pin to the fork commit `de8096c` (branch `feat/maven-url-token-and-direct-base` of
 `miyamuraga/qubership-pipelines-common-python-library`, 2.1.2 plus C-11), marked `TEMP` in four declarations:
 `build_envgene/build/requirements.txt` and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision`
 `pyproject.toml` files.
@@ -164,7 +165,7 @@ The library runs on a temporary pin to the fork commit `840aecf` (branch `feat/m
 
 1. Done: BDD green in CI (task 8.3, 10.1); review and docs gates passed.
 2. Done: the developer confirmed the MR (review gate). Next: finish, the component owner's approval of the MR.
-3. Task 1.5 (external, before merge to main) - upstream PR for `5531b39` to `840aecf`, a library release
+3. Task 1.5 (external, before merge to main) - upstream PR for `5531b39` to `de8096c`, a library release
    carrying them, then the four TEMP pins replaced with the release. Do not merge the fork pin to main.
 4. Follow-up issue for R-8.
 

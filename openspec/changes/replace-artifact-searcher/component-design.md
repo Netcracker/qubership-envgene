@@ -116,19 +116,19 @@ the developer in chat):
   a search returns no URL, so a caller can tell a missing artifact from a registry error; `FAILED` stays a plain error.
   The template deployment descriptor lookup catches both and falls back to the ZIP.
 - C-11 | consumes (external) | additions to the library, on the fork branch `feat/maven-url-token-and-direct-base`
-  (commits `5531b39` to `840aecf`, from 2.1.2): `MavenHttpProvider`, a Maven repository over HTTP resolved by the Maven
+  (commits `5531b39` to `de8096c`, from 2.1.2): `MavenHttpProvider`, a Maven repository over HTTP resolved by the Maven
   layout alone - repositories under `registry_url`, or `registry_url` itself when none is given, no search API, so a
   miss is an empty result, basic auth or a `token` sent as `Authorization: Bearer <token>` through the session auth, so
   `.netrc` does not replace it; the Artifactory and Nexus search URL built from the server root, so a trailing slash or
   a Nexus `/repository` no longer breaks it; and a DEBUG trace of every provider HTTP request and response on the logger
   `qubership_pipelines_common_library.http`, secret headers masked and URL user info and queries dropped, as
-  `artifact_searcher` traced; and a miss at a direct URL logged at INFO with its HTTP status, as `artifact_searcher`
-  logged each repository. The resolution of the providers does not change. `envgene_shared` routes that logger to the
-  `envgene` handlers and level.
+  `artifact_searcher` traced; and a miss at a direct URL logged with its HTTP status, at INFO for 404 and 410 and at
+  WARNING for any other status, with its HTTP status, as `artifact_searcher` logged each repository. The resolution of
+  the providers does not change. `envgene_shared` routes that logger to the `envgene` handlers and level.
 
 ## Order and dependencies
 
-The resolver, its callers and the consumers run on a temporary pin to the library fork commit `840aecf`, which is
+The resolver, its callers and the consumers run on a temporary pin to the library fork commit `de8096c`, which is
 2.1.2 plus C-11. The pin is marked TEMP in the four declarations (`build_envgene/build/requirements.txt` and the
 `modules/envgene`, `modules/dpg` and `modules/external-cred-provision` `pyproject.toml` files), it never reaches
 `main`, and task 1.5 replaces it with a library release that carries C-11 before merge. `modules/artifact-searcher` is

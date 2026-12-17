@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12.1"
 dependencies = [
   # TEMP: fork pin until a release has the Maven provider bearer token, registry-URL content base, HTTP trace and info-level miss log (task 1.5)
-  "qubership-pipelines-common-library @ git+https://github.com/miyamuraga/qubership-pipelines-common-python-library@840aecfda884a5264a225ea63686e3ec4ec1f4e3",
+  "qubership-pipelines-common-library @ git+https://github.com/miyamuraga/qubership-pipelines-common-python-library@de8096c10a0628ae2a9d28ce4a38a314ad82e1df",
   "pydantic==2.13.2",
   "packaging==26.2",
   "uuid6>=2025.0.1",

@@ -12,7 +12,7 @@
   `.resolved_version` are surfaced onto `BulkDownloadResult` as of 2.1.2, and the Nexus and Artifactory providers fill
   them.
 - [x] 1.4 Add to the library `MavenHttpProvider` with a bearer `token`, a DEBUG HTTP trace and an INFO log of a
-  direct-URL miss (C-11): fork branch `feat/maven-url-token-and-direct-base`, commits `5531b39` to `840aecf`, from
+  direct-URL miss (C-11): fork branch `feat/maven-url-token-and-direct-base`, commits `5531b39` to `de8096c`, from
   2.1.2, with tests. Verify: the library suite is green apart
   from the podman test that fails on 2.1.2 too.
 - [ ] 1.5 Replace the temporary fork pin of `qubership-pipelines-common-library` (`build_envgene/build/requirements.txt`
