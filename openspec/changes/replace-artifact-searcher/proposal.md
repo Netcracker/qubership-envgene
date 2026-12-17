@@ -18,8 +18,8 @@ blocked the swap are closed and the resolver can be unified.
   common library. The pipeline steps that consume them keep the same inputs and the same outputs.
 - Resolution keeps its current observable behaviour: an exact release version resolves directly, a `-SNAPSHOT`
   version resolves to its latest build, an exact hit on a repository's content path is preferred and the search API
-  of a Nexus or Artifactory registry is the fallback, and a request that several registries can serve is answered by the first registry that
-  has it without one failing registry breaking the search.
+  of a Nexus or Artifactory registry is the fallback, and a request that several registries can serve is answered by
+  the first registry that has it without one failing registry breaking the search.
 - A Solution Descriptor or Application Definition that the pipeline reads as parsed content is fetched to a local file
   and read from it, because the common library downloads to a file rather than to memory. The parsed content the
   pipeline receives is unchanged. Resolution also reports the repository key and the resolved snapshot version a request
