@@ -12,6 +12,8 @@ class ArtifactNotFoundError(ValueError):
 
 
 _URL_PROVIDERS = (Provider.AWS, Provider.GCP, Provider.AZURE)
+# Key of the library provider for a plain Maven repository over HTTP: the Maven endpoints of the cloud registries.
+MAVEN_HTTP = "maven_http"
 
 
 def _is_cloud_provider(registry) -> bool:
@@ -84,11 +86,13 @@ def _auth_config_for(registry) -> AuthConfig:
 
 def _artifact_provider_classes() -> dict:
     from qubership_pipelines_common_library.v2.artifacts_finder.providers.artifactory import ArtifactoryProvider
+    from qubership_pipelines_common_library.v2.artifacts_finder.providers.maven_http import MavenHttpProvider
     from qubership_pipelines_common_library.v2.artifacts_finder.providers.nexus import NexusProvider
 
     return {
         Provider.NEXUS: NexusProvider,
         Provider.ARTIFACTORY: ArtifactoryProvider,
+        MAVEN_HTTP: MavenHttpProvider,
     }
 
 
@@ -109,11 +113,12 @@ def _cloud_provider(registry: RegistryV2, registry_url: str, repositories: list[
 
     headers = registry_auth.resolve_v2_auth_headers(registry, env_creds or {})
     token = headers["Authorization"].removeprefix("Bearer ") if headers else None
-    return _artifact_provider_classes()[Provider.ARTIFACTORY](
+    # The cloud registries are read through their Maven endpoint, by the Maven layout: no search API, as
+    # artifact_searcher did. Without repositories, registry_url itself is the one repository.
+    return _artifact_provider_classes()[MAVEN_HTTP](
         registry_url=registry_url,
         token=token,
         repositories=repositories or None,
-        registry_url_is_repository=not repositories,
     )
 
 

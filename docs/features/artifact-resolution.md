@@ -46,7 +46,8 @@ skipped, and the next repository answers the request. Each repository that does 
 HTTP status. If no repository holds the DD, resolution fails and names the `application:version`.
 
 In each repository EnvGene first requests the content path of the artifact directly. When no content path holds it,
-EnvGene queries the search API of the registry.
+EnvGene queries the search API of a traditional registry. A public cloud registry is read through its Maven endpoint,
+which has no search API, so there the artifact is not found.
 
 The registry provider selects the repository model, traditional or public cloud. Registry Definition v2
 declares the provider. Registry Definition v1 has no provider and uses the traditional model, unless Cloud

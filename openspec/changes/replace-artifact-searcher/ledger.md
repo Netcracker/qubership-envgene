@@ -141,6 +141,8 @@
 | 2026-12-16 | verify | CI Unit Tests, Linting / run-lint (super-linter), Link Checking, Build EnvGene, Build GSF Instance and Discovery | 0 | success @ 49b58dda |
 | 2026-12-16 | docs | - | - | gate: docs check passes @ 49b58dda (coverage 9/9 closed, reviewing-docs pass, audit no contradiction, super-linter success in CI) |
 | 2026-12-17 | review | library fork `python -m pytest tests/v2/artifacts_finder`; `test_artifact_resolver.py` | 0 | library PR review fixed in the fork: token through session auth, no user info in logged URLs, no search API when `registry_url` is a repository, vendor `+json` bodies traced, API key headers masked, GCP sessions traced; 169 passed @ 0c2d715; resolver 52 passed on the new pin |
+| 2026-12-17 | review | - | - | decision (the developer, chat): AWS and GCP stay on their Maven endpoint, through a library `MavenHttpProvider` instead of `ArtifactoryProvider` with a token; the native cloud providers need repository fields RegDef v2 lacks (follow-up) |
+| 2026-12-17 | review | `python -m pytest envgenehelper/test_artifact_resolver.py`; library `tests/v2/artifacts_finder` | 0 | 54 passed (a cloud miss with a target repository failed on the search API before) @ fa0f903; library 166 passed |
 
 ## Hand-off (state after the fourth review round, 2026-12-16)
 
@@ -149,7 +151,7 @@ tests and super-linter are green in CI @ 49b58dda. The `artifact_searcher` modul
 answered. AWS, GCP and anonymous Azure keep the `artifact_searcher` logic through the library Maven provider; the
 RegDef v2 schema is unchanged. No new BDD scenarios (decision row).
 
-The library runs on a temporary pin to the fork commit `0c2d715` (branch `feat/maven-url-token-and-direct-base` of
+The library runs on a temporary pin to the fork commit `fa0f903` (branch `feat/maven-url-token-and-direct-base` of
 `miyamuraga/qubership-pipelines-common-python-library`, 2.1.2 plus C-11), marked `TEMP` in four declarations:
 `build_envgene/build/requirements.txt` and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision`
 `pyproject.toml` files.
@@ -158,7 +160,7 @@ The library runs on a temporary pin to the fork commit `0c2d715` (branch `feat/m
 
 1. Done: BDD green in CI (task 8.3, 10.1); review and docs gates passed.
 2. Done: the developer confirmed the MR (review gate). Next: finish, the component owner's approval of the MR.
-3. Task 1.5 (external, before merge to main) - upstream PR for `5531b39` to `0c2d715`, a library release
+3. Task 1.5 (external, before merge to main) - upstream PR for `5531b39` to `fa0f903`, a library release
    carrying them, then the four TEMP pins replaced with the release. Do not merge the fork pin to main.
 4. Follow-up issue for R-8.
 

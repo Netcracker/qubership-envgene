@@ -11,9 +11,9 @@
 - [x] 1.3 Verified the resolved-detail fields (C-8) in the library source: `ArtifactMatch.repository` and
   `.resolved_version` are surfaced onto `BulkDownloadResult` as of 2.1.2, and the Nexus and Artifactory providers fill
   them.
-- [x] 1.4 Add to the library a bearer `token` and `registry_url_is_repository` on the Maven providers and a DEBUG HTTP
-  trace and an INFO log of a direct-URL miss (C-11): fork branch `feat/maven-url-token-and-direct-base`, commits
-  `5531b39` to `0c2d715`, from 2.1.2, with tests. Verify: the library suite is green apart
+- [x] 1.4 Add to the library `MavenHttpProvider` with a bearer `token`, a DEBUG HTTP trace and an INFO log of a
+  direct-URL miss (C-11): fork branch `feat/maven-url-token-and-direct-base`, commits `5531b39` to `fa0f903`, from
+  2.1.2, with tests. Verify: the library suite is green apart
   from the podman test that fails on 2.1.2 too.
 - [ ] 1.5 Replace the temporary fork pin of `qubership-pipelines-common-library` (`build_envgene/build/requirements.txt`
   and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision` `pyproject.toml` files) with a library

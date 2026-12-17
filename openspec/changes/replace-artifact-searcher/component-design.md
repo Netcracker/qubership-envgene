@@ -50,9 +50,10 @@ Artifactory providers, which now serve every registry kind. They cannot be parse
 Approach A, chosen by the developer in chat, amended in review (2026-12-15) to keep the `artifact_searcher` logic for
 AWS and GCP. The Nexus or Artifactory class is selected from the RegDef v2 `provider` field; the legacy `is_nexus`
 status probe stays for RegDef v1 files and for the `registry.yml` URL path, which carry no provider. AWS and GCP use the
-Artifactory provider class as a plain Maven HTTP client: `registry_url` is `repositoryDomainName`, the repositories are
-the set target repositories, or `registry_url` itself when none is set, and the token comes from
-`envgenehelper/registry_auth.py`, the code `artifact_searcher` used. The RegDef v2 schema and model do not change.
+library `MavenHttpProvider`, a client of their Maven endpoint by the Maven layout with no search API: `registry_url` is
+`repositoryDomainName`, the repositories are the set target repositories, or `registry_url` itself when none is set, a
+miss is not found, and the token comes from `envgenehelper/registry_auth.py`, the code `artifact_searcher` used. The
+RegDef v2 schema and model do not change.
 Parsed in-memory content is served by downloading to a file and reading it back. The matched repository and the
 resolved snapshot version come from the library result (C-8), not from the URL.
 
@@ -112,18 +113,18 @@ the developer in chat):
   a search returns no URL, so a caller can tell a missing artifact from a registry error; `FAILED` stays a plain error.
   The template deployment descriptor lookup catches both and falls back to the ZIP.
 - C-11 | consumes (external) | additions to the library, on the fork branch `feat/maven-url-token-and-direct-base`
-  (commits `5531b39` to `0c2d715`, from 2.1.2): a `token` argument of the Maven providers sent as
-  `Authorization: Bearer <token>` through the session auth, so neither a password nor `.netrc` replaces it;
-  `registry_url_is_repository`, which makes `registry_url` itself the content base when no repository is given and
-  then never calls the search API, so a miss is an empty result; and a DEBUG trace of every provider HTTP request and
-  response on the logger `qubership_pipelines_common_library.http`, secret headers masked and URL user info and queries
-  dropped, as `artifact_searcher` traced; and a miss at a direct URL logged at INFO with its HTTP status, as
-  `artifact_searcher` logged each repository. The resolution of the providers does not change. `envgene_shared` routes
-  that logger to the `envgene` handlers and level.
+  (commits `5531b39` to `fa0f903`, from 2.1.2): `MavenHttpProvider`, a Maven repository over HTTP resolved by the Maven
+  layout alone - repositories under `registry_url`, or `registry_url` itself when none is given, no search API, so a
+  miss is an empty result, basic auth or a `token` sent as `Authorization: Bearer <token>` through the session auth, so
+  `.netrc` does not replace it; `ArtifactoryProvider` and `NexusProvider` are unchanged; and a DEBUG trace of every
+  provider HTTP request and response on the logger `qubership_pipelines_common_library.http`, secret headers masked and
+  URL user info and queries dropped, as `artifact_searcher` traced; and a miss at a direct URL logged at INFO with its
+  HTTP status, as `artifact_searcher` logged each repository. The resolution of the providers does not change.
+  `envgene_shared` routes that logger to the `envgene` handlers and level.
 
 ## Order and dependencies
 
-The resolver, its callers and the consumers run on a temporary pin to the library fork commit `0c2d715`, which is
+The resolver, its callers and the consumers run on a temporary pin to the library fork commit `fa0f903`, which is
 2.1.2 plus C-11. The pin is marked TEMP in the four declarations (`build_envgene/build/requirements.txt` and the
 `modules/envgene`, `modules/dpg` and `modules/external-cred-provision` `pyproject.toml` files), it never reaches
 `main`, and task 1.5 replaces it with a library release that carries C-11 before merge. `modules/artifact-searcher` is

@@ -143,6 +143,7 @@ def _fake_provider_classes(captured):
             Provider.ARTIFACTORY: make("artifactory"),
             Provider.AWS: make("aws"),
             Provider.GCP: make("gcp"),
+            artifact_resolver.MAVEN_HTTP: make("maven_http"),
         }
     return factory
 
@@ -210,11 +211,10 @@ def test_build_provider_cloud_resolves_target_repositories_with_bearer_token(mon
 
     build_provider(registry, _CLOUD_CREDS)
 
-    assert captured["provider"] == "artifactory"
+    assert captured["provider"] == "maven_http"
     assert captured["registry_url"] == "https://dom-111.d.codeartifact.r.amazonaws.com/maven/"
     assert captured["token"] == "aws-token"
     assert captured["repositories"] == ["snap", "rel"]
-    assert captured["registry_url_is_repository"] is False
 
 
 def test_build_provider_cloud_without_target_repositories_resolves_under_the_registry_url(monkeypatch):
@@ -228,11 +228,10 @@ def test_build_provider_cloud_without_target_repositories_resolves_under_the_reg
 
     build_provider(registry, _CLOUD_CREDS)
 
-    assert captured["provider"] == "artifactory"
+    assert captured["provider"] == "maven_http"
     assert captured["registry_url"] == "https://europe-west1-maven.pkg.dev/proj/maven-repo/"
     assert captured["token"] == "gcp-token"
     assert captured["repositories"] is None
-    assert captured["registry_url_is_repository"] is True
 
 
 def test_build_provider_anonymous_cloud_registry_sends_no_token(monkeypatch):
@@ -243,7 +242,7 @@ def test_build_provider_anonymous_cloud_registry_sends_no_token(monkeypatch):
 
     build_provider(registry, {})
 
-    assert captured["provider"] == "artifactory"
+    assert captured["provider"] == "maven_http"
     assert captured["token"] is None
 
 
@@ -593,10 +592,9 @@ def test_resolve_in_repository_cloud_registry_resolves_under_the_given_url(monke
     resolve_in_repository("https://dom-111.d.codeartifact.us-east-1.amazonaws.com/maven/templates/", "org.x", "tmpl",
                           "1.0", "zip", "/tmp", application=app, env_creds=_CLOUD_CREDS)
 
-    assert captured_provider["provider"] == "artifactory"
+    assert captured_provider["provider"] == "maven_http"
     assert captured_provider["registry_url"] == "https://dom-111.d.codeartifact.us-east-1.amazonaws.com/maven/templates/"
     assert captured_provider["token"] == "aws-token"
-    assert captured_provider["registry_url_is_repository"] is True
     assert captured["request"]["repositories"] is None
 
 
@@ -756,6 +754,22 @@ def test_resolve_and_download_cloud_target_repository_through_the_library(monkey
         assert mock.calls[0].request.headers["Authorization"] == "Bearer gcp-token"
     assert download.source.source_url == url
     assert download.source.repository.type is RepoType.TARGET_RELEASE
+
+
+@pytest.mark.parametrize("target_release", ["", "rel"], ids=["registry-url", "target-repository"])
+def test_resolve_and_download_cloud_miss_is_not_found_without_a_search_request(monkeypatch, tmp_path, target_release):
+    import responses
+
+    _cloud_token(monkeypatch, Provider.AWS, "secret", "aws-token")
+    url = f"{_CLOUD_DOMAIN}{target_release + '/' if target_release else ''}{_CLOUD_PATH}"
+    with responses.RequestsMock() as mock:
+        mock.add(responses.HEAD, url, status=404)
+
+        with pytest.raises(ArtifactNotFoundError, match="com.example:artifact:1.0"):
+            resolve_and_download(_cloud_application(target_release=target_release), "1.0", "json", str(tmp_path),
+                                 _CLOUD_CREDS)
+
+        assert [call.request.method for call in mock.calls] == ["HEAD"]
 
 
 def test_resolve_in_repository_cloud_through_the_library(monkeypatch, tmp_path):

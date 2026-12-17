@@ -30,10 +30,16 @@ build.
 
 #### Scenario: A registry content path hit is preferred and the search API is the fallback
 
-- **WHEN** the pipeline resolves an artifact whose coordinates match a configured repository content path, and
-  separately an artifact whose coordinates are only discoverable through the registry search API
+- **WHEN** the pipeline resolves from a Nexus or Artifactory registry an artifact whose coordinates match a configured
+  repository content path, and separately an artifact whose coordinates are only discoverable through the registry
+  search API
 - **THEN** the first resolves from the content path directly and the second resolves through the search API, and both
   return a usable download URL
+
+#### Scenario: A public cloud registry miss is not found without a search
+
+- **WHEN** the pipeline resolves from an AWS or GCP registry an artifact that no content path holds
+- **THEN** resolution fails as not found, naming the `application:version`, and no registry search API is called
 
 ### Requirement: Search several registries as one ordered set
 
