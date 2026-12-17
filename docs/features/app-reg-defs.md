@@ -177,7 +177,7 @@ lowercase. Any other value fails configuration validation.
   environment while an existing consumer still reads the root-level folders. Set it explicitly, because an absent
   attribute resolves to `root` and removes the per-environment folders. Under this mode the per-environment copy is the
   one the environment resolves, so where two environments specialize one definition name the root-level copy holds the
-  rendering written last.
+  rendering written last, and EnvGene warns about that root-level copy as it does under `root`.
 
 A repository that specializes a definition across environments, or whose consumers still read the per-environment
 folders, sets the attribute explicitly:
@@ -198,7 +198,10 @@ versions, one per environment, which is why `env` mode exists: it publishes that
 complete definition set.
 
 The root-level folders have no environment dimension, so they cannot keep both versions. Under `root` mode two
-environments that render `common-app` differently write the same `appdefs/common-app.yml`, and the last run wins.
+environments that render `common-app` differently write the same `appdefs/common-app.yml`, and the run keeps the
+rendering written last rather than failing. EnvGene warns that the root copy is not deterministic across the
+environments, so the committed copy can change from one run to the next. The warning fires only when two environments
+render the name differently.
 
 | Repository | Correct mode |
 | --- | --- |

@@ -248,3 +248,51 @@ removed as soon as the first environment producing that name is rebuilt.
   but not for a second environment that shares a definition name
 - **THEN** the external lookup for the second environment misses both locations, and the run that resolves it fails
   with the missing definition named rather than resolving a stale root copy
+
+### Requirement: A multi-environment run tolerates a shared root-pair collision without failing
+
+Under `root` and `dual` placement every environment of a multi-environment run writes the one repository root
+`appdefs/` and `regdefs/` pair, so two environments that render a definition name differently write the same file. The
+run SHALL NOT fail on that collision, the repository-root file SHALL hold the rendering committed last, and each
+environment's own build SHALL use its own rendering. The run SHALL warn, naming the definition, in a channel
+observable for the whole run.
+
+#### Scenario: a root collision does not fail a multi-environment run
+
+- **WHEN** `ENV_NAMES` lists two environments that render different content for the definition name `common-app`, and
+  the run executes under `root` placement
+- **THEN** the run completes without failure, and `appdefs/common-app.yml` on the branch holds the rendering of
+  whichever environment committed last
+
+#### Scenario: a root collision is reported as a run-wide warning
+
+- **WHEN** the two environments render `common-app` differently under `root` placement in one multi-environment run
+- **THEN** the run log carries a warning that names `common-app` as colliding at the repository root across the
+  environments, and the warning is not confined to a single environment's log
+
+#### Scenario: each environment's own build keeps its own rendering
+
+- **WHEN** two environments render `common-app` differently under `root` placement in one multi-environment run
+- **THEN** the environment instance generated for each environment holds that environment's own rendering of
+  `common-app`, and only the shared `appdefs/common-app.yml` converges to one
+
+#### Scenario: identical renderings do not collide and raise no warning
+
+- **WHEN** two environments render `common-app` identically under `root` placement in one multi-environment run
+- **THEN** the run completes without failure, `appdefs/common-app.yml` holds that shared rendering, and no collision
+  warning names `common-app`
+
+#### Scenario: dual placement tolerates the root collision and keeps both renderings
+
+- **WHEN** `ENV_NAMES` lists two environments that render `common-app` differently, and the run executes under `dual`
+  placement
+- **THEN** the run completes without failure, each environment's `AppDefs/common-app.yml` holds that environment's own
+  rendering, the repository-root `appdefs/common-app.yml` holds the rendering committed last, and the run log carries
+  a warning that names `common-app` as colliding at the repository root
+
+#### Scenario: env placement has no shared file to collide on
+
+- **WHEN** `ENV_NAMES` lists two environments that render `common-app` differently, and the run executes under `env`
+  placement
+- **THEN** the run completes without failure, each environment's `AppDefs/common-app.yml` holds that environment's own
+  rendering, and no repository-root copy of `common-app` is written for either

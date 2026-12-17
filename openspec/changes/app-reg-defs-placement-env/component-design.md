@@ -21,6 +21,7 @@
 | Dual placement publishes both locations | pinning dual keeps both locations across the default change | `schemas/config.schema.json` enum plus `cucumber_tests/test_data/e2e/*/configuration/config.yml` | tracked | The 7 fixture `config.yml` files under `cucumber_tests/test_data/e2e/` are tracked (`git ls-files`, `uc-sbom-2` to `uc-sbom-7` and `uc-sbom-mig-1`); the remaining fixtures carrying per-environment definitions hold no `configuration/config.yml` yet and are tracked when added |
 | Root placement assumes one rendering per definition name | two environments rendering one name differently collide under root placement; the same pair of environments is served by env placement | `scripts/build_env/appregdef_render.py::write_app_reg_defs` | tracked | `appregdef_render.py:14` builds the root target as `Path(base_dir) / dir_name.lower()`, with no environment component, and line 25 writes every rendered name there, so two environments writing one name share one file |
 | Every mode above is proven end-to-end | every scenario of the capability | `cucumber_tests/features/` | tracked | The directory holds 14 feature files (for example `sbom-storage-migration.feature`) wired through `cucumber_tests/shared_steps/unified_pipeline_steps.py` |
+| A multi-environment run tolerates a shared root-pair collision without failing | a root collision does not fail a multi-environment run; a root collision is reported as a run-wide warning; dual placement tolerates the root collision | `scripts/git_commit/git_commit.py`, `modules/envgene/envgenehelper/git_helper.py::retry_cherry_pick_and_push`, `scripts/pipeline/multi_env_runner.py` | new-in-repo | `git_helper.py:244-264` aborts the cherry-pick and raises on an unresolved `add/add`, so the second environment's commit to the shared root pair fails under `root` and `dual`; no code emits the run-wide warning today, and the cherry-pick path is skipped under `IS_LOCAL_DEV_TEST_ENVGENE` (`git_helper.py:238-240`) |
 
 Every row is `tracked` or `new-in-repo`. No `not-in-repo` row, so the design is not blocked.
 
@@ -183,3 +184,11 @@ implementation ticket #2007 rather than a follow-up, because the plan stage is t
 - Where the out-of-enum guard lives once the schema rejects bad values: kept in `write_app_reg_defs` as defense in
   depth for callers that pass a mode directly, or dropped in favor of the schema alone. Either answer satisfies the
   specs and changes no task, so the implementation step can settle it with the resolver's own test.
+- Where the multi-environment root-collision tolerance and its warning live. The collision fails today in
+  `retry_cherry_pick_and_push` as an `add/add` conflict on the shared root pair. The options the implementation
+  weighs: resolve the conflict in favor of the incoming commit for the root pair only, or exclude the generated root
+  pair from each child's commit the way `delta-deploy-plan.yml` and `namespace-map.yml` are excluded
+  (`git_helper.py:124-131`) and reconcile the root pair once after the fan-out. The warning cannot come from a single
+  fan-out child, which sees only its own rendering, so its emitter is the parent or a post-fan-out step. The spec
+  fixes the observable behavior. The mechanism, the emitter of the warning and the test home (a git-layer test, since
+  the cherry-pick path is skipped under `IS_LOCAL_DEV_TEST_ENVGENE`) are for the implementation.
