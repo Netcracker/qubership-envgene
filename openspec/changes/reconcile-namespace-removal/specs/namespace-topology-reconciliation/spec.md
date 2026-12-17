@@ -22,12 +22,20 @@ renamed one.
 - **THEN** the saved Deploy Plan entry for that application names the new namespace, and a warning reports the
   rename
 
-#### Scenario: Renamed namespace, application deployed this run
+#### Scenario: Renamed namespace, application deployed this run, UniqForApp
 
-- **WHEN** a namespace is renamed in the Environment Template and the application is listed in
-  `APPLICATION_VERSIONS` for this run
-- **THEN** the saved Deploy Plan holds a single entry for that application under the new namespace, with no
-  duplicate under the old namespace and none under the new one, and a warning reports the rename
+- **WHEN** a namespace is renamed in the Environment Template, the application is listed in
+  `APPLICATION_VERSIONS` for this run, and `generationType` is UniqForApp
+- **THEN** the saved Deploy Plan holds one entry for that application under the new namespace, with no
+  duplicate under the old or the new namespace, and a warning reports the rename
+
+#### Scenario: Renamed namespace, application deployed this run, UniqForVersion or UniqForRun
+
+- **WHEN** a namespace is renamed in the Environment Template, the application is listed in
+  `APPLICATION_VERSIONS` for this run, and `generationType` is UniqForVersion or UniqForRun
+- **THEN** the saved Deploy Plan holds the application's entries under the new namespace, the entries carried
+  over from the old namespace together with the entry generated this run, each `generationType` key once, with
+  no duplicate under the old or the new namespace, and a warning reports the rename
 
 #### Scenario: Removed namespace, application left over from previous operations
 
@@ -45,8 +53,8 @@ renamed one.
 
 - **WHEN** a deployPostfix is removed from the Environment Template while the application reappears under a
   different, still-rendered deployPostfix listed in `APPLICATION_VERSIONS` for this run
-- **THEN** the saved Deploy Plan drops the entry under the removed deployPostfix and holds the application only
-  under the new deployPostfix
+- **THEN** the saved Deploy Plan drops every entry under the removed deployPostfix and holds the application
+  only under the new deployPostfix
 
 ### Requirement: Trim the committed Solution Descriptor in LEGACY mode
 
