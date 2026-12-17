@@ -185,6 +185,8 @@ Its [compatibility algorithm](/supplementary-tools/envgene-linter/docs/algorithm
 Root `description_template*.yml` and `description_template*.yaml` files are excluded as build metadata.
 The linter does not render templates or execute filters or lookups.
 TPL-11 reads a separate template repository when `--template-repo` is set.
+TPL-11 still checks instance macros when that option is omitted.
+A repeated environment name, and a copied cluster public host in `deployParameters`, are findings.
 PLACE-12 uses the same path for source comparisons.
 
 ## Report labels

@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.2.8](#128)
 - [1.2.7](#127)
 - [1.2.6](#126)
 - [1.2.5](#125)
@@ -20,6 +21,23 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.8
+
+- Run the TPL-11 instance macros without a template repository.
+  Pass `-i`, or run the command from the instance repository root.
+  The checks still report a repeated environment name and a `deployParameters`
+  copy of the cluster public host.
+  The public-host hint is `${CLOUD_PUBLIC_HOST}`.
+  Pass `-t` when the template is a separate repository.
+- PLACE-13 review suggestions say whether a change waits for approval
+  or only records a fact.
+  The HTML card shows that as a chip, an action, and an outcome.
+  The issue text is unchanged.
+- PLACE-12 keeps its recipe.
+  The HTML report adds the same chip and outcome around that recipe.
+  JSON keeps the recipe text.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.7
 

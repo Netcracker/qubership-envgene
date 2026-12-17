@@ -83,12 +83,22 @@ def test_missing_schema_names_the_service_and_does_not_name_the_rule():
     assert "(service)" not in item.message
     assert "PLACE-13" not in item.message
     assert "PLACE-13" not in item.hint
-    assert item.hint == "Add a values.schema.json for **sample-gamma:1.0.1** related Helm chart."
+    assert item.hint == (
+        "No Approval Required\n"
+        "\n"
+        "Action: Record `sample-notes` as having no `values.schema.json`, and mark the 2 parameters "
+        "reaching it (application **sample-gamma**) as not assessable. No schema is created or inferred.\n"
+        "\n"
+        "Outcome: Recorded. No files changed."
+    )
     page = render_html([item], ROOT / "instance")
     assert "gamma-deploy.yml" in page
     assert "gamma-deploy.yml (2)" not in page
     assert "<em>sample-gamma:1.0.1</em>" in page
     assert "<em>sample-notes</em>" in page
+    assert "chip-ai" in page
+    assert "<code>sample-notes</code>" in page
+    assert "No schema is created or inferred." in page
     assert "**" not in page
 
 
@@ -142,8 +152,14 @@ def test_missing_schema_card_names_each_application_once(repo):
         "have no values.schema.json. The check will not produce results for this application."
     )
     assert item.hint == (
-        "Add a values.schema.json for **sample-delta:1.0.1** related Helm chart.\n"
-        "Add a values.schema.json for **sample-gamma:1.0.1** related Helm chart."
+        "No Approval Required\n"
+        "\n"
+        "Action: Record `sample-invoices`, `sample-notes`, and `sample-queue` as having no "
+        "`values.schema.json`, and mark the 4 parameters reaching them "
+        "(applications **sample-delta** and **sample-gamma**) as not assessable. "
+        "No schema is created or inferred.\n"
+        "\n"
+        "Outcome: Recorded. No files changed."
     )
     assert "replicaCount" not in item.message
     assert "extraFlag" not in item.message
@@ -176,8 +192,11 @@ def test_missing_schema_card_keeps_an_application_absent_from_the_catalog(repo):
         "The check will not produce results for this application."
     ) in item.message
     assert "replicaCount" not in item.message
-    assert "Add a values.schema.json for **sample-gamma:1.0.1** related Helm chart." in item.hint
-    assert "Add **sample-site:1.0.1** to the Helm parameter catalog." in item.hint
+    assert "Record `sample-notes` as having no `values.schema.json`" in item.hint
+    assert "application **sample-gamma**" in item.hint
+    assert "Record `sample-site:1.0.1` as absent from the Helm parameter catalog." in item.hint
+    assert "No catalog entry is created." in item.hint
+    assert "No schema is created or inferred." in item.hint
     assert not any(finding.key == "absent-catalog" for finding in findings)
 
 
@@ -206,7 +225,19 @@ def test_rejected_key_names_the_value_and_the_choice():
     assert "No application accepts **legacyFlag**." in item.message
     assert "Value: **true**" in item.message
     assert "does not accept" not in item.message
-    assert "Remove **legacyFlag** from this file, or leave it if it should stay." in item.hint
+    assert item.hint == (
+        "User Approval Required\n"
+        "\n"
+        "Proposed action: Remove `legacyFlag` (value `true`) at line 10 of cloud-deploy.yml.\n"
+        "\n"
+        "Outcome: Awaiting approval. No file changed."
+    )
+    page = render_html([item], ROOT / "instance")
+    assert "chip-approval" in page
+    assert "<code>legacyFlag</code>" in page
+    assert "<code>true</code>" in page
+    assert '<span class="file">cloud-deploy.yml</span>' in page
+    assert "**" not in page
     assert "does not delete" not in item.hint
 
 

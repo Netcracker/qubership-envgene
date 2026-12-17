@@ -112,6 +112,17 @@ To compare `current_env` values with a separate template, pass both repository p
 envgene-linter check -i /path/to/instance-repository -t /path/to/template-repository -r TPL-11
 ```
 
+To check instance macros without a template, pass only the instance, or run the command from that repository:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -r TPL-11
+envgene-linter check -r TPL-11
+```
+
+The second command uses the current directory.
+It still reports a repeated environment name and a copied cluster public host.
+The public-host hint is `${CLOUD_PUBLIC_HOST}`.
+
 Every successful check writes both reports and adds their filenames to the checked repository's `.gitignore`.
 See [HTML reports](#html-reports) and [JSON reports](#json-reports) for details.
 
@@ -220,6 +231,9 @@ The reports are written in the instance.
 A repository that already contains `environments/` and `templates/` needs only that one path.
 A template repository with no `environments/` still runs TPL-11.
 Without instance values, it reports a literal on a known parameter name.
+Omit `-t` to check only the instance.
+From the instance repository root, `envgene-linter check -r TPL-11` is enough.
+That run still reports a repeated environment name and a `deployParameters` copy of the cluster public host.
 
 `NAME-1`, `NAME-3`, and `NAME-4` are off in the current build.
 Naming one of them runs it for that command and does not change the build flags.
@@ -523,6 +537,10 @@ TPL-11 checks `templates/` and `configuration/` for a literal `current_env` scal
 When the repository has environments, the literal must equal a `current_env` value from those environments.
 Inside `deployParameters`, a matching calculator macro is reported on that macro's own key.
 Pass `--template-repo` to read the template from another repository.
+Instance objects are checked without that option.
+A repeated environment name and a `deployParameters` copy of the cluster public host are findings there.
+`${CLOUD_PUBLIC_HOST}` is the hint for that public host.
+Use `-i`, or run the command from the instance repository root.
 A value that already reads the generation context stays silent.
 Root GSF/CI `description_template*.yml` or `.yaml` files are excluded.
 Unknown rendering contexts within the checked configuration receive Review rather than assumed compatibility.
