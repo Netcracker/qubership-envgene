@@ -143,6 +143,7 @@
 | 2026-12-17 | review | library fork `python -m pytest tests/v2/artifacts_finder`; `test_artifact_resolver.py` | 0 | library PR review fixed in the fork: token through session auth, no user info in logged URLs, no search API when `registry_url` is a repository, vendor `+json` bodies traced, API key headers masked, GCP sessions traced; 169 passed @ 0c2d715; resolver 52 passed on the new pin |
 | 2026-12-17 | review | - | - | decision (the developer, chat): AWS and GCP stay on their Maven endpoint, through a library `MavenHttpProvider` instead of `ArtifactoryProvider` with a token; the native cloud providers need repository fields RegDef v2 lacks (follow-up) |
 | 2026-12-17 | review | `python -m pytest envgenehelper/test_artifact_resolver.py`; library `tests/v2/artifacts_finder` | 0 | 54 passed (a cloud miss with a target repository failed on the search API before) @ fa0f903; library 166 passed |
+| 2026-12-17 | implement | `python -m pytest envgenehelper/test_config_helper.py -k aws_secret` | 0 | decision (the developer, chat): `awsDomain` required with AWS `secret` auth, as every working AWS config sets it; 4 passed, 3 fail on the old schemas (task 2.2); envgenehelper failures (13 + 1 collection error) are the same on the old schemas |
 
 ## Hand-off (state after the fourth review round, 2026-12-16)
 

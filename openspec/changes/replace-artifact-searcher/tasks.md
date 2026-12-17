@@ -23,6 +23,9 @@
 
 - [x] 2.1 Dropped in review (2026-12-15, the developer): no `awsRepository` or `gcpRepository` field; the RegDef v2
   schema and model are unchanged (C-6).
+- [x] 2.2 Require `awsRegion` and `awsDomain` with AWS `secret` auth in `regdef-v2.schema.json` and
+  `artifact-definition-v2.schema.json`, and describe `awsDomain` as the CodeArtifact domain name in
+  `docs/envgene-objects.md` (C-6). Verify: `test_config_helper.py` rejects a file without either field.
 
 ## 3. Resolution adapter over the common library
 

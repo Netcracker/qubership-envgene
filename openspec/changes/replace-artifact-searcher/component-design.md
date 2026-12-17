@@ -53,7 +53,7 @@ status probe stays for RegDef v1 files and for the `registry.yml` URL path, whic
 library `MavenHttpProvider`, a client of their Maven endpoint by the Maven layout with no search API: `registry_url` is
 `repositoryDomainName`, the repositories are the set target repositories, or `registry_url` itself when none is set, a
 miss is not found, and the token comes from `envgenehelper/registry_auth.py`, the code `artifact_searcher` used. The
-RegDef v2 schema and model do not change.
+RegDef v2 model does not change. The schemas require `awsDomain` with AWS `secret` auth (C-6).
 Parsed in-memory content is served by downloading to a file and reading it back. The matched repository and the
 resolved snapshot version come from the library result (C-8), not from the URL.
 
@@ -98,7 +98,10 @@ the developer in chat):
   `target_release`, `snapshot_group`, `release_group` keys, empty keys skipped for every provider; a cloud registry with
   no key set resolves under `repositoryDomainName` itself, and its result names the repository `""`, as
   `artifact_searcher` did.
-- C-6 | preserves | the RegDef v2 model and `regdef-v2.schema.json` are unchanged.
+- C-6 | changes | the RegDef v2 model is unchanged. `regdef-v2.schema.json` and `artifact-definition-v2.schema.json`
+  require `awsRegion` and `awsDomain` with `provider: aws` and `authMethod: secret`, because the CodeArtifact token
+  request needs both; every documented and tested AWS configuration already sets them. **BREAKING** only for a file
+  that already fails to get a token.
 - C-7 | preserves | the consumers `scripts/effective_set/generate_sboms.py`, `modules/sbom_generator`, and
   `scripts/effective_set/dd_downloading.py` keep reading the same repository and resolved-version values.
 - C-8 | consumes (external) | `BulkDownloadResult.repository` and `.resolved_version` of

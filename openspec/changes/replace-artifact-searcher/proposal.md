@@ -27,7 +27,11 @@ blocked the swap are closed and the resolver can be unified.
 - The self-hosted provider kind comes from the RegDef v2 `provider` field, and for a RegDef v1 from the existing
   `MavenConfig.is_nexus` status probe of the registry URL. AWS and GCP resolve as before, through their Maven
   endpoint: under the RegDef `repositoryDomainName` and its target repositories, with the cloud access token sent as a
-  bearer token and no search API, so a miss there is not found. The RegDef v2 schema does not change.
+  bearer token and no search API, so a miss there is not found.
+- The RegDef v2 and Artifact Definition v2 schemas require `awsRegion` and `awsDomain` with `provider: aws` and
+  `authMethod: secret`: the CodeArtifact token request needs both, and a file without them passed the schema and
+  failed at the token request. **BREAKING** only for such a file, which never resolved an artifact. The documented
+  and tested AWS configurations already set both, and the RegDef v2 adapter already requires `PUB_REG_DOMAIN`.
 - The `artifact_searcher` module is removed from the source tree, the build image, the CI test action, and the BDD
   workspace once no caller resolves through it. **BREAKING** for any external consumer that imported
   `artifact_searcher` directly. Within EnvGene all callers are migrated in this change.
