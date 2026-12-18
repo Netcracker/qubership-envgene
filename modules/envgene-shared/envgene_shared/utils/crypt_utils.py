@@ -1,14 +1,18 @@
 import os
+from functools import lru_cache
 from pathlib import Path
 
 from envgene_shared.utils.business_utils import get_envgene_config_yaml
 from envgene_shared.utils.constants import *
 from envgene_shared.utils.file_utils import check_file_exists
+from envgene_shared.utils.logger import logger
 
 
+@lru_cache(maxsize=1)
 def get_crypt():
-    config = get_envgene_config_yaml()
-    return config.get('crypt', True)
+    crypt = get_envgene_config_yaml().get('crypt', True)
+    logger.info(f"Credential encryption is {'enabled' if crypt else 'disabled'} (crypt={crypt})")
+    return crypt
 
 
 def get_crypt_backend():

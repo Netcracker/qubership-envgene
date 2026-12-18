@@ -5,7 +5,6 @@ from envgene_shared.crypto.cred_store import CredStore
 from envgene_shared.crypto.sops_handler import DCL2ARGO_AGE_PUBLIC_KEY_PARAM, crypt_SOPS, encrypt_SOPS_bytes, \
     expected_age_recipients_for, merge_pipeline_age_key_into_public_keys, repository_age_keys
 from envgene_shared.tests.crypto.test_crypt import crypt_test_data
-from envgene_shared.utils.business_utils import get_envgene_config_yaml
 from envgene_shared.utils.yaml_utils import readYaml
 
 REPO_KEY = "age1repokey0000000000000000000000000000000000000000000000000000"
@@ -36,9 +35,6 @@ def public_age_keys(tmp_path, monkeypatch):
     monkeypatch.setattr(sops_handler, "REPOSITORY_AGE_KEYS", None)
     monkeypatch.setattr(sops_handler, "PIPELINE_AGE_KEY_SCOPES", [])
     monkeypatch.setenv("CI_PROJECT_DIR", str(tmp_path / "instance-repo"))
-    get_envgene_config_yaml.cache_clear()
-    yield
-    get_envgene_config_yaml.cache_clear()
 
 
 @pytest.fixture
