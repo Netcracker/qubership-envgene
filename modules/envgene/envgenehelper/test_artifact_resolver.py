@@ -1151,29 +1151,32 @@ def test_download_urls_without_targets_builds_no_provider(monkeypatch):
     artifact_resolver.download_urls([])
 
 
-def test_resolve_and_download_many_runs_registries_at_the_same_time(monkeypatch, tmp_path):
-    import threading
+def test_resolve_and_download_many_sends_every_registry_in_one_call(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
-    barrier = threading.Barrier(2, timeout=5)
+    calls = []
 
     class _Finder:
         def download_artifacts_sync(self, requests, download_dir, max_workers, first_match=False):
-            barrier.wait()  # breaks when the second registry only starts after the first one finished
+            calls.append(requests)
             return SimpleNamespace(results=[SimpleNamespace(status="downloaded", resolved_url=f"https://x/{i}.json",
                                                             repository="rel", resolved_version="1.0",
                                                             local_path=request.target_path)
                                             for i, request in enumerate(requests)])
 
     monkeypatch.setattr(artifact_resolver, "_artifact_finder", lambda provider: _Finder())
+    monkeypatch.setattr(artifact_resolver, "build_provider", lambda registry, env_creds=None: f"provider-{registry.name}")
     apps = [_bulk_nexus_application("one", registry_name="first"),
-            _bulk_nexus_application("two", registry_name="second")]
+            _bulk_nexus_application("two", registry_name="second"),
+            _bulk_nexus_application("three", registry_name="first")]
 
     downloads = artifact_resolver.resolve_and_download_many(
         [artifact_resolver.ArtifactTarget(app, "1.0", str(tmp_path / app.name)) for app in apps], "json", "dd.json",
         env_creds={})
 
-    assert [download.source.application.name for download in downloads] == ["one", "two"]
+    assert len(calls) == 1
+    assert [request.provider for request in calls[0]] == ["provider-first", "provider-second", "provider-first"]
+    assert [download.source.application.name for download in downloads] == ["one", "two", "three"]
 
 
 def test_download_urls_reuses_providers_of_resolve_and_download_many(monkeypatch, tmp_path):
@@ -1196,3 +1199,22 @@ def test_download_urls_reuses_providers_of_resolve_and_download_many(monkeypatch
 
     assert built == ["reg"]
     assert (tmp_path / "chart.tgz").read_text() == "chart"
+
+
+def test_providers_of_several_registries_are_built_at_the_same_time(monkeypatch):
+    import threading
+
+    barrier = threading.Barrier(2, timeout=5)
+
+    def build(registry, env_creds=None):
+        barrier.wait()  # breaks when the second registry is only built after the first one
+        return f"provider-{registry.name}"
+
+    monkeypatch.setattr(artifact_resolver, "build_provider", build)
+    providers = {}
+    registries = [_bulk_nexus_application("one", registry_name="first").registry,
+                  _bulk_nexus_application("two", registry_name="second").registry]
+
+    artifact_resolver._build_providers(registries + registries[:1], {}, providers)
+
+    assert sorted(providers.values()) == ["provider-first", "provider-second"]
