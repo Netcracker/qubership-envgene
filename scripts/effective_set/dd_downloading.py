@@ -1,10 +1,10 @@
 import json
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import envgenehelper as helper
-from envgenehelper.artifact_resolver import ArtifactNotFoundError, download_url, resolve_and_download
+from envgenehelper.artifact_resolver import (ArtifactsNotFoundError, ArtifactTarget, UrlDownloadError, UrlTarget,
+                                             download_urls, resolve_and_download_many)
 from envgenehelper.registry_models import ArtifactDownload, ArtifactSource, FileExtension
 from envgenehelper.business_helper import get_app_artifacts_dir, get_version
 from envgenehelper.models import ArtifactCoordinateSource
@@ -18,32 +18,27 @@ from sd.process_sd import get_appdef_for_app
 APP_DEF_GETTER_PLUGINS_DIR = '/module/scripts/plugins/handle_sd_plugins'
 CHART_ARCHIVE_NAME = 'chart.tgz'
 DD_FILE_NAME = 'dd.json'
-DD_MAX_WORKERS = 8
 
 
-def _resolve_dd_info(appver: str, app_artifacts_dir: str, env_creds: dict,
-                     plugins: PluginEngine, ctx=None) -> ArtifactDownload:
+def _dd_target(appver: str, app_artifacts_dir: str, plugins: PluginEngine, ctx=None) -> ArtifactTarget:
     app_name, version = get_version(appver)
     app_def = get_appdef_for_app(appver, plugins, ctx=ctx)
-    target_dir = f'{app_artifacts_dir}/{app_name}/{version}'
-    try:
-        return resolve_and_download(app_def, version, FileExtension.JSON.value, target_dir, env_creds=env_creds,
-                                    target_name=DD_FILE_NAME)
-    except ArtifactNotFoundError as e:
-        raise ArtifactNotFoundError(f"Deployment descriptor was not found for {appver}: {e}") from e
+    return ArtifactTarget(application=app_def, version=version, target_dir=f'{app_artifacts_dir}/{app_name}/{version}')
 
 
 def resolve_dd_artifacts(app_versions: list[str], ctx=None) -> list[ArtifactDownload]:
     env_creds = helper.get_cred_config()
     app_artifacts_dir = get_app_artifacts_dir()
     app_def_getter_plugins = PluginEngine(plugins_dir=APP_DEF_GETTER_PLUGINS_DIR)
+    targets = [_dd_target(appver, app_artifacts_dir, app_def_getter_plugins, ctx=ctx) for appver in app_versions]
 
     logger.info(f"Start resolving DD URLs for {len(app_versions)} applications")
     start_time = time.perf_counter()
-    with ThreadPoolExecutor(max_workers=DD_MAX_WORKERS) as executor:
-        dd_artifacts = list(executor.map(
-            lambda appver: _resolve_dd_info(appver, app_artifacts_dir, env_creds, app_def_getter_plugins, ctx=ctx),
-            app_versions))
+    try:
+        dd_artifacts = resolve_and_download_many(targets, FileExtension.JSON.value, DD_FILE_NAME, env_creds=env_creds)
+    except ArtifactsNotFoundError as e:
+        missing = ", ".join(app_versions[index] for index in e.failed_indices)
+        raise ArtifactsNotFoundError(f"Deployment descriptor was not found for {missing}: {e}", e.failed_indices) from e
     logger.info(f"Resolved DD URLs for {len(app_versions)} applications: {time.perf_counter() - start_time:.6f} sec")
     return dd_artifacts
 
@@ -88,17 +83,13 @@ def resolve_chart_artifact(dd_artifact: ArtifactDownload, appver: str, helm_map_
     return ArtifactDownload(source=chart_source, local_target_path=str(dd_path.parent / CHART_ARCHIVE_NAME))
 
 
-def _download_chart(chart_artifact: ArtifactDownload, env_creds: dict) -> None:
-    try:
-        download_url(chart_artifact.source.application, chart_artifact.source.source_url,
-                     chart_artifact.local_target_path, env_creds=env_creds)
-    except ValueError:
-        raise ValueError(f"App chart was not downloaded from {chart_artifact.source.source_url}") from None
-
-
 def _download_charts(chart_artifacts: list[ArtifactDownload], env_creds: dict) -> None:
-    with ThreadPoolExecutor(max_workers=DD_MAX_WORKERS) as executor:
-        list(executor.map(lambda chart_artifact: _download_chart(chart_artifact, env_creds), chart_artifacts))
+    targets = [UrlTarget(application=chart_artifact.source.application, url=chart_artifact.source.source_url,
+                         target_path=chart_artifact.local_target_path) for chart_artifact in chart_artifacts]
+    try:
+        download_urls(targets, env_creds=env_creds)
+    except UrlDownloadError as e:
+        raise ValueError(f"App chart was not downloaded from {e.url}") from None
 
 
 def extract_charts(chart_artifacts: list[ArtifactDownload]) -> None:

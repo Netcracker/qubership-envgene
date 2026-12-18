@@ -933,3 +933,214 @@ def test_resolve_and_download_cloud_wildcard_version_fails_naming_the_artifact(m
 
         assert [call.request.url for call in mock.calls] == []
     assert "version without wildcards" in str(error.value)
+
+
+_BULK_NEXUS = "https://nexus.example.com"
+
+
+def _bulk_nexus_application(name, registry_name="reg", **maven_kwargs):
+    maven_kwargs.setdefault("target_snapshot", "snap")
+    maven_kwargs.setdefault("target_release", "rel")
+    maven_kwargs.setdefault("release_group", "relgroup")
+    registry = RegistryV2(
+        name=registry_name,
+        auth_config={"maven-auth": AuthConfig(provider=Provider.NEXUS, auth_method="anonymous")},
+        maven_config=MavenConfigV2(auth_config="maven-auth", repository_domain_name=_BULK_NEXUS, **maven_kwargs),
+    )
+    return Application(name=name, artifact_id=name, group_id="com.example", registry=registry)
+
+
+def _nexus_dd_url(repository, name, version):
+    return f"{_BULK_NEXUS}/repository/{repository}/com/example/{name}/{version}/{name}-{version}.json"
+
+
+def _serve_nexus(mock, present: dict[str, str]):
+    """Serve a Nexus where `present` maps an artifact URL to its body; any other content URL is a miss."""
+    import re
+    import responses
+
+    def serve(request):
+        if "/service/rest/v1/search/assets" in request.url:
+            return 200, {}, '{"items": []}'
+        body = present.get(request.url)
+        if body is None:
+            return 404, {}, ""
+        return 200, {}, "" if request.method == "HEAD" else body
+
+    for method in (responses.HEAD, responses.GET):
+        mock.add_callback(method, re.compile(".*"), callback=serve)
+
+
+def test_max_workers_defaults_to_the_documented_limit(monkeypatch):
+    monkeypatch.delenv("TCP_CONNECTION_LIMIT", raising=False)
+    assert artifact_resolver.max_workers_from_env() == 100
+
+
+def test_max_workers_reads_tcp_connection_limit(monkeypatch):
+    monkeypatch.setenv("TCP_CONNECTION_LIMIT", "16")
+    assert artifact_resolver.max_workers_from_env() == 16
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "many"])
+def test_max_workers_rejects_a_non_positive_limit(monkeypatch, value):
+    monkeypatch.setenv("TCP_CONNECTION_LIMIT", value)
+    with pytest.raises(ValueError, match="TCP_CONNECTION_LIMIT must be a positive integer"):
+        artifact_resolver.max_workers_from_env()
+
+
+def test_resolve_and_download_many_keeps_target_order_and_maps_repositories(tmp_path):
+    import responses
+
+    one, two = _bulk_nexus_application("one"), _bulk_nexus_application("two")
+    present = {_nexus_dd_url("rel", "one", "1.0"): '{"name": "one"}',
+               _nexus_dd_url("relgroup", "two", "2.0"): '{"name": "two"}'}
+    targets = [artifact_resolver.ArtifactTarget(one, "1.0", str(tmp_path / "one")),
+               artifact_resolver.ArtifactTarget(two, "2.0", str(tmp_path / "two"))]
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        _serve_nexus(mock, present)
+
+        downloads = artifact_resolver.resolve_and_download_many(targets, "json", "dd.json", env_creds={})
+
+    assert [download.source.source_url for download in downloads] == list(present)
+    assert [download.source.repository.type for download in downloads] == [RepoType.TARGET_RELEASE,
+                                                                            RepoType.RELEASE_GROUP]
+    assert [download.source.application for download in downloads] == [one, two]
+    assert json.loads(Path(downloads[0].local_target_path).read_text()) == {"name": "one"}
+    assert downloads[1].local_target_path == str(tmp_path / "two" / "dd.json")
+
+
+def test_resolve_and_download_many_builds_one_provider_per_registry(monkeypatch, tmp_path):
+    import responses
+
+    built = []
+    real_build_provider = artifact_resolver.build_provider
+    monkeypatch.setattr(artifact_resolver, "build_provider",
+                        lambda registry, env_creds=None: built.append(registry.name) or real_build_provider(registry, env_creds))
+    apps = [_bulk_nexus_application("one"), _bulk_nexus_application("two"), _bulk_nexus_application("three", registry_name="other")]
+    present = {_nexus_dd_url("rel", app.name, "1.0"): "{}" for app in apps}
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        _serve_nexus(mock, present)
+
+        artifact_resolver.resolve_and_download_many(
+            [artifact_resolver.ArtifactTarget(app, "1.0", str(tmp_path / app.name)) for app in apps], "json",
+            "dd.json", env_creds={})
+
+    assert built == ["reg", "other"]
+
+
+def test_resolve_and_download_many_requests_a_shared_target_once(tmp_path):
+    import responses
+
+    app = _bulk_nexus_application("one")
+    url = _nexus_dd_url("rel", "one", "1.0")
+    targets = [artifact_resolver.ArtifactTarget(app, "1.0", str(tmp_path))] * 2
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        _serve_nexus(mock, {url: "{}"})
+
+        downloads = artifact_resolver.resolve_and_download_many(targets, "json", "dd.json", env_creds={})
+
+        assert sum(call.request.method == "GET" and call.request.url == url for call in mock.calls) == 1
+    assert [download.source.source_url for download in downloads] == [url, url]
+
+
+def test_resolve_and_download_many_names_every_missing_artifact(tmp_path):
+    import responses
+
+    apps = [_bulk_nexus_application("one"), _bulk_nexus_application("two"), _bulk_nexus_application("three")]
+    present = {_nexus_dd_url("rel", "two", "1.0"): "{}"}
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        _serve_nexus(mock, present)
+
+        with pytest.raises(ArtifactNotFoundError) as error:
+            artifact_resolver.resolve_and_download_many(
+                [artifact_resolver.ArtifactTarget(app, "1.0", str(tmp_path / app.name)) for app in apps], "json",
+                "dd.json", env_creds={})
+
+    assert error.value.failed_indices == [0, 2]
+    assert "2 of 3 artifacts were not downloaded" in str(error.value)
+    assert "one:1.0 (com.example:one:1.0)" in str(error.value)
+    assert "three:1.0 (com.example:three:1.0)" in str(error.value)
+    assert "two:1.0" not in str(error.value)
+
+
+def test_resolve_and_download_many_failed_download_is_a_plain_error(tmp_path):
+    import responses
+
+    app = _bulk_nexus_application("one")
+    url = _nexus_dd_url("rel", "one", "1.0")
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        mock.add(responses.HEAD, url, status=200)
+        mock.add(responses.GET, url, status=500)
+        _serve_nexus(mock, {})
+
+        with pytest.raises(ValueError) as error:
+            artifact_resolver.resolve_and_download_many(
+                [artifact_resolver.ArtifactTarget(app, "1.0", str(tmp_path))], "json", "dd.json", env_creds={})
+
+    assert not isinstance(error.value, ArtifactNotFoundError)
+    assert error.value.failed_indices == [0]
+    assert "one:1.0" in str(error.value)
+
+
+def test_resolve_and_download_many_passes_the_limit_to_the_library(monkeypatch, tmp_path):
+    seen = {}
+
+    class _Finder:
+        def download_artifacts_sync(self, requests, download_dir, max_workers):
+            seen["max_workers"] = max_workers
+            raise RuntimeError("stop")
+
+    monkeypatch.setattr(artifact_resolver, "_artifact_finder", lambda provider: _Finder())
+    apps = [_bulk_nexus_application(f"app{i}") for i in range(3)]
+    with pytest.raises(RuntimeError):
+        artifact_resolver.resolve_and_download_many(
+            [artifact_resolver.ArtifactTarget(app, "1.0", str(tmp_path / app.name)) for app in apps], "json",
+            "dd.json", env_creds={}, max_workers=50)
+
+    assert seen["max_workers"] == 3
+
+
+def test_resolve_and_download_many_without_targets_calls_no_registry():
+    assert artifact_resolver.resolve_and_download_many([], "json", "dd.json") == []
+
+
+def test_download_urls_downloads_every_url_with_one_provider_per_registry(monkeypatch, tmp_path):
+    import responses
+
+    built = []
+    real_build_provider = artifact_resolver.build_provider
+    monkeypatch.setattr(artifact_resolver, "build_provider",
+                        lambda registry, env_creds=None: built.append(registry.name) or real_build_provider(registry, env_creds))
+    apps = [_bulk_nexus_application("one"), _bulk_nexus_application("two"), _bulk_nexus_application("three", registry_name="other")]
+    urls = {f"{_BULK_NEXUS}/repository/helm/{app.name}-1.0.0.tgz": app for app in apps}
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        _serve_nexus(mock, {url: app.name for url, app in urls.items()})
+
+        artifact_resolver.download_urls(
+            [artifact_resolver.UrlTarget(app, url, str(tmp_path / app.name / "chart.tgz")) for url, app in urls.items()],
+            env_creds={})
+
+    assert built == ["reg", "other"]
+    assert [(tmp_path / app.name / "chart.tgz").read_text() for app in apps] == ["one", "two", "three"]
+
+
+def test_download_urls_failure_names_the_url(tmp_path):
+    import responses
+
+    app = _bulk_nexus_application("one")
+    good, bad = f"{_BULK_NEXUS}/repository/helm/good.tgz", f"{_BULK_NEXUS}/repository/helm/bad.tgz"
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        _serve_nexus(mock, {good: "ok"})
+
+        with pytest.raises(artifact_resolver.UrlDownloadError) as error:
+            artifact_resolver.download_urls([artifact_resolver.UrlTarget(app, good, str(tmp_path / "good.tgz")),
+                                             artifact_resolver.UrlTarget(app, bad, str(tmp_path / "bad.tgz"))],
+                                            env_creds={})
+
+    assert error.value.url == bad
+    assert isinstance(error.value, ValueError)
+
+
+def test_download_urls_without_targets_builds_no_provider(monkeypatch):
+    monkeypatch.setattr(artifact_resolver, "build_provider", lambda *args, **kwargs: pytest.fail("built a provider"))
+    artifact_resolver.download_urls([])

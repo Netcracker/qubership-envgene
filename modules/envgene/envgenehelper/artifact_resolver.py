@@ -1,6 +1,8 @@
 import json
 import os
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from typing import Any, Optional
 
 from envgenehelper.registry_models import (Application, ArtifactDownload, ArtifactSource, AuthConfig, MavenConfig,
@@ -9,6 +11,62 @@ from envgenehelper.registry_models import (Application, ArtifactDownload, Artifa
 
 class ArtifactNotFoundError(ValueError):
     pass
+
+
+class ArtifactsNotDownloadedError(ValueError):
+    """Some artifacts of a bulk call were not downloaded; `failed_indices` are their positions in the call's targets."""
+
+    def __init__(self, message: str, failed_indices: list[int]):
+        super().__init__(message)
+        self.failed_indices = failed_indices
+
+
+class ArtifactsNotFoundError(ArtifactsNotDownloadedError, ArtifactNotFoundError):
+    """Every artifact of a bulk call that was not downloaded was not found."""
+
+
+class UrlDownloadError(ValueError):
+    """A known URL was not downloaded; `url` names it."""
+
+    def __init__(self, url: str, message: str):
+        super().__init__(message)
+        self.url = url
+
+
+# Upper bound of parallel registry calls of one bulk resolution or download, as documented for the SBOM generator.
+MAX_WORKERS_ENV = "TCP_CONNECTION_LIMIT"
+DEFAULT_MAX_WORKERS = 100
+
+
+def max_workers_from_env() -> int:
+    value = os.getenv(MAX_WORKERS_ENV)
+    if not value:
+        return DEFAULT_MAX_WORKERS
+    try:
+        workers = int(value)
+    except ValueError:
+        workers = 0
+    if workers < 1:
+        raise ValueError(f"{MAX_WORKERS_ENV} must be a positive integer, got '{value}'")
+    return workers
+
+
+@dataclass(frozen=True)
+class ArtifactTarget:
+    """One artifact of an application to resolve in its registry and save as `target_dir`/<file name>."""
+
+    application: Application
+    version: str
+    target_dir: str
+
+
+@dataclass(frozen=True)
+class UrlTarget:
+    """One known URL in the registry of `application` to download to `target_path`."""
+
+    application: Application
+    url: str
+    target_path: str
 
 
 _URL_PROVIDERS = (Provider.AWS, Provider.GCP, Provider.AZURE)
@@ -188,15 +246,52 @@ def _find_first_url(finder, application: Application, version: str, extension: s
     return urls[0]
 
 
-def download_url(application: Application, url: str, target_path: str, env_creds: Optional[dict] = None) -> str:
+def _download_with(finder, url: str, target_path: str) -> str:
     from qubership_pipelines_common_library.v2.artifacts_finder.model.artifact_provider import ArtifactProviderError
 
-    provider = build_provider(application.registry, env_creds)
     try:
-        _artifact_finder(provider).download_artifact(url, target_path)
+        finder.download_artifact(url, target_path)
     except ArtifactProviderError as error:
-        raise ValueError(f"Download of {url} failed: {error}") from error
+        raise UrlDownloadError(url, f"Download of {url} failed: {error}") from error
     return target_path
+
+
+def download_url(application: Application, url: str, target_path: str, env_creds: Optional[dict] = None) -> str:
+    provider = build_provider(application.registry, env_creds)
+    return _download_with(_artifact_finder(provider), url, target_path)
+
+
+def _registry_key(registry) -> tuple[str, str]:
+    # Application definitions load their registry definition by name, so one name is one registry and its credentials.
+    return type(registry).__name__, registry.name
+
+
+def _group_by_registry(items: list, application_of) -> list[list[tuple[int, Any]]]:
+    groups: dict[tuple[str, str], list[tuple[int, Any]]] = {}
+    for index, item in enumerate(items):
+        groups.setdefault(_registry_key(application_of(item).registry), []).append((index, item))
+    return list(groups.values())
+
+
+def download_urls(targets: list[UrlTarget], env_creds: Optional[dict] = None,
+                  max_workers: Optional[int] = None) -> None:
+    """Download known URLs in parallel, with one provider, and so one connection pool, per registry.
+
+    Raises the error of the first target, in `targets` order, that failed.
+    """
+    if not targets:
+        return
+    workers = min(max_workers or max_workers_from_env(), len(targets))
+    finders = [None] * len(targets)
+    for group in _group_by_registry(targets, lambda target: target.application):
+        provider = build_provider(group[0][1].application.registry, env_creds)
+        provider.configure_connection_pool(min(workers, len(group)))
+        finder = _artifact_finder(provider)
+        for index, _ in group:
+            finders[index] = finder
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="artifact-url") as executor:
+        list(executor.map(lambda pair: _download_with(pair[0], pair[1].url, pair[1].target_path),
+                          zip(finders, targets)))
 
 
 def read_json_application(application: Application, version: str, extension: str = "json",
@@ -230,6 +325,68 @@ def _bulk_download_one(provider, application: Application, version: str, extensi
                        target_name: Optional[str] = None):
     return _download_one(provider, application.group_id, application.artifact_id, version, extension,
                          _request_repositories(application.registry), download_dir, target_name)
+
+
+def _describe_target(target: ArtifactTarget) -> str:
+    application = target.application
+    return f"{application.name}:{target.version} ({application.group_id}:{application.artifact_id}:{target.version})"
+
+
+def resolve_and_download_many(targets: list[ArtifactTarget], extension: str, target_name: str,
+                              env_creds: Optional[dict] = None,
+                              max_workers: Optional[int] = None) -> list[ArtifactDownload]:
+    """Resolve and download one artifact per target with one bulk library call per registry.
+
+    Each artifact is saved as `target_dir`/`target_name`; the result list follows `targets` order. Targets with the
+    same registry and target file are requested once. When any target is not resolved or not downloaded, raises one
+    error naming every such target: `ArtifactsNotFoundError` (an `ArtifactNotFoundError`) when all of them were not
+    found, `ArtifactsNotDownloadedError` (a `ValueError`) otherwise.
+    """
+    from qubership_pipelines_common_library.v2.artifacts_finder.model.artifact import Artifact
+    from qubership_pipelines_common_library.v2.artifacts_finder.model.artifact_request import ArtifactRequest
+    from qubership_pipelines_common_library.v2.artifacts_finder.model.bulk_download_report import BulkDownloadStatus
+
+    if not targets:
+        return []
+    workers = max_workers or max_workers_from_env()
+    downloads: list[Optional[ArtifactDownload]] = [None] * len(targets)
+    failures: list[tuple[int, ArtifactTarget, BulkDownloadStatus, Optional[str]]] = []
+    for group in _group_by_registry(targets, lambda target: target.application):
+        registry = group[0][1].application.registry
+        provider = build_provider(registry, env_creds)
+        request_index: dict[str, int] = {}
+        requests = []
+        for _, target in group:
+            target_path = os.path.abspath(os.path.join(target.target_dir, target_name))
+            if target_path in request_index:
+                continue
+            request_index[target_path] = len(requests)
+            application = target.application
+            requests.append(ArtifactRequest(
+                artifact=Artifact(group_id=application.group_id, artifact_id=application.artifact_id,
+                                  version=target.version, extension=extension),
+                repositories=_request_repositories(application.registry),
+                target_path=target_path,
+            ))
+        report = _artifact_finder(provider).download_artifacts_sync(
+            requests, download_dir=tempfile.gettempdir(), max_workers=min(workers, len(requests)))
+        for index, target in group:
+            result = report.results[request_index[os.path.abspath(os.path.join(target.target_dir, target_name))]]
+            if result.status == BulkDownloadStatus.DOWNLOADED and result.resolved_url:
+                source = artifact_source_from(target.application, result.repository, result.resolved_url,
+                                              result.resolved_version)
+                downloads[index] = ArtifactDownload(source=source, local_target_path=str(result.local_path))
+            else:
+                failures.append((index, target, result.status, getattr(result, "error", None)))
+    if failures:
+        failures.sort(key=lambda failure: failure[0])
+        lines = "\n".join(f"  {_describe_target(target)}: {status} - {error}" for _, target, status, error in failures)
+        message = f"{len(failures)} of {len(targets)} artifacts were not downloaded:\n{lines}"
+        failed_indices = [index for index, *_ in failures]
+        if all(status == BulkDownloadStatus.NOT_FOUND for _, _, status, _ in failures):
+            raise ArtifactsNotFoundError(message, failed_indices)
+        raise ArtifactsNotDownloadedError(message, failed_indices)
+    return downloads
 
 
 def resolve_and_download(application: Application, version: str, extension: str, target_dir: str,

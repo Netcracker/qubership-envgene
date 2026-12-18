@@ -12,7 +12,7 @@
 
 | name                   | default | description                                                                                          |
 |------------------------|---------|------------------------------------------------------------------------------------------------------|
-| `TCP_CONNECTION_LIMIT` | `100`   | Number of TCP connections which can be opened simultaneously for downloading artifacts from registry |
+| `TCP_CONNECTION_LIMIT` | `100`   | Maximum number of deployment descriptors and app charts resolved and downloaded from registry at the same time |
 
 ## FAQ
 
