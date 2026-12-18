@@ -439,10 +439,15 @@ public class CliParameterParser {
             fileDataConverter.writeToFile(parameterBundle.getCollisionDeployParameters(), deploymentDir, "collision-deployment-parameters.yaml");
             putCredentialFile(parameterBundle.getSecuredDeployParams(), deploymentDir, "credentials.yaml");
             fileDataConverter.writeToFile(parameterBundle.getDeployDescParams(), deploymentDir, "deploy-descriptor.yaml");
+            if (sharedData.getCredsOutput() != null) {
+                putCredentialFile(parameterBundle.getCustomDeployParameters(), deploymentDir, "custom-params.yaml");
+            } else {
+                fileDataConverter.writeToFile(parameterBundle.getCustomDeployParameters(), deploymentDir,
+                        "custom-params.yaml");
+            }
 
             //runtime parameters
             fileDataConverter.writeToFile(parameterBundle.getConfigServerParams(), runtimeDir, "parameters.yaml");
-            fileDataConverter.writeToFile(parameterBundle.getCustomDeployParameters(), deploymentDir, "custom-params.yaml");
 
         } else {
             String appDirectory = String.format("%s/%s/%s", sharedData.getOutputDir(), namespaceName, appName);

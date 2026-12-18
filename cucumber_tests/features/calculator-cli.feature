@@ -156,7 +156,7 @@ Feature: Calculator CLI
     And the collision-credentials.yaml for application "test-app" contains key "web"
     And the custom-params.yaml for application "test-app" does not have "web: collision-value" at root
     And the custom-params.yaml for application "test-app" has "web: collision-value" under global
-    And the custom-params.yaml for application "test-app" has root key "web" aliasing global
+    And the custom-params.yaml for application "test-app" has root key "web" matching global
 
   # NOTE (rebase onto main, 2026-10-07): main independently added its own UC-CC-CP-4/CP-5
   # (above) using the same IDs for unrelated scenarios. These three scenarios were originally
