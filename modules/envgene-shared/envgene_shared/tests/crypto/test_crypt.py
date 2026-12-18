@@ -211,3 +211,46 @@ def test_encrypt_file_scenarios(crypt_kwargs, effective_set_setup):
     assert full_yaml['api_key'] != "plain-literal-text-token"
     assert full_yaml['db_password'] != "plain-password-123"
 
+
+def test_custom_params_file_encrypts_and_decrypts(crypt_kwargs, tmp_path):
+    original = {
+        "root_param": "root-value",
+        "global": {"global_param": "global-value"},
+        "service": {"service_param": "service-value"},
+    }
+    file_path = tmp_path / "effective-set" / "deployment" / "ns" / "app" / "values" / "custom-params.yaml"
+    file_path.parent.mkdir(parents=True)
+    content = (
+        "root_param: root-value\n"
+        "global:\n"
+        "  global_param: global-value\n"
+        "service:\n"
+        "  service_param: service-value\n"
+    )
+    writeToFile(str(file_path), content)
+
+    local_kwargs = crypt_kwargs.copy()
+    local_kwargs["file_path"] = str(file_path)
+    encrypt_file(**local_kwargs)
+
+    encrypted_yaml = openYaml(str(file_path))
+    assert encrypted_yaml["root_param"].startswith("ENC[")
+    assert encrypted_yaml["global"]["global_param"].startswith("ENC[")
+    assert encrypted_yaml["service"]["service_param"].startswith("ENC[")
+    assert "sops" in encrypted_yaml
+
+    decrypted_yaml = decrypt_file(**local_kwargs)
+    assert dict(decrypted_yaml) == original
+
+
+def test_empty_custom_params_file_is_unchanged(crypt_kwargs, tmp_path):
+    file_path = tmp_path / "effective-set" / "deployment" / "ns" / "app" / "values" / "custom-params.yaml"
+    file_path.parent.mkdir(parents=True)
+    file_path.write_text("", encoding="utf-8")
+    local_kwargs = crypt_kwargs.copy()
+    local_kwargs["file_path"] = str(file_path)
+
+    encrypt_file(**local_kwargs, load_result=False)
+
+    assert file_path.read_bytes() == b""
+

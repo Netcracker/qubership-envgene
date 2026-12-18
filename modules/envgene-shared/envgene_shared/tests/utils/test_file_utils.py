@@ -39,7 +39,10 @@ def test_get_files_with_filter(tmp_path):
 @pytest.mark.parametrize("path, expected", [
     ("/configuration/credentials.yaml", True),   # Matches all criteria
     ("/environments/Credentials/any.yml", True), # Matches TARGET_DIR_REGEX
+    ("/environments/cluster/env/effective-set/deployment/ns/app/values/custom-params.yaml", True),
     ("/configuration/normal.yaml", False),       # Valid extension/parent but no name match
+    ("/environments/cluster/env/effective-set/deployment-parameters.yaml", False),
+    ("/environments/cluster/env/effective-set/runtime/ns/app/parameters.yaml", False),
     ("/configuration/credentials.txt", False),    # Invalid extension (.txt)
     ("/wrong_dir/credentials.yaml", False),      # Invalid parent directory structure
 ])

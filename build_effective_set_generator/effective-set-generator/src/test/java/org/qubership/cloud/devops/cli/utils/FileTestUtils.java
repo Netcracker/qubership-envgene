@@ -33,7 +33,8 @@ public class FileTestUtils {
         Set<Path> generatedFiles = listRelativePaths(generated);
         Set<Path> expectedCredentials = new HashSet<>();
         for (Path rel : expectedFiles) {
-            if (isCredentialFile(rel)) {
+            String key = generated.toString().replace('\\', '/') + "/" + rel.toString().replace('\\', '/');
+            if (isCredentialFile(rel) || returnedCredentials.has(key)) {
                 expectedCredentials.add(rel);
             }
         }

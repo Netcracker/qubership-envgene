@@ -1122,8 +1122,14 @@ public class CmdbCliTest {
 
         assertEquals(0, exitCode);
         assertEquals("", capturedOut.toString(StandardCharsets.UTF_8));
+        String customParamsKey = outputPath.toString().replace('\\', '/')
+                + "/deployment/pg/postgres/values/custom-params.yaml";
+        JsonNode returned = normalizedCredentials(new ObjectMapper().readTree(credsOutput.toFile()));
+        assertTrue(returned.has(customParamsKey), "Custom Params must be returned through creds-output");
+        assertFalse(Files.exists(outputPath.resolve("deployment/pg/postgres/values/custom-params.yaml")),
+                "Custom Params must not be written to disk when creds-output is enabled");
         FileTestUtils.compareFolders(FileTestUtils.resource("environments/cluster-01/pl-01/effective-set"), outputPath,
-                normalizedCredentials(new ObjectMapper().readTree(credsOutput.toFile())));
+                returned);
     }
 
     @AfterEach
