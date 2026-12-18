@@ -1,0 +1,11 @@
+version: 1
+name: bss-tuning
+parameters:
+  replicas: 2
+  timeout: 30
+  apiUrl: https://bss.ref.example.com/api
+applications:
+  - appName: cloud-integration-platform
+    parameters:
+      DEFAULT_SECRET_ENABLED: true
+      LOG_LEVEL: INFO

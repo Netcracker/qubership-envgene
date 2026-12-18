@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: InventoryExportSchema
+metadata:
+  objectType: Shared Template Variable File
+  name: site-vars
+  source: ref-cluster/ref-env
+spec:
+  SITE_DOMAIN:
+    _rule: require
+    _description: "Domain of the site"

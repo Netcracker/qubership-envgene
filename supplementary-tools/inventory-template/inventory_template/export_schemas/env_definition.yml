@@ -1,0 +1,101 @@
+# Environment Inventory export schema shipped with the CLI: rules agreed for a generic environment.
+# Descriptions are taken from the EnvGene documentation of env_definition.yml.
+apiVersion: v1
+kind: InventoryExportSchema
+metadata:
+  objectType: Environment Inventory
+  name: env_definition
+  source: default
+spec:
+  _rule: require
+  metadata:
+    _rule: exclude
+    _description: "Free-form metadata used by Colly. Not set manually and not processed by EnvGene"
+  inventory:
+    environmentName:
+      _rule: exclude
+      _description: "Name of the Environment. If not specified, derived from the parent folder name"
+    tenantName:
+      _rule: exclude
+      _description: "Name of the Tenant for the Environment"
+    cloudName:
+      _rule: exclude
+      _description: "Name of the Cloud for the Environment"
+    clusterUrl:
+      _rule: require
+      _description: "URL of the Cluster as specified in kubeconfig"
+    cloudPassport:
+      _rule: exclude
+      _description: "Reference to Cloud Passport"
+    deployer:
+      _rule: exclude
+      _description: "Reference to external CMDB system where the Environment Instance can be imported"
+    noCmdbVersion:
+      _rule: require
+      _description: "Version of the No-CMDB deployment architecture: v1 or v2"
+    description:
+      _rule: exclude
+      _description: "Environment description"
+    owners:
+      _rule: exclude
+      _description: "Environment owners"
+    config:
+      updateCredIdsWithEnvName:
+        _rule: exclude
+        _description: "If true, during CMDB import credentials IDs are updated with the environment name"
+      updateRPOverrideNameWithEnvName:
+        _rule: exclude
+        _description: "If true, during CMDB import resource profile override names are updated with the environment name"
+      mergeEnvSpecificResourceProfiles:
+        _rule: exclude
+        _description: "If true, environment-specific Resource Profile Overrides are merged with those from the Environment Template"
+  envTemplate:
+    name:
+      _rule: require
+      _description: "Name of the template in the Environment Template artifact"
+    artifact:
+      _rule: require
+      _description: "Template artifact in application:version notation"
+    templateArtifact:
+      _rule: keep
+      artifact:
+        version:
+          _rule: require
+          _description: "Environment Template version"
+    bgNsArtifacts:
+      origin:
+        _rule: require
+        _description: "Template artifact in application:version notation for the origin namespace"
+      peer:
+        _rule: require
+        _description: "Template artifact in application:version notation for the peer namespace"
+    additionalTemplateVariables:
+      _rule: require
+      _description: "Additional variables available during template rendering"
+    sharedTemplateVariables:
+      _rule: keep
+      _description: "Files with parameters merged with additionalTemplateVariables"
+    envSpecificParamsets:
+      _rule: keep
+      _description: "Environment specific deployment parameter sets by namespace"
+    envSpecificE2EParamsets:
+      _rule: keep
+      _description: "Environment specific pipeline (e2e) parameter sets by namespace"
+    envSpecificTechnicalParamsets:
+      _rule: keep
+      _description: "Environment specific runtime (technical) parameter sets by namespace"
+    envSpecificResourceProfiles:
+      _rule: exclude
+      _description: "Environment specific resource profile overrides. Not supported"
+    generatedProfileDefaults:
+      _rule: exclude
+      _description: "Written by env_build"
+    sharedMasterCredentialFiles:
+      _rule: keep
+      _description: "Credentials files that override generated credentials"
+  generatedVersions:
+    _rule: exclude
+    _description: "Generated during the job: template artifact used for the last generation"
+  security:
+    _rule: exclude
+    _description: "Security-related parameters used by Colly. Not set manually and not processed by EnvGene"

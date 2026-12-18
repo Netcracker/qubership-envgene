@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: InventoryExportSchema
+metadata:
+  objectType: Environment Inventory
+  name: env_definition
+  source: ref-cluster/ref-env
+spec:
+  inventory:
+    environmentName:
+      _rule: exclude
+      _description: "Name of the Environment. If not specified, derived from the parent folder name"
+    tenantName:
+      _rule: exclude
+      _description: "Name of the Tenant for the Environment"
+    cloudName:
+      _rule: exclude
+      _description: "Name of the Cloud for the Environment"
+    clusterUrl:
+      _rule: require
+      _description: "URL of the Cluster as specified in kubeconfig"
+    noCmdbVersion:
+      _rule: require
+      _description: "Version of the No-CMDB deployment architecture: v1 or v2"
+    description:
+      _rule: exclude
+      _description: "Environment description"
+    owners:
+      _rule: exclude
+      _description: "Environment owners"
+    config:
+      updateCredIdsWithEnvName:
+        _rule: exclude
+        _description: "If true, during CMDB import credentials IDs are updated with the environment name"
+      updateRPOverrideNameWithEnvName:
+        _rule: exclude
+        _description: "If true, during CMDB import resource profile override names are updated with the environment name"
+      mergeEnvSpecificResourceProfiles:
+        _rule: exclude
+        _description: "If true, environment-specific Resource Profile Overrides are merged with those from the Environment Template"
+  envTemplate:
+    name:
+      _rule: require
+      _description: "Name of the template in the Environment Template artifact"
+    artifact:
+      _rule: require
+      _description: "Template artifact in application:version notation"
+    additionalTemplateVariables:
+      _description: Additional variables available during template rendering
+      domain:
+        _rule: require
+        _description: "Base domain of the environment"
+    envSpecificParamsets:
+      _description: Environment specific deployment parameter sets by namespace
+      bss:
+        _rule: keep
+    envSpecificResourceProfiles:
+      _description: Environment specific resource profile overrides. Not supported
+      bss:
+        _rule: exclude
+    sharedMasterCredentialFiles:
+      _rule: keep
+      _description: "Credentials files that override generated credentials"
+    sharedTemplateVariables:
+      _rule: keep
+      _description: "Files with parameters merged with additionalTemplateVariables"

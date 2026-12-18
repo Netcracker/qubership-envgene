@@ -1,0 +1,25 @@
+inventory:
+  # URL of the Cluster as specified in kubeconfig
+  clusterUrl: "https://api.target-cluster.example.com:6443"
+  # Version of the No-CMDB deployment architecture: v1 or v2
+  noCmdbVersion: "v2"
+envTemplate:
+  # Name of the template in the Environment Template artifact
+  name: "bss-template"
+  # Template artifact in application:version notation
+  artifact: "bss-template:25.2.0"
+  # Additional variables available during template rendering
+  additionalTemplateVariables:
+    # Base domain of the environment
+    domain: "new-env.target.example.com"
+  # Environment specific deployment parameter sets by namespace
+  envSpecificParamsets:
+    bss:
+      - "bss-db"
+      - "bss-tuning"
+  # Credentials files that override generated credentials
+  sharedMasterCredentialFiles:
+    - "bss-creds"
+  # Files with parameters merged with additionalTemplateVariables
+  sharedTemplateVariables:
+    - "site-vars"

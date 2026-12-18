@@ -1,0 +1,7 @@
+version: 1
+name: "bss-db"
+parameters:
+  # Database host of the cluster
+  DB_HOST: "db.target-cluster.local"
+  # Database connection pool size
+  DB_POOL: 50

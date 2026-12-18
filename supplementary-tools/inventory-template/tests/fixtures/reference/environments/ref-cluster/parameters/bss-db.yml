@@ -1,0 +1,5 @@
+version: 1
+name: bss-db
+parameters:
+  DB_HOST: db.ref-cluster.local
+  DB_POOL: 50
