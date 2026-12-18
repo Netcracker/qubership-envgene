@@ -321,6 +321,7 @@ def test_find_first_url_uses_ordered_repositories():
     assert finder.last_find_kwargs["repositories"] == ["rel"]
     assert finder.last_find_kwargs["group_id"] == "com.example"
     assert finder.last_find_kwargs["latest"] is True
+    assert finder.last_find_kwargs["first_match"] is True
 
 
 def test_find_first_url_not_found_names_the_coordinates():
@@ -404,6 +405,7 @@ def test_bulk_download_one_requests_ordered_repositories_and_reports_metadata(mo
         def download_artifacts_sync(self, requests, download_dir, failfast=False, **kwargs):
             captured["download_dir"] = download_dir
             captured["failfast"] = failfast
+            captured["first_match"] = kwargs.get("first_match")
             return _Report()
 
     artifact_mod = ModuleType("artifact"); artifact_mod.Artifact = _FakeArtifact
@@ -425,6 +427,7 @@ def test_bulk_download_one_requests_ordered_repositories_and_reports_metadata(mo
                                     "version": "1.2.3", "extension": "json"}
     assert captured["request"]["repositories"] == ["rel", "snapg"]
     assert captured["download_dir"] == "/tmp"
+    assert captured["first_match"] is True
 
 
 def test_download_url_downloads_a_known_url_to_path(tmp_path, monkeypatch):
@@ -1086,8 +1089,9 @@ def test_resolve_and_download_many_passes_the_limit_to_the_library(monkeypatch, 
     seen = {}
 
     class _Finder:
-        def download_artifacts_sync(self, requests, download_dir, max_workers):
+        def download_artifacts_sync(self, requests, download_dir, max_workers, first_match=False):
             seen["max_workers"] = max_workers
+            seen["first_match"] = first_match
             raise RuntimeError("stop")
 
     monkeypatch.setattr(artifact_resolver, "_artifact_finder", lambda provider: _Finder())
@@ -1098,6 +1102,7 @@ def test_resolve_and_download_many_passes_the_limit_to_the_library(monkeypatch, 
             "dd.json", env_creds={}, max_workers=50)
 
     assert seen["max_workers"] == 3
+    assert seen["first_match"] is True
 
 
 def test_resolve_and_download_many_without_targets_calls_no_registry():

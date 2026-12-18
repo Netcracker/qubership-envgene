@@ -239,6 +239,7 @@ def _find_first_url(finder, application: Application, version: str, extension: s
         extension=extension,
         latest=True,
         repositories=_request_repositories(application.registry),
+        first_match=True,
     )
     if not urls:
         raise ArtifactNotFoundError(
@@ -309,7 +310,7 @@ def _download_one(provider, group_id: str, artifact_id: str, version: str, exten
 
     artifact = Artifact(group_id=group_id, artifact_id=artifact_id, version=version, extension=extension)
     request = ArtifactRequest(artifact=artifact, repositories=repositories, target_path=target_name)
-    report = _artifact_finder(provider).download_artifacts_sync([request], download_dir=download_dir)
+    report = _artifact_finder(provider).download_artifacts_sync([request], download_dir=download_dir, first_match=True)
     result = report.results[0]
     coordinates = f"{group_id}:{artifact_id}:{version}"
     if result.status == BulkDownloadStatus.NOT_FOUND:
@@ -369,7 +370,7 @@ def resolve_and_download_many(targets: list[ArtifactTarget], extension: str, tar
                 target_path=target_path,
             ))
         report = _artifact_finder(provider).download_artifacts_sync(
-            requests, download_dir=tempfile.gettempdir(), max_workers=min(workers, len(requests)))
+            requests, download_dir=tempfile.gettempdir(), max_workers=min(workers, len(requests)), first_match=True)
         for index, target in group:
             result = report.results[request_index[os.path.abspath(os.path.join(target.target_dir, target_name))]]
             if result.status == BulkDownloadStatus.DOWNLOADED and result.resolved_url:
