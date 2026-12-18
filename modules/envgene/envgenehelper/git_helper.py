@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 from pathlib import Path
@@ -17,7 +18,10 @@ from envgenehelper.retry import GIT_RETRY_POLICY, retry_call, RetryPolicy
 from git import GitCommandError, InvalidGitRepositoryError, Repo
 from pydantic import BaseModel
 from envgenehelper.models import PipelineType
-from envgenehelper.repo_paths import get_sparse_checkout_paths
+from envgenehelper.repo_paths import ROOT_DEFINITION_PATHS, get_sparse_checkout_paths
+
+
+ROOT_DEFINITION_COLLISION_REPORT_DIR = "ROOT_DEFINITION_COLLISION_REPORT_DIR"
 
 
 class ConflictError(RuntimeError):
@@ -234,6 +238,15 @@ class GitRepoManager:
             raise RuntimeError(f"git diff failed with exit code {status}")
         return status == 1
 
+    @staticmethod
+    def _record_root_definition_collision(paths: list[str]) -> None:
+        report_dir = os.getenv(ROOT_DEFINITION_COLLISION_REPORT_DIR)
+        if not report_dir:
+            return
+        Path(report_dir).mkdir(parents=True, exist_ok=True)
+        report_name = os.getenv("FULL_ENV_NAME", "environment").replace("/", "_")
+        (Path(report_dir) / f"{report_name}.json").write_text(json.dumps(paths))
+
     def _cherry_pick_and_push(self, snapshot_sha: str) -> None:
         if to_bool(os.getenv("IS_LOCAL_DEV_TEST_ENVGENE")):
             logger.info("Local test mode: skipping cherry-pick and push")
@@ -247,9 +260,9 @@ class GitRepoManager:
         except GitCommandError as e:
             status = self.repo.git.status("--porcelain=v1")
             unmerged_codes = {"UU", "AA", "DD", "AU", "UA", "UD", "DU"}
-            has_unresolved_conflicts = any(line[:2] in unmerged_codes for line in status.splitlines())
+            unmerged_paths = [line[3:].strip() for line in status.splitlines() if line[:2] in unmerged_codes]
 
-            if not has_unresolved_conflicts and not self._has_staged_changes():
+            if not unmerged_paths and not self._has_staged_changes():
                 logger.info(
                     f"Cherry-pick of {snapshot_sha} is empty after conflict resolution "
                     f"(changes already present on {self.ctx.ref_name}); skipping commit, nothing to push."
@@ -258,7 +271,25 @@ class GitRepoManager:
                 return
 
             self.repo.git.cherry_pick("--abort", with_exceptions=False)
-            raise RuntimeError(f"Cherry-pick failed on {snapshot_sha}: {e}") from e
+            if not unmerged_paths or not all(path.startswith(ROOT_DEFINITION_PATHS) for path in unmerged_paths):
+                raise RuntimeError(f"Cherry-pick failed on {snapshot_sha}: {e}") from e
+
+            collisions = sorted(set(unmerged_paths))
+            logger.warning(
+                f"Root definitions collide with {self.ctx.ref_name}: {', '.join(collisions)}. "
+                f"Keeping the incoming rendering committed last."
+            )
+            self._record_root_definition_collision(collisions)
+            try:
+                self.repo.git.cherry_pick(
+                    "--strategy=recursive", "-X", "no-renames", "-X", "theirs", snapshot_sha
+                )
+            except Exception as retry_error:
+                self.repo.git.cherry_pick("--abort", with_exceptions=False)
+                raise RuntimeError(
+                    f"Cherry-pick failed on {snapshot_sha} after resolving root definition collisions: "
+                    f"{retry_error}"
+                ) from retry_error
         except Exception as e:
             self.repo.git.cherry_pick("--abort", with_exceptions=False)
             raise RuntimeError(f"Cherry-pick failed on {snapshot_sha}: {e}") from e

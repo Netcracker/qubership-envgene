@@ -28,11 +28,19 @@ class LocalClient(DataProviderInterface):
         if self.root_dir is None:
             self.root_dir = Path(os.getcwd())
 
+    def _find(self, rel_dirs: tuple[str, ...], file_name: str) -> Path | None:
+        for rel_dir in rel_dirs:
+            path = self.root_dir / Path(rel_dir) / file_name
+            if path.exists():
+                return path
+        return None
+
     @functools.cache
     def get_app_def(self, application: str) -> UnifiedAppDef:
-        apppath = self.root_dir / Path(self.DEFAULT_PATH_TO_APPDEFS) / f"{application}.yml"
-        if not apppath.exists():
-            raise Exception(f"File with appdef & fallback client doesn't exists for `{application}` application")
+        search = ("appdefs", self.DEFAULT_PATH_TO_APPDEFS)
+        apppath = self._find(search, f"{application}.yml")
+        if apppath is None:
+            raise Exception(f"File with appdef & fallback client doesn't exists for `{application}` application, searched: {search}")
 
         appdef_d = yaml.safe_load(apppath.read_text())
         if appdef_d is None:
@@ -50,9 +58,10 @@ class LocalClient(DataProviderInterface):
 
     @functools.cache
     def get_reg_def(self, registry: str) -> UnifiedAppDef:
-        regpath = self.root_dir / Path(self.DEFAULT_PATH_TO_REGDEFS) / f"{registry}.yml"
-        if not regpath.exists():
-            raise Exception(f"File with regdef & fallback client doesn't exists for `{registry}` registry")
+        search = ("regdefs", self.DEFAULT_PATH_TO_REGDEFS)
+        regpath = self._find(search, f"{registry}.yml")
+        if regpath is None:
+            raise Exception(f"File with regdef & fallback client doesn't exists for `{registry}` registry, searched: {search}")
 
         regdef_d = yaml.safe_load(regpath.read_text())
         if regdef_d is None:

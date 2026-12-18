@@ -5,7 +5,7 @@ import shutil
 import tarfile
 import time
 import zipfile
-from typing import Callable
+from typing import Callable, Iterable
 from pathlib import Path
 
 from envgene_shared.utils.logger import logger
@@ -39,6 +39,17 @@ def identify_yaml_extension(file_path: str) -> str:
         if os.path.isfile(file):
             return file
     raise FileNotFoundError(f"Neither of these files: {possible_files} exist.")
+
+
+def find_yaml_in_dirs(name: str, dirs: Iterable[str | Path]) -> Path:
+    searched = []
+    for directory in dirs:
+        for ext in (".yml", ".yaml"):
+            path = Path(directory) / f"{name}{ext}"
+            if path.is_file():
+                return path
+        searched.append(str(directory))
+    raise FileNotFoundError(f"'{name}.yml' or '{name}.yaml' not found in: {', '.join(searched)}")
 
 
 def find_all_sub_dir(dir_path):

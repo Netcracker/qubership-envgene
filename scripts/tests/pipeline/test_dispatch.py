@@ -100,9 +100,9 @@ class TestPrepareJob:
         assert dispatch() == 0
         assert job_preparation_calls == [("sparse_checkout", ["cluster-01/env-01"]), ("install_certificates",)]
         assert seen_env_names == ["cluster-01/env-01"]
-        env_dir = f"{tmp_path}/environments/cluster-01/env-01"
-        assert os.environ["LOCAL_APPDEFS_PATH"] == f"{env_dir}/AppDefs"
-        assert os.environ["LOCAL_REGDEFS_PATH"] == f"{env_dir}/RegDefs"
+        assert os.environ["LOCAL_PUBREG_FILE"] == str(tmp_path / "tmp" / "envgene-regdefv2-adapter" / "pubreg_params.yaml")
+        assert "LOCAL_APPDEFS_PATH" not in os.environ
+        assert "LOCAL_REGDEFS_PATH" not in os.environ
 
     @pytest.mark.unit
     def test_multi_env_checks_out_all_envs_once(self, monkeypatch, mock_worktrees, job_preparation_calls):
@@ -114,7 +114,8 @@ class TestPrepareJob:
             ("sparse_checkout", ["cluster-01/env-01", "cluster-02/env-02"]),
             ("install_certificates",),
         ]
-        assert "LOCAL_APPDEFS_PATH" not in os.environ
+        assert os.environ["LOCAL_APPDEFS_PATH"].endswith("appdefs")
+        assert os.environ["LOCAL_REGDEFS_PATH"].endswith("regdefs")
 
     @pytest.mark.unit
     def test_fan_out_child_skips_preparation(self, monkeypatch, job_preparation_calls):
@@ -136,7 +137,7 @@ class TestPrepareJob:
         with caplog.at_level(logging.INFO, logger=logger.name):
             assert dispatch() == 0
         assert job_preparation_calls == [("install_certificates",)]
-        assert os.environ["LOCAL_APPDEFS_PATH"].endswith("/environments/cluster-01/env-01/AppDefs")
+        assert "LOCAL_APPDEFS_PATH" not in os.environ
         assert "END: prepare_job" in caplog.text
         assert "- SUCCESS" in caplog.text
 

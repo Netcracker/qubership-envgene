@@ -54,6 +54,21 @@
         "regdef"
       ]
     },
+    "app_reg_defs_placement": {
+      "title": "Application and Registry Definitions Placement",
+      "description": "Selects where app_reg_def_process publishes the effective Application and Registry Definitions, and the single location every consumer reads them from. root writes the repository-level appdefs/ and regdefs/ folders. env writes only environments/<cluster>/<env>/AppDefs and RegDefs. dual writes both. Matching is exact: upper-case and unknown values are rejected.",
+      "enum": [
+        "root",
+        "env",
+        "dual"
+      ],
+      "default": "root",
+      "examples": [
+        "root",
+        "env",
+        "dual"
+      ]
+    },
     "use_committed_sd": {
       "type": "boolean",
       "title": "Use Committed Full SD",
