@@ -1149,3 +1149,50 @@ def test_download_urls_failure_names_the_url(tmp_path):
 def test_download_urls_without_targets_builds_no_provider(monkeypatch):
     monkeypatch.setattr(artifact_resolver, "build_provider", lambda *args, **kwargs: pytest.fail("built a provider"))
     artifact_resolver.download_urls([])
+
+
+def test_resolve_and_download_many_runs_registries_at_the_same_time(monkeypatch, tmp_path):
+    import threading
+    from types import SimpleNamespace
+
+    barrier = threading.Barrier(2, timeout=5)
+
+    class _Finder:
+        def download_artifacts_sync(self, requests, download_dir, max_workers, first_match=False):
+            barrier.wait()  # breaks when the second registry only starts after the first one finished
+            return SimpleNamespace(results=[SimpleNamespace(status="downloaded", resolved_url=f"https://x/{i}.json",
+                                                            repository="rel", resolved_version="1.0",
+                                                            local_path=request.target_path)
+                                            for i, request in enumerate(requests)])
+
+    monkeypatch.setattr(artifact_resolver, "_artifact_finder", lambda provider: _Finder())
+    apps = [_bulk_nexus_application("one", registry_name="first"),
+            _bulk_nexus_application("two", registry_name="second")]
+
+    downloads = artifact_resolver.resolve_and_download_many(
+        [artifact_resolver.ArtifactTarget(app, "1.0", str(tmp_path / app.name)) for app in apps], "json", "dd.json",
+        env_creds={})
+
+    assert [download.source.application.name for download in downloads] == ["one", "two"]
+
+
+def test_download_urls_reuses_providers_of_resolve_and_download_many(monkeypatch, tmp_path):
+    import responses
+
+    built = []
+    real_build_provider = artifact_resolver.build_provider
+    monkeypatch.setattr(artifact_resolver, "build_provider",
+                        lambda registry, env_creds=None: built.append(registry.name) or real_build_provider(registry, env_creds))
+    app = _bulk_nexus_application("one")
+    chart_url = f"{_BULK_NEXUS}/repository/helm/one-1.0.tgz"
+    providers = {}
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        _serve_nexus(mock, {_nexus_dd_url("rel", "one", "1.0"): "{}", chart_url: "chart"})
+
+        artifact_resolver.resolve_and_download_many([artifact_resolver.ArtifactTarget(app, "1.0", str(tmp_path))],
+                                                    "json", "dd.json", env_creds={}, providers=providers)
+        artifact_resolver.download_urls([artifact_resolver.UrlTarget(app, chart_url, str(tmp_path / "chart.tgz"))],
+                                        env_creds={}, providers=providers)
+
+    assert built == ["reg"]
+    assert (tmp_path / "chart.tgz").read_text() == "chart"

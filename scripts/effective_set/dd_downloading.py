@@ -26,7 +26,7 @@ def _dd_target(appver: str, app_artifacts_dir: str, plugins: PluginEngine, ctx=N
     return ArtifactTarget(application=app_def, version=version, target_dir=f'{app_artifacts_dir}/{app_name}/{version}')
 
 
-def resolve_dd_artifacts(app_versions: list[str], ctx=None) -> list[ArtifactDownload]:
+def resolve_dd_artifacts(app_versions: list[str], ctx=None, providers: dict | None = None) -> list[ArtifactDownload]:
     env_creds = helper.get_cred_config()
     app_artifacts_dir = get_app_artifacts_dir()
     app_def_getter_plugins = PluginEngine(plugins_dir=APP_DEF_GETTER_PLUGINS_DIR)
@@ -35,7 +35,8 @@ def resolve_dd_artifacts(app_versions: list[str], ctx=None) -> list[ArtifactDown
     logger.info(f"Start resolving DD URLs for {len(app_versions)} applications")
     start_time = time.perf_counter()
     try:
-        dd_artifacts = resolve_and_download_many(targets, FileExtension.JSON.value, DD_FILE_NAME, env_creds=env_creds)
+        dd_artifacts = resolve_and_download_many(targets, FileExtension.JSON.value, DD_FILE_NAME, env_creds=env_creds,
+                                                 providers=providers)
     except ArtifactsNotFoundError as e:
         missing = ", ".join(app_versions[index] for index in e.failed_indices)
         raise ArtifactsNotFoundError(f"Deployment descriptor was not found for {missing}: {e}", e.failed_indices) from e
@@ -83,11 +84,11 @@ def resolve_chart_artifact(dd_artifact: ArtifactDownload, appver: str, helm_map_
     return ArtifactDownload(source=chart_source, local_target_path=str(dd_path.parent / CHART_ARCHIVE_NAME))
 
 
-def _download_charts(chart_artifacts: list[ArtifactDownload], env_creds: dict) -> None:
+def _download_charts(chart_artifacts: list[ArtifactDownload], env_creds: dict, providers: dict | None = None) -> None:
     targets = [UrlTarget(application=chart_artifact.source.application, url=chart_artifact.source.source_url,
                          target_path=chart_artifact.local_target_path) for chart_artifact in chart_artifacts]
     try:
-        download_urls(targets, env_creds=env_creds)
+        download_urls(targets, env_creds=env_creds, providers=providers)
     except UrlDownloadError as e:
         raise ValueError(f"App chart was not downloaded from {e.url}") from None
 
@@ -102,7 +103,9 @@ def download_dd_and_chart_artifacts(
         app_versions: list[str], helm_map_repositories: dict, artifact_coordinate_source: ArtifactCoordinateSource,
         ctx=None, unresolved_app_versions: list[str] | None = None
 ) -> list[ArtifactDownload]:
-    dd_artifacts = resolve_dd_artifacts(app_versions, ctx=ctx)
+    # DD resolution and chart downloads share one provider, and so one connection pool, per registry.
+    providers: dict = {}
+    dd_artifacts = resolve_dd_artifacts(app_versions, ctx=ctx, providers=providers)
 
     chart_app_versions = set(app_versions if unresolved_app_versions is None else unresolved_app_versions)
     chart_artifacts = [
@@ -112,8 +115,11 @@ def download_dd_and_chart_artifacts(
     ]
     env_creds = helper.get_cred_config()
     start_time = time.perf_counter()
-    _download_charts(chart_artifacts, env_creds)
+    _download_charts(chart_artifacts, env_creds, providers)
+    downloaded_at = time.perf_counter()
+    logger.info(f"Downloaded {len(chart_artifacts)} app charts: {downloaded_at - start_time:.6f} sec")
     extract_charts(chart_artifacts)
+    logger.info(f"Unpacked {len(chart_artifacts)} app charts: {time.perf_counter() - downloaded_at:.6f} sec")
     logger.info(f"Downloaded and unpacked {len(chart_artifacts)} app charts: "
                 f"{time.perf_counter() - start_time:.6f} sec")
     return dd_artifacts
