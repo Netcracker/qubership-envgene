@@ -143,7 +143,8 @@ with no such file is complete, and do not manufacture a record for a change that
 Place the artifacts and confirm the folder is propose-ready - the file-completeness checklist below,
 resting on the brief the analyst settled at stage 1. The checklist:
 
-- `openspec/changes/<id>/proposal.md` present.
+- `openspec/changes/<id>/proposal.md` present, with its Performance section filled (a path, a scenario and a
+  budget, or `Not on a performance-sensitive path.`).
 - `openspec/changes/<id>/specs/<capability>/spec.md` present for every capability the proposal names.
 - `tasks.md` present, every task naming its verification.
 
