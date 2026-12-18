@@ -11,9 +11,9 @@
 
 ## Description
 
-The `appregdef_render` step writes Application Definition and Registry Definition files to
-`appdefs/` and `regdefs/` at the repository root and, when configured, to
-`environments/<cluster-name>/<env-name>/AppDefs/` and `RegDefs/`. The step also unpacks Environment
+The `appregdef_render` step writes Application Definition and Registry Definition files to the folders selected by
+`app_reg_defs_placement`: `appdefs/` and `regdefs/` at the repository root,
+`environments/<cluster-name>/<env-name>/AppDefs/` and `RegDefs/`, or both. The step also unpacks Environment
 Template artifacts into `tmp/templates/`, `tmp/origin/templates/`, and `tmp/peer/templates/`.
 
 ## Input parameters
@@ -79,15 +79,22 @@ Template artifacts into `tmp/templates/`, `tmp/origin/templates/`, and `tmp/peer
 5. **Publish App/Reg definitions**
 
    1. The step reads repository configuration field `app_reg_defs_placement`. Allowed values are
-      `root` and `dual`. Default is `dual`.
+      `root`, `env`, and `dual`. Default is `root`. The value is matched exactly.
 
-   2. The step copies rendered `AppDefs/` and `RegDefs/` from `tmp/render/<env-name>/` to
-      repository root directories `appdefs/` and `regdefs/`.
+   2. When `app_reg_defs_placement` is `root` or `dual`, the step copies rendered `AppDefs/` and
+      `RegDefs/` from `tmp/render/<env-name>/` to repository root directories `appdefs/` and
+      `regdefs/`. Files with the same name are overwritten. Other files are kept.
 
-   3. When `app_reg_defs_placement` is `dual`, the step copies the same trees to
-      `environments/<cluster-name>/<env-name>/AppDefs/` and `RegDefs/`.
+   3. The step removes an existing `environments/<cluster-name>/<env-name>/AppDefs/` and `RegDefs/`
+      pair. When `app_reg_defs_placement` is `env` or `dual`, the step writes the rendered trees to
+      those directories.
 
-   4. The step applies file overrides from `configuration/appdefs/` and `configuration/regdefs/` to
+   4. When `app_reg_defs_placement` is `env`, the step deletes from the repository root directories
+      `appdefs/` and `regdefs/` the definition files this run wrote for this environment, by file
+      name. The step does not remove those directories, which are shared by every environment of the
+      repository, and does not touch files it did not write.
+
+   5. The step applies file overrides from `configuration/appdefs/` and `configuration/regdefs/` to
       the published locations according to `app_reg_defs_placement`.
 
 6. **Update generated-version metadata**
@@ -103,12 +110,22 @@ Template artifacts into `tmp/templates/`, `tmp/origin/templates/`, and `tmp/peer
 2. Directories `tmp/origin/templates/` and `tmp/peer/templates/` exist when corresponding
    `envTemplate.bgNsArtifacts` entries are present in Environment Inventory.
 
-3. Directories `appdefs/` and `regdefs/` at the repository root contain rendered Application and
-   Registry Definitions.
+3. When `app_reg_defs_placement` is `root` or `dual`, directories `appdefs/` and `regdefs/` at the
+   repository root contain the rendered definitions plus definition overrides. When the value is
+   `env`, the definitions this run wrote are absent from those directories.
 
-4. When `app_reg_defs_placement` is `dual`, directories
-   `environments/<cluster-name>/<env-name>/AppDefs/` and `RegDefs/` contain copies of the rendered
-   definitions.
+4. When `app_reg_defs_placement` is `env` or `dual`, directories
+   `environments/<cluster-name>/<env-name>/AppDefs/` and `RegDefs/` contain the rendered definitions
+   plus definition overrides. In `root` mode those directories are removed.
+
+5. Each placement mode leaves definitions in the folders it owns and no others, so a consumer that
+   reads the per-environment folders first and the root-level folders as a fallback resolves the
+   current definitions in every mode.
+
+6. Repository root directories `appdefs/` and `regdefs/` have no environment dimension. When two
+   environments render different content for one definition name and the placement mode writes the
+   root-level folders, the file holds the content of whichever environment wrote it last. See
+   [Per-environment specialization](/docs/features/app-reg-defs.md#per-environment-specialization).
 
 ## Error handling
 
@@ -121,6 +138,10 @@ download does not complete.
 
 **4a.** The step fails when a rendered App Definition or Registry Definition file fails schema
 validation. Published definition files are not updated.
+
+**5a.** The step fails when `app_reg_defs_placement` holds a value other than `root`, `env`, or
+`dual`. The configuration schema rejects the value when the pipeline reads
+`configuration/config.yml`, so no definition folder is changed.
 
 ## Example
 
