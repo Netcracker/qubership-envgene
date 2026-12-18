@@ -10,8 +10,8 @@
 
 ## Performance environment variables
 
-| name                   | default | description                                                                                          |
-|------------------------|---------|------------------------------------------------------------------------------------------------------|
+| name                   | default | description                                                                                                    |
+|------------------------|---------|----------------------------------------------------------------------------------------------------------------|
 | `TCP_CONNECTION_LIMIT` | `100`   | Maximum number of deployment descriptors and app charts resolved and downloaded from registry at the same time |
 
 ## FAQ
