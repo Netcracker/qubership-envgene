@@ -123,6 +123,7 @@ class EnvGeneWorkspace(BaseWorkspace):
         env["CI_PROJECT_DIR"] = str(self.base_dir)
         env["ENVGENE_AGE_PRIVATE_KEY"] = TEST_AGE_PRIVATE_KEY
         env["PUBLIC_AGE_KEYS"] = TEST_AGE_PUBLIC_KEY
+        env["EXTERNAL_CREDENTIAL_PROVISIONING"] = "skip"
 
         # Mock run_effective_set_cli for local tests (cross-platform)
         effective_set_cli_mock = self.base_dir / "run_effective_set_cli.bat"
@@ -134,10 +135,6 @@ class EnvGeneWorkspace(BaseWorkspace):
         )
         os.chmod(effective_set_cli_mock, 0o755)
         env["EFFECTIVE_SET_CLI_PATH"] = str(effective_set_cli_mock)
-
-        external_cred_provision_mock = self.base_dir / "external-cred-provision"
-        external_cred_provision_mock.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-        os.chmod(external_cred_provision_mock, 0o755)
 
         if extra_env:
             env.update(extra_env)
