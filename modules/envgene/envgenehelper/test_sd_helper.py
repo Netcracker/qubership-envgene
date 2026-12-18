@@ -55,6 +55,14 @@ class TestSDHelper:
             trim_committed_solution_descriptor(sd_path, {})
 
     @pytest.mark.unit
+    def test_empty_namespace_map_with_no_applications_proceeds(self, tmp_path):
+        sd_path = write_sd(tmp_path, [])
+
+        trim_committed_solution_descriptor(sd_path, {})
+
+        assert read_applications(sd_path) == []
+
+    @pytest.mark.unit
     def test_warns_per_removed_application(self, tmp_path, caplog, monkeypatch):
         from envgene_shared.utils.logger import logger
         monkeypatch.setattr(logger, "propagate", True)

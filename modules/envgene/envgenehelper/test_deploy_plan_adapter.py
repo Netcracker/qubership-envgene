@@ -226,6 +226,28 @@ class TestReconcileDeployPlan:
             reconcile_deploy_plan(saved, {})
 
     @pytest.mark.unit
+    def test_empty_namespace_map_with_no_saved_entries_proceeds(self):
+        reconciled = reconcile_deploy_plan(EnvgeneDeployPlan(entities=[]), {})
+
+        assert reconciled.entities == []
+
+    @pytest.mark.unit
+    def test_drops_removed_postfix_entries_when_application_is_reassigned_to_a_rendered_postfix(self):
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-g:1.0", "deployPostfix": "old-postfix", "namespace": "old-name"},
+        ])
+        current = EnvgeneDeployPlan.from_dict([
+            {"version": "app-g:2.0", "deployPostfix": "new-postfix", "namespace": "new-name"},
+        ])
+
+        reconciled = reconcile_deploy_plan(saved, {"new-postfix": "new-name"})
+        merged = DeploymentPlanCalculator.merge(source=reconciled, dest=current)
+
+        # the stale entry under the removed deployPostfix is gone, the run's entry stands alone
+        assert [(e.version, e.deploy_postfix, e.namespace) for e in merged.entities] == [
+            ("app-g:2.0", "new-postfix", "new-name")]
+
+    @pytest.mark.unit
     def test_warns_per_removed_or_renamed_entry(self, caplog, monkeypatch):
         from envgene_shared.utils.logger import logger
         monkeypatch.setattr(logger, "propagate", True)
