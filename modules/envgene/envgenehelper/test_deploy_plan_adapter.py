@@ -133,7 +133,7 @@ class TestReconcileDeployPlan:
         assert [(e.version, e.namespace) for e in reconciled.entities] == [("app-c:1.0", "new-name")]
 
     @pytest.mark.unit
-    def test_drops_renamed_entry_when_run_redeploys_the_application(self):
+    def test_moves_renamed_entries_when_run_redeploys_the_application(self):
         saved = EnvgeneDeployPlan.from_dict([
             {"version": "app-c:1.0", "deployPostfix": "renamed-ns", "namespace": "old-name"},
             {"version": "app-e:1.0", "deployPostfix": "renamed-ns", "namespace": "old-name"},
@@ -142,16 +142,59 @@ class TestReconcileDeployPlan:
             {"version": "app-e:2.0", "deployPostfix": "renamed-ns", "namespace": "new-name"},
         ])
 
-        reconciled = reconcile_deploy_plan(saved, {"renamed-ns": "new-name"}, current_plan=current)
+        reconciled = reconcile_deploy_plan(saved, {"renamed-ns": "new-name"})
 
-        assert [(e.version, e.namespace) for e in reconciled.entities] == [("app-c:1.0", "new-name")]
+        # a rename moves the saved entries even when the run re-deploys the application
+        assert [(e.version, e.namespace) for e in reconciled.entities] == [
+            ("app-c:1.0", "new-name"), ("app-e:1.0", "new-name")]
 
-        # the merge that follows keeps a single entry for the redeployed application
+        # under UniqForApp the merge collapses the moved entry and this run's entry into one
         merged = DeploymentPlanCalculator.merge(source=reconciled, dest=current)
         app_e = [e for e in merged.entities if e.version.startswith("app-e")]
         assert len(app_e) == 1
         assert app_e[0].version == "app-e:2.0"
         assert app_e[0].namespace == "new-name"
+
+    @pytest.mark.unit
+    def test_uniq_for_version_keeps_carried_over_versions_under_the_new_namespace(self):
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-c:1.0", "deployPostfix": "renamed-ns", "namespace": "old-name",
+             "generationType": "UniqForVersion"},
+            {"version": "app-c:2.0", "deployPostfix": "renamed-ns", "namespace": "old-name",
+             "generationType": "UniqForVersion"},
+        ])
+        current = EnvgeneDeployPlan.from_dict([
+            {"version": "app-c:3.0", "deployPostfix": "renamed-ns", "namespace": "new-name",
+             "generationType": "UniqForVersion"},
+        ])
+
+        reconciled = reconcile_deploy_plan(saved, {"renamed-ns": "new-name"})
+        merged = DeploymentPlanCalculator.merge(source=reconciled, dest=current)
+
+        # carried-over versions plus this run's version, each once, all under the new namespace
+        assert [(e.version, e.namespace) for e in merged.entities] == [
+            ("app-c:1.0", "new-name"), ("app-c:2.0", "new-name"), ("app-c:3.0", "new-name")]
+
+    @pytest.mark.unit
+    def test_uniq_for_run_keeps_every_run_entry_under_the_new_namespace(self):
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-c:1.0", "deployPostfix": "renamed-ns", "namespace": "old-name",
+             "generationType": "UniqForRun",
+             "generationId": "019492ea-4c1f-7d17-8a3b-9c2e5f0d4b6a"},
+        ])
+        current = EnvgeneDeployPlan.from_dict([
+            {"version": "app-c:2.0", "deployPostfix": "renamed-ns", "namespace": "new-name",
+             "generationType": "UniqForRun",
+             "generationId": "019492ea-9b2c-7e58-9f41-2d6a8c0e3b5f"},
+        ])
+
+        reconciled = reconcile_deploy_plan(saved, {"renamed-ns": "new-name"})
+        merged = DeploymentPlanCalculator.merge(source=reconciled, dest=current)
+
+        # each run keeps its own entry under the new namespace, nothing under the old one
+        assert [(str(e.generation_id), e.version, e.namespace) for e in merged.entities] == [
+            ("019492ea-4c1f-7d17-8a3b-9c2e5f0d4b6a", "app-c:1.0", "new-name"),
+            ("019492ea-9b2c-7e58-9f41-2d6a8c0e3b5f", "app-c:2.0", "new-name")]
 
     @pytest.mark.unit
     def test_keeps_blue_green_entries_untouched(self):

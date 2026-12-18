@@ -82,15 +82,7 @@ def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = 
     return deploy_plan
 
 
-def _deployed_now(current_plan: "EnvgeneDeployPlan | None") -> set[tuple[str, str]]:
-    if not current_plan:
-        return set()
-    return {(entity.deploy_postfix, entity.version.split(":")[0])
-            for entity in current_plan.entities}
-
-
-def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict,
-                          current_plan: "EnvgeneDeployPlan | None" = None) -> EnvgeneDeployPlan:
+def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict) -> EnvgeneDeployPlan:
     if not saved_plan.entities:
         return saved_plan
     if not namespace_map:
@@ -100,7 +92,6 @@ def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict,
             "Template rendering."
         )
 
-    deployed_now = _deployed_now(current_plan)
     kept: list[DeployPlanEntity] = []
 
     for entity in saved_plan.entities:
@@ -116,12 +107,6 @@ def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict,
             logger.warning(f"deployPostfix '{postfix}' is no longer rendered by the Environment "
                            f"Template - dropping the Deploy Plan entry of application '{app}' "
                            f"in namespace '{entity.namespace}'")
-            continue
-
-        if (postfix, app) in deployed_now:
-            logger.warning(f"Namespace of deployPostfix '{postfix}' is renamed "
-                           f"'{entity.namespace}' -> '{new_name}' - this run re-deploys the "
-                           f"application '{app}', dropping the stale Deploy Plan entries")
             continue
 
         logger.warning(f"Namespace of deployPostfix '{postfix}' is renamed "
