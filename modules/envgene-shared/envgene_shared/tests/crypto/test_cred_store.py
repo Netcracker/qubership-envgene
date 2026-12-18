@@ -37,9 +37,6 @@ ES_REF = "ref+vault://secret/path"
 def schema_dir(monkeypatch):
     schema_dir = Path(__file__).resolve().parents[5] / "schemas"
     monkeypatch.setenv("JSON_SCHEMAS_DIR", str(schema_dir))
-    get_envgene_config_yaml.cache_clear()
-    yield
-    get_envgene_config_yaml.cache_clear()
 
 
 def configure(monkeypatch, tmp_path, data):
