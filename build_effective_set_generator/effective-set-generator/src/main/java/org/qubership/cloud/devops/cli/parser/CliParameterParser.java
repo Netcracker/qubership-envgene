@@ -17,10 +17,11 @@
 package org.qubership.cloud.devops.cli.parser;
 
 
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.qubership.cloud.devops.cli.exceptions.DirectoryCreateException;
@@ -50,6 +51,7 @@ import org.qubership.cloud.devops.commons.utils.CredentialUtils;
 import org.qubership.cloud.devops.commons.utils.HelmNameNormalizer;
 import org.qubership.cloud.devops.commons.utils.Parameter;
 import org.qubership.cloud.devops.commons.utils.ParameterUtils;
+import org.qubership.cloud.devops.commons.utils.RuntimeCredentialScanner;
 import org.qubership.cloud.devops.commons.utils.constant.ParametersConstants;
 import org.qubership.cloud.devops.commons.utils.extcreds.ExternalCredUtils;
 import org.qubership.cloud.parameters.processor.dto.DeployerInputs;
@@ -57,6 +59,7 @@ import org.qubership.cloud.parameters.processor.dto.ParameterBundle;
 import org.qubership.cloud.parameters.processor.service.ParametersCalculationServiceV1;
 import org.qubership.cloud.parameters.processor.service.ParametersCalculationServiceV2;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -66,6 +69,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static org.qubership.cloud.devops.cli.exceptions.constants.ExceptionMessage.APP_PARSE_ERROR;
 import static org.qubership.cloud.devops.cli.exceptions.constants.ExceptionMessage.APP_PROCESS_FAILED;
 import static org.qubership.cloud.devops.commons.exceptions.constant.ExceptionAdditionalInfoMessages.ENTITY_NOT_FOUND;
+import static org.qubership.cloud.devops.commons.exceptions.constant.ExceptionAdditionalInfoMessages.RUNTIME_CUSTOM_PARAMS_CREDENTIALS;
 import static org.qubership.cloud.devops.commons.utils.ConsoleLogger.*;
 import static org.qubership.cloud.devops.commons.utils.constant.ExternalCredConstants.VALS;
 
@@ -79,6 +83,7 @@ public class CliParameterParser {
     private final FileDataConverter fileDataConverter;
     private final SharedData sharedData;
     private final FileSystemUtils fileSystemUtils;
+    private final Map<String, Map<String, Object>> credentialFiles = new ConcurrentHashMap<>();
 
 
     @Inject
@@ -98,12 +103,25 @@ public class CliParameterParser {
     }
 
     public void generateEffectiveSet() throws IOException, IllegalArgumentException, DirectoryCreateException {
+        credentialFiles.clear();
         checkIfEntitiesExist();
         validateNamespaceScopedCustomParams();
+        validateRuntimeCustomParams();
         String tenantName = inputData.getTenantDTO().getName();
         String cloudName = inputData.getCloudDTO().getName();
         Map<String, NamespaceDTO> namespaceDTOMap = inputData.getNamespaceDTOMap();
         processAndSaveParameters(inputData.getSolutionBomDTO(), tenantName, cloudName, namespaceDTOMap);
+        if (sharedData.getCredsOutput() != null) {
+            new ObjectMapper().writeValue(new File(sharedData.getCredsOutput()), credentialFiles);
+            return;
+        }
+        new ObjectMapper().configure(JsonGenerator.Feature.AUTO_CLOSE_TARGET, false)
+                .writeValue(System.out, credentialFiles);
+        System.out.flush();
+    }
+
+    private void putCredentialFile(Map<String, Object> params, String... args) {
+        credentialFiles.put(String.join("/", args), params == null || params.isEmpty() ? new HashMap<>() : params);
     }
 
     private void processAndSaveParameters(Optional<SolutionBomDTO> solutionDescriptor, String tenantName, String cloudName, Map<String, NamespaceDTO> namespaceDTOMap) throws IOException {
@@ -161,8 +179,9 @@ public class CliParameterParser {
         if (EffectiveSetVersion.V2_0 == sharedData.getEffectiveSetVersion()) {
             generateE2EOutput(tenantName, cloudName, k8TokenMap, getExtCredEntities());
             createExtContextFile();
-            generateCleanedNamespacesOutput(tenantName, cloudName, namespaceDTOMap, deployMappingFileData,
-                    runtimeMappingFileData, cleanupMappingFileData, k8TokenMap, sharedData.isGenerateCleanupContext());
+            if (sharedData.isGenerateCleanupContext()) {
+                generateCleanupContextOutput(tenantName, cloudName, namespaceDTOMap, cleanupMappingFileData);
+            }
             if (solutionDescriptor.isPresent()) {
                 fileDataConverter.writeToFile(new TreeMap<>(deployMappingFileData), sharedData.getOutputDir(), "deployment", "mapping.yaml");
                 fileDataConverter.writeToFile(new TreeMap<>(runtimeMappingFileData), sharedData.getOutputDir(), "runtime", "mapping.yaml");
@@ -195,7 +214,8 @@ public class CliParameterParser {
     }
 
     private void generateE2EOutput(String tenantName, String cloudName, Map<String, String> k8TokenMap, ExtCredEntities extCredEntities) throws IOException {
-        ParameterBundle parameterBundle = parametersServiceV2.getCliE2EParameter(tenantName, cloudName, extCredEntities);
+        ParameterBundle parameterBundle = parametersServiceV2.getCliE2EParameter(tenantName, cloudName, extCredEntities,
+                sharedData.getCustomPipelineParamMap());
         if (parameterBundle.getE2eParams() == null) {
             parameterBundle.setE2eParams(new HashMap<>());
         }
@@ -246,7 +266,7 @@ public class CliParameterParser {
         topologyParams.put("bg_domain", bgDomainParamsMap);
         String topologyDir = String.format("%s/%s", sharedData.getOutputDir(), "topology");
         fileDataConverter.writeToFile(topologyParams, topologyDir, "parameters.yaml");
-        fileDataConverter.writeToFile(topologySecuredParams, topologyDir, "credentials.yaml");
+        putCredentialFile(topologySecuredParams, topologyDir, "credentials.yaml");
     }
 
     private <T> Map<String, Object> getObjectMap(T input) {
@@ -295,7 +315,7 @@ public class CliParameterParser {
 
             try {
                 fileDataConverter.writeToFile(consumerParamsMap, pipelineDir, parametersFilename);
-                fileDataConverter.writeToFile(consumerSecureMap , pipelineDir, secureFilename);
+                putCredentialFile(consumerSecureMap, pipelineDir, secureFilename);
             } catch (IOException e) {
                 throw new CreateWorkDirException(e.getMessage(), e);
             }
@@ -305,7 +325,7 @@ public class CliParameterParser {
     private void createE2EFiles(ParameterBundle parameterBundle) throws IOException {
         String pipelineDir = String.format("%s/%s", sharedData.getOutputDir(), "pipeline");
         fileDataConverter.writeToFile(parameterBundle.getE2eParams(), pipelineDir, "parameters.yaml");
-        fileDataConverter.writeToFile(parameterBundle.getSecuredE2eParams(), pipelineDir, "credentials.yaml");
+        putCredentialFile(parameterBundle.getSecuredE2eParams(), pipelineDir, "credentials.yaml");
     }
 
     public ParameterBundle getParameterBundleByESVer(String tenantName, String cloudName, String namespaceName, String appName,
@@ -374,6 +394,24 @@ public class CliParameterParser {
         }
     }
 
+    private void validateRuntimeCustomParams() {
+        if (EffectiveSetVersion.V2_0 != sharedData.getEffectiveSetVersion()) {
+            return;
+        }
+        List<String> credentialKeys = new ArrayList<>();
+        if (sharedData.isNamespaceScopedCustomParams()) {
+            new TreeMap<>(sharedData.getNamespaceCustomRuntimeParamMap()).forEach((namespace, runtimeParams) ->
+                    credentialKeys.addAll(RuntimeCredentialScanner.findInRaw(
+                            "namespaces." + namespace + ".runtime", runtimeParams)));
+        } else {
+            credentialKeys.addAll(RuntimeCredentialScanner.findInRaw("runtime", sharedData.getCustomRuntimeParamMap()));
+        }
+        if (!credentialKeys.isEmpty()) {
+            throw new IllegalArgumentException(
+                    String.format(RUNTIME_CUSTOM_PARAMS_CREDENTIALS, RuntimeCredentialScanner.asList(credentialKeys)));
+        }
+    }
+
     private ExtCredEntities getExtCredEntities() {
         return ExtCredEntities.builder().isExternalOnly(inputData.isExternalOnly()).build();
     }
@@ -389,111 +427,62 @@ public class CliParameterParser {
             String deploymentDir = String.format("%s/%s/%s/%s%s/%s", sharedData.getOutputDir(), "deployment", namespaceName, appName, genSegment, "values");
             String runtimeDir = String.format("%s/%s/%s/%s%s", sharedData.getOutputDir(), "runtime", namespaceName, appName, genSegment);
 
-            Path appChartPath = null;
-            if (StringUtils.isNotBlank(parameterBundle.getAppChartName())) {
-                int helmNameLimit = HELM_NORMALIZER_LIMIT - originalNamespace.length() - 1;
-                String normalizedName = HelmNameNormalizer.normalize(parameterBundle.getAppChartName(), helmNameLimit);
-                appChartPath = fileSystemUtils.getFileFromGivenPath(deploymentDir, "per-service-parameters", normalizedName).toPath();
-                Files.createDirectories(appChartPath);
-            }
+            int helmNameLimit = HELM_NORMALIZER_LIMIT - originalNamespace.length() - 1;
+            String normalizedName = HelmNameNormalizer.normalize(parameterBundle.getAppChartName(), helmNameLimit);
+            Path appChartPath = fileSystemUtils.getFileFromGivenPath(deploymentDir, "per-service-parameters", normalizedName).toPath();
+            Files.createDirectories(appChartPath);
 
             //deployment
             fileDataConverter.writeToFile(parameterBundle.getDeployParams(), deploymentDir, "deployment-parameters.yaml");
-            if (StringUtils.isNotBlank(parameterBundle.getAppChartName())) {
-                fileDataConverter.writeToFile(parameterBundle.getPerServiceParams(), appChartPath.toString(), "deployment-parameters.yaml");
-            }
-            fileDataConverter.writeToFile(parameterBundle.getCollisionSecureParameters(), deploymentDir, "collision-credentials.yaml");
+            fileDataConverter.writeToFile(parameterBundle.getPerServiceParams(), appChartPath.toString(), "deployment-parameters.yaml");
+            putCredentialFile(parameterBundle.getCollisionSecureParameters(), deploymentDir, "collision-credentials.yaml");
             fileDataConverter.writeToFile(parameterBundle.getCollisionDeployParameters(), deploymentDir, "collision-deployment-parameters.yaml");
-            if (StringUtils.isBlank(parameterBundle.getAppChartName()) && MapUtils.isNotEmpty(parameterBundle.getPerServiceParams())) {
-                parameterBundle.getPerServiceParams().entrySet().stream().forEach(entry -> {
-                    try {
-                        Path servicePath = fileSystemUtils.getFileFromGivenPath(deploymentDir, "per-service-parameters", entry.getKey()).toPath();
-                        Files.createDirectories(servicePath);
-                        fileDataConverter.writeToFile((Map<String, Object>) entry.getValue(), servicePath.toString(), "deployment-parameters.yaml");
-                    } catch (IOException e) {
-                        throw new RuntimeException("Failed to write per service parameters of service " + entry.getKey());
-                    }
-                });
-            }
-            fileDataConverter.writeToFile(parameterBundle.getSecuredDeployParams(), deploymentDir, "credentials.yaml");
+            putCredentialFile(parameterBundle.getSecuredDeployParams(), deploymentDir, "credentials.yaml");
             fileDataConverter.writeToFile(parameterBundle.getDeployDescParams(), deploymentDir, "deploy-descriptor.yaml");
+            if (sharedData.getCredsOutput() != null) {
+                putCredentialFile(parameterBundle.getCustomDeployParameters(), deploymentDir, "custom-params.yaml");
+            } else {
+                fileDataConverter.writeToFile(parameterBundle.getCustomDeployParameters(), deploymentDir,
+                        "custom-params.yaml");
+            }
 
             //runtime parameters
             fileDataConverter.writeToFile(parameterBundle.getConfigServerParams(), runtimeDir, "parameters.yaml");
-            fileDataConverter.writeToFile(parameterBundle.getSecuredConfigParams(), runtimeDir, "credentials.yaml");
-            fileDataConverter.writeToFile(parameterBundle.getCustomDeployParameters(), deploymentDir, "custom-params.yaml");
 
         } else {
             String appDirectory = String.format("%s/%s/%s", sharedData.getOutputDir(), namespaceName, appName);
             fileDataConverter.writeToFile(parameterBundle.getDeployParams(), appDirectory, "deployment-parameters.yaml");
             fileDataConverter.writeToFile(parameterBundle.getConfigServerParams(), appDirectory, "technical-configuration-parameters.yaml");
-            fileDataConverter.writeToFile(parameterBundle.getSecuredDeployParams(), appDirectory, "credentials.yaml");
+            putCredentialFile(parameterBundle.getSecuredDeployParams(), appDirectory, "credentials.yaml");
         }
     }
 
-    private void generateCleanedNamespacesOutput(String tenantName, String cloudName,
-                                                  Map<String, NamespaceDTO> namespaceDTOMap,
-                                                  Map<String, Object> deployMappingFileData,
-                                                  Map<String, Object> runtimeMappingFileData,
-                                                  Map<String, Object> cleanupMappingFileData,
-                                                  Map<String, String> k8TokenMap,
-                                                  boolean generateCleanupContext) throws IOException {
-        if (generateCleanupContext) {
-            Files.createDirectories(Path.of(sharedData.getOutputDir(), "cleanup"));
-        }
+    private void generateCleanupContextOutput(String tenantName, String cloudName,
+                                             Map<String, NamespaceDTO> namespaceDTOMap,
+                                             Map<String, Object> cleanupMappingFileData) throws IOException {
+        Files.createDirectories(Path.of(sharedData.getOutputDir(), "cleanup"));
         for (Map.Entry<String, NamespaceDTO> entry : namespaceDTOMap.entrySet()) {
             String namespaceName = entry.getKey();
             NamespaceDTO namespaceDTO = entry.getValue();
-            boolean namespaceIsCleaned = namespaceDTO.isCleaned();
-            if (!namespaceIsCleaned && !generateCleanupContext) {
-                continue;
-            }
-
             String originalNamespace = namespaceDTO.getName();
 
-            String deployPostFixDir = String.format("%s/%s/%s/%s", sharedData.getEnvsPath(), sharedData.getEnvId(), "effective-set/deployment", namespaceName).replace('\\', '/');
-            String runtimePostFixDir = String.format("%s/%s/%s/%s", sharedData.getEnvsPath(), sharedData.getEnvId(), "effective-set/runtime", namespaceName).replace('\\', '/');
             String cleanupPostFixDir = String.format("%s/%s/%s/%s", sharedData.getEnvsPath(), sharedData.getEnvId(), "effective-set/cleanup", namespaceName).replace('\\', '/');
-            int index = deployPostFixDir.indexOf("/environments/");
-            if (index != 1) {
-                deployPostFixDir = deployPostFixDir.substring(index);
-            }
-            index = runtimePostFixDir.indexOf("/environments/");
-            if (index != 1) {
-                runtimePostFixDir = runtimePostFixDir.substring(index);
-            }
-            index = cleanupPostFixDir.indexOf("/environments/");
+            int index = cleanupPostFixDir.indexOf("/environments/");
             if (index != 1) {
                 cleanupPostFixDir = cleanupPostFixDir.substring(index);
             }
 
-            if (namespaceIsCleaned) {
-                logInfo("Generating cleanup marker for cleaned namespace: " + namespaceName);
-                // .cleaned marker files
-                String deployNsDir = String.format("%s/%s/%s", sharedData.getOutputDir(), "deployment", namespaceName);
-                String runtimeNsDir = String.format("%s/%s/%s", sharedData.getOutputDir(), "runtime", namespaceName);
-                Files.createDirectories(Path.of(deployNsDir));
-                Files.createDirectories(Path.of(runtimeNsDir));
-                fileDataConverter.writeToFile(new HashMap<>(), deployNsDir, ".cleaned");
-                fileDataConverter.writeToFile(new HashMap<>(), runtimeNsDir, ".cleaned");
+            logInfo("Generating cleanup output for namespace: " + namespaceName);
+            ParameterBundle cleanupParameterBundle = parametersServiceV2.getCleanupParameterBundle(
+                    tenantName, cloudName, namespaceName, null, originalNamespace, getExtCredEntities());
+            createCleanupParams(cleanupParameterBundle);
 
-                deployMappingFileData.put(originalNamespace, deployPostFixDir);
-                runtimeMappingFileData.put(originalNamespace, runtimePostFixDir);
-            }
+            String cleanupDir = String.format("%s/%s/%s", sharedData.getOutputDir(), "cleanup", namespaceName);
+            Files.createDirectories(Path.of(cleanupDir));
+            fileDataConverter.writeToFile(cleanupParameterBundle.getCleanupParameters(), cleanupDir, "parameters.yaml");
+            putCredentialFile(cleanupParameterBundle.getCleanupSecureParameters(), cleanupDir, "credentials.yaml");
 
-            if (generateCleanupContext) {
-                logInfo("Generating cleanup output for namespace: " + namespaceName);
-                ParameterBundle cleanupParameterBundle = parametersServiceV2.getCleanupParameterBundle(
-                        tenantName, cloudName, namespaceName, null, originalNamespace, getExtCredEntities());
-                createCleanupParams(cleanupParameterBundle);
-
-                String cleanupDir = String.format("%s/%s/%s", sharedData.getOutputDir(), "cleanup", namespaceName);
-                Files.createDirectories(Path.of(cleanupDir));
-                fileDataConverter.writeToFile(cleanupParameterBundle.getCleanupParameters(), cleanupDir, "parameters.yaml");
-                fileDataConverter.writeToFile(cleanupParameterBundle.getCleanupSecureParameters(), cleanupDir, "credentials.yaml");
-
-                cleanupMappingFileData.put(originalNamespace, cleanupPostFixDir);
-            }
+            cleanupMappingFileData.put(originalNamespace, cleanupPostFixDir);
         }
     }
 

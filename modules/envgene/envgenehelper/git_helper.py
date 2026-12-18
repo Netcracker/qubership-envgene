@@ -7,7 +7,9 @@ from urllib.parse import quote
 import requests
 
 from envgene_shared.utils.logger import logger
-from envgene_shared.utils.business_utils import getenv_with_error
+from envgene_shared.utils.business_utils import getenv_with_error, to_bool
+from envgenehelper.business_helper import get_sboms_dir
+from envgenehelper.config_helper import get_sbom_cache_enabled
 from envgenehelper.errors import IntegrationError
 from envgenehelper.file_helper import delete_dir_if_exists
 from envgenehelper.http_helper import ApiClient
@@ -62,7 +64,7 @@ class GitContext(BaseModel):
                 "token": getenv_with_error("GITLAB_TOKEN", no_log=True),
                 "commit_sha": getenv_with_error("CI_COMMIT_SHA")
             }
-        elif os.getenv("IS_LOCAL_DEV_TEST_ENVGENE") == "true":
+        elif to_bool(os.getenv("IS_LOCAL_DEV_TEST_ENVGENE")):
             data = {
                 "platform": "local",
                 "server_protocol": "http",
@@ -120,11 +122,12 @@ class GitRepoManager:
             raise RuntimeError(f"Failed to prepare repository for '{ref}': {exc}") from exc
 
     def _get_excluded_paths(self) -> list[str]:
+        excluded_paths = [self._sboms_pathspec] if not get_sbom_cache_enabled() else []
         full_env_name = os.getenv("FULL_ENV_NAME")
         if not full_env_name:
-            return []
+            return excluded_paths
 
-        return [f"environments/{full_env_name}/Inventory/delta-deploy-plan.yml",
+        return excluded_paths + [f"environments/{full_env_name}/Inventory/delta-deploy-plan.yml",
                 f"environments/{full_env_name}/Inventory/namespace-map.yml"]
 
     def _get_dcl_paths(self) -> list[str]:
@@ -139,6 +142,10 @@ class GitRepoManager:
     @property
     def _repo_root(self) -> Path:
         return Path(self.repo.working_dir)
+
+    @property
+    def _sboms_pathspec(self) -> str:
+        return get_sboms_dir(self._repo_root).relative_to(self._repo_root).as_posix()
 
     def _snapshot_root(self) -> Path:
         return self._repo_root / "tmp" / "git_commit_snapshot"
@@ -197,6 +204,9 @@ class GitRepoManager:
         exclude_args = [f":(exclude){path}" for path in self._get_excluded_paths()]
         self.repo.git.add("--all", "--", *stageable_paths, *exclude_args)
 
+        if not get_sbom_cache_enabled():
+            self.repo.git.rm("--cached", "-r", "--ignore-unmatch", "--", self._sboms_pathspec)
+
         staged_files = self.repo.git.diff("--cached", "--name-only")
         for file in staged_files.splitlines():
             logger.info(file)
@@ -225,7 +235,7 @@ class GitRepoManager:
         return status == 1
 
     def _cherry_pick_and_push(self, snapshot_sha: str) -> None:
-        if os.getenv("IS_LOCAL_DEV_TEST_ENVGENE") == "true":
+        if to_bool(os.getenv("IS_LOCAL_DEV_TEST_ENVGENE")):
             logger.info("Local test mode: skipping cherry-pick and push")
             return
 
@@ -272,6 +282,39 @@ class GitRepoManager:
 
         retry_call(retry_policy, run, retry_on=(RuntimeError,))
 
+    def _ensure_shared_cache_excluded(self) -> None:
+        exclude = Path(self.repo.git_dir) / "info" / "exclude"
+        pattern = ".shared/"
+        existing = exclude.read_text() if exclude.is_file() else ""
+        lines = existing.splitlines()
+        if pattern not in lines:
+            lines.append(pattern)
+            exclude.parent.mkdir(parents=True, exist_ok=True)
+            exclude.write_text("\n".join(lines) + "\n")
+            logger.info(f"Added {pattern} to {exclude}")
+
+    def _metrics_collector_clean_excludes(self) -> list[str]:
+        """`git clean -e` args protecting Metrics Collector state from the sparse-checkout clean.
+
+        State lives in METRICS_COLLECTOR_RESULTS_ROOT (default: repository root), see
+        pipeline.metrics_collector_activity.completion_root().
+        """
+        repo_root = Path(self.repo.working_tree_dir).resolve()
+        roots = {repo_root}
+        configured = os.getenv("METRICS_COLLECTOR_RESULTS_ROOT")
+        if configured:
+            roots.add((repo_root / configured).resolve())
+
+        excludes = []
+        for root in roots:
+            try:
+                prefix = root.relative_to(repo_root).as_posix()
+            except ValueError:
+                continue  # outside the repository, git clean does not touch it
+            prefix = "" if prefix == "." else f"/{prefix}"
+            excludes += ["-e", f"{prefix}/.metrics-collector-trace-id", "-e", f"{prefix}/.metrics-collector-client/"]
+        return excludes
+
     def sparse_checkout(self, sparse_paths: list[str]) -> None:
         logger.info("git sparse-checkout init --cone")
         self.repo.git.sparse_checkout("init", "--cone")
@@ -282,8 +325,9 @@ class GitRepoManager:
         logger.info(f"git checkout -f {self.ctx.commit_sha}")
         self.repo.git.checkout("-f", self.ctx.commit_sha)
 
+        self._ensure_shared_cache_excluded()
         logger.info("git clean -ffd")
-        self.repo.git.clean("-ffd")
+        self.repo.git.clean("-ffd", *self._metrics_collector_clean_excludes())
 
         logger.info("sparse checkout complete")
 

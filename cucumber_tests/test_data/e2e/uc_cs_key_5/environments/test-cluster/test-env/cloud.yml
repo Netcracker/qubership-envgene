@@ -1,0 +1,22 @@
+name: test-cloud
+deployParameters: {}
+deployParameterSets: []
+e2eParameters:
+  DCL_CONFIG_SOPS_DCL2ARGO_AGE_PUBLIC_KEY: "age196vkex39py4dtkccfh9gg57vxh8z2tyytk4flht3vdldtfl6pa5s4salhv"
+e2eParameterSets: []
+technicalConfigurationParameters: {}
+technicalConfigurationParameterSets: []
+maasConfig:
+  credentialsId: ""
+  maasUrl: ""
+  maasInternalAddress: ""
+  enable: false
+vaultConfig:
+  credentialsId: ""
+  url: ""
+  enable: false
+consulConfig:
+  tokenSecret: ""
+  enabled: false
+  publicUrl: ""
+  internalUrl: ""

@@ -68,14 +68,20 @@ This object is a describes the structure of a solution, links to solution's comp
 
 The name of this file serves as the name of the Environment Template. In the Environment Inventory, this name is used to specify which Environment Template from the artifact should be used.
 
-**Location:** Any YAML or Jinja file located in the `/templates/env_templates/` folder is considered a Template Descriptor.
+**Location:** Any YAML file located directly in the `/templates/env_templates/` folder is considered a Template
+Descriptor. Files in its subfolders are the templates that the Template Descriptor references, such as Tenant, Cloud,
+and Namespace templates.
 
 **Supported file extensions:**
 
 - `.yml` / `.yaml` — Static Template Descriptor
-- `.yml.j2` / `.yaml.j2` — Jinja Template Descriptor (rendered before Environment Instance generation)
 
-When multiple Template Descriptors with the same base name but different extensions exist, EnvGene selects them in descending priority order: `yml.j2` > `yaml.j2` > `yml` > `yaml`. Jinja Template Descriptors enable conditional namespace inclusion. See [Namespace Filtering in Template Descriptor](/docs/features/namespace-filtering-in-template-descriptor.md) for details.
+When multiple Template Descriptors with the same base name but different extensions exist, EnvGene selects them in
+descending priority order: `yml` > `yaml`.
+
+A Template Descriptor does not support Jinja. The template build fails if the `/templates/env_templates/` folder
+contains a `.yml.j2` or `.yaml.j2` Template Descriptor. The templates that the Template Descriptor references support
+Jinja.
 
 It has the following structure:
 
@@ -85,7 +91,7 @@ It has the following structure:
 description: string
 # Optional
 # Template Composition configuration
-# See details in https://github.com/Netcracker/qubership-envgene/blob/main/docs/features/template-composition.md
+# See details in /docs/features/template-composition.md
 parent-templates:
   # Optional
   # Value must be in `application:version` notation
@@ -96,7 +102,7 @@ tenant: string
 # or
 tenant:
   # Template Composition configuration
-  # See details in https://github.com/Netcracker/qubership-envgene/blob/main/docs/features/template-composition.md
+  # See details in /docs/features/template-composition.md
   parent: string
 # Mandatory
 # Can be specified either as direct template path (string) or as an object
@@ -107,30 +113,83 @@ cloud:
   template_path: string
   # Optional
   # Template Override configuration
-  # See details in https://github.com/Netcracker/qubership-envgene/blob/main/docs/template-override.md
+  # See details in /docs/features/template-override.md
   template_override:
-    <yaml or jinja expression>
+    # Any part of the Cloud object can be set below. The attributes listed here are the ones that `overrides-parent` generates
+    # Optional
+    # Name of the Cloud that replaces the name rendered from the template
+    name: string
+    # Optional
+    # Resource Profile Override of the Cloud
+    profile:
+      # Optional
+      # Name of the Resource Profile Override
+      name: <resource-profile-override-name>
+      # Optional
+      # Name of the baseline Resource Profile
+      baseline: <resource-profile-baseline-name>
+    # Optional
+    # Overrides the Cloud's deployParameters
+    deployParameters: <hashmap-with-parameters>
+    # Optional
+    # Overrides the Cloud's e2eParameters
+    e2eParameters: <hashmap-with-parameters>
+    # Optional
+    # Overrides the Cloud's technicalConfigurationParameters
+    technicalConfigurationParameters: <hashmap-with-parameters>
+    # Optional
+    # ParameterSets added to the Cloud's deployParameterSets
+    deployParameterSets: <list-with-parameter-sets>
+    # Optional
+    # ParameterSets added to the Cloud's e2eParameterSets
+    e2eParameterSets: <list-with-parameter-sets>
+    # Optional
+    # ParameterSets added to the Cloud's technicalConfigurationParameterSets
+    technicalConfigurationParameterSets: <list-with-parameter-sets>
   # Optional
   # Template Composition configuration
-  # See details in https://github.com/Netcracker/qubership-envgene/blob/main/docs/features/template-composition.md
+  # See details in /docs/features/template-composition.md
   parent: string
   # Optional
   # Template Composition configuration
-  # See details in https://github.com/Netcracker/qubership-envgene/blob/main/docs/features/template-composition.md
+  # Overrides applied to the Cloud inherited from the parent template. Requires `parent`
+  # See details in /docs/features/template-composition.md
   overrides-parent:
     # Optional
     # Override the name of the cloud in rendering result
     name: string
+    # Optional
+    # Resource Profile Override of the Cloud
     profile:
+      # Optional
+      # Resource Profile Override from this template repository. Mandatory if `merge-with-parent` is `true`
       override-profile-name: <resource-profile-override-name>
+      # Optional
+      # Resource Profile Override from the parent template. Mandatory if `merge-with-parent` is `true`
       parent-profile-name: <resource-profile-override-name>
+      # Optional
+      # Baseline Resource Profile of the resulting profile
       baseline-profile-name: <resource-profile-baseline-name>
+      # Optional. Default value - `false`
+      # Merge the override profile into the parent profile
       merge-with-parent: <boolean>
+    # Optional
+    # Overrides the inherited deployParameters
     deployParameters: <hashmap-with-parameters>
+    # Optional
+    # Overrides the inherited e2eParameters
     e2eParameters: <hashmap-with-parameters>
+    # Optional
+    # Overrides the inherited technicalConfigurationParameters
     technicalConfigurationParameters: <hashmap-with-parameters>
+    # Optional
+    # ParameterSets added to the inherited deployParameterSets
     deployParameterSets: <list-with-parameter-sets>
+    # Optional
+    # ParameterSets added to the inherited e2eParameterSets
     e2eParameterSets: <list-with-parameter-sets>
+    # Optional
+    # ParameterSets added to the inherited technicalConfigurationParameterSets
     technicalConfigurationParameterSets: <list-with-parameter-sets>
 # Optional
 composite_structure: <path-to-the-composite-structure-template-file>
@@ -158,16 +217,46 @@ namespaces:
     # If the value is not specified, the name of the namespace template file (without extension) is used
     deploy_postfix: <deploy-postfix>
     # Optional
-    # See details https://github.com/Netcracker/qubership-envgene/blob/main/docs/template-override.md
+    # See details /docs/features/template-override.md
     template_override:
-      <yaml or jinja expression>
+      # Any part of the Namespace object can be set below. The attributes listed here are the ones that `overrides-parent` generates
+      # Optional
+      # Name of the Namespace that replaces the name rendered from the template
+      name: string
+      # Optional
+      # Resource Profile Override of the Namespace
+      profile:
+        # Optional
+        # Name of the Resource Profile Override
+        name: <resource-profile-override-name>
+        # Optional
+        # Name of the baseline Resource Profile
+        baseline: <resource-profile-baseline-name>
+      # Optional
+      # Overrides the Namespace's deployParameters
+      deployParameters: <hashmap-with-parameters>
+      # Optional
+      # Overrides the Namespace's e2eParameters
+      e2eParameters: <hashmap-with-parameters>
+      # Optional
+      # Overrides the Namespace's technicalConfigurationParameters
+      technicalConfigurationParameters: <hashmap-with-parameters>
+      # Optional
+      # ParameterSets added to the Namespace's deployParameterSets
+      deployParameterSets: <list-with-parameter-sets>
+      # Optional
+      # ParameterSets added to the Namespace's e2eParameterSets
+      e2eParameterSets: <list-with-parameter-sets>
+      # Optional
+      # ParameterSets added to the Namespace's technicalConfigurationParameterSets
+      technicalConfigurationParameterSets: <list-with-parameter-sets>
     # Optional
     # Name of Namespace in Parent Template
-    # See details in https://github.com/Netcracker/qubership-envgene/blob/main/docs/features/template-composition.md
+    # See details in /docs/features/template-composition.md
     name: string
     # Optional
     # Parent template name
-    # See details in https://github.com/Netcracker/qubership-envgene/blob/main/docs/features/template-composition.md
+    # See details in /docs/features/template-composition.md
     parent: string
     # Optional
     # Selects the parent namespace when the parent template has several namespaces
@@ -178,21 +267,44 @@ namespaces:
     parent_namespace_template_name: string
     # Optional
     # Template Composition configuration
-    # See details in https://github.com/Netcracker/qubership-envgene/blob/main/docs/features/template-composition.md
+    # Overrides applied to the Namespace inherited from the parent template. Requires `parent` and `name`
+    # See details in /docs/features/template-composition.md
     overrides-parent:
       # Optional
       # Override the name of the namespace in rendering result
       name: string
+      # Optional
+      # Resource Profile Override of the Namespace
       profile:
+        # Optional
+        # Resource Profile Override from this template repository. Mandatory if `merge-with-parent` is `true`
         override-profile-name: string
+        # Optional
+        # Resource Profile Override from the parent template. Mandatory if `merge-with-parent` is `true`
         parent-profile-name: string
+        # Optional
+        # Baseline Resource Profile of the resulting profile
         baseline-profile-name: string
+        # Optional. Default value - `false`
+        # Merge the override profile into the parent profile
         merge-with-parent: boolean
+      # Optional
+      # Overrides the inherited deployParameters
       deployParameters: hashmap
+      # Optional
+      # Overrides the inherited e2eParameters
       e2eParameters: hashmap
+      # Optional
+      # Overrides the inherited technicalConfigurationParameters
       technicalConfigurationParameters: hashmap
+      # Optional
+      # ParameterSets added to the inherited deployParameterSets
       deployParameterSets: list
+      # Optional
+      # ParameterSets added to the inherited e2eParameterSets
       e2eParameterSets: list
+      # Optional
+      # ParameterSets added to the inherited technicalConfigurationParameterSets
       technicalConfigurationParameterSets: list
       template_path: string
 ```
@@ -631,17 +743,30 @@ solutionDescriptor: false
 
 This is a Jinja file in the Template Repository used to render [Credential](#credential) objects with `type: external`.
 
-The rendered document must be a map of `<cred-id>` entries that each conform to the [Credential](#credential) object for `external` as defined in [Credential JSON schema](/schemas/credential.schema.json).
+The rendered file must be a map of `<cred-id>` entries that each conform to the
+[Credential](#credential) object for `external` as defined in
+[Credential JSON schema](/schemas/credential.schema.json).
 
-During Environment Instance generation, the result is merged into the instance [Environment Credentials File](#environment-credentials-file) together with Credentials created for local types from `${creds.get(...)}`.
+The Credential Template is **optional**. When present, EnvGene renders it in external mode and merges the
+output into the instance [Environment Credentials File](#environment-credentials-file). When absent, EnvGene
+auto-generates an external Credential for every referenced `credId` with defaults. See
+[Credential auto-generation](/docs/features/credential-processing.md#credential-auto-generation).
 
-Parameters in Cloud, Namespace, and ParameterSet templates then reference those external Credentials via [Credential Reference](/docs/features/external-creds.md#credential-reference) (`credRef`).
+The Credential Template is rendered only in external mode. See
+[Mode detection](/docs/features/credential-processing.md#mode-detection).
 
-For defaults when `remoteRefPath` is omitted, VALS/ESO behavior, and normalization rules, see [External Credentials Management](/docs/features/external-creds.md#credential-template) and [Calculator CLI - Version 2.0 Sensitive parameters via external Credentials](/docs/features/calculator-cli.md#version-20-sensitive-parameters-via-external-credentials).
+Parameters in Cloud, Namespace, and ParameterSet templates then reference those external Credentials via
+[Credential Reference](/docs/features/external-creds.md#credential-reference) (`credRef`).
+
+For defaults when `remoteRefPath` is omitted, VALS/ESO behavior, and normalization rules,
+see [External Credentials Management](/docs/features/external-creds.md#credential-template) and
+[Calculator CLI - Sensitive parameters via external Credentials](/docs/features/calculator-cli.md#version-20-sensitive-parameters-via-external-credentials).
 
 Standard [Jinja macros](/docs/template-macros.md) (for example `current_env`, `current_namespace`) are available when this file is rendered.
 
-**Location:** The path to the Credential Template is set in the [Template Descriptor](#template-descriptor) as `external_credential_template`: a string path to a **single** Jinja file (for example `.yml`, `.yaml`, `.yml.j2`, or `.yaml.j2`).
+**Location:** The path to the Credential Template is set in the
+[Template Descriptor](#template-descriptor) as `external_credential_template`: a string path to a Jinja file
+(for example `.yml`, `.yaml`, `.yml.j2`, or `.yaml.j2`).
 
 **Example:**
 
@@ -650,14 +775,14 @@ streaming-cred:
   type: external
   create: true
   secretStore: default_store
-  remoteRefPath: "{{ current_env.cloud }}/{{ current_env.name }}/{{ current_env.name }}-data-management/cdc"
+  remoteRefPath: "{{ current_env.cluster.name }}/{{ current_env.name }}/{{ current_env.name }}-data-management/cdc"
   properties:
     - name: username
     - name: password
 consul-creds:
   type: external
   secretStore: default_store
-  remoteRefPath: "{{ current_env.cloud }}"
+  remoteRefPath: "{{ current_env.cluster.name }}"
 ```
 
 ### System Credentials File (in Template repository)
@@ -825,7 +950,7 @@ name: string
 # The URL of the API endpoint of the cloud
 # Used to connect to the Kubernetes cluster API server
 apiUrl: string
-# Mandatory
+# Optional
 # The port on which the API runs
 # Used to connect to the Kubernetes cluster API server
 apiPort: integer|string
@@ -833,24 +958,24 @@ apiPort: integer|string
 # The private-facing URL for internal access
 # Used to form service URLs accessible from within the cluster
 privateUrl: string
-# Optional
+# Mandatory
 # The public-facing URL for external access
 # Used to form service URLs accessible from outside the cluster
 # Calculator macros are generated based on this URL
 publicUrl: string
-# Mandatory
+# Optional
 # The URL for accessing the cloud's k8s dashboard
 # Used for monitoring and management
 dashboardUrl: string
-# Mandatory
+# Optional
 # A list of labels for categorizing or tagging the cloud
 # Used for filtering, organization, and grouping
 labels: list
-# Mandatory
+# Optional
 # The identifier for credentials used by the deployment
 # Used for authentication when performing deployment
 defaultCredentialsId: string
-# Mandatory
+# Optional
 # The communication protocol used
 # HTTP or HTTPS
 protocol: string
@@ -870,14 +995,14 @@ databases: array
 # Deprecated
 # Not processed by EnvGene
 mergeDeployParametersAndE2EParameters: boolean
-# Mandatory
+# Optional
 # Configuration for the monitoring-as-a-service (MaaS)
 maasConfig:
   # Optional
   # Credentials identifier for MaaS
   # Used for authentication when accessing MaaS
   credentialsId: string
-  # Mandatory
+  # Optional
   # Flag to enable or disable MaaS
   # Controls whether MaaS-related parameters appear in the Effective Set
   enable: boolean
@@ -889,14 +1014,14 @@ maasConfig:
   # Internal address for MaaS
   # Used to configure internal cluster access to MaaS
   maasInternalAddress: string
-# Mandatory
+# Optional
 # Configuration for the vault service
 vaultConfig:
   # Optional
   # Credentials identifier for the vault
   # Used for authentication when accessing Vault
   credentialsId: string
-  # Mandatory
+  # Optional
   # Flag to enable or disable vault integration
   # Controls whether Vault-related parameters appear in the Effective Set
   enable: boolean
@@ -912,7 +1037,7 @@ dbaasConfigs:
     # Credentials identifier for DBaaS
     # Used for authentication when accessing DBaaS
     credentialsId: string
-    # Mandatory
+    # Optional
     # Flag to enable or disable DBaaS
     # Controls whether DBaaS-related parameters appear in the Effective Set
     enable: boolean
@@ -924,14 +1049,14 @@ dbaasConfigs:
     # URL for the DBaaS aggregator
     # Used to configure external access to DBaaS
     aggregatorUrl: string
-# Mandatory
+# Optional
 # Configuration for Consul service integration
 consulConfig:
   # Optional
   # Secret token for Consul authentication
   # Used for authentication when accessing Consul
   tokenSecret: string
-  # Mandatory
+  # Optional
   # Flag to enable or disable Consul integration
   # Controls whether Consul-related parameters appear in the Effective Set
   enabled: boolean
@@ -1033,6 +1158,8 @@ technicalConfigurationParameterSets: []
 ```
 
 [Cloud JSON schema](/schemas/cloud.schema.json)
+
+> **Note:** A minimal `cloud.yml` can contain only the mandatory attributes: `name`, `apiUrl`, and `publicUrl`. All other attributes are optional. When optional attributes are omitted, the Calculator cli resolve them using their documented default values. Missing optional integration blocks (`maasConfig`, `vaultConfig`, `consulConfig`, and `dbaasConfigs`) are treated as disabled by default
 
 #### Namespace
 
@@ -1238,7 +1365,13 @@ applications:
   # Deprecated
   # Not processed by EnvGene
   sd: string
+  # Optional
+  # Name of the baseline set to select for the services of this application
+  # When set, takes precedence over every other baseline source for this application
+  # Comes from the environment-specific override
+  baseline: string
   # Mandatory
+  # Set `services: []` for an application that has only `baseline`
   services:
   - # Mandatory
     # Service name to which the override applies
@@ -1662,7 +1795,15 @@ EnvGene checks these locations in order (environment → cluster → site) and u
 *For the file search-path priority, see
 [File resolution → Shared credentials](/docs/envgene-configs.md#shared-credentials).*
 
-Any YAML file located in these folders is treated as a Shared Credentials File.
+Any YAML or Jinja (`.yml.j2`/`.yaml.j2`) file located in these folders is treated as a Shared Credentials File.
+
+**Jinja rendering.** A Shared Credentials File is rendered as a Jinja template during Environment Instance
+generation regardless of extension; rendered output replaces the file content in memory before merging.
+Standard [Jinja macros](/docs/template-macros.md) (for example `current_env`) are available. This lets external
+Credential entries parameterize `remoteRefPath` per environment or cluster from a single shared file. The
+`.yml.j2`/`.yaml.j2` suffix is optional and changes nothing in EnvGene — use it only to keep the file out of
+`yamllint` in an instance repository that runs it. A literal Credential value must not contain raw `{{`/`{%`;
+wrap it with `{% raw %}` if needed.
 
 **Example:**
 
@@ -1676,6 +1817,15 @@ token:
   type: secret
   data:
     secret: "token-placeholder-123"
+```
+
+**Jinja example** (`<name>.yml.j2`):
+
+```yaml
+db_cred:
+  type: external
+  secretStore: default_store
+  remoteRefPath: "{{ current_env.cloud }}/{{ current_env.name }}/db"
 ```
 
 ### System Credentials File (in Instance repository)
@@ -1904,7 +2054,13 @@ applications:
   # Deprecated
   # Not processed by EnvGene
   sd: string
+  # Optional
+  # Name of the baseline set to select for the services of this application
+  # When set, takes precedence over every other baseline source for this application
+  # Set by the configurator or by the PROFILE pipeline parameter at deployment
+  baseline: string
   # Mandatory
+  # Set `services: []` for an application that has only `baseline`
   services:
   - # Mandatory
     # Service name to which the override applies
@@ -2504,6 +2660,11 @@ dockerConfig:
 
 #### Registry Definition v2.0
 
+Registry Definition v2.0 is EnvGene's internal authentication format for AWS CodeArtifact and GCP Artifact Registry.
+Most users do not author it: for these registries, create a [Registry Definition v1.0](#registry-definition-v10) and
+set the registry auth parameters in Cloud `e2eParameters`. See
+[Configuring cloud artifact registries for AWS and GCP](/docs/how-to/configure-cloud-artifact-registries.md).
+
 ```yaml
 # Mandatory
 # Registry Definition object version
@@ -2915,11 +3076,11 @@ rawConfig:
   rawTargetProxy: https://proxy.raw.local/
 ```
 
-**[Registry Definition v2.0](/modules/envgene/envgenehelper/schemas/regdef-v2.schema.json) JSON schema** — bundled in `envgenehelper` package at `modules/envgene/envgenehelper/schemas/regdef-v2.schema.json`
+**[Registry Definition v2.0](/schemas/regdef-v2.schema.json) JSON schema**
 
 ### Application Definition
 
-This object describes application artifact parameters - artifact ID, group ID and pointer to [Registry Definition](#registry-definition)
+This object describes an application's artifact coordinates - artifact ID, group ID and a pointer to its [Registry Definition](#registry-definition) - together with application-level deploy parameters and deploy metadata.
 
 It is used by **external systems** to convert the `application:version` format of an artifact template into the registry and Maven artifact parameters required to download it.
 
@@ -2933,8 +3094,20 @@ Application Definitions can also be supplied as definition overrides at `/config
 
 ```yaml
 # Optional
-# Free-form metadata map. Structure is not specified.
-metadata: hashmap
+# Metadata map. Keys beyond those documented below are permitted and passed through.
+metadata:
+  # Optional
+  # Helm release name strategy. Carried through; not consumed by EnvGene
+  helmReleaseNameStrategy: string
+  # Optional
+  # Deploy name uniqueness strategy. One of `UniqForApp`, `UniqForVersion`, `UniqForRun`. Default `UniqForApp`
+  netcracker.com/argo-app-generation-type: string
+  # Optional
+  # ArgoCD Application sync options, as a semicolon-separated string (for example `ServerSideDiff=true`)
+  argocd.argoproj.io/sync-options: string
+  # Optional
+  # ArgoCD Application compare options, as a semicolon-separated string
+  argocd.argoproj.io/compare-options: string
 # Mandatory
 # Name of the artifact application. This corresponds to the `application` part in the `application:version` notation.
 name: string
@@ -2972,6 +3145,8 @@ supportParallelDeploy: false
 deployParameters: {}
 technicalConfigurationParameters: {}
 solutionDescriptor: false
+metadata:
+  netcracker.com/argo-app-generation-type: UniqForApp
 ```
 
 [Application Definition JSON schema](/schemas/appdef.schema.json)

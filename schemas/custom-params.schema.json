@@ -14,6 +14,10 @@
          "type":"object",
          "description":"Overrides applied to the runtime context of Effective Set"
       },
+      "pipeline":{
+         "type":"object",
+         "description":"Overrides applied to the pipeline context of Effective Set. Allowed only at the top level, not under namespaces"
+      },
       "namespaces":{
          "type":"object",
          "description":"Per-namespace overrides",

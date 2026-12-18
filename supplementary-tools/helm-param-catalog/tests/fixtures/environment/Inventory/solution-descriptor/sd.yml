@@ -1,0 +1,7 @@
+version: 2.2
+type: solutionDeploy
+applications:
+  - version: "Sample-App:1.2.3"
+    deployPostfix: "bss"
+  - version: "Sample-App:1.2.3"
+    deployPostfix: "bss-canary"

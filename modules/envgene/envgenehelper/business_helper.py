@@ -10,6 +10,7 @@ from envgenehelper import safe_yaml
 from ruyaml import CommentedMap
 from ruyaml.scalarstring import DoubleQuotedScalarString
 
+from envgene_shared.crypto.cred_store import current_cred_store
 from .collections_helper import dump_as_yaml_format
 from .file_helper import extractNameFromFile, check_file_exists, check_dir_exists, getParentDirName, \
     extractNameFromDir
@@ -103,9 +104,12 @@ def check_environment_is_valid_or_fail(environment_name, cluster_name, instances
 def check_env_definition_is_valid_or_fail(env_definition_path, schemas_dir):
     if not schemas_dir:
         schemas_dir = get_schema_dir()
-    schemaPath = f"{schemas_dir}/env-definition.schema.json"
     try:
-        validate_yaml_by_scheme_or_fail(env_definition_path, schemaPath)
+        validate_yaml_by_scheme_or_fail(
+            env_definition_path,
+            schema_name="env-definition.schema.json",
+            schemas_dir=schemas_dir,
+        )
     except ValueError:
         raise ValueError(f"Validation of env_definition in '{env_definition_path} failed. See logs above'") from None
 
@@ -151,7 +155,7 @@ def getEnvCredentials(env_dir):
     if not check_file_exists(envCredentialsPath):
         logger.error(f"Credentials for env {env_dir} are not found in {envCredentialsPath}")
         raise ReferenceError(f"Credentials for env {env_dir} are not found. See logs above.")
-    credYaml = openYaml(envCredentialsPath)
+    credYaml = current_cred_store().load_decrypted(envCredentialsPath)
     return credYaml
 
 
@@ -405,7 +409,7 @@ def get_namespaces(env_dir: Path | None = None) -> list[NamespaceFile]:
         return []
     namespace_paths = [p for p in namespaces_path.iterdir() if p.is_dir()]
     bgd = get_bgd_object(env_dir)
-    namespaces = [NamespaceFile(path=p, name=openYaml(p / 'namespace.yml')['name'], bgd=bgd) for p in namespace_paths]
+    namespaces = [NamespaceFile(path=p, name=openYaml(p / 'namespace.yml', safe_load=True)['name'], bgd=bgd) for p in namespace_paths]
     logger.debug(namespaces)
     return namespaces
 

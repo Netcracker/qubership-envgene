@@ -1,14 +1,18 @@
 from functools import lru_cache
+from io import StringIO
 import os
+import ruamel.yaml
 import ruyaml
 import threading
 from typing import OrderedDict
 
 import jschon
+import jschon_tools
 import jsonschema
 from jsonschema import RefResolver
 from typing import Callable
 from ruyaml import CommentedMap, CommentedSeq
+from ruyaml.scalarstring import DoubleQuotedScalarString, LiteralScalarString
 from pathlib import Path
 
 from envgene_shared.utils.file_utils import *
@@ -49,28 +53,69 @@ def load_schema(schema_path: str) -> dict:
     return openJson(schema_path)
 
 
+def get_schema(schema_name: str, schemas_dir=None) -> dict:
+    if not schema_name or Path(schema_name).name != schema_name or "/" in schema_name or "\\" in schema_name:
+        raise ValueError(f"Schema name must be a filename: {schema_name!r}")
+
+    schemas_dir = schemas_dir or os.getenv("JSON_SCHEMAS_DIR", "/schemas")
+    schema_path = Path(schemas_dir) / schema_name
+    if schema_path.is_file():
+        return load_schema(str(schema_path.resolve()))
+    raise FileNotFoundError(f"Schema '{schema_name}' was not found in '{schemas_dir}'")
+
+
 @lru_cache(maxsize=None)
-def get_schema_validator(schema_path: str):
+def get_schema_validator(schema_path: str, schemas_dir=None):
     schema = load_schema(schema_path)
     cls = jsonschema.validators.validator_for(schema)
     cls.check_schema(schema)
-    return cls(schema)
+    base_uri = Path(schemas_dir or Path(schema_path).parent).resolve().as_uri() + "/"
+    return cls(schema, resolver=RefResolver(base_uri=base_uri, referrer=schema))
+
+
+def sortYaml(yaml_data, schema_path, remove_additional_props, validate=True):
+    schema_data = load_schema(str(schema_path))
+    if validate:
+        logger.debug(f'Checking yaml with schema: {schema_path}')
+        error = jsonschema.exceptions.best_match(get_schema_validator(str(schema_path)).iter_errors(yaml_data))
+        if error is not None:
+            raise error
+    sort_data = jschon_tools.process_json_doc(
+        schema_data=schema_data,
+        doc_data=yaml_data,
+        sort=True,
+        remove_additional_props=remove_additional_props
+    )
+    return sort_data
+
+
+def make_quotes_for_strings(yaml_data):
+    if isinstance(yaml_data, (dict, list, set)):
+        for k, v in (yaml_data.items() if isinstance(yaml_data, dict) else enumerate(yaml_data)):
+            if isinstance(v, str) and not isinstance(v, DoubleQuotedScalarString) and not ("\n" in v):
+                yaml_data[k] = DoubleQuotedScalarString(v)
+            elif isinstance(v, DoubleQuotedScalarString) and ("\n" in v):
+                yaml_data[k] = LiteralScalarString(v)
+            else:
+                make_quotes_for_strings(v)
 
 
 def validate_yaml_by_scheme_or_fail(yaml_file_path: str = None, schema_file_path: str = None,
-                                    input_yaml_content: dict = None, input_schema_content: dict = None,
-                                    schemas_dir=None):
-    yaml_content = openYaml(yaml_file_path) if yaml_file_path else input_yaml_content
-    schema_content = load_schema(str(schema_file_path)) if schema_file_path else input_schema_content
+                                    input_yaml_content: dict = None, schemas_dir=None, schema_name: str = None):
+    if schema_file_path and schema_name:
+        raise ValueError("Specify either schema_file_path or schema_name, not both")
 
-    if schemas_dir:
-        base_uri = Path(schemas_dir).absolute().as_uri() + "/"
-        resolver = RefResolver(base_uri=base_uri, referrer=schema_content)
-        errors = validate_yaml_data_by_schema(yaml_content, schema_content, resolver=resolver)
-    elif schema_file_path:
-        errors = sorted(get_schema_validator(str(schema_file_path)).iter_errors(yaml_content), key=lambda e: e.path)
-    else:
-        errors = validate_yaml_data_by_schema(yaml_content, schema_content)
+    yaml_content = openYaml(yaml_file_path) if yaml_file_path else input_yaml_content
+    if schema_name:
+        get_schema(schema_name, schemas_dir)
+        schemas_dir = schemas_dir or os.getenv("JSON_SCHEMAS_DIR", "/schemas")
+        schema_file_path = Path(schemas_dir) / schema_name
+
+    validator = get_schema_validator(
+        str(Path(schema_file_path).resolve()),
+        str(Path(schemas_dir).resolve()) if schemas_dir else None,
+    )
+    errors = sorted(validator.iter_errors(yaml_content), key=lambda e: e.path)
     if len(errors) > 0:
         if yaml_file_path:
             rel_path = getRelPath(yaml_file_path)
@@ -115,9 +160,21 @@ def convert_ordereddict_to_dict(obj):
         return obj
 
 
-def writeYamlToFile(filePath, contents):
+def dumpYamlToStr(content):
+    buffer = StringIO()
+    yaml.dump(content, buffer)
+    return buffer.getvalue()
+
+
+def writeYamlToFile(filePath, contents, schema_name: str = None, schemas_dir=None):
     filePath = Path(filePath)
     logger.info(f"Writing yaml to file: {filePath}")
+    if schema_name:
+        validate_yaml_by_scheme_or_fail(
+            input_yaml_content=contents,
+            schema_name=schema_name,
+            schemas_dir=schemas_dir,
+        )
     os.makedirs(os.path.dirname(filePath), exist_ok=True)
     if is_cred_file(str(filePath)):
         remove_cred_yaml_comments(contents)
@@ -184,14 +241,13 @@ def get_or_create_nested_yaml_attribute(yaml_content, attribute_str, default_val
 
 
 
-def create_yaml_processor(is_safe=False) -> ruyaml.main.YAML:
+def create_yaml_processor(is_safe=False) -> ruyaml.main.YAML | ruamel.yaml.YAML:
     def _null_representer(self: ruyaml.representer.BaseRepresenter, data: None) -> ruyaml.Any:
         return self.represent_scalar('tag:yaml.org,2002:null', 'null')
 
     if is_safe:
-        yaml = ruyaml.main.YAML(typ='safe')
-    else:
-        yaml = ruyaml.main.YAML()
+        return ruamel.yaml.YAML(typ='safe', pure=False)
+    yaml = ruyaml.main.YAML()
     yaml.preserve_quotes = True
     yaml.width = 200
     yaml.indent(mapping=2, sequence=4, offset=2)

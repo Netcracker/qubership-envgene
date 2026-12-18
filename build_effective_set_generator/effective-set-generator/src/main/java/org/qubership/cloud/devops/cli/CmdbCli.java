@@ -119,8 +119,8 @@ public class CmdbCli implements Callable<Integer> {
         sharedData.setDeployPlanPath(Optional.ofNullable(envParams.deployPlanPath));
         sharedData.setRegistryPath(Optional.ofNullable(envParams.registryPath));
         sharedData.setOutputDir(envParams.outputDir);
+        sharedData.setCredsOutput(envParams.credsOutput);
         sharedData.setPcsspPaths(envParams.pcssp != null ? List.of(envParams.pcssp) : new ArrayList<>());
-        sharedData.setAppChartValidation(envParams.appChartValidation);
         sharedData.setGenerateCleanupContext(envParams.generateCleanupContext);
         prepareCustomParameters(getCustomParams(envParams.customParams));
         populateDeploymentSessionId(envParams.extraParams);
@@ -148,10 +148,10 @@ public class CmdbCli implements Callable<Integer> {
         ObjectMapper mapper = new ObjectMapper();
         JsonNode root = mapper.readTree(customParams);
         boolean hasNamespaces = root.has("namespaces");
-        boolean hasGlobal = root.has("deployment") || root.has("runtime");
+        boolean hasGlobal = root.has("deployment") || root.has("runtime") || root.has("pipeline");
         if (hasNamespaces && hasGlobal) {
             throw new IllegalArgumentException(
-                    "CUSTOM_PARAMS cannot contain both top-level deployment/runtime and namespaces keys");
+                    "CUSTOM_PARAMS cannot contain both top-level deployment/runtime/pipeline and namespaces keys");
         }
         if (hasNamespaces) {
             parseNamespaceScopedCustomParams(mapper, root.get("namespaces"));
@@ -163,6 +163,10 @@ public class CmdbCli implements Callable<Integer> {
         }
         if (root.has("runtime")) {
             sharedData.setCustomRuntimeParamMap(mapper.convertValue(root.get("runtime"), new TypeReference<>() {
+            }));
+        }
+        if (root.has("pipeline")) {
+            sharedData.setCustomPipelineParamMap(mapper.convertValue(root.get("pipeline"), new TypeReference<>() {
             }));
         }
     }
@@ -178,6 +182,10 @@ public class CmdbCli implements Callable<Integer> {
             String namespace = entry.getKey();
             namespaceKeys.add(namespace);
             JsonNode namespaceNode = entry.getValue();
+            if (namespaceNode.has("pipeline")) {
+                throw new IllegalArgumentException("CUSTOM_PARAMS namespaces." + namespace
+                        + " cannot contain 'pipeline'; it is only allowed at the top level");
+            }
             if (namespaceNode.has("deployment")) {
                 deployByNamespace.put(namespace, mapper.convertValue(namespaceNode.get("deployment"), new TypeReference<>() {
                 }));
@@ -237,14 +245,14 @@ public class CmdbCli implements Callable<Integer> {
         @CommandLine.Option(names = {"-ex", "--extra_params"}, description = "Additional params that used to generate effective set")
         String[] extraParams;
 
-        @CommandLine.Option(names = {"-acv", "--app_chart_validation"}, description = "App chart validation parameter on sbom", arity = "1")
-        boolean appChartValidation = true;
-
         @CommandLine.Option(names = "--generate-cleanup-context", description = "Generate cleanup context for every namespace")
         boolean generateCleanupContext;
 
         @CommandLine.Option(names = {"-cp", "--custom-params"}, description = "Custom Parameters")
         String customParams;
+
+        @CommandLine.Option(names = "--creds-output", description = "File to write the credential files JSON to, standard output when not set")
+        String credsOutput;
 
     }
 

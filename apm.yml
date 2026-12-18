@@ -1,0 +1,24 @@
+name: envgene-ai-skills
+version: 0.1.0
+description: >-
+  The AI layer of EnvGene: the component flow overrides of this component
+  (orchestration, design, propose, plan, implementation, verification, review,
+  documentation, finish), the BDD skills (scenarios, implementation, review),
+  the authoring crafts (writing-style, writing-docs, writing-adrs,
+  reviewing-docs), the documentation audit, the diff test coverage, the
+  change-request drafter, and the envgene-review-planner,
+  envgene-reviewer, envgene-review-verifier and envgene-test-author agents.
+author: "Netcracker"
+
+# Harnesses this repository deploys its own skills and agents to.
+# Resolution order: --target flag > this field > auto-detect.
+# A consumer of this package wins with its own --target or targets field.
+targets:
+  - claude
+  - cursor
+  - opencode
+  - agent-skills
+
+dependencies:
+  apm: []
+  mcp: []

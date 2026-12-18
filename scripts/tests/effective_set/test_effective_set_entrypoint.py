@@ -1,12 +1,17 @@
+import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from envgenehelper.deploy_plan_adapter import DeployPlanEntity, EnvgeneDeployPlan, GenerationType
 from envgenehelper.effective_set_helper import ESGenerationContext, ES_DIR_NAME, ES_MAPPING_FILE, GenerationMode, \
     PartialMergeMode, EXTERNAL_CREDENTIAL_DIR, EXTERNAL_CREDENTIAL_FILE
+from envgenehelper.yaml_helper import yaml_from_string as openYamlFromStr
 from envgene_shared.utils.yaml_utils import openYaml, writeYamlToFile
 
 from effective_set import effective_set_entrypoint
+from envgene_shared.crypto.cred_store import CredStore
 from effective_set.effective_set_entrypoint import _run_deploy_plan_full, _run_deploy_plan_partial, _run_external_credential_provision_cli, \
     _run_reverse_merge, _resolve_generation_id, _save_es_app_dirs, _restore_saved_dirs, \
     _clear_uniq_for_version_dirs, run_gitlab_deploy_effective_set, \
@@ -63,11 +68,11 @@ def mock_cli(monkeypatch, on_run=None):
         staticmethod(lambda: Path("/tmp/delta-deploy-plan.yml")),
     )
 
-    def fake_run(cmd, check=False, shell=False):
+    def fake_run(cmd):
         if on_run:
             on_run()
 
-    monkeypatch.setattr(effective_set_entrypoint.subprocess, "run", fake_run)
+    monkeypatch.setattr(effective_set_entrypoint, "_run_cli", fake_run)
 
 
 class TestRunDeployPlanPartial:
@@ -84,7 +89,7 @@ class TestRunDeployPlanPartial:
             return "fake_cmd"
 
         monkeypatch.setattr(effective_set_entrypoint, "_build_cli_cmd", capture_build_cli)
-        monkeypatch.setattr(effective_set_entrypoint.subprocess, "run", lambda *a, **k: None)
+        monkeypatch.setattr(effective_set_entrypoint, "_run_cli", lambda *a, **k: None)
 
         _run_deploy_plan_partial(es, FULL_ENV_NAME, fake_plan([entry(APP_1, APP_VERSION, DP_1)], dp_path=delta_dp))
 
@@ -105,7 +110,7 @@ class TestRunDeployPlanPartial:
             return "fake_cmd"
 
         monkeypatch.setattr(effective_set_entrypoint, "_build_cli_cmd", capture_build_cli)
-        monkeypatch.setattr(effective_set_entrypoint.subprocess, "run", lambda *a, **k: None)
+        monkeypatch.setattr(effective_set_entrypoint, "_run_cli", lambda *a, **k: None)
 
         run(es, FULL_ENV_NAME, fake_plan([], dp_path=dp))
 
@@ -154,6 +159,20 @@ class TestRunDeployPlanPartial:
 
 
 class TestRunDeployPlanFull:
+    @pytest.mark.unit
+    def test_deploy_removes_previous_cleaned_markers(self, tmp_path, monkeypatch):
+        es = tmp_path / ES_DIR_NAME
+        create_es_app_dirs(es, DP_1, APP_1)
+        for context in (ESGenerationContext.DEPLOYMENT, ESGenerationContext.RUNTIME):
+            (es / context.value / DP_1 / ".cleaned").touch()
+        mock_cli(monkeypatch, on_run=lambda: create_es_app_dirs(es, DP_1, APP_1))
+
+        _run_deploy_plan_full(es, FULL_ENV_NAME, fake_plan([entry(APP_1, APP_VERSION, DP_1)]))
+
+        for context in (ESGenerationContext.DEPLOYMENT, ESGenerationContext.RUNTIME):
+            assert not (es / context.value / DP_1 / ".cleaned").exists()
+            assert (es / context.value / DP_1 / APP_1).is_dir()
+
     @pytest.mark.unit
     def test_wipes_effective_set_dir(self, tmp_path, monkeypatch):
         es = tmp_path / ES_DIR_NAME
@@ -385,6 +404,66 @@ class TestCleanupContextFlag:
         assert "--generate-cleanup-context" not in command
 
 
+def write_stale_runtime_credentials(effective_set_dir: Path, deploy_postfix: str, app_name: str,
+                                    generation_id: str = None) -> Path:
+    runtime_dir = effective_set_dir / ESGenerationContext.RUNTIME.value / deploy_postfix / app_name
+    if generation_id:
+        runtime_dir = runtime_dir / generation_id
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+    stale = runtime_dir / "credentials.yaml"
+    stale.write_text("password: stale-secret\n")
+    return stale
+
+
+class TestRemoveStaleRuntimeCredentials:
+    @pytest.fixture(autouse=True)
+    def env(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("FULL_ENV_NAME", FULL_ENV_NAME)
+        monkeypatch.setattr(effective_set_entrypoint, "get_current_env_dir_from_env_vars", lambda: tmp_path)
+        monkeypatch.setattr(effective_set_entrypoint, "get_sd_dir", lambda: tmp_path)
+        monkeypatch.setattr(effective_set_entrypoint, "_run_external_credential_provision_cli", lambda *a: None)
+
+    @pytest.mark.unit
+    def test_partial_generation_removes_stale_file_outside_delta(self, tmp_path, monkeypatch):
+        es = tmp_path / ES_DIR_NAME
+        create_es_app_dirs(es, DP_2, APP_2)
+        stale = write_stale_runtime_credentials(es, DP_2, APP_2)
+        deployment_creds = es / ESGenerationContext.DEPLOYMENT.value / DP_2 / APP_2 / "values" / "credentials.yaml"
+        deployment_creds.write_text("password: deploy-secret\n")
+        mock_cli(monkeypatch, on_run=lambda: create_es_app_dirs(es, DP_1, APP_1))
+
+        class Ctx:
+            es_generation_mode = GenerationMode.PARTIAL
+            partial_merge_mode = PartialMergeMode.FORWARD
+            deploy_plan = fake_plan([])
+            deploy_plan_delta = fake_plan([entry(APP_1, APP_VERSION, DP_1)])
+
+            def is_gitlab_deploy(self):
+                return False
+
+        run_entrypoint(Ctx())
+
+        assert not stale.exists()
+        assert (es / ESGenerationContext.RUNTIME.value / DP_2 / APP_2 / "parameters.yaml").exists()
+        assert deployment_creds.exists()
+
+    @pytest.mark.unit
+    def test_gitlab_deploy_removes_stale_file(self, tmp_path, monkeypatch):
+        es = tmp_path / ES_DIR_NAME
+        create_es_app_dirs(es, DP_1, APP_1, generation_id=OLD_RUN_ID)
+        stale = write_stale_runtime_credentials(es, DP_1, APP_1, generation_id=OLD_RUN_ID)
+        mock_cli(monkeypatch, on_run=lambda: create_es_app_dirs(es, DP_1, APP_1, generation_id=RUN_ID))
+
+        class Ctx:
+            deploy_plan_delta = fake_plan([
+                entry(APP_1, APP_VERSION, DP_1, generation_type=GenerationType.UNIQ_FOR_RUN, generation_id=RUN_ID),
+            ])
+
+        run_gitlab_deploy_effective_set(Ctx())
+
+        assert not stale.exists()
+
+
 class TestEffectiveSetEntrypointDispatch:
     @pytest.mark.unit
     def test_reverse_mode_calls_cleanup_not_generation(self, tmp_path, monkeypatch):
@@ -418,34 +497,6 @@ class TestEffectiveSetEntrypointDispatch:
 
 
 class TestRunGitlabDeployEffectiveSet:
-    @pytest.mark.unit
-    def test_clean_invokes_cli_without_deploy_plan_path(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("FULL_ENV_NAME", FULL_ENV_NAME)
-        monkeypatch.setenv("CI_PROJECT_DIR", str(tmp_path))
-        monkeypatch.setattr(effective_set_entrypoint, "get_current_env_dir_from_env_vars", lambda: tmp_path)
-        monkeypatch.setattr(effective_set_entrypoint, "get_sd_dir", lambda: tmp_path)
-
-        captured = {}
-
-        def capture_build_cli(es_dir, env_name, dp_path=None):
-            captured["dp_path"] = dp_path
-            return "fake_cmd"
-
-        monkeypatch.setattr(effective_set_entrypoint, "_build_cli_cmd", capture_build_cli)
-        monkeypatch.setattr(effective_set_entrypoint.subprocess, "run", lambda *a, **k: None)
-        called = {}
-        monkeypatch.setattr(effective_set_entrypoint, "_run_deploy_plan_full",
-                             lambda *a, **k: called.setdefault("full", True))
-
-        class Ctx:
-            def is_clean(self):
-                return True
-
-        run_gitlab_deploy_effective_set(Ctx())
-
-        assert captured["dp_path"] is None
-        assert "full" not in called
-
     @pytest.mark.unit
     def test_deploy_regenerates_from_delta_plan(self, tmp_path, monkeypatch):
         monkeypatch.setenv("FULL_ENV_NAME", FULL_ENV_NAME)
@@ -514,3 +565,70 @@ class TestExternalCredentialProvisioning:
 
         assert captured["context_path"] == str(context_file)
         assert captured["dry_run"] is False
+
+
+class TestRunCli:
+    @pytest.fixture
+    def env_creds_path(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(effective_set_entrypoint, "get_current_env_dir_from_env_vars", lambda: tmp_path)
+        return tmp_path / "Credentials" / "credentials.yml"
+
+    @pytest.fixture
+    def store(self, env_creds_path, monkeypatch):
+        store = CredStore([])
+        store.put(env_creds_path, {"cred": {"type": "usernamePassword", "data": {"username": "u"}}})
+        monkeypatch.setattr("envgene_shared.crypto.cred_store._open_store", store)
+        return store
+
+    @pytest.fixture
+    def fake_cli(self, tmp_path):
+        def make(body):
+            script = tmp_path / "fake_cli.py"
+            script.write_text(
+                "import json, sys\n"
+                "creds_output = next(a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--creds-output='))\n"
+                "stdin = sys.stdin.read()\n"
+                "print('exec java -jar app.jar')\n"
+                + body
+            )
+            return f"{sys.executable} {script}"
+        return make
+
+    @pytest.mark.unit
+    @pytest.mark.skipif(sys.platform == "win32", reason="pass_fds and /dev/fd need POSIX")
+    def test_passes_env_creds_as_stdin_and_stores_returned_files(self, store, env_creds_path, fake_cli):
+        cmd = fake_cli(
+            "with open(creds_output, 'w') as f:\n"
+            "    json.dump({'es/cred.yml': {'stdin': stdin, 'big': 'x' * 200000}}, f)\n"
+            "print('noise after json')\n"
+        )
+
+        effective_set_entrypoint._run_cli(cmd)
+
+        returned = store.load_decrypted("es/cred.yml")
+        assert openYamlFromStr(returned["stdin"]) == store.load_decrypted(env_creds_path)
+        assert len(returned["big"]) == 200000
+
+    @pytest.mark.unit
+    @pytest.mark.skipif(sys.platform == "win32", reason="pass_fds and /dev/fd need POSIX")
+    def test_env_without_creds_file_passes_empty_creds(self, env_creds_path, fake_cli, monkeypatch):
+        store = CredStore([])
+        monkeypatch.setattr("envgene_shared.crypto.cred_store._open_store", store)
+        cmd = fake_cli(
+            "with open(creds_output, 'w') as f:\n"
+            "    json.dump({'es/cred.yml': {'stdin': stdin}}, f)\n"
+        )
+
+        effective_set_entrypoint._run_cli(cmd)
+
+        assert openYamlFromStr(store.load_decrypted("es/cred.yml")["stdin"]) == {}
+
+    @pytest.mark.unit
+    @pytest.mark.skipif(sys.platform == "win32", reason="pass_fds and /dev/fd need POSIX")
+    def test_failed_cli_raises_and_puts_nothing(self, store, fake_cli):
+        cmd = fake_cli("sys.exit(1)\n")
+
+        with pytest.raises(subprocess.CalledProcessError):
+            effective_set_entrypoint._run_cli(cmd)
+
+        assert not store.exists("es/cred.yml")

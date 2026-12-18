@@ -16,7 +16,6 @@
 
 package org.qubership.cloud.devops.cli.utils;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -25,8 +24,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Property;
-import org.cyclonedx.model.component.data.ComponentData;
-import org.cyclonedx.model.component.data.Content;
 import org.qubership.cloud.devops.cli.exceptions.MandatoryParameterException;
 import org.qubership.cloud.devops.cli.pojo.dto.shared.SharedData;
 import org.qubership.cloud.devops.commons.exceptions.AppChartValidationException;
@@ -39,7 +36,6 @@ import org.qubership.cloud.devops.commons.repository.interfaces.FileDataConverte
 import org.qubership.cloud.devops.commons.service.interfaces.ProfileService;
 import org.qubership.cloud.devops.commons.service.interfaces.RegistryConfigurationService;
 import org.qubership.cloud.devops.commons.utils.ServiceArtifactType;
-import org.qubership.cloud.devops.commons.utils.constant.ApplicationConstants;
 
 import java.io.File;
 import java.util.*;
@@ -82,10 +78,12 @@ public class BomReaderUtilsImplV2 {
                         .stream()
                         .map(subComp -> {
                             String esoSupport = bomCommonUtils.getPropertyValue(subComp, ESO_SUPPORT);
+                            String deployContextLayout = bomCommonUtils.getPropertyValue(subComp, DEPLOY_CONTEXT_LAYOUT);
                             RegistrySummaryDTO registrySummaryDTO = bomCommonUtils.getRegistrySummaryDTO(subComp, MAVEN_PATTERN);
                             String mavenRepoName = registryConfigurationService.getMavenRepoForApp(registrySummaryDTO);
                             return ApplicationBomDTO.builder().name(appName).artifactId(subComp.getName()).groupId(subComp.getGroup())
-                                    .version(subComp.getVersion()).mavenRepo(mavenRepoName).esoSupport(esoSupport).build();
+                                    .version(subComp.getVersion()).mavenRepo(mavenRepoName).esoSupport(esoSupport)
+                                    .deployContextLayout(deployContextLayout).build();
                         }).findFirst().orElse(null);
 
                 bomCommonUtils.getServiceEntities(entitiesMap, bomContent.getComponents());
@@ -270,12 +268,11 @@ public class BomReaderUtilsImplV2 {
 
     private void validateAppChart(EntitiesMap entitiesMap, List<Component> components, String appName, String appFileRef) {
         Optional<Component> optional = components.stream().filter(key -> "application/vnd.qubership.app.chart".equalsIgnoreCase(key.getMimeType())).findAny();
-        if (sharedData.isAppChartValidation() && !optional.isPresent()) {
+        if (optional.isEmpty() || StringUtils.isBlank(optional.get().getName())) {
             throw new AppChartValidationException(String.format("App chart validation failed: application \"%s\" from SBOM \"%s\" " +
-                    "has no component with mime-type \"application/vnd.qubership.app.chart\"", appName, new File(appFileRef).getName()));
-        } else if (optional.isPresent()) {
-            entitiesMap.setAppChartName(optional.get().getName());
+                    "has no named component with mime-type \"application/vnd.qubership.app.chart\"", appName, new File(appFileRef).getName()));
         }
+        entitiesMap.setAppChartName(optional.get().getName());
     }
 
     private void processConfigServiceComponent(Map<String, Map<String, Object>> serviceMap, Component component, String appName, String baseline, Profile override, Bom bomContent) {
