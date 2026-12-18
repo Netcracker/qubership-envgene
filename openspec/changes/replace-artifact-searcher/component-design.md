@@ -116,7 +116,7 @@ the developer in chat):
   a search returns no URL, so a caller can tell a missing artifact from a registry error; `FAILED` stays a plain error.
   The template deployment descriptor lookup catches both and falls back to the ZIP.
 - C-11 | consumes (external) | additions to the library, on the fork branch `feat/maven-url-token-and-direct-base`
-  (commits `5531b39` to `b6318af`, from 2.1.2): `MavenHttpProvider`, a Maven repository over HTTP resolved by the Maven
+  (commits `5531b39` to `8b9803c`, from 2.1.2): `MavenHttpProvider`, a Maven repository over HTTP resolved by the Maven
   layout alone - repositories under `registry_url`, or `registry_url` itself when none is given, no search API, so a
   miss is an empty result, basic auth or a `token` sent as `Authorization: Bearer <token>` through the session auth, so
   `.netrc` does not replace it; the Artifactory and Nexus search URL built from the server root, so a trailing slash or
@@ -125,12 +125,14 @@ the developer in chat):
   `artifact_searcher` traced; and a miss at a direct URL logged with its HTTP status, at INFO for 404 and 410 and at
   WARNING for any other status, as `artifact_searcher` logged each repository; and `first_match`, which stops the direct
   resolution at the first repository that holds the artifact, off by default and set by EnvGene on its own calls, so the
-  resolution of a provider that is not asked for it does not change. `envgene_shared` routes that logger to the `envgene`
+  resolution of a provider that is not asked for it does not change; and `provider` on `ArtifactRequest`, which routes a
+  request of a bulk run to its own provider, so one bulk call serves several registries, each through the provider and
+  the connection pool of its registry. `envgene_shared` routes that logger to the `envgene`
   handlers and level.
 
 ## Order and dependencies
 
-The resolver, its callers and the consumers run on a temporary pin to the library fork commit `b6318af`, which is
+The resolver, its callers and the consumers run on a temporary pin to the library fork commit `8b9803c`, which is
 2.1.2 plus C-11. The pin is marked TEMP in the four declarations (`build_envgene/build/requirements.txt` and the
 `modules/envgene`, `modules/dpg` and `modules/external-cred-provision` `pyproject.toml` files), it never reaches
 `main`, and task 1.5 replaces it with a library release that carries C-11 before merge. `modules/artifact-searcher` is

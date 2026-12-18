@@ -150,6 +150,7 @@
 | 2026-12-17 | implement | library `tests/v2/artifacts_finder`; `test_artifact_resolver.py` | 0 | review of #108: a 5xx at a direct URL was logged at INFO (2.1.2: DEBUG; `artifact_searcher`: WARNING); fork commit `de8096c` logs 404 and 410 at INFO, any other status at WARNING; a not-found result stays as in `artifact_searcher` (decision, the developer, chat); 175 passed, 2 cases fail before; resolver 63 passed on the new pin |
 | 2026-12-18 | implement | library `tests/v2/artifacts_finder`; `test_artifact_resolver.py` | 0 | perf: the deployment descriptor lookup and the chart download go back to one bulk library call per registry with one provider per registry, and the direct resolution stops at the first repository that holds the artifact (`first_match`, opt-in in the library, set by EnvGene); the reason is the 50 DD plus 50 chart run on the new resolver, 23.46 s against 5.32 s on `artifact_searcher` (job 71190767 against job 69858273), where the lookup was 52 bulk calls of one artifact each; library 182 passed, resolver 78 passed |
 | 2026-12-18 | implement | - | - | the four TEMP fork pins moved from `de8096c` to `b6318af` (`build_envgene/build/requirements.txt` and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision` `pyproject.toml` files); task 1.5 still replaces the fork pin with a library release and blocks the merge |
+| 2026-12-18 | implement | - | - | the four TEMP fork pins moved from `b6318af` to `8b9803c` (`build_envgene/build/requirements.txt` and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision` `pyproject.toml` files); task 1.5 still replaces the fork pin with a library release and blocks the merge |
 
 ## Hand-off (state after the fourth review round, 2026-12-16)
 
@@ -158,7 +159,7 @@ tests and super-linter are green in CI @ 49b58dda. The `artifact_searcher` modul
 answered. AWS, GCP and anonymous Azure keep the `artifact_searcher` logic through the library Maven provider; the
 RegDef v2 schema is unchanged. No new BDD scenarios (decision row).
 
-The library runs on a temporary pin to the fork commit `b6318af` (branch `feat/maven-url-token-and-direct-base` of
+The library runs on a temporary pin to the fork commit `8b9803c` (branch `feat/maven-url-token-and-direct-base` of
 `miyamuraga/qubership-pipelines-common-python-library`, 2.1.2 plus C-11), marked `TEMP` in four declarations:
 `build_envgene/build/requirements.txt` and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision`
 `pyproject.toml` files.
@@ -167,7 +168,7 @@ The library runs on a temporary pin to the fork commit `b6318af` (branch `feat/m
 
 1. Done: BDD green in CI (task 8.3, 10.1); review and docs gates passed.
 2. Done: the developer confirmed the MR (review gate). Next: finish, the component owner's approval of the MR.
-3. Task 1.5 (external, before merge to main) - upstream PR for `5531b39` to `b6318af`, a library release
+3. Task 1.5 (external, before merge to main) - upstream PR for `5531b39` to `8b9803c`, a library release
    carrying them, then the four TEMP pins replaced with the release. Do not merge the fork pin to main.
 4. Follow-up issue for R-8.
 
