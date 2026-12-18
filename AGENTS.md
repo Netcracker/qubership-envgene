@@ -227,10 +227,12 @@ cd cucumber_tests
 A change is on a **performance-sensitive path** when its diff changes one of these:
 
 - Artifact resolution or download, or any other call to a registry, a credential store or another external system
-- The Effective Set generation
-- Work done once per application, namespace or environment, including the multi-environment fan-out
-- A thread pool, a worker or connection limit, or another concurrency setting
-- The version of a library that one of these paths calls
+- A thread pool, a worker or connection limit, or another concurrency setting of such a call
+- The version of a client library that such a call goes through (`qubership-pipelines-common-library`, `aiohttp`,
+  `requests`, `urllib3`, `httpx`, `boto3`)
+
+A path joins this list together with a `devtools/perf/` scenario that measures it, so every path on the list can be
+measured.
 
 Such a change is measured on the base and on the head with a scenario of `devtools/perf/` (see
 `devtools/perf/README.md`). The `artifact-resolution` scenario covers artifact resolution and download:

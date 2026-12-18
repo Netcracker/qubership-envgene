@@ -4,7 +4,9 @@ Checks out the base in a temporary git worktree, then runs the scenario script o
 alternating base and head, `--runs` times each. Each tree is put on PYTHONPATH (the root, `scripts/` and
 every package under `modules/`), so the scenario imports the code of that tree; packages that are installed,
 such as the common library, are shared. Prints the medians and the `perf` row for the ledger, and exits 1 when
-the head is slower than the base by more than `--budget` percent.
+the head is slower than the base by more than `--budget` percent, or sends more requests than the base by more than
+`--budget` percent. The time varies from run to run; the number of requests to the local registry does not, so it
+catches a change that multiplies the requests even when the time is within the noise.
 
     python devtools/perf/compare.py --base origin/main
     python devtools/perf/compare.py --base origin/main --budget 10 -- --tls --chart-kb 4096
@@ -28,7 +30,8 @@ def git(*args: str) -> str:
 
 def python_path(tree: Path) -> str:
     paths = [tree, tree / "scripts"]
-    for module in sorted((tree / "modules").iterdir()):
+    modules = tree / "modules"
+    for module in sorted(modules.iterdir()) if modules.is_dir() else []:
         if module.is_dir():
             paths.append(module)
             if (module / "src").is_dir():
@@ -50,7 +53,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", default="origin/main", help="git ref of the base (default: origin/main)")
     parser.add_argument("--scenario", default="artifact-resolution", choices=sorted(SCENARIOS))
-    parser.add_argument("--runs", type=int, default=3, help="runs of each tree; the median counts (default: 3)")
+    parser.add_argument("--runs", type=int, default=5, help="runs of each tree; the median counts (default: 5)")
     parser.add_argument("--budget", type=float, default=10.0,
                         help="percent the head may be slower than the base (default: 10)")
     parser.add_argument("scenario_args", nargs=argparse.REMAINDER, help="after --: arguments of the scenario")
@@ -59,7 +62,8 @@ def main() -> None:
 
     base_sha = git("rev-parse", "--short", args.base)
     head_sha = git("rev-parse", "--short", "HEAD")
-    dirty = bool(git("status", "--porcelain", "--untracked-files=no"))
+    # Untracked files count too: a new module that is not committed yet is imported from the head tree.
+    dirty = bool(git("status", "--porcelain"))
     script = SCENARIOS[args.scenario]
     with tempfile.TemporaryDirectory(prefix="perf-base-") as base_tree:
         git("worktree", "add", "--detach", base_tree, args.base)
@@ -74,6 +78,9 @@ def main() -> None:
     base = statistics.median(s["seconds"] for s in samples["base"])
     head = statistics.median(s["seconds"] for s in samples["head"])
     delta = (head - base) / base * 100 if base else 0.0
+    base_requests = statistics.median(s["requests"] for s in samples["base"])
+    head_requests = statistics.median(s["requests"] for s in samples["head"])
+    requests_delta = (head_requests - base_requests) / base_requests * 100 if base_requests else 0.0
     last = samples["head"][-1]
     setup = (f"{last['applications']} apps in {last['registries']} registries, {last['latency'] * 1000:.0f} ms, "
              f"{last['chart_kb']} KB charts{', TLS' if last['tls'] else ''}")
@@ -82,9 +89,11 @@ def main() -> None:
         print(f"{name}: median {statistics.median(s['seconds'] for s in samples[name]):.2f} s ({runs}); "
               f"{samples[name][-1]['requests']} requests, {samples[name][-1]['connections']} connections")
     head_ref = f"{head_sha} + uncommitted" if dirty else head_sha
-    print(f"perf {args.scenario}: base {base:.2f} s @ {base_sha}, head {head:.2f} s ({delta:+.0f}%), "
+    print(f"perf {args.scenario}: base {base:.2f} s, {base_requests:g} requests @ {base_sha}, "
+          f"head {head:.2f} s ({delta:+.0f}%), {head_requests:g} requests ({requests_delta:+.0f}%), "
           f"budget {args.budget:g}% ({setup}) @ {head_ref}")
-    sys.exit(1 if head > base * (1 + args.budget / 100) else 0)
+    limit = 1 + args.budget / 100
+    sys.exit(1 if head > base * limit or head_requests > base_requests * limit else 0)
 
 
 if __name__ == "__main__":

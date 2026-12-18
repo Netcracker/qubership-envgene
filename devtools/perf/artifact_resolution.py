@@ -14,6 +14,7 @@ import io
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -54,12 +55,22 @@ class Registry:
         self.requests = 0
         self.connections = 0
         self._lock = threading.Lock()
+        self._tls = None
+        if tls_dir:
+            import ssl
+            self._tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            self._tls.load_cert_chain(f"{tls_dir}/cert.pem", f"{tls_dir}/key.pem")
         registry = self
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
 
             def setup(self):
+                # The TLS handshake runs here, in the thread of the connection. A listening socket wrapped in TLS
+                # would run every handshake in accept(), one after another, and charge the client that opens more
+                # connections for the server, not for itself.
+                if registry._tls:
+                    self.request = registry._tls.wrap_socket(self.request, server_side=True)
                 super().setup()
                 with registry._lock:
                     registry.connections += 1
@@ -89,13 +100,7 @@ class Registry:
             daemon_threads = True
 
         self.server = Server(("127.0.0.1", 0), Handler)
-        scheme = "http"
-        if tls_dir:
-            import ssl
-            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            context.load_cert_chain(f"{tls_dir}/cert.pem", f"{tls_dir}/key.pem")
-            self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
-            scheme = "https"
+        scheme = "https" if self._tls else "http"
         self.base = f"{scheme}://127.0.0.1:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
@@ -114,13 +119,18 @@ class Registry:
 
     def stop(self):
         self.server.shutdown()
+        self.server.server_close()
 
 
 def make_tls_dir() -> str:
     tls_dir = tempfile.mkdtemp(prefix="perf-tls-")
-    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-                    "-keyout", f"{tls_dir}/key.pem", "-out", f"{tls_dir}/cert.pem", "-subj", "/CN=127.0.0.1",
-                    "-addext", "subjectAltName=IP:127.0.0.1"], check=True, capture_output=True)
+    try:
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                        "-keyout", f"{tls_dir}/key.pem", "-out", f"{tls_dir}/cert.pem", "-subj", "/CN=127.0.0.1",
+                        "-addext", "subjectAltName=IP:127.0.0.1"], check=True, capture_output=True)
+    except BaseException:
+        shutil.rmtree(tls_dir, ignore_errors=True)
+        raise
     return tls_dir
 
 
@@ -160,27 +170,37 @@ def main() -> None:
     args = parser.parse_args()
     sizes = [int(size) for size in args.registries.split(",") if size]
 
-    tls_dir = make_tls_dir() if args.tls else None
-    if tls_dir:
-        os.environ["REQUESTS_CA_BUNDLE"] = os.environ["SSL_CERT_FILE"] = f"{tls_dir}/cert.pem"
-    registry = Registry(args.latency, chart_archive(args.chart_kb), tls_dir)
+    # Every run downloads and unpacks all charts (about 100 MB with the defaults): the files go when the run ends.
+    temp_dirs = []
+    registry = None
+    try:
+        tls_dir = make_tls_dir() if args.tls else None
+        if tls_dir:
+            temp_dirs.append(tls_dir)
+            os.environ["REQUESTS_CA_BUNDLE"] = os.environ["SSL_CERT_FILE"] = f"{tls_dir}/cert.pem"
+        registry = Registry(args.latency, chart_archive(args.chart_kb), tls_dir)
 
-    from effective_set import dd_downloading
-    from envgenehelper.models import ArtifactCoordinateSource
-    logging.disable(logging.WARNING)
+        from effective_set import dd_downloading
+        from envgenehelper.models import ArtifactCoordinateSource
+        logging.disable(logging.WARNING)
 
-    apps = applications(registry.base, sizes)
-    by_name = {app.name: app for app in apps}
-    app_versions = [f"{app.name}:1.0.0" for app in apps]
-    work_dir = tempfile.mkdtemp(prefix="perf-artifacts-")
-    with patch("envgenehelper.get_cred_config", return_value={}), \
-            patch.object(dd_downloading, "get_appdef_for_app",
-                         side_effect=lambda appver, plugins, ctx=None: by_name[appver.split(":")[0]]), \
-            patch.object(dd_downloading, "get_app_artifacts_dir", return_value=work_dir):
-        started = time.perf_counter()
-        dd_downloading.download_dd_and_chart_artifacts(app_versions, {}, ArtifactCoordinateSource.AUTO)
-        seconds = time.perf_counter() - started
-    registry.stop()
+        apps = applications(registry.base, sizes)
+        by_name = {app.name: app for app in apps}
+        app_versions = [f"{app.name}:1.0.0" for app in apps]
+        work_dir = tempfile.mkdtemp(prefix="perf-artifacts-")
+        temp_dirs.append(work_dir)
+        with patch("envgenehelper.get_cred_config", return_value={}), \
+                patch.object(dd_downloading, "get_appdef_for_app",
+                             side_effect=lambda appver, plugins, ctx=None: by_name[appver.split(":")[0]]), \
+                patch.object(dd_downloading, "get_app_artifacts_dir", return_value=work_dir):
+            started = time.perf_counter()
+            dd_downloading.download_dd_and_chart_artifacts(app_versions, {}, ArtifactCoordinateSource.AUTO)
+            seconds = time.perf_counter() - started
+    finally:
+        if registry:
+            registry.stop()
+        for temp_dir in temp_dirs:
+            shutil.rmtree(temp_dir, ignore_errors=True)
     json.dump({"seconds": round(seconds, 3), "requests": registry.requests, "connections": registry.connections,
                "applications": len(apps), "registries": len(sizes), "latency": args.latency,
                "chart_kb": args.chart_kb, "tls": args.tls}, sys.stdout)

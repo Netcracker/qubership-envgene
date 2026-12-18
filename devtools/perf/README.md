@@ -22,25 +22,29 @@ Run from the repository root, with the Python packages of the image installed (`
 python devtools/perf/compare.py --base origin/main
 ```
 
-The script checks out the base in a temporary worktree and runs the scenario of the head on both trees, three times
+The script checks out the base in a temporary worktree and runs the scenario of the head on both trees, five times
 each, alternating. Each tree is put on `PYTHONPATH`, so the scenario imports the code of that tree. Installed
 packages, such as `qubership-pipelines-common-library`, are shared by both runs.
 
 The last line of the output is the ledger row:
 
 ```text
-perf artifact-resolution: base 0.81 s @ 40e77cc2, head 0.62 s (-23%), budget 10% (50 apps in 5 registries, 50 ms, 1024 KB charts) @ e0e755e4
+perf artifact-resolution: base <t> s, <n> requests @ <base-sha>, head <t> s (<+x>%), <n> requests (<+y>%), budget 10% (50 apps in 5 registries, 50 ms, 1024 KB charts) @ <head-sha>
 ```
 
-The exit code is 1 when the head is slower than the base by more than the budget.
+The exit code is 1 when the head is slower than the base by more than the budget, or sends more requests to the
+registry than the base by more than the budget. The time varies from run to run; the number of requests does not, so a
+change that multiplies the requests fails even when its time is within the noise.
+
+Each run removes the charts it downloaded and its TLS certificate when it ends.
 
 ## Options
 
 | Option     | Default       | Meaning                                                    |
 | ---------- | ------------- | ---------------------------------------------------------- |
 | `--base`   | `origin/main` | Git ref of the base                                        |
-| `--runs`   | `3`           | Runs of each tree. The median counts                       |
-| `--budget` | `10`          | Percent the head may be slower than the base               |
+| `--runs`   | `5`           | Runs of each tree. The median counts                       |
+| `--budget` | `10`          | Percent the head may be slower, or send more requests      |
 | `--`       | -             | The arguments after it go to the scenario script           |
 
 Scenario arguments of `artifact_resolution.py`:

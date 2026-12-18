@@ -32,8 +32,8 @@ lines:
 | JSON or YAML keys removed or renamed in a contract file (schemas, pipeline YAML, templates) | `compat` | forces the axis |
 | `"required"` added in a JSON file | `compat` | forces the axis |
 | CLI arguments or environment variables changed (`add_argument`, `@Option`, `@Parameter`, `getenv`, `environ`) | `compat` | forces the axis |
-| an environment variable that the base reads and the head reads nowhere, also when its `getenv` was in a deleted file; the signal names it and the docs that still mention it | `compat` | forces the axis |
-| concurrency changed or removed (`ThreadPoolExecutor`, `max_workers`, `asyncio.gather`, `TaskGroup`, `TCPConnector`, `Semaphore`, a `*_LIMIT` or `*_WORKERS` name) | `perf` | forces the axis |
+| an environment variable that the base reads and no code of the head reads (`getenv`, `environ`, Groovy `env.NAME`, shell `$NAME`), also when its `getenv` was in a deleted file; a constant or a comment with the same name is not a read; the signal names it and the docs that still mention it | `compat` | forces the axis |
+| concurrency changed or removed (`ThreadPoolExecutor`, `max_workers`, `asyncio.gather`, `TaskGroup`, `TCPConnector`, `Semaphore`, `limit_per_host`, `pool_maxsize`, `max_connections`, a `*_WORKERS`, `*_CONCURRENCY`, `*_POOL_SIZE`, `*_PARALLELISM` or `*CONNECTION_LIMIT` name; not any `*_LIMIT`) | `perf` | forces the axis |
 | a dependency file changes the version of `qubership-pipelines-common-library` or another client library | `perf` | forces the axis |
 | error handling changed (`except`, `catch`, `raise`, `throw`, `finally`, `sys.exit`) | `correctness` | +10 per line |
 
@@ -51,7 +51,7 @@ branch name and the Why section of `proposal.md`:
 | schema, migrat, backward, breaking, deprecat, upgrade, bump | `compat` |
 | bug, crash, regress, incorrect, wrong | `correctness` |
 | flaky, hermetic, coverage | `tests` |
-| perf, performance, latency, throughput, slow, faster, parallel, concurren, bulk, replace, rewrite | `perf` |
+| perf, performance, latency, throughput, slow, slower, slowdown, faster, concurrency | `perf` |
 | commit type `fix:` / `feat:` / `test:` / `docs:` / `refactor:` / `perf:` | `correctness` / `spec` / `tests` / `docs` / `rules` / `perf` |
 
 An axis named by a keyword is forced and gets the top score plus 2; an axis named only by the commit type, the top score plus 1.

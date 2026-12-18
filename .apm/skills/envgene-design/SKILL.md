@@ -91,7 +91,8 @@ upstream `design.md`; the stage writes `component-design.md` from `proposal.md` 
      code must keep). The team rules of `envgene-code-review` and the invariants of `AGENTS.md` (section
      Architecture: boundaries and invariants) apply to every change and are not copied here; an approach that breaks
      an invariant is not an option.
-   - **Performance:** the Base, Decision and Check lines of the template on a performance-sensitive path, or
+   - **Performance:** the Base, Decision and Check lines of the Performance section of
+     `openspec/schemas/envgene-component/templates/design.md` on a performance-sensitive path, or
      `Not on a performance-sensitive path.` Each approach of step 4 states its cost against the Base line: what runs
      in parallel, the requests per item, the limits. An approach with less parallelism or more requests per item
      than the Base names it as a trade-off, and the developer accepts it with the approach.

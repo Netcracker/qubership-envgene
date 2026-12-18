@@ -34,7 +34,7 @@ proposal MR at a recorded commit. What changes is the content: this slot covers 
    to the authoring flow that owns it, the analyst flow re-runs its authoring phase, a JCPR hand-off re-runs the JCPR
    flow. Write the row `| <time> | propose | - | - | entry check: <artifact> missing, back to <authoring flow> |` and
    do not author the missing file here. A `proposal.md` without its Performance section (template
-   `envgene-component/templates/proposal.md`) is missing an artifact the same way. The Performance check of the
+   `openspec/schemas/envgene-component/templates/proposal.md`) is missing an artifact the same way. The Performance check of the
    Hand-off review (step 6) runs for every change, the team's own change too: its finding is the row
    `| <time> | propose | - | - | performance: <finding> |`, and the gate waits until the proposal answers it.
 2. **Ledger.** If `openspec/changes/<id>/ledger.md` does not exist, create it in the format of

@@ -28,6 +28,15 @@
 
 <!-- Constraints specific to this change, one line each. The envgene-code-review rules are not copied here -->
 
+## Performance
+
+<!-- On a performance-sensitive path (AGENTS.md, section Commands, Performance), three lines:
+     - Base: how the code that the change replaces runs: what runs in parallel, its limits and the settings that
+       set them, the external requests per item, each with its file:line.
+     - Decision: the same for the chosen approach, and any trade-off against the Base the developer accepted.
+     - Check: the devtools/perf/ scenario and the budget of proposal.md that verify measures.
+     Not on one: the one line `Not on a performance-sensitive path.` -->
+
 ## Out of Scope
 
 <!-- What is deliberately not done -->

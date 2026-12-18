@@ -27,22 +27,24 @@ INTENT_KEYWORDS = {
     "compat": r"schema|migrat|backward|breaking|deprecat|upgrade|\bbump",
     "correctness": r"\bbug|crash|regress|incorrect|wrong",
     "tests": r"flaky|hermetic|coverage",
-    "perf": r"\bperf\b|performance|latency|throughput|\bslow|faster|parallel|concurren|\bbulk\b|\breplac|\brewrit",
+    "perf": r"\bperf\b|performance|latency|throughput|\bslow(er|down|ness)?\b|\bfaster\b|concurrency",
 }
 INTENT_PREFIXES = {
     "fix": "correctness", "feat": "spec", "test": "tests", "docs": "docs", "refactor": "rules", "perf": "perf",
 }
 ERROR_HANDLING_RE = re.compile(r"\bexcept\b|\bcatch\s*\(|\braise\b|\bthrow\b|sys\.exit\(|\bfinally\b")
 INTERFACE_RE = re.compile(r"add_argument\(|@Option\(|@Parameter\(|getenv\(|environ\[|environ\.get\(")
-ENV_NAME_RE = re.compile(r"""(?:getenv\(|environ\[|environ\.get\(|System\.getenv\()\s*["']([A-Z][A-Z0-9_]+)["']""")
+ENV_NAME_RE = re.compile(r"""(?:getenv\(|environ\[|environ\.get\()\s*["']([A-Z][A-Z0-9_]+)["']""")
 # Calls to a registry or another external system, and the sessions and clients that make them.
 NETWORK_RE = re.compile(
-    r"\brequests\.|\.(get|head|post|put)\(\s*(url|resource_url|f?[\"']https?)|Session\(|aiohttp|urlopen|"
-    r"iter_content|\.content\b|build_provider|ArtifactFinder|download_artifact|search_artifacts|boto3\.client"
+    r"\brequests\.|\.(get|head|post|put)\(\s*(url|resource_url|f?[\"']https?)|requests\.Session\(|ClientSession\(|"
+    r"aiohttp|urlopen|iter_content|\b(response|resp)\.(content|read)\b|build_provider|ArtifactFinder|"
+    r"download_artifact|search_artifacts|boto3\.client"
 )
 CONCURRENCY_RE = re.compile(
     r"ThreadPoolExecutor|ProcessPoolExecutor|max_workers|asyncio\.gather|TaskGroup|TCPConnector|Semaphore|"
-    r"\b[A-Z][A-Z0-9_]*_(LIMIT|WORKERS)\b"
+    r"limit_per_host|pool_maxsize|max_connections|"
+    r"\b[A-Z][A-Z0-9_]*(_WORKERS|_CONCURRENCY|_POOL_SIZE|CONNECTION_LIMIT|CONNECTIONS_LIMIT|_PARALLELISM)\b"
 )
 CLIENT_LIBRARY_RE = re.compile(
     r"qubership-pipelines-common-library|\brequests\b|aiohttp|urllib3|httpx|boto3|google-cloud", re.IGNORECASE
@@ -108,11 +110,27 @@ def removed_keys(lines, key_re):
     return sorted(removed - added)
 
 
-def read_anywhere(name, head, globs):
+def env_read_re(name):
+    """A read of the environment variable `name`: getenv or environ in Python and Java, env.NAME in Groovy,
+    $NAME or ${NAME} in shell."""
+    quoted = rf"""(?:getenv\(|environ\[|environ\.get\()\s*["']{name}["']"""
+    return re.compile(rf"{quoted}|\benv\.{name}\b|\$\{{?{name}\b")
+
+
+def mentioned_in(name, head, globs):
     """Files of `head` matching `globs` that name `name`, as a whole word."""
     out = subprocess.run(["git", "grep", "-l", "-w", "-e", name, head, "--", *globs],
                          capture_output=True, text=True, check=False).stdout
     return sorted({line.split(":", 1)[1] for line in out.splitlines() if ":" in line})
+
+
+def read_in(name, head, globs):
+    """Files of `head` matching `globs` that read the environment variable `name`. A constant, a comment or a test
+    that only names it does not count: `TCP_CONNECTION_LIMIT = 100` is not a read."""
+    pattern = env_read_re(name)
+    return [path for path in mentioned_in(name, head, globs)
+            if pattern.search(subprocess.run(["git", "show", f"{head}:{path}"], capture_output=True, text=True,
+                                             check=False).stdout)]
 
 
 def orphaned_env_vars(files, base, head):
@@ -124,9 +142,9 @@ def orphaned_env_vars(files, base, head):
                         for m in ENV_NAME_RE.finditer(text)}
     signals = []
     for name in sorted(removed):
-        if read_anywhere(name, head, CODE_GLOBS):
+        if read_in(name, head, CODE_GLOBS):
             continue
-        docs = read_anywhere(name, head, DOC_GLOBS)
+        docs = mentioned_in(name, head, DOC_GLOBS)
         where = f"; still documented in: {', '.join(docs[:5])}" if docs else ""
         signals.append({"axis": "compat", "weight": 40, "force": True, "path": "-",
                         "signal": f"environment variable {name} no longer read at head{where}"})
