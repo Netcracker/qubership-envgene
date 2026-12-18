@@ -10,9 +10,9 @@
 
 ## Performance environment variables
 
-| name                   | default | description                                                                                          |
-|------------------------|---------|------------------------------------------------------------------------------------------------------|
-| `TCP_CONNECTION_LIMIT` | `100`   | Number of TCP connections which can be opened simultaneously for downloading artifacts from registry |
+| name                   | default | description                                                                                                             |
+|------------------------|---------|-------------------------------------------------------------------------------------------------------------------------|
+| `TCP_CONNECTION_LIMIT` | `100`   | Maximum number of deployment descriptors and app charts resolved and downloaded at the same time, across all registries |
 
 ## FAQ
 

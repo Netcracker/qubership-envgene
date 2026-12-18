@@ -65,3 +65,35 @@ def test_non_boolean_sbom_cache_enabled_fails_validation(tmp_path, monkeypatch, 
 
     with pytest.raises(ValueError):
         get_sbom_cache_enabled()
+
+
+_AWS_SECRET_AUTH = {"provider": "aws", "authMethod": "secret", "credentialsId": "c", "awsRegion": "us-east-1",
+                    "awsDomain": "my-domain"}
+_AWS_MAVEN_URL = "https://my-domain-123456789012.d.codeartifact.us-east-1.amazonaws.com/maven/my-repo"
+
+
+def _aws_regdef_v2(auth: dict) -> dict:
+    return {"version": "2.0", "name": "aws-codeartifact", "authConfig": {"aws-auth": auth},
+            "mavenConfig": {"authConfig": "aws-auth", "repositoryDomainName": _AWS_MAVEN_URL}}
+
+
+def _aws_artifact_definition_v2(auth: dict) -> dict:
+    registry = {key: value for key, value in _aws_regdef_v2(auth).items() if key != "version"}
+    return {"version": "2.0", "name": "env-template", "groupId": "com.example", "artifactId": "env-template",
+            "registry": registry}
+
+
+@pytest.mark.parametrize("schema_name, document", [
+    ("regdef-v2.schema.json", _aws_regdef_v2),
+    ("artifact-definition-v2.schema.json", _aws_artifact_definition_v2),
+])
+@pytest.mark.parametrize("missing", ["awsRegion", "awsDomain"])
+def test_aws_secret_auth_requires_region_and_codeartifact_domain(schema_name, document, missing):
+    import jsonschema
+
+    schema = json.loads((SCHEMAS_DIR / schema_name).read_text())
+    jsonschema.validate(document(_AWS_SECRET_AUTH), schema)
+    auth = {key: value for key, value in _AWS_SECRET_AUTH.items() if key != missing}
+
+    with pytest.raises(jsonschema.ValidationError, match=missing):
+        jsonschema.validate(document(auth), schema)

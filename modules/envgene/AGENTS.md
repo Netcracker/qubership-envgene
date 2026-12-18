@@ -24,6 +24,8 @@ Pip-installable package (`envgenehelper`, v0.0.1 — version is a setuptools for
 | `retry/` | Generic retry helper: `RetryPolicy`, `retry_call`, `parse_duration`, `Duration`; `GIT_RETRY_POLICY` (10 attempts, exponential backoff) used by `git_helper.py` |
 | `plugin_engine/` | Plugin discovery: `IPluginRegistry` metaclass, `PluginEngine` scans `plugins_dir` for `main.py` files |
 | `models.py` | `TemplateVersionUpdateMode(StrEnum)`, `SbomRetentionConfig(BaseModel)` |
+| `registry_models.py` | Pydantic models of RegDef and AppDef for artifact resolution: `Registry` (V1), `RegistryV2` (V2), `Application`, `MavenConfig`, `AuthConfig`, `Provider` enum, `FileExtension`; `parse_registry` detects V1 or V2 |
+| `registry_auth.py` | `resolve_v2_auth_headers(registry, env_creds)` dispatches to a provider and `authMethod` handler: AWS (CodeArtifact token), GCP (service account key), basic auth |
 | `constants.py` | `cleanup_targets` list, `CI_JOB_ARTIFACT_MAX_SIZE_MB = 600` |
 
 ## Important Conventions

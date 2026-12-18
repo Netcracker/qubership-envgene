@@ -1,11 +1,11 @@
-import asyncio
 import json
 import time
 from pathlib import Path
 
 import envgenehelper as helper
-from artifact_searcher import artifact
-from artifact_searcher.utils.models import ArtifactDownload, ArtifactSource, FileExtension
+from envgenehelper.artifact_resolver import (ArtifactsNotFoundError, ArtifactTarget, UrlDownloadError, UrlTarget,
+                                             download_urls, resolve_and_download_many)
+from envgenehelper.registry_models import ArtifactDownload, ArtifactSource, FileExtension
 from envgenehelper.business_helper import get_app_artifacts_dir, get_version
 from envgenehelper.models import ArtifactCoordinateSource
 from envgenehelper.file_helper import unpack_archive
@@ -17,34 +17,29 @@ from sd.process_sd import get_appdef_for_app
 
 APP_DEF_GETTER_PLUGINS_DIR = '/module/scripts/plugins/handle_sd_plugins'
 CHART_ARCHIVE_NAME = 'chart.tgz'
+DD_FILE_NAME = 'dd.json'
 
 
-async def resolve_dd_info(appver: str, app_artifacts_dir: str, env_creds: dict,
-                          plugins: PluginEngine, ctx=None) -> ArtifactDownload:
+def _dd_target(appver: str, app_artifacts_dir: str, plugins: PluginEngine, ctx=None) -> ArtifactTarget:
     app_name, version = get_version(appver)
     app_def = get_appdef_for_app(appver, plugins, ctx=ctx)
-    auth_headers = app_def.registry.resolve_auth(env_creds)
-
-    dd_source = await artifact.check_artifact_async(app_def, FileExtension.JSON, version, auth_headers=auth_headers)
-    if not dd_source:
-        raise ValueError(f"Deployment descriptor was not found for {app_name}:{version}")
-    return ArtifactDownload(source=dd_source, local_target_path=f'{app_artifacts_dir}/{app_name}/{version}/dd.json')
+    return ArtifactTarget(application=app_def, version=version, target_dir=f'{app_artifacts_dir}/{app_name}/{version}')
 
 
-def resolve_dd_artifacts(app_versions: list[str], ctx=None) -> list[ArtifactDownload]:
+def resolve_dd_artifacts(app_versions: list[str], ctx=None, providers: dict | None = None) -> list[ArtifactDownload]:
     env_creds = helper.get_cred_config()
     app_artifacts_dir = get_app_artifacts_dir()
     app_def_getter_plugins = PluginEngine(plugins_dir=APP_DEF_GETTER_PLUGINS_DIR)
-
-    async def _gather() -> list[ArtifactDownload]:
-        return await asyncio.gather(*(
-            resolve_dd_info(appver, app_artifacts_dir, env_creds, app_def_getter_plugins, ctx=ctx)
-            for appver in app_versions
-        ))
+    targets = [_dd_target(appver, app_artifacts_dir, app_def_getter_plugins, ctx=ctx) for appver in app_versions]
 
     logger.info(f"Start resolving DD URLs for {len(app_versions)} applications")
     start_time = time.perf_counter()
-    dd_artifacts = asyncio.run(_gather())
+    try:
+        dd_artifacts = resolve_and_download_many(targets, FileExtension.JSON.value, DD_FILE_NAME, env_creds=env_creds,
+                                                 providers=providers)
+    except ArtifactsNotFoundError as e:
+        missing = ", ".join(app_versions[index] for index in e.failed_indices)
+        raise ArtifactsNotFoundError(f"Deployment descriptor was not found for {missing}: {e}", e.failed_indices) from e
     logger.info(f"Resolved DD URLs for {len(app_versions)} applications: {time.perf_counter() - start_time:.6f} sec")
     return dd_artifacts
 
@@ -89,15 +84,13 @@ def resolve_chart_artifact(dd_artifact: ArtifactDownload, appver: str, helm_map_
     return ArtifactDownload(source=chart_source, local_target_path=str(dd_path.parent / CHART_ARCHIVE_NAME))
 
 
-async def _download_chart(chart_artifact: ArtifactDownload) -> None:
+def _download_charts(chart_artifacts: list[ArtifactDownload], env_creds: dict, providers: dict | None = None) -> None:
+    targets = [UrlTarget(application=chart_artifact.source.application, url=chart_artifact.source.source_url,
+                         target_path=chart_artifact.local_target_path) for chart_artifact in chart_artifacts]
     try:
-        await artifact.download_all_async([chart_artifact])
-    except ValueError:
-        raise ValueError(f"App chart was not downloaded from {chart_artifact.source.source_url}") from None
-
-
-async def _download_charts(chart_artifacts: list[ArtifactDownload]) -> None:
-    await asyncio.gather(*(_download_chart(chart_artifact) for chart_artifact in chart_artifacts))
+        download_urls(targets, env_creds=env_creds, providers=providers)
+    except UrlDownloadError as e:
+        raise ValueError(f"App chart was not downloaded from {e.url}") from None
 
 
 def extract_charts(chart_artifacts: list[ArtifactDownload]) -> None:
@@ -110,10 +103,9 @@ def download_dd_and_chart_artifacts(
         app_versions: list[str], helm_map_repositories: dict, artifact_coordinate_source: ArtifactCoordinateSource,
         ctx=None, unresolved_app_versions: list[str] | None = None
 ) -> list[ArtifactDownload]:
-    dd_artifacts = resolve_dd_artifacts(app_versions, ctx=ctx)
-    start_time = time.perf_counter()
-    asyncio.run(artifact.download_all_async(dd_artifacts))
-    logger.info(f"Downloaded {len(dd_artifacts)} DD artifacts: {time.perf_counter() - start_time:.6f} sec")
+    # DD resolution and chart downloads share one provider, and so one connection pool, per registry.
+    providers: dict = {}
+    dd_artifacts = resolve_dd_artifacts(app_versions, ctx=ctx, providers=providers)
 
     chart_app_versions = set(app_versions if unresolved_app_versions is None else unresolved_app_versions)
     chart_artifacts = [
@@ -121,9 +113,13 @@ def download_dd_and_chart_artifacts(
         for app_version, dd_artifact in zip(app_versions, dd_artifacts)
         if app_version in chart_app_versions
     ]
+    env_creds = helper.get_cred_config()
     start_time = time.perf_counter()
-    asyncio.run(_download_charts(chart_artifacts))
+    _download_charts(chart_artifacts, env_creds, providers)
+    downloaded_at = time.perf_counter()
+    logger.info(f"Downloaded {len(chart_artifacts)} app charts: {downloaded_at - start_time:.6f} sec")
     extract_charts(chart_artifacts)
+    logger.info(f"Unpacked {len(chart_artifacts)} app charts: {time.perf_counter() - downloaded_at:.6f} sec")
     logger.info(f"Downloaded and unpacked {len(chart_artifacts)} app charts: "
                 f"{time.perf_counter() - start_time:.6f} sec")
     return dd_artifacts

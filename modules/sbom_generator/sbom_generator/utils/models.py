@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal, Optional, Dict, Any, Iterable, List
 
 import py_serializable as serializable
-from artifact_searcher.utils.models import Registry, RegistryV2, Application
+from envgenehelper.registry_models import Registry, RegistryV2, Application
 from cyclonedx.model import BomRef
 from cyclonedx.model.component import ComponentType, Component
 from cyclonedx.model.license import License

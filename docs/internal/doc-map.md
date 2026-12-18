@@ -107,8 +107,6 @@ Pipeline steps, `scripts/`:
 
 Python packages, `modules/`:
 
-- `modules/artifact-searcher/` - `docs/features/artifact-resolution.md`,
-  `docs/technical-design/instance-pipeline/steps/regdefv2-adapter.md`
 - `modules/dpg/` - `docs/technical-design/instance-pipeline/steps/process-deployment-plan.md`,
   `docs/technical-design/instance-pipeline/steps/warmup.md`, `docs/features/effective-set-generation.md`
 - `modules/envgene/` - the feature that uses the changed helper, then `docs/envgene-objects.md`,

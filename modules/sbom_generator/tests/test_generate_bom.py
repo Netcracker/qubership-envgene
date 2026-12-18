@@ -1,11 +1,12 @@
 import base64
+import json
+import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from aioresponses import aioresponses
-from artifact_searcher.artifact import version_to_folder_name
-from artifact_searcher.utils.models import (
+import responses
+from envgenehelper.registry_models import (
     AuthConfig, Application, Credentials, DockerConfig, FileExtension, HelmAppConfig, HelmAppConfigV2, MavenConfig,
     MavenConfigV2, Provider, Registry, RegistryV2,
 )
@@ -27,10 +28,39 @@ REGISTRY_HELM_BASE = "https://registry.example.com/example.helm.charts"
 cred = Credentials(username="", password="")
 
 
+TIMESTAMPED_VERSION_PATTERN = re.compile(r"-\d{8}\.\d{6}-\d+$")
+
+
+def version_to_folder_name(version: str) -> str:
+    return TIMESTAMPED_VERSION_PATTERN.sub("-SNAPSHOT", version)
+
+
+class RegistryMock:
+    def __init__(self):
+        self.answers = {}
+
+    def head(self, url, status=200, **kwargs):
+        self.answers.setdefault(url, {})["HEAD"] = (status, b"")
+
+    def get(self, url, status=200, payload=None, body=None):
+        content = json.dumps(payload).encode() if payload is not None else body or b""
+        self.answers.setdefault(url, {})["GET"] = (status, content)
+        self.answers[url].setdefault("HEAD", (status, b""))
+
+    def serve(self, request):
+        if "/api/search/gavc" in request.url or "/service/rest/v1/search/assets" in request.url:
+            return 200, {}, '{"results": [], "items": []}'
+        status, content = self.answers.get(request.url, {}).get(request.method, (404, b""))
+        return status, {}, content
+
+
 @pytest.fixture
-def mock_aio_response():
-    with aioresponses() as m:
-        yield m
+def registry_mock():
+    mock = RegistryMock()
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as requests_mock:
+        for method in (responses.GET, responses.HEAD):
+            requests_mock.add_callback(method, re.compile(".*"), callback=mock.serve)
+        yield mock
 
 
 class TestSBOMGenerator:
@@ -51,7 +81,7 @@ class TestSBOMGenerator:
         return input_url
 
     @staticmethod
-    def create_get_artifacts_mock(app: Application, sd: list[DeployPlanEntity], mock_aio_response,
+    def create_get_artifacts_mock(app: Application, sd: list[DeployPlanEntity], registry_mock,
                                   chart_url: str, chart_files: dict[str, str], dd_name: str = "",
                                   chart_status: int = 200, dd_metadata: dict | None = None):
         app_version = next(
@@ -63,9 +93,9 @@ class TestSBOMGenerator:
         dd_payload = load_json(ARTIFACTS_PATH.joinpath(dd_name))
         if dd_metadata is not None:
             dd_payload = {**dd_payload, "metadata": {**dd_payload.get("metadata", {}), **dd_metadata}}
-        mock_aio_response.head(input_url, payload=dd_payload, status=200)
-        mock_aio_response.get(input_url, payload=dd_payload, status=200)
-        mock_aio_response.get(chart_url, body=make_chart_tgz(chart_files), status=chart_status)
+        registry_mock.head(input_url, payload=dd_payload, status=200)
+        registry_mock.get(input_url, payload=dd_payload, status=200)
+        registry_mock.get(chart_url, body=make_chart_tgz(chart_files), status=chart_status)
 
     @staticmethod
     def download_dd_artifacts(applications: list[Application], app_versions: list[str], tmp_path: Path,
@@ -80,7 +110,7 @@ class TestSBOMGenerator:
             dd_artifacts = download_dd_and_chart_artifacts(app_versions, {}, artifact_coordinate_source)
         return dd_artifacts
 
-    def test_generate_bom_by_sd_content(self, mock_aio_response, tmp_path):
+    def test_generate_bom_by_sd_content(self, registry_mock, tmp_path):
         app_vers = [
             DeployPlanEntity(version='sample-om:1.0.0-RELEASE', deploy_postfix='sample-om')
         ]
@@ -90,7 +120,7 @@ class TestSBOMGenerator:
 
         for app in applications:
             TestSBOMGenerator.create_get_artifacts_mock(
-                app, app_vers, mock_aio_response, f"{REGISTRY_HELM_BASE}/sample-om-chart-1.0.0.tgz",
+                app, app_vers, registry_mock, f"{REGISTRY_HELM_BASE}/sample-om-chart-1.0.0.tgz",
                 {"sample-om-chart/charts/sample-api/resource-profiles/dev.yaml": "REPLICAS: 1\n",
                  "sample-om-chart/charts/sample-api/resource-profiles/.gitkeep": ""})
         dd_artifacts = TestSBOMGenerator.download_dd_artifacts(
@@ -105,7 +135,7 @@ class TestSBOMGenerator:
         assert [d['name'] for d in baseline['data']] == ['dev.yaml']
         assert output.registries
 
-    def test_generate_bom_multi_service(self, mock_aio_response, tmp_path):
+    def test_generate_bom_multi_service(self, registry_mock, tmp_path):
         app_vers = [
             DeployPlanEntity(version='sample-monitoring:1.2.3-RELEASE', deploy_postfix='sample-monitoring'),
         ]
@@ -114,7 +144,7 @@ class TestSBOMGenerator:
                         load_json(APP_RESOLVER_PATH.joinpath("sub_entity_app"))]
         for app in applications:
             TestSBOMGenerator.create_get_artifacts_mock(
-                app, app_vers, mock_aio_response, "https://helm.example.com/charts/sample-monitoring-1.2.3.tgz",
+                app, app_vers, registry_mock, "https://helm.example.com/charts/sample-monitoring-1.2.3.tgz",
                 {"sample-monitoring/charts/metrics-operator/charts/common-lib/Chart.yaml": "name: common-lib\n"})
         dd_artifacts = TestSBOMGenerator.download_dd_artifacts(
             applications, [item.version for item in app_vers], tmp_path)
@@ -128,14 +158,14 @@ class TestSBOMGenerator:
         assert 'common-lib' not in component_names
 
     @staticmethod
-    def generate_sbom_for_dd_metadata(mock_aio_response, tmp_path, dd_metadata, sbom_dir_path=SBOMS_PATH):
+    def generate_sbom_for_dd_metadata(registry_mock, tmp_path, dd_metadata, sbom_dir_path=SBOMS_PATH):
         app_vers = [
                     DeployPlanEntity(version='sample-om:1.0.0-RELEASE', deploy_postfix='sample-om')
                 ]
         sd_content = EnvgeneDeployPlan(entities=app_vers)
         sample_om = Application.model_validate(load_json(APP_RESOLVER_PATH.joinpath("sd_content_apps"))[0])
         TestSBOMGenerator.create_get_artifacts_mock(
-            sample_om, app_vers, mock_aio_response, f"{REGISTRY_HELM_BASE}/sample-om-chart-1.0.0.tgz",
+            sample_om, app_vers, registry_mock, f"{REGISTRY_HELM_BASE}/sample-om-chart-1.0.0.tgz",
             {"sample-om-chart/charts/sample-api/resource-profiles/dev.yaml": "REPLICAS: 1\n"},
             dd_metadata=dd_metadata)
         dd_artifacts = TestSBOMGenerator.download_dd_artifacts([sample_om], [app_vers[0].version], tmp_path)
@@ -147,21 +177,21 @@ class TestSBOMGenerator:
         ({}, []),
     ])
     def test_dd_deploy_context_layout_is_copied_to_sbom_property(
-            self, mock_aio_response, tmp_path, dd_metadata, expected_layouts):
-        output = TestSBOMGenerator.generate_sbom_for_dd_metadata(mock_aio_response, tmp_path, dd_metadata)
+            self, registry_mock, tmp_path, dd_metadata, expected_layouts):
+        output = TestSBOMGenerator.generate_sbom_for_dd_metadata(registry_mock, tmp_path, dd_metadata)
 
         dd_component = output.sboms['sample-om:1.0.0-RELEASE']['metadata']['component']['components'][0]
         layouts = [p['value'] for p in dd_component['properties'] if p['name'] == 'deploy_context_layout']
         assert layouts == expected_layouts
 
-    def test_existing_sbom_is_not_regenerated_for_compact_dd(self, mock_aio_response, tmp_path):
+    def test_existing_sbom_is_not_regenerated_for_compact_dd(self, registry_mock, tmp_path):
         sbom_dir_path = tmp_path / 'sboms'
         existing_sbom_path = sbom_dir_path / 'sample-om' / 'sample-om-1.0.0-RELEASE.sbom.json'
         existing_sbom_path.parent.mkdir(parents=True)
         existing_sbom_path.write_text('{}', encoding='utf-8')
 
         output = TestSBOMGenerator.generate_sbom_for_dd_metadata(
-            mock_aio_response, tmp_path, {'deployContextLayout': 'compact'}, sbom_dir_path)
+            registry_mock, tmp_path, {'deployContextLayout': 'compact'}, sbom_dir_path)
 
         assert output.sboms == {}
         assert existing_sbom_path.read_text(encoding='utf-8') == '{}'
@@ -170,17 +200,17 @@ class TestSBOMGenerator:
         assert _stable_bom_ref('service', 'v1') == _stable_bom_ref('service', 'v1')
         assert len(_stable_bom_ref('service', 'v1')) == 16
 
-    def test_downloads_all_dds_but_only_unresolved_app_charts(self, mock_aio_response, tmp_path):
+    def test_downloads_all_dds_but_only_unresolved_app_charts(self, registry_mock, tmp_path):
         resolved = 'sample-om:1.0.0-RELEASE'
         missing = 'BUSYBOX-APP:1.0.0-RELEASE'
         app_vers = [DeployPlanEntity(version=v, deploy_postfix='any') for v in (resolved, missing)]
         sample_om = Application.model_validate(load_json(APP_RESOLVER_PATH.joinpath("sd_content_apps"))[0])
         busybox = Application.model_validate(load_json(APP_RESOLVER_PATH.joinpath("busybox_app"))[0])
         sample_om_dd_url = TestSBOMGenerator.create_artifact_url(sample_om, '1.0.0-RELEASE', FileExtension.JSON)
-        mock_aio_response.head(sample_om_dd_url, status=200)
-        mock_aio_response.get(sample_om_dd_url, payload=load_json(ARTIFACTS_PATH.joinpath("sample-om")), status=200)
+        registry_mock.head(sample_om_dd_url, status=200)
+        registry_mock.get(sample_om_dd_url, payload=load_json(ARTIFACTS_PATH.joinpath("sample-om")), status=200)
         TestSBOMGenerator.create_get_artifacts_mock(
-            busybox, app_vers, mock_aio_response, f"{REGISTRY_HELM_BASE}/busybox-app-1.0.0.tgz",
+            busybox, app_vers, registry_mock, f"{REGISTRY_HELM_BASE}/busybox-app-1.0.0.tgz",
             {"busybox-app/Chart.yaml": "name: busybox-app\n"}, "busybox-app")
 
         with patch("effective_set.dd_downloading.get_appdef_for_app",
@@ -189,19 +219,28 @@ class TestSBOMGenerator:
             dd_artifacts = download_dd_and_chart_artifacts(
                 [resolved, missing], {}, ArtifactCoordinateSource.AUTO, unresolved_app_versions=[missing])
 
-        assert [Path(dd.local_target_path).exists() for dd in dd_artifacts] == [True, True]
+        assert [Path(dd.local_target_path) for dd in dd_artifacts] == [
+            tmp_path / 'sample-om' / '1.0.0-RELEASE' / 'dd.json', tmp_path / 'BUSYBOX-APP' / '1.0.0-RELEASE' / 'dd.json']
+        assert all(Path(dd.local_target_path).exists() for dd in dd_artifacts)
         assert not (tmp_path / 'sample-om' / '1.0.0-RELEASE' / 'chart').exists()
         assert (tmp_path / 'BUSYBOX-APP' / '1.0.0-RELEASE' / 'chart' / 'busybox-app' / 'Chart.yaml').exists()
 
-    def test_unfetchable_chart_fails_naming_its_url(self, mock_aio_response, tmp_path):
+    def test_unfetchable_chart_fails_naming_its_url(self, registry_mock, tmp_path):
         app_vers = [DeployPlanEntity(version='sample-om:1.0.0-RELEASE', deploy_postfix='sample-om')]
         applications = [Application.model_validate(app) for app in
                         load_json(APP_RESOLVER_PATH.joinpath("sd_content_apps"))]
         TestSBOMGenerator.create_get_artifacts_mock(
-            applications[0], app_vers, mock_aio_response, f"{REGISTRY_HELM_BASE}/sample-om-chart-1.0.0.tgz", {},
+            applications[0], app_vers, registry_mock, f"{REGISTRY_HELM_BASE}/sample-om-chart-1.0.0.tgz", {},
             chart_status=404)
 
         with pytest.raises(ValueError, match="sample-om-chart-1.0.0.tgz"):
+            TestSBOMGenerator.download_dd_artifacts(applications, ['sample-om:1.0.0-RELEASE'], tmp_path)
+
+    def test_missing_dd_fails_naming_the_application_version(self, registry_mock, tmp_path):
+        applications = [Application.model_validate(app) for app in
+                        load_json(APP_RESOLVER_PATH.joinpath("sd_content_apps"))]
+
+        with pytest.raises(ValueError, match="Deployment descriptor was not found for sample-om:1.0.0-RELEASE"):
             TestSBOMGenerator.download_dd_artifacts(applications, ['sample-om:1.0.0-RELEASE'], tmp_path)
 
     def test_chart_url_from_dd_when_helm_registry_is_present(self):
@@ -258,12 +297,12 @@ class TestSBOMGenerator:
         assert (resolve_chart_url(dd, self._registry(), helm_map, REGDEF, "app:1.0")
                 == "https://mirror.example.com/helm/app-1.0.tgz")
 
-    def test_regdef_downloads_chart_from_registry_definition(self, mock_aio_response, tmp_path):
+    def test_regdef_downloads_chart_from_registry_definition(self, registry_mock, tmp_path):
         app_vers = [DeployPlanEntity(version='sample-monitoring:1.2.3-RELEASE', deploy_postfix='sample-monitoring')]
         applications = [Application.model_validate(app) for app in
                         load_json(APP_RESOLVER_PATH.joinpath("sub_entity_app"))]
         TestSBOMGenerator.create_get_artifacts_mock(
-            applications[0], app_vers, mock_aio_response, f"{REGISTRY_HELM_BASE}/sample-monitoring-1.2.3.tgz",
+            applications[0], app_vers, registry_mock, f"{REGISTRY_HELM_BASE}/sample-monitoring-1.2.3.tgz",
             {"sample-monitoring/Chart.yaml": "name: sample-monitoring\n"})
 
         TestSBOMGenerator.download_dd_artifacts(
@@ -271,12 +310,12 @@ class TestSBOMGenerator:
 
         assert (tmp_path / 'sample-monitoring' / '1.2.3-RELEASE' / 'chart' / 'sample-monitoring' / 'Chart.yaml').exists()
 
-    def test_regdef_emits_image_from_registry_definition(self, mock_aio_response, tmp_path):
+    def test_regdef_emits_image_from_registry_definition(self, registry_mock, tmp_path):
         app_vers = [DeployPlanEntity(version='sample-om:1.0.0-RELEASE', deploy_postfix='sample-om')]
         applications = [Application.model_validate(app) for app in
                         load_json(APP_RESOLVER_PATH.joinpath("sd_content_apps"))]
         TestSBOMGenerator.create_get_artifacts_mock(
-            applications[0], app_vers, mock_aio_response, f"{REGISTRY_HELM_BASE}/sample-om-chart-1.0.0.tgz", {})
+            applications[0], app_vers, registry_mock, f"{REGISTRY_HELM_BASE}/sample-om-chart-1.0.0.tgz", {})
         dd_artifacts = TestSBOMGenerator.download_dd_artifacts(
             applications, ['sample-om:1.0.0-RELEASE'], tmp_path, REGDEF)
 
@@ -401,7 +440,7 @@ class TestSBOMGenerator:
         assert auth_headers is not None
         assert "Authorization" in auth_headers
 
-    def test_image_no_namespace_no_double_slash_in_sbom(self, mock_aio_response, tmp_path):
+    def test_image_no_namespace_no_double_slash_in_sbom(self, registry_mock, tmp_path):
         app_version = "1.0.0-RELEASE"
         app_vers = [
             DeployPlanEntity(version=f'BUSYBOX-APP:{app_version}', deploy_postfix='BUSYBOX-APP')
@@ -412,7 +451,7 @@ class TestSBOMGenerator:
 
         for app in applications:
             TestSBOMGenerator.create_get_artifacts_mock(
-                app, app_vers, mock_aio_response, f"{REGISTRY_HELM_BASE}/busybox-app-1.0.0.tgz", {}, "busybox-app")
+                app, app_vers, registry_mock, f"{REGISTRY_HELM_BASE}/busybox-app-1.0.0.tgz", {}, "busybox-app")
         dd_artifacts = TestSBOMGenerator.download_dd_artifacts(
             applications, [item.version for item in app_vers], tmp_path)
 
