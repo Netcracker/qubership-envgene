@@ -101,7 +101,7 @@ A bug fix runs the same way in both modes: the failing test is the plan.
 | 3 | plan | `envgene-plan` | `plan.md` written; every task has a test first; every contract of `component-design.md` covered in the plan. In `harness` mode: `plan: skipped, harness mode @ <sha>` |
 | 4 | implement | `envgene-implementation` | every task in `tasks.md` ticked, red and green rows per task. In `harness` mode also: a `scenario map` row, a red run of every scenario test before code, an `approach:` row |
 | 5 | debug | `component-debugging` (package slot) | entered on any failure, not a stage in the line; root cause and a regression test that failed first |
-| 6 | verify | `envgene-verification`, which also measures the diff coverage with `envgene-test-coverage`, checks that the tests of the change are real (fail on base, test smells, golden files) and runs mutations on the changed lines | `verify` rows at HEAD for every command in AGENTS.md Commands, exit 0 or no new failure against the baseline |
+| 6 | verify | `envgene-verification`, which also measures the diff coverage with `envgene-test-coverage`, checks that the tests of the change are real (fail on base, test smells, golden files) and runs mutations on the changed lines | `verify` rows at HEAD for every command in AGENTS.md Commands, exit 0 or no new failure against the baseline; on a performance-sensitive path (AGENTS.md, Commands, Performance) a `perf` row at HEAD within the budget of `proposal.md` |
 | 7 | review | `envgene-review`: script and `envgene-review-planner` pick the axes, one `envgene-reviewer` per axis and shard, `envgene-review-verifier` checks the findings | review row at HEAD: `ready` or `ready with fixes` after verification, every hunk of every shard reviewed, every critical and important finding fixed or answered, **the person confirmed the MR** |
 | 8 | docs | `envgene-documentation`, which always builds the coverage table first | `gate: docs check passes @ <sha>` at HEAD, with every row of the coverage table closed. On a `discrepancy-audit` contradiction the stage stops: **the person says which side moves** (docs, code or specs), the answer is a decision row |
 | 9 | finish | `envgene-finish` | `gate: code approved by <owner> on MR !<n> @ <sha>, checks green` |
@@ -131,6 +131,7 @@ slot, so `envgene-finish` runs both stages.
 | `harness` mode: review sends the change back twice for the approach, or the developer asks | downgrade to `guided` (see Executor mode): design, then plan |
 | A command fails and the cause is not obvious | debug, then the stage that failed |
 | Verification shows new failures against the baseline | debug, then implement |
+| The `perf` row is over the budget of `proposal.md` | debug, then implement; or the developer accepts the slowdown: the Performance section of `proposal.md` changes, so propose (back to the owner) |
 | Review asks for changes | implement (new commits), then verify again |
 | Docs audit: the docs are wrong | docs; rewrite with `writing-docs`, then the docs gate again |
 | Docs audit: the code is wrong | implement (docs reports it, never fixes code), then verify, then docs |

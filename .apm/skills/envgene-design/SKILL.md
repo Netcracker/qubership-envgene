@@ -57,7 +57,10 @@ upstream `design.md`; the stage writes `component-design.md` from `proposal.md` 
    Do not turn it into an approach. Once every row is `tracked` or `new-in-repo`, map the code paths that handle each
    spec scenario and turn each accepted cost and consequence, from the proposal or the upstream design, into a
    constraint. What the code does not settle is a question, not an
-   assumption.
+   assumption. On a performance-sensitive path (`AGENTS.md`, section Commands, Performance), also read how the code
+   that the change replaces runs: what runs in parallel, its limits and the settings that set them, and the external
+   requests per item, each with its file:line. That reading is the Base line of the Performance section, and a
+   setting it finds (an environment variable, a pipeline parameter) is a constraint under invariant I-3.
 3. **Brainstorm - diverge on HOW.** With the developer, over what the inputs leave open: everything the proposal,
    the specs and an upstream `design.md` decided is a constraint, not an option. The method is adapted from
    the superpowers brainstorming skill (see Attribution):
@@ -88,6 +91,10 @@ upstream `design.md`; the stage writes `component-design.md` from `proposal.md` 
      code must keep). The team rules of `envgene-code-review` and the invariants of `AGENTS.md` (section
      Architecture: boundaries and invariants) apply to every change and are not copied here; an approach that breaks
      an invariant is not an option.
+   - **Performance:** the Base, Decision and Check lines of the template on a performance-sensitive path, or
+     `Not on a performance-sensitive path.` Each approach of step 4 states its cost against the Base line: what runs
+     in parallel, the requests per item, the limits. An approach with less parallelism or more requests per item
+     than the Base names it as a trade-off, and the developer accepts it with the approach.
 7. **Scope check.** If the decision changes the scope, the set of tasks or a spec, stop: the change returns to the
    propose gate. A change that only refines the implementation may update `tasks.md` without a new approval.
 8. **Validate.** `openspec validate <id> --strict --no-interactive; echo "exit=$?"`, then the row:

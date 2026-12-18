@@ -13,6 +13,7 @@ one `rest` agent per shard.
 | `tests` | Do the tests check the real thing and fail without the change? | code, tests | changed lines of tests, plus code lines without a changed test |
 | `security` | Can the change leak, inject or weaken anything? | code, tests, contracts | added lines with a security keyword (code and contracts only) x 5, plus dependency files |
 | `compat` | Do existing inputs, outputs and interfaces still work? | code, contracts | changed lines of contracts |
+| `perf` | Is the step as fast as before, within the budget of `proposal.md`? | code, contracts | changed lines of code with a network, concurrency or session keyword x 10 |
 | `rules` | Does the diff follow the team rules? | code, tests | a quarter of the changed lines of code and tests |
 | `docs` | Are docs, glossary, tasks and ledger true for the change? | docs, openspec | changed lines of docs |
 
@@ -31,6 +32,9 @@ lines:
 | JSON or YAML keys removed or renamed in a contract file (schemas, pipeline YAML, templates) | `compat` | forces the axis |
 | `"required"` added in a JSON file | `compat` | forces the axis |
 | CLI arguments or environment variables changed (`add_argument`, `@Option`, `@Parameter`, `getenv`, `environ`) | `compat` | forces the axis |
+| an environment variable that the base reads and the head reads nowhere, also when its `getenv` was in a deleted file; the signal names it and the docs that still mention it | `compat` | forces the axis |
+| concurrency changed or removed (`ThreadPoolExecutor`, `max_workers`, `asyncio.gather`, `TaskGroup`, `TCPConnector`, `Semaphore`, a `*_LIMIT` or `*_WORKERS` name) | `perf` | forces the axis |
+| a dependency file changes the version of `qubership-pipelines-common-library` or another client library | `perf` | forces the axis |
 | error handling changed (`except`, `catch`, `raise`, `throw`, `finally`, `sys.exit`) | `correctness` | +10 per line |
 
 What these patterns cannot see (a default or a meaning changed under the same name, a step moved to another job), the
@@ -47,7 +51,8 @@ branch name and the Why section of `proposal.md`:
 | schema, migrat, backward, breaking, deprecat, upgrade, bump | `compat` |
 | bug, crash, regress, incorrect, wrong | `correctness` |
 | flaky, hermetic, coverage | `tests` |
-| commit type `fix:` / `feat:` / `test:` / `docs:` / `refactor:` | `correctness` / `spec` / `tests` / `docs` / `rules` |
+| perf, performance, latency, throughput, slow, faster, parallel, concurren, bulk, replace, rewrite | `perf` |
+| commit type `fix:` / `feat:` / `test:` / `docs:` / `refactor:` / `perf:` | `correctness` / `spec` / `tests` / `docs` / `rules` / `perf` |
 
 An axis named by a keyword is forced and gets the top score plus 2; an axis named only by the commit type, the top score plus 1.
 So the axis the change is about is always main and comes first: a security fix is reviewed first of all for security.
@@ -120,6 +125,27 @@ Every agent may read any file of the repository for context. It answers for ever
 - Pipeline parameters, CLI arguments, environment variables: names, defaults, meaning.
 - Output of the Effective Set and of the generated environment: paths, file names, key order where it matters.
 - Docker images and build files: base image, entry point, paths the pipeline relies on.
+- An environment variable that the base reads and the head no longer reads: the signal names it. A variable still
+  documented (a README, `docs/`) is a critical finding under I-3, unless `proposal.md` marks it **BREAKING**.
+
+## perf: performance
+
+- The `perf` rows of `envgene-verification` for `head` (`references/ledger.md` of `envgene-orchestration`, Gate rows).
+  A change on a performance-sensitive path (`AGENTS.md`, section Commands, Performance) without a `perf` row within
+  the budget of `proposal.md`, or with `not on a performance-sensitive path` while the diff is on one, is an
+  important finding.
+- The Performance section of `component-design.md`: the code matches its Decision line. More parallelism or fewer
+  requests claimed there than the code has is an important finding.
+- External calls in a loop, one after another, where the base made them at the same time or the calls are
+  independent: name the loop and the calls.
+- A new client, session, provider or connection pool per item, where one per registry or per run would do: the item
+  pays a new connection and, over TLS, a handshake each time.
+- A concurrency limit lower than the base, or a limit fixed in code where the base read it from a setting.
+- A response read whole into memory where it could be streamed to its file, or read in small chunks in a loop.
+- A library or client swapped for another: its default concurrency, retries, timeouts and pool size against the
+  ones of the base, read in the code of the library.
+- What a `perf` row cannot show: the scenario covers the changed path with the inputs of the change (several
+  registries, large files, many applications). A path the scenario does not reach is named.
 
 ## rules: team rules
 
