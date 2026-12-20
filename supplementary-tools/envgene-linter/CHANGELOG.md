@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.2.9](#129)
 - [1.2.8](#128)
 - [1.2.7](#127)
 - [1.2.6](#126)
@@ -21,6 +22,21 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.9
+
+- The TPL-11 public-host hint names the host `${CLOUD_PUBLIC_HOST}` contains
+  for this cloud.
+  A copied `deployParameters` literal uses
+  `Replace it with ${CLOUD_PUBLIC_HOST}, which contains **host**.`
+- TPL-11 reads parameter sets and Cloud Passport sections that exist before
+  generation, not only `tenant.yml`, `cloud.yml`, and namespace files.
+- TPL-11 leaves a public-host literal silent when one parameter set or Cloud
+  Passport is read by clouds whose `${CLOUD_PUBLIC_HOST}` values differ.
+- Discovery skips a Cloud Passport path that resolves outside the repository
+  or into `.git`. An internal alias stays indexed.
+- A `.gitignore` that is not valid UTF-8 stays unchanged. The check still
+  writes both reports, prints `cannot update .gitignore`, and exits 0.
 
 ## 1.2.8
 

@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from envgene_linter.html_report import REPORT_FILENAME, ensure_report_ignored, render_html, report_path
 from envgene_linter.model import Action, Finding, IssueType, Location, Severity
 
@@ -205,6 +207,15 @@ def test_ensure_report_ignored_skips_when_present(tmp_path):
     before = gitignore.read_bytes()
     ensure_report_ignored(tmp_path)
     assert gitignore.read_bytes() == before
+
+
+def test_ensure_report_ignored_leaves_non_utf8_bytes(tmp_path):
+    gitignore = tmp_path / ".gitignore"
+    original = b"\xff\xfe*.pyc\n"
+    gitignore.write_bytes(original)
+    with pytest.raises(UnicodeDecodeError):
+        ensure_report_ignored(tmp_path)
+    assert gitignore.read_bytes() == original
 
 
 def test_place13_approval_suggestion_is_a_chip_and_two_paragraphs():

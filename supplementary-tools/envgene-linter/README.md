@@ -14,7 +14,8 @@ It ignores YAML comments and allows `.j2` files regardless of their directory.
 TPL-4 reviews missing presence protection. TPL-6 checks template statements and allows filters and raw blocks.
 TPL-6 also reviews unsupported or unconfirmed legacy-expression compatibility after modeling EnvGene processing.
 The linter does not generate environments, render Jinja templates, or automatically fix configuration files.
-Checks run locally without network calls.
+Most checks run locally. PLACE-13 downloads Helm charts when the instance has a solution descriptor,
+unless you pass `--helm-parameter-catalog`.
 
 ## Contents
 
@@ -29,6 +30,15 @@ Checks run locally without network calls.
 - [JSON reports](#json-reports)
 - [Implemented rules](#implemented-rules)
   - [PLACE-12 template-default candidates](#place-12-template-default-candidates)
+  - [PLACE-10 directory mapping](#place-10-directory-mapping)
+  - [SEC-1 detection limits](#sec-1-detection-limits)
+  - [SEC-3 runtime parameters](#sec-3-runtime-parameters)
+  - [SEC-4 Credential pair references](#sec-4-credential-pair-references)
+  - [SEC-5 secret-protection review](#sec-5-secret-protection-review)
+  - [INT-2 reference resolution](#int-2-reference-resolution)
+  - [INT-4 candidates for review](#int-4-candidates-for-review)
+  - [INT-3 definitions at multiple scopes](#int-3-definitions-at-multiple-scopes)
+  - [NAME-8 default passport naming](#name-8-default-passport-naming)
 - [Build-time rule switches](#build-time-rule-switches)
 - [What is checked](#what-is-checked)
 - [Exit codes and CI](#exit-codes-and-ci)
@@ -121,7 +131,7 @@ envgene-linter check -r TPL-11
 
 The second command uses the current directory.
 It still reports a repeated environment name and a copied cluster public host.
-The public-host hint is `${CLOUD_PUBLIC_HOST}`.
+The public-host hint is `Replace it with ${CLOUD_PUBLIC_HOST}, which contains **host**.`
 
 Every successful check writes both reports and adds their filenames to the checked repository's `.gitignore`.
 See [HTML reports](#html-reports) and [JSON reports](#json-reports) for details.
@@ -235,7 +245,7 @@ Omit `-t` to check only the instance.
 From the instance repository root, `envgene-linter check -r TPL-11` is enough.
 That run still reports a repeated environment name and a `deployParameters` copy of the cluster public host.
 
-`NAME-1`, `NAME-3`, and `NAME-4` are off in the current build.
+`PLACE-1`, `NAME-1`, `NAME-3`, and `NAME-4` are off in the current build.
 Naming one of them runs it for that command and does not change the build flags.
 The report lists only the rules from that command.
 Rules that did not run are omitted, including enabled rules you left out.
@@ -369,7 +379,7 @@ The table lists the 24 rules enabled by default. Each link opens the processing 
 | [TPL-1](/supplementary-tools/envgene-linter/docs/algorithms/tpl1.md)         | Jinja in active YAML outside supported descriptor fields, or ambiguous template syntax                                 | Warning / Fix or Information / Review     |
 | [TPL-4](/supplementary-tools/envgene-linter/docs/algorithms/tpl4.md)         | Potentially optional Jinja references without recognized presence protection                                           | Information / Review                      |
 | [TPL-6](/supplementary-tools/envgene-linter/docs/algorithms/tpl6.md)         | Prohibited Jinja statements and loop sources, with filters and raw blocks allowed                                      | Warning / Fix or Information / Review     |
-| [TPL-11](/supplementary-tools/envgene-linter/docs/algorithms/tpl11.md)       | A literal repeats a `current_env` scalar the instance already derives                                                  | Warning / Fix                             |
+| [TPL-11](/supplementary-tools/envgene-linter/docs/algorithms/tpl11.md)       | A literal repeats a derived value, including a copied environment name or public host                                  | Warning / Fix                             |
 
 Four rules are implemented but disabled by default:
 [PLACE-1](/supplementary-tools/envgene-linter/docs/algorithms/place1.md),
@@ -377,6 +387,7 @@ Four rules are implemented but disabled by default:
 [NAME-3](/supplementary-tools/envgene-linter/docs/algorithms/name3.md), and
 [NAME-4](/supplementary-tools/envgene-linter/docs/algorithms/name4.md).
 PLACE-1 remains in the package. Its build flag keeps that rule id out of the check and the reports.
+Rule IDs refer to the [configuration standard](/docs/configuration-standard.md).
 See the [coverage matrix](/supplementary-tools/envgene-linter/docs/rule-applicability-matrix.md) for the remaining standard rules.
 
 ### PLACE-12 template-default candidates
@@ -533,13 +544,14 @@ See [TPL-1](/supplementary-tools/envgene-linter/docs/algorithms/tpl1.md) for the
 TPL-4 and TPL-6 inspect `.j2` files under `templates/` and generator-rendered descriptor fields without bindings.
 TPL-4 reviews source protection without proving that an input is absent. TPL-6 does not impose a nesting limit.
 TPL-6 compatibility checks also inspect potential legacy expressions in configuration YAML.
-TPL-11 checks `templates/` and `configuration/` for a literal `current_env` scalar.
+TPL-11 checks `templates/` and `configuration/` for a literal derived value.
 When the repository has environments, the literal must equal a `current_env` value from those environments.
 Inside `deployParameters`, a matching calculator macro is reported on that macro's own key.
 Pass `--template-repo` to read the template from another repository.
 Instance objects are checked without that option.
 A repeated environment name and a `deployParameters` copy of the cluster public host are findings there.
-`${CLOUD_PUBLIC_HOST}` is the hint for that public host.
+The public-host hint is `Replace it with ${CLOUD_PUBLIC_HOST}, which contains **host**.`
+A parameter set shared by clouds with different public hosts keeps the concrete host.
 Use `-i`, or run the command from the instance repository root.
 A value that already reads the generation context stays silent.
 Root GSF/CI `description_template*.yml` or `.yaml` files are excluded.

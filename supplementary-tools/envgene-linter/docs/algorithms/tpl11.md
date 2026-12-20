@@ -40,17 +40,26 @@ A repository that already contains `environments/` and `templates/` needs only t
 
 The Effective Set calculator expands `${...}` from parameter maps on the instance objects it reads:
 `tenant.yml`, `cloud.yml`, `Namespaces/<folder>/namespace.yml`, and application YAML under `Applications/`.
-Inside `deployParameters`, `e2eParameters`, `technicalConfigurationParameters`, or
-`globalE2EParameters.environmentParameters`, a repeated environment name points at the parameter that already holds it.
+Those files appear only after generation. Before that, the same maps are the parameter sets named in
+`envTemplate.envSpecificParamsets`, `envSpecificE2EParamsets`, and `envSpecificTechnicalParamsets`,
+plus Cloud Passport sections that generation copies into `deployParameters`.
+The check reads whichever of these files the repository already has.
+
+Inside one of those maps, a repeated environment name points at the parameter that already holds it.
 The source is `environmentName` when that key is present, otherwise `ENVIRONMENT_NAME`, otherwise `DEPLOYMENT_ENV`.
 `inventory.environmentName` is not a calculator parameter, so a single copy of the name stays silent.
 `{{ current_env.name }}` stays the hint for a template.
 
-Inside `deployParameters`, a literal equal to the cluster public host points at `${CLOUD_PUBLIC_HOST}`.
-One copy is enough. The calculator fills that macro from Cloud `publicUrl`, and from the cluster
-public host when `cloud.yml` is not generated yet. `publicUrl` is that source, so the field stays
-silent. The key `CLOUD_PUBLIC_HOST` stays silent as well, because a value there replaces the macro
-instead of reading it. `e2eParameters` and `technicalConfigurationParameters` do not receive the macro.
+Inside a deploy map, a literal equal to this cloud's public host points at `${CLOUD_PUBLIC_HOST}`.
+The hint names the host that macro contains for this cloud.
+One copy is enough. The host is `cloud.CLOUD_PUBLIC_HOST` when the passport has that key, because passport
+processing writes it to Cloud `publicUrl`. Otherwise it is the `clusterUrl` hostname with `api.` removed
+when `clusterUrl` is present, including an empty value.
+A plain `CLOUD_PUBLIC_HOST` key in a cloud or namespace parameter set replaces that host for its scope.
+`publicUrl` and the key `CLOUD_PUBLIC_HOST` stay silent.
+Pipeline and runtime parameter sets do not receive the macro, so a host literal there stays silent.
+A parameter set or Cloud Passport read by clouds with different public hosts keeps a concrete host
+literal. `${CLOUD_PUBLIC_HOST}` would keep that literal on one cloud and change it on the other.
 
 A template repository with no `environments/` directory still runs TPL-11.
 TPL-1, TPL-4, TPL-6, and TPL-11 are the checks that run on that repository.
@@ -161,6 +170,7 @@ The card has three lines.
 The first names the parameter and the kind of fact.
 The second quotes the value.
 The third tells which context expression replaces it.
+For a copied public host, the third line also names the host the macro contains.
 The check does not render templates or rewrite files.
 An unreadable file produces a skip for that file.
 Other files remain eligible.

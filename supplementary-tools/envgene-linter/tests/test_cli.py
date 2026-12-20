@@ -549,11 +549,15 @@ def test_html_keeps_existing_gitignore_lines(repo):
 def test_html_non_utf8_gitignore_keeps_exit_0(repo):
     repo.env("cluster-01", "env-01", deploy={"cloud": ["env-params"]})
     repo.env_paramset("cluster-01", "env-01", "env-params", {"ONLY": 1})
-    (repo.root / ".gitignore").write_bytes(b"\xff\xfe*.pyc\n")
+    original = b"\xff\xfe*.pyc\n"
+    gitignore = repo.root / ".gitignore"
+    gitignore.write_bytes(original)
     result = CliRunner().invoke(main, ["check", str(repo.root), "--console"])
     assert result.exit_code == 0
     assert (repo.root / REPORT_FILENAME).is_file()
     assert "HTML report saved here:" in result.stderr
+    assert "cannot update .gitignore" in result.stderr
+    assert gitignore.read_bytes() == original
     combined = f"{result.stdout}{result.stderr}{result.output}"
     assert "Traceback" not in combined
     assert "UnicodeDecodeError" not in combined

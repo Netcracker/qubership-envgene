@@ -1,8 +1,7 @@
 # Releasing EnvGene Linter
 
-The initial alpha release is `0.0.1`. Its PyPI development-status classifier is
-Alpha; the version itself is a normal release version, not a PEP 440 prerelease
-such as `0.0.1a1`.
+The package version lives in `pyproject.toml`. The PyPI development-status
+classifier is Production/Stable. Use a new `X.Y.Z` version for every upload.
 
 For installation and use without publication, follow
 [Build and run locally](/supplementary-tools/envgene-linter/docs/local-build.md).
@@ -55,7 +54,7 @@ A new release is required to update the description on PyPI.
 4. Update the [changelog](/supplementary-tools/envgene-linter/CHANGELOG.md) with the release changes and migration instructions.
    Finalize the version heading and remove any unreleased marker before building the release.
    PyPI preserves the description uploaded with that version.
-5. Choose a new version, such as `0.0.3`. The GitHub Actions workflow sets it in the build
+5. Choose a new version. The GitHub Actions workflow sets it in the build
    and synchronizes `pyproject.toml` and `.github/release-drafter-config.yml` after publication.
    For a manual build, set the version before building.
    PyPI does not allow replacing an uploaded distribution with another file of the same name.
@@ -63,8 +62,8 @@ A new release is required to update the description on PyPI.
 ## Build and check locally
 
 Run from `supplementary-tools/envgene-linter` with Python 3.12 or newer.
-The commands below use `0.0.3` as the release version. For a manual build, set
-`project.version` in `pyproject.toml` to `0.0.3` first:
+Read the version from the checkout. For a manual build, set `project.version` in
+`pyproject.toml` first:
 
 ```bash
 python3 -m venv .release-venv
@@ -72,7 +71,8 @@ source .release-venv/bin/activate
 python -m pip install -e '.[dev,release]'
 python -m pytest -q
 python -m build
-python -m twine check --strict dist/qubership_envgene_linter-0.0.3.tar.gz dist/qubership_envgene_linter-0.0.3-py3-none-any.whl
+LINTER_VERSION=$(python -c 'import pathlib, tomllib; print(tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"])')
+python -m twine check --strict "dist/qubership_envgene_linter-${LINTER_VERSION}.tar.gz" "dist/qubership_envgene_linter-${LINTER_VERSION}-py3-none-any.whl"
 python scripts/check_dist.py
 ```
 
@@ -81,11 +81,13 @@ that archive. This verifies that the source archive includes the required code.
 When build dependencies are already installed, `python -m build --no-isolation`
 can perform the same builds without downloading build tools.
 
-Test the wheel in another virtual environment, outside the source checkout:
+Test the wheel in another virtual environment, outside the source checkout.
+Stay in `supplementary-tools/envgene-linter`, or return there, so `dist/` resolves:
 
 ```bash
+LINTER_VERSION=$(python -c 'import pathlib, tomllib; print(tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"])')
 python3 -m venv /tmp/envgene-linter-smoke
-/tmp/envgene-linter-smoke/bin/python -m pip install dist/qubership_envgene_linter-0.0.3-py3-none-any.whl
+/tmp/envgene-linter-smoke/bin/python -m pip install "dist/qubership_envgene_linter-${LINTER_VERSION}-py3-none-any.whl"
 /tmp/envgene-linter-smoke/bin/python -m pip check
 /tmp/envgene-linter-smoke/bin/envgene-linter --help
 /tmp/envgene-linter-smoke/bin/envgene-linter check --help
@@ -99,7 +101,7 @@ Confirm that the default output contains the absolute report path and no finding
 ## Publish from GitHub Actions
 
 Run **Publish to PyPI: qubership-envgene-linter** from the Actions tab. Enter the
-release version as strict SemVer (`X.Y.Z`, for example `0.0.3`).
+release version as strict SemVer (`X.Y.Z`).
 
 The workflow publishes when the run is on upstream `feature/envgene-linter-dev`
 or `main` in `Netcracker/qubership-envgene`. Forks and other branches build and
@@ -121,7 +123,8 @@ Workflow file:
 Only run this after completing the checks and confirming the release contents:
 
 ```bash
-python -m twine upload dist/qubership_envgene_linter-0.0.3.tar.gz dist/qubership_envgene_linter-0.0.3-py3-none-any.whl
+LINTER_VERSION=$(python -c 'import pathlib, tomllib; print(tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"])')
+python -m twine upload "dist/qubership_envgene_linter-${LINTER_VERSION}.tar.gz" "dist/qubership_envgene_linter-${LINTER_VERSION}-py3-none-any.whl"
 ```
 
 Authenticate through Twine's supported interactive or trusted-publishing flow.
@@ -133,26 +136,9 @@ builds. Prefer the GitHub Actions workflow above for a normal release.
 After publication, verify installation in a fresh environment:
 
 ```bash
-python -m pip install --no-cache-dir qubership-envgene-linter==0.0.3
+LINTER_VERSION=$(python -c 'import pathlib, tomllib; print(tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"])')
+python -m pip install --no-cache-dir "qubership-envgene-linter==${LINTER_VERSION}"
 envgene-linter --help
 ```
 
 Official reference: [Packaging Python Projects](https://packaging.python.org/en/latest/tutorials/packaging-projects/)
-
-## Local verification on 2026-09-22
-
-- Branch: `dev`, created from the current `feat/place8` checkout, preserving all
-  working-tree changes. No commit, push or PyPI upload was performed.
-- Interpreter: Python 3.14. Python 3.12 is declared as the minimum but was not
-  available locally for a separate compatibility run.
-- Full suite: **613 passed**.
-- Source archive and wheel built with `python -m build --no-isolation`;
-  the wheel was built from the source archive.
-- `twine check --strict`: both distributions passed.
-- `scripts/check_dist.py`: both distribution file allowlists passed.
-- Wheel installed into a fresh virtual environment using local dependency wheels;
-  `pip check` reported no broken requirements.
-- From outside the checkout: package version and import location, CLI help,
-  a synthetic missing-reference INT-2 finding, HTML output, `.gitignore` update
-  and invalid-path exit status were verified.
-- License confirmation and PyPI project ownership remain outstanding.
