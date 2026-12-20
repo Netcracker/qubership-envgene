@@ -1,0 +1,121 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Inventory Template",
+  "description": "Inventory of the source environment after the export schemas are applied. Result of export, input of generate and update",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "definitions": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "place",
+        "content"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the Inventory object"
+        },
+        "place": {
+          "type": "string",
+          "enum": [
+            "env",
+            "cluster",
+            "site"
+          ],
+          "description": "Level of the object in the source environment"
+        },
+        "content": {
+          "type": "object",
+          "description": "Content of the object after the export schema is applied"
+        }
+      }
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "const": "v1"
+    },
+    "kind": {
+      "const": "InventoryTemplate"
+    },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "name",
+        "source",
+        "generatedAt"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the template"
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[^/@]+/[^/@]+@.+$",
+          "description": "<cluster>/<env>@<commit> of the source environment"
+        },
+        "generatedAt": {
+          "type": "string",
+          "description": "Export time, date-time"
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "envDefinition"
+      ],
+      "properties": {
+        "envDefinition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "content"
+          ],
+          "properties": {
+            "content": {
+              "type": "object",
+              "description": "Environment Inventory after the export schema is applied"
+            }
+          }
+        },
+        "paramSets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/entry"
+          }
+        },
+        "credentials": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/entry"
+          }
+        },
+        "resourceProfiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/entry"
+          }
+        },
+        "sharedTemplateVariables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/entry"
+          }
+        }
+      }
+    }
+  }
+}

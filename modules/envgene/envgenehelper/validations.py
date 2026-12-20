@@ -8,6 +8,8 @@ from envgene_shared.utils.business_utils import get_schema_dir, to_bool
 from envgene_shared.utils.collections_utils import split_multi_value_param
 from envgenehelper import check_for_cyrillic, findAllYamlsInDir, check_dir_exists, \
     get_cluster_name_from_full_name, get_environment_name_from_full_name, check_environment_is_valid_or_fail
+from .creds_helper import is_envgenenullvalue
+from .errors import ValidationError
 
 project_dir = os.getenv('CI_PROJECT_DIR') or os.getenv('GITHUB_WORKSPACE')
 logger.info(f"Info about project_dir: {project_dir}")
@@ -94,3 +96,29 @@ def check_passport_params(get_passport):
         else:
             logger.error(f'File configuration/integration.yml not exists in {integration_path}')
             raise ReferenceError("Execution is aborted as validation is not successful. See logs above.")
+
+
+def find_envgenenullvalue_paths(data: object, prefix: str = "") -> list[str]:
+    """Dotted paths of every envgeneNullValue leaf in a nested structure, in document order.
+
+    A list index is written as ``[i]`` with no leading dot, e.g. ``envTemplate.sharedTemplateVariables[1]``.
+    """
+    paths: list[str] = []
+    if isinstance(data, dict):
+        for key, value in data.items():
+            child = f"{prefix}.{key}" if prefix else str(key)
+            paths.extend(find_envgenenullvalue_paths(value, child))
+    elif isinstance(data, list):
+        for index, value in enumerate(data):
+            paths.extend(find_envgenenullvalue_paths(value, f"{prefix}[{index}]"))
+    elif is_envgenenullvalue(data):
+        paths.append(prefix)
+    return paths
+
+
+def validate_env_definition_has_no_null_values(env_definition: dict, file_name: str) -> None:
+    """Raise ValidationError if the Environment Inventory still holds envgeneNullValue; the build is blocked
+    until every such value is set in the environment."""
+    paths = find_envgenenullvalue_paths(env_definition)
+    if paths:
+        raise ValidationError(f"{file_name} contains envgeneNullValue; set a value for: {', '.join(paths)}")
