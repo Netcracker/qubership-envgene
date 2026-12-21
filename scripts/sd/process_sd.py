@@ -8,8 +8,9 @@ from artifact_searcher.utils import models as artifact_models
 from build_env.namespace_render import compute_namespace_map
 from envgenehelper.business_helper import get_version
 from envgene_shared.utils.collections_utils import split_multi_value_param
+from envgenehelper.config_helper import APPDEFS_DIRNAME, REGDEFS_DIRNAME, appregdef_lookup_dirs
 from envgenehelper.env_helper import Environment
-from envgenehelper.file_helper import identify_yaml_extension, deleteFileIfExists
+from envgenehelper.file_helper import deleteFileIfExists
 from envgene_shared.utils.logger import logger
 from envgenehelper.plugin_engine import PluginEngine
 from envgenehelper.sd_helper import (basic_merge_multiple, MergeType, calculate_merge_mode,
@@ -19,8 +20,6 @@ from typing_extensions import deprecated
 
 from pipeline.pipeline_parameters import PipelineParametersHandler
 
-
-APPDEFS_DIRNAME = "AppDefs"
 
 MERGE_METHODS = {
     MergeType.BASIC: helper.basic_merge,
@@ -221,11 +220,11 @@ def get_appdef_for_app(appver: str, plugins: PluginEngine, ctx) -> artifact_mode
     for result in results:
         if result is not None:
             return result
-    app_defs_path = str(ctx.committed_regdefs_dir.parent / APPDEFS_DIRNAME.lower())
-    reg_defs_path = str(ctx.transient_regdefs_dir or ctx.committed_regdefs_dir)
-    app_def_path = identify_yaml_extension(f"{app_defs_path}/{app_name}")
+    appregdef_dirs = appregdef_lookup_dirs(ctx.work_dir, ctx.full_env_name)
+    app_def_path = helper.find_yaml_in_dirs(app_name, appregdef_dirs[APPDEFS_DIRNAME])
     app_dict = helper.openYaml(app_def_path, safe_load=True)
-    reg_def_path = identify_yaml_extension(f"{reg_defs_path}/{app_dict['registryName']}")
+    reg_defs_dirs = [ctx.transient_regdefs_dir] if ctx.transient_regdefs_dir else appregdef_dirs[REGDEFS_DIRNAME]
+    reg_def_path = helper.find_yaml_in_dirs(app_dict['registryName'], reg_defs_dirs)
     app_dict['registry'] = artifact_models.parse_registry(helper.openYaml(reg_def_path, safe_load=True))
     app_def = artifact_models.Application.model_validate(app_dict)
     return app_def

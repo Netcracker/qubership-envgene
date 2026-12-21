@@ -59,12 +59,14 @@ def _add_dir_to_zip(zf: zipfile.ZipFile, source_dir: Path, arc_prefix: str) -> N
             zf.write(path, arcname=f"{arc_prefix}/{path.relative_to(source_dir).as_posix()}")
 
 
-def _build_env_template_zip(dest_path: Path, bundle_name: str) -> None:
-    """Zip templates/ from the shared "common" fixtures plus the bundle's own overrides,
-    mirroring the "{{ templates_dirs.common }}" split the templates themselves reference."""
+def _build_env_template_zip(dest_path: Path, *bundle_names: str) -> None:
+    """Zip templates/ from the shared "common" fixtures plus each bundle's own files in order,
+    mirroring the "{{ templates_dirs.common }}" split the templates themselves reference.
+    Later bundles add to or replace files of earlier ones."""
     with zipfile.ZipFile(dest_path, "w") as z:
         _add_dir_to_zip(z, _MOCK_NEXUS_FIXTURES / "common", "templates")
-        _add_dir_to_zip(z, _MOCK_NEXUS_FIXTURES / bundle_name, "templates")
+        for bundle_name in bundle_names:
+            _add_dir_to_zip(z, _MOCK_NEXUS_FIXTURES / bundle_name, "templates")
 
 
 # Template Descriptor shared by the envTemplate.bgNsArtifacts.origin/peer mock artifacts. Both
@@ -99,6 +101,13 @@ def mock_nexus(tmp_path_factory):
     art_dir = base_dir / "release" / "org" / "test" / "test-artifact" / "v1"
     _write_maven_manifest(art_dir, "test-artifact-v1.json", "test-artifact", "v1")
     _build_env_template_zip(art_dir / "test-artifact-v1.zip", "default-env-template")
+
+    # "placement-env-template:v1" - the default env template plus an AppDef whose content
+    # depends on the environment name, so two environments render one definition name
+    # differently. Used by the app_reg_defs_placement scenarios only.
+    placement_dir = base_dir / "release" / "org" / "test" / "placement-env-template" / "v1"
+    _write_maven_manifest(placement_dir, "placement-env-template-v1.json", "placement-env-template", "v1")
+    _build_env_template_zip(placement_dir / "placement-env-template-v1.zip", "default-env-template", "placement-env-template")
 
     # "test-artifact:v2" - the BG Domain peer-side artifact pin used in the BGD warmup scenario,
     # deliberately a different version string from "test-artifact:v1" so the before/after sync

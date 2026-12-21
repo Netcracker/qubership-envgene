@@ -1,9 +1,12 @@
 import os
+from pathlib import Path
 
 import pytest
+import yaml
 from envgenehelper import SD_FILE_NAME, OperationType
 from envgenehelper.effective_set_helper import GenerationMode
 from envgenehelper.env_helper import Environment
+from envgenehelper.plugin_engine import PluginEngine
 from envgene_shared.crypto.cred_store import open_cred_store
 from envgene_shared.utils.logger import logger
 
@@ -14,7 +17,7 @@ os.environ['ENVIRONMENT_NAME'] = "temporary"
 os.environ['CLUSTER_NAME'] = "temporary"
 os.environ['CI_PROJECT_DIR'] = "temporary"
 
-from sd.process_sd import handle_sd
+from sd.process_sd import get_appdef_for_app, handle_sd
 from pipeline.pipeline_parameters import PipelineParametersHandler
 
 TEST_CASES_POSITIVE = [
@@ -94,3 +97,109 @@ class TestSdProcessArtifact(BaseTest):
 
         assert_sd_contents(self.test_data_dir, env.env_path, test_case_name, test_suits_map)
         logger.info(f"=====SUCCESS - {test_case_name}======")
+
+
+APP_DEF = {
+    "name": "app-1",
+    "registryName": "registry-1",
+    "artifactId": "artifactId",
+    "groupId": "groupId",
+    "supportParallelDeploy": True,
+    "deployParameters": {},
+    "technicalConfigurationParameters": {},
+}
+
+REG_DEF = {
+    "name": "registry-1",
+    "credentialsId": "credentials-1",
+    "mavenConfig": {
+        "repositoryDomainName": "https://maven.example.com/",
+        "targetSnapshot": "snapshot",
+        "targetStaging": "staging",
+        "targetRelease": "release",
+    },
+    "dockerConfig": {},
+}
+
+
+def _write(path: Path, content: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(content))
+
+
+def _ctx() -> PipelineParametersHandler:
+    return PipelineParametersHandler.from_env()
+
+
+def _plugins() -> PluginEngine:
+    return PluginEngine(plugins_dir="/module/scripts/plugins/handle_sd_plugins")
+
+
+class TestGetAppdefForApp:
+    @pytest.fixture(autouse=True)
+    def pipeline_env(self, monkeypatch, tmp_path):
+        saved_environ = dict(os.environ)
+        monkeypatch.setenv("CI_PROJECT_DIR", str(tmp_path))
+        monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01")
+        monkeypatch.setenv("PIPELINE_TYPE", "")
+        monkeypatch.setenv("JSON_SCHEMAS_DIR", str(Path(__file__).resolve().parents[3] / "schemas"))
+        (tmp_path / "configuration").mkdir()
+        (tmp_path / "configuration" / "config.yml").write_text("crypt: false\n")
+        _write(tmp_path / "regdefs" / "registry-1.yml", REG_DEF)
+        yield
+        os.environ.clear()
+        os.environ.update(saved_environ)
+
+    @pytest.mark.unit
+    def test_root_appdef_wins_over_env_appdef(self, tmp_path):
+        _write(tmp_path / "appdefs" / "app-1.yml", {**APP_DEF, "artifactId": "root-artifact"})
+        _write(tmp_path / "environments" / "cluster-01" / "env-01" / "AppDefs" / "app-1.yml",
+               {**APP_DEF, "artifactId": "env-artifact"})
+
+        app_def = get_appdef_for_app("app-1:1.0.0", _plugins(), _ctx())
+
+        assert app_def.artifact_id == "root-artifact"
+
+    @pytest.mark.unit
+    def test_env_appdef_is_used_when_root_has_none(self, tmp_path):
+        _write(tmp_path / "environments" / "cluster-01" / "env-01" / "AppDefs" / "app-1.yml",
+               {**APP_DEF, "artifactId": "env-artifact"})
+
+        app_def = get_appdef_for_app("app-1:1.0.0", _plugins(), _ctx())
+
+        assert app_def.artifact_id == "env-artifact"
+
+    @pytest.mark.unit
+    def test_root_regdef_wins_over_env_regdef(self, tmp_path):
+        _write(tmp_path / "appdefs" / "app-1.yml", APP_DEF)
+        _write(tmp_path / "environments" / "cluster-01" / "env-01" / "RegDefs" / "registry-1.yml",
+               {**REG_DEF, "mavenConfig": {**REG_DEF["mavenConfig"], "targetRelease": "env-release"}})
+
+        app_def = get_appdef_for_app("app-1:1.0.0", _plugins(), _ctx())
+
+        assert app_def.registry.maven_config.target_release == "release"
+
+    @pytest.mark.unit
+    def test_env_regdef_is_used_when_root_has_none(self, tmp_path):
+        (tmp_path / "regdefs" / "registry-1.yml").unlink()
+        _write(tmp_path / "appdefs" / "app-1.yml", APP_DEF)
+        _write(tmp_path / "environments" / "cluster-01" / "env-01" / "RegDefs" / "registry-1.yml",
+               {**REG_DEF, "mavenConfig": {**REG_DEF["mavenConfig"], "targetRelease": "env-release"}})
+
+        app_def = get_appdef_for_app("app-1:1.0.0", _plugins(), _ctx())
+
+        assert app_def.registry.maven_config.target_release == "env-release"
+
+    @pytest.mark.unit
+    def test_transient_regdef_is_used_before_root_and_env(self, tmp_path):
+        transient_regdefs_dir = tmp_path / "tmp" / "envgene-regdefv2-adapter" / "RegDefs"
+        _write(transient_regdefs_dir / "registry-1.yml",
+               {**REG_DEF, "mavenConfig": {**REG_DEF["mavenConfig"], "targetRelease": "transient-release"}})
+        _write(tmp_path / "appdefs" / "app-1.yml", APP_DEF)
+        _write(tmp_path / "environments" / "cluster-01" / "env-01" / "RegDefs" / "registry-1.yml", REG_DEF)
+        ctx = _ctx()
+        ctx.transient_regdefs_dir = transient_regdefs_dir
+
+        app_def = get_appdef_for_app("app-1:1.0.0", _plugins(), ctx)
+
+        assert app_def.registry.maven_config.target_release == "transient-release"

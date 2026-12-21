@@ -1,8 +1,12 @@
 import os
 
-REPO_ROOT_PATHS = [
+ROOT_DEFINITION_PATHS = (
     "appdefs/",
     "regdefs/",
+)
+
+REPO_ROOT_PATHS = [
+    *ROOT_DEFINITION_PATHS,
     "configuration/",
     "sboms/",
     "templates/",

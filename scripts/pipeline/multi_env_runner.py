@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -8,6 +9,7 @@ from pathlib import Path
 
 from envgene_shared.utils.logger import logger
 from envgenehelper.business_helper import get_cluster_name_from_full_name, get_environment_name_from_full_name
+from envgenehelper.git_helper import ROOT_DEFINITION_COLLISION_REPORT_DIR
 from envgenehelper.repo_paths import get_sparse_checkout_paths
 from publish_artifacts.publish_artifacts import artifacts_output_root
 from pipeline.metrics_collector_activity import completion_root
@@ -61,6 +63,10 @@ def _remove_worktree(base_repo: Path, worktree_path: Path) -> None:
         )
 
 
+def _collision_report_dir() -> Path:
+    return Path(os.getenv("CI_PROJECT_DIR", os.getcwd())) / "tmp" / "root-definition-collisions"
+
+
 def _child_env_for(worktree_path: Path, full_env_name: str, artifacts_output_dir: Path) -> dict[str, str]:
     cluster_name = get_cluster_name_from_full_name(full_env_name)
     env_name = get_environment_name_from_full_name(full_env_name)
@@ -73,6 +79,7 @@ def _child_env_for(worktree_path: Path, full_env_name: str, artifacts_output_dir
     child["ENVIRONMENT_NAME"] = env_name
     child["ARTIFACTS_OUTPUT_DIR"] = str(artifacts_output_dir)
     child["ENVGENE_FAN_OUT_CHILD"] = "1"
+    child[ROOT_DEFINITION_COLLISION_REPORT_DIR] = str(_collision_report_dir())
     return child
 
 
@@ -144,6 +151,19 @@ def _run_child_subprocess(
     return returncode
 
 
+def _log_root_definition_collisions(collision_report_dir: Path) -> None:
+    if not collision_report_dir.is_dir():
+        return
+    collisions: set[str] = set()
+    for report in collision_report_dir.glob("*.json"):
+        collisions.update(json.loads(report.read_text(encoding="utf-8")))
+    if collisions:
+        logger.warning(
+            "Repository root definitions rendered differently across environments and collided at the "
+            f"repository root, the rendering committed last is kept: {', '.join(sorted(collisions))}"
+        )
+
+
 def run_multi_env_pipeline(env_names: Sequence[str]) -> int:
     base_repo = Path(os.getenv("CI_PROJECT_DIR", os.getcwd()))
     main_path = base_repo
@@ -168,6 +188,8 @@ def run_multi_env_pipeline(env_names: Sequence[str]) -> int:
     )
 
     artifacts_output_dir = artifacts_output_root(base_repo)
+    collision_report_dir = _collision_report_dir()
+    shutil.rmtree(collision_report_dir, ignore_errors=True)
 
     try:
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
@@ -198,9 +220,11 @@ def run_multi_env_pipeline(env_names: Sequence[str]) -> int:
                     log_dest = artifacts_output_dir / "logs" / log_name
                     log_dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(log_src, log_dest)
+        _log_root_definition_collisions(collision_report_dir)
     finally:
         for worktree_path in env_to_worktree.values():
             _remove_worktree(base_repo, worktree_path)
+        shutil.rmtree(collision_report_dir, ignore_errors=True)
 
     if failed:
         logger.error(f"Multi-env pipeline finished with failures: {', '.join(failed)}")

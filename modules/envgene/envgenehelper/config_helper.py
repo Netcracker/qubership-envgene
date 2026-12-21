@@ -1,12 +1,15 @@
 from os import getenv
+from pathlib import Path
 
 from envgene_shared.utils.yaml_utils import openYaml, validate_yaml_by_scheme_or_fail
 from envgene_shared.utils.business_utils import get_envgene_config_yaml
 from .constants import CI_JOB_ARTIFACT_MAX_SIZE_MB, SBOM_RETENTION_MAX_SIZE_MB
-from .models import ArtifactCoordinateSource, SaveArtifactsStrategy
+from .models import AppRegDefsPlacement, ArtifactCoordinateSource, SaveArtifactsStrategy
 
 
 REGDEF_V2_VERSION = "2.0"
+APPDEFS_DIRNAME = "AppDefs"
+REGDEFS_DIRNAME = "RegDefs"
 
 
 def get_regdef_schema_name_for_content(content: dict) -> str:
@@ -39,6 +42,38 @@ def get_save_artifacts_strategy() -> SaveArtifactsStrategy:
 
 def get_artifact_coordinate_source() -> ArtifactCoordinateSource:
     return ArtifactCoordinateSource(get_envgene_config_yaml().get("artifact_coordinate_source", "auto"))
+
+
+def get_app_reg_defs_placement() -> AppRegDefsPlacement:
+    return AppRegDefsPlacement.parse(get_envgene_config_yaml().get("app_reg_defs_placement", "root"))
+
+
+def _get_env_dir(base_dir: str | Path, full_env_name: str | Path) -> Path:
+    return Path(base_dir) / "environments" / full_env_name
+
+
+def resolve_appregdef_dirs(base_dir: str | Path, full_env_name: str | Path,
+                      placement: AppRegDefsPlacement | None = None) -> dict[str, Path]:
+    placement = placement or get_app_reg_defs_placement()
+    if placement.writes_env:
+        env_dir = _get_env_dir(base_dir, full_env_name)
+        return {
+            APPDEFS_DIRNAME: env_dir / "AppDefs",
+            REGDEFS_DIRNAME: env_dir / "RegDefs",
+        }
+    return {
+        APPDEFS_DIRNAME: Path(base_dir) / "appdefs",
+        REGDEFS_DIRNAME: Path(base_dir) / "regdefs",
+    }
+
+
+def appregdef_lookup_dirs(base_dir: str | Path, full_env_name: str) -> dict[str, list[Path]]:
+    base_path = Path(base_dir)
+    env_dir = _get_env_dir(base_dir, full_env_name)
+    return {
+        APPDEFS_DIRNAME: [base_path / "appdefs", env_dir / "AppDefs"],
+        REGDEFS_DIRNAME: [base_path / "regdefs", env_dir / "RegDefs"],
+    }
 
 
 def get_sbom_cache_enabled() -> bool:

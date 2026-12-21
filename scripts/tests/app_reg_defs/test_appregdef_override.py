@@ -72,6 +72,15 @@ class TestOverrideAppRegDefs:
         assert (self.env_dir  / "AppDefs" / "override.yaml").exists()
         assert (self.env_dir  / "RegDefs" / "override.yaml").exists()
 
+    def test_env_mode_copies_to_env_only(self):
+        self._create_user_configs()
+        override_app_reg_defs(self.base_dir, self.env_dir, "env")
+
+        assert (self.env_dir  / "AppDefs" / "override.yaml").exists()
+        assert (self.env_dir  / "RegDefs" / "override.yaml").exists()
+        assert not (self.base_dir / "appdefs" / "override.yaml").exists()
+        assert not (self.base_dir / "regdefs" / "override.yaml").exists()
+
     def test_overrides_existing_file(self):
         self._create_user_configs(["app.yaml"])
         (self.base_dir / "appdefs" / "app.yaml").write_text("old data")

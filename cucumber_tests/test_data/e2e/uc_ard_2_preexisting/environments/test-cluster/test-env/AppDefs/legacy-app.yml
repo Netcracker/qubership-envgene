@@ -1,0 +1,7 @@
+name: legacy-app
+registryName: default-registry
+groupId: com.test
+artifactId: other_env_app
+supportParallelDeploy: false
+deployParameters: {}
+technicalConfigurationParameters: {}
