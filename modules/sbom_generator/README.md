@@ -10,9 +10,9 @@
 
 ## Performance environment variables
 
-| name                   | default | description                                                                                                             |
-|------------------------|---------|-------------------------------------------------------------------------------------------------------------------------|
-| `TCP_CONNECTION_LIMIT` | `100`   | Maximum number of deployment descriptors and app charts resolved at the same time, across all registries. Downloads of URLs already known, the app charts, use `10` when it is unset |
+| name                   | default | description                                                                                                       |
+|------------------------|---------|-------------------------------------------------------------------------------------------------------------------|
+| `TCP_CONNECTION_LIMIT` | `100`   | Maximum number of deployment descriptors and app charts resolved at once; known-URL downloads use `10` when unset |
 
 ## FAQ
 
