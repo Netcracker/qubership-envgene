@@ -150,6 +150,11 @@ Both report locations appear in the terminal:
 ```text
 HTML report saved here: /path/to/instance-repository/envgene-linter-report.html
 JSON report saved here: /path/to/instance-repository/envgene-linter-report.json
+```
+
+When the check uses a Helm parameter catalog, the terminal also prints:
+
+```text
 Helm parameter catalog saved here: /path/to/instance-repository/envgene-linter-helm-parameter-catalog
 ```
 

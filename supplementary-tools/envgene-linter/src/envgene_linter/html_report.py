@@ -104,7 +104,7 @@ def report_path(root: Path) -> Path:
 
 def ensure_report_ignored(root: Path, *additional_filenames: str) -> None:
     path = root / ".gitignore"
-    text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
     existing = {line.strip() for line in text.splitlines()}
     missing = [
         name for name in (REPORT_FILENAME, *additional_filenames)

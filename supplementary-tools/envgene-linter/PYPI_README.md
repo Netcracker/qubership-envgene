@@ -97,7 +97,8 @@ For TPL-11, `-i` is the instance and `-t` is the template.
 Omit `-t` to check the instance macros only.
 One repository that contains both `environments/` and `templates/` needs only its own path.
 
-A named rule runs even when its build flag is off. `NAME-1`, `NAME-3`, and `NAME-4` are off in this build.
+A named rule runs even when its build flag is off.
+`PLACE-1`, `NAME-1`, `NAME-3`, and `NAME-4` are off in this build.
 Naming one of them runs it for that command and does not change the build flags.
 The report lists only the rules from that command.
 

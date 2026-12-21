@@ -23,11 +23,11 @@ which rules exist, where they run, and which inputs they check.
 Rule IDs refer to the [configuration standard](/docs/configuration-standard.md).
 Each implemented rule links to its detailed algorithm.
 
-The tables describe the source checkout assessed on November 13, 2026.
+The tables describe the current source checkout.
 Installed packages can have different coverage. Check the package version against the
 [changelog](/supplementary-tools/envgene-linter/CHANGELOG.md).
 
-The standard contains **56 active rules**. The CLI implements **26**, with **22 enabled by default** and four disabled.
+The standard contains **58 active rules**. The CLI implements **28**, with **24 enabled by default** and four disabled.
 The remaining **30 have no implementation**. Retired NAME-5 is excluded from these counts.
 An implemented check covers the inputs listed below. Registration alone does not establish full standard coverage.
 
@@ -39,13 +39,13 @@ The directory names below describe how the CLI selects its execution path.
 
 | Root          | Directories                      | Execution                                                                                          |
 |---------------|----------------------------------|----------------------------------------------------------------------------------------------------|
-| Instance-only | `environments/`, no `templates/` | Enabled instance checks, TPL-1, and TPL-6. TPL-4 and TPL-11 have no template sources.              |
+| Instance-only | `environments/`, no `templates/` | Enabled instance checks, TPL-1, TPL-6, and TPL-11 instance macros. TPL-4 has no template sources.  |
 | Template-only | `templates/`, no `environments/` | TPL-1, TPL-4, TPL-6, and TPL-11. Other enabled rules receive the report label `Not applicable`.    |
 | Mixed         | Both directories                 | Enabled instance checks plus TPL-1, TPL-4, TPL-6, and TPL-11, each in its documented source scope. |
 
 A template repository without `environments/` is valid. Missing optional directories do not create violations.
-An instance-only repository has no template files for TPL-11.
-Pass `-t` / `--template-repo` with the template repository path.
+An instance-only repository has no template files for TPL-11. The rule still checks instance macros.
+Pass `-t` / `--template-repo` with the template repository path when the template is a separate repository.
 A root containing only `configuration/` does not meet the CLI's repository check.
 
 For example, VAL-4 does not inspect `templates/parameters/example.yml` in a template-only repository.
@@ -172,7 +172,7 @@ while incomplete or uncertain passport lookups receive Review.
 | [TPL-1][tpl-1]   | On      | Check Jinja in YAML under templates/, environments/, and configuration/.                      |
 | [TPL-4][tpl-4]   | On      | Review potentially optional Jinja references without recognized presence protection.          |
 | [TPL-6][tpl-6]   | On      | Check Jinja statements, loop sources, and compatibility with the applicable EnvGene renderer. |
-| [TPL-11][tpl-11] | On      | Reject a literal `current_env` scalar, or a deploy-parameter calculator macro.                |
+| [TPL-11][tpl-11] | On      | Reject a derived literal, including a copied environment name or public host.                 |
 
 TPL-1 ignores YAML comments and accepts `.j2` files regardless of their directory.
 Ordinary YAML environment template descriptors under `templates/env_templates/` select inputs for generation.
@@ -187,6 +187,7 @@ The linter does not render templates or execute filters or lookups.
 TPL-11 reads a separate template repository when `--template-repo` is set.
 TPL-11 still checks instance macros when that option is omitted.
 A repeated environment name, and a copied cluster public host in `deployParameters`, are findings.
+A parameter set shared by clouds with different public hosts keeps the concrete host.
 PLACE-12 uses the same path for source comparisons.
 
 ## Report labels
@@ -289,6 +290,7 @@ Future support depends on the object's role and available inputs, rather than re
 | VAL-7    | Require a baseline when a Resource Profile Override contains custom values.        |
 | VAL-8    | Require replace mode for baseline changes using template and instance inputs.      |
 | VAL-9    | Check one Resource Profile Override string per instance binding key.               |
+| VAL-10   | Keep a list either all-secret or all-non-secret.                                   |
 | TPL-2    | Detect Jinja plumbing that should use layer overrides.                             |
 | TPL-3    | Distinguish legitimate template branching from defaults that belong on a layer.    |
 | TPL-5    | Detect per-level presence guards on nested paths.                                  |
