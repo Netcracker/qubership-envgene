@@ -15,7 +15,7 @@ class TestDispatch:
 
         monkeypatch.setattr(
             "pipeline.orchestrator.run_single_env_pipeline",
-            lambda: called.append(True),
+            lambda *args: called.append(True),
         )
         finalize_calls: list[str] = []
         monkeypatch.setattr(
@@ -35,7 +35,7 @@ class TestDispatch:
 
         monkeypatch.setattr(
             "pipeline.orchestrator.run_single_env_pipeline",
-            lambda: called.append(True),
+            lambda *args: called.append(True),
         )
         monkeypatch.setattr(
             "pipeline.orchestrator.finalize_artifacts",
@@ -94,7 +94,7 @@ class TestPrepareJob:
         seen_env_names: list[str] = []
         monkeypatch.setattr(
             "pipeline.orchestrator.run_single_env_pipeline",
-            lambda: seen_env_names.append(os.environ["ENV_NAMES"]),
+            lambda *args: seen_env_names.append(os.environ["ENV_NAMES"]),
         )
 
         assert dispatch() == 0
@@ -120,7 +120,7 @@ class TestPrepareJob:
     def test_fan_out_child_skips_preparation(self, monkeypatch, job_preparation_calls):
         monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01")
         monkeypatch.setenv("ENVGENE_FAN_OUT_CHILD", "1")
-        monkeypatch.setattr("pipeline.orchestrator.run_single_env_pipeline", lambda: None)
+        monkeypatch.setattr("pipeline.orchestrator.run_single_env_pipeline", lambda *args: None)
 
         assert dispatch() == 0
         assert job_preparation_calls == []
@@ -130,7 +130,7 @@ class TestPrepareJob:
     def test_local_test_mode_skips_checkout(self, monkeypatch, job_preparation_calls, caplog):
         monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01")
         monkeypatch.setenv("IS_LOCAL_DEV_TEST_ENVGENE", "true")
-        monkeypatch.setattr("pipeline.orchestrator.run_single_env_pipeline", lambda: None)
+        monkeypatch.setattr("pipeline.orchestrator.run_single_env_pipeline", lambda *args: None)
         monkeypatch.setattr(logger, "propagate", True)
 
         with caplog.at_level(logging.INFO, logger=logger.name):

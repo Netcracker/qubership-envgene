@@ -16,10 +16,10 @@ from envgene_shared.utils.file_utils import writeToFile
 from regdefv2_adapter.regdefv2_adapter import REGDEFS_DIRNAME
 from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
 from envgenehelper.effective_set_helper import GenerationMode, PartialMergeMode, resolve_es_generation_mode
-from envgenehelper.sd_helper import MergeType
+from envgenehelper.sd_helper import calculate_merge_mode
 from envgenehelper.models import PipelineType, TemplateVersionUpdateMode, OperationType, BgdOperation, \
     DeltaDeployType, ExternalCredentialProvisioning
-from envgenehelper.plugin_engine import PluginEngine
+from pipeline.parameter_names import METRICS_TRACE_ID_PARAMETER, SENSITIVE_PARAMETERS
 
 JOB_ENV_EXPORTS = (
     "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "LOCAL_APPDEFS_PATH", "LOCAL_REGDEFS_PATH", "LOCAL_PUBREG_FILE")
@@ -30,8 +30,7 @@ class PipelineParametersHandler(BaseModel):
 
     params: dict
     internal_params: dict
-    sensitive_params: list[str] = Field(
-        default_factory=lambda: ["CRED_ROTATION_PAYLOAD", "ENV_INVENTORY_CONTENT"])
+    sensitive_params: list[str] = Field(default_factory=lambda: list(SENSITIVE_PARAMETERS))
     full_env_name: str
     cluster_name: str
     env_name: str
@@ -62,16 +61,24 @@ class PipelineParametersHandler(BaseModel):
 
         params = {
             'ENV_NAMES': full_env_name,
-            'PIPELINE_TYPE': getenv("PIPELINE_TYPE"),
+            # User inputs that select one environment; ENV_NAMES is derived from them in prepare_job().
+            'CLUSTER_NAME': getenv("CLUSTER_NAME"),
+            'ENVIRONMENT_NAME': getenv("ENVIRONMENT_NAME"),
+            'PIPELINE_TYPE': getenv("PIPELINE_TYPE") or PipelineType.LEGACY.value,
             'ENV_BUILDER': to_bool(getenv("ENV_BUILDER")),
             'GET_PASSPORT': to_bool(getenv("GET_PASSPORT")),
             'GENERATE_EFFECTIVE_SET': to_bool(getenv("GENERATE_EFFECTIVE_SET")),
+            'CMDB_IMPORT': to_bool(getenv("CMDB_IMPORT")),
+            'CMDB_IMPORT_APP_DEFS': to_bool(getenv("CMDB_IMPORT_APP_DEFS")),
+            'CMDB_IMPORT_REG_DEFS': to_bool(getenv("CMDB_IMPORT_REG_DEFS")),
             'ENV_TEMPLATE_VERSION': getenv("ENV_TEMPLATE_VERSION", ""),
             'CI_COMMIT_REF_NAME': getenv("CI_COMMIT_REF_NAME", ""),
             "SD_VERSION": getenv("SD_VERSION"),
             "SD_DATA": getenv("SD_DATA"),
             "SD_DELTA": getenv("SD_DELTA"),
-            "SD_REPO_MERGE_MODE": getenv("SD_REPO_MERGE_MODE", MergeType.BASIC.value),
+            # SD_DELTA is deprecated but still selects the merge mode when SD_REPO_MERGE_MODE is not passed.
+            "SD_REPO_MERGE_MODE": getenv("SD_REPO_MERGE_MODE")
+            or calculate_merge_mode(None, getenv("SD_DELTA")).value,
             "ENV_INVENTORY_INIT": to_bool(getenv("ENV_INVENTORY_INIT")),
             "ENV_SPECIFIC_PARAMS": getenv("ENV_SPECIFIC_PARAMS"),
             "ENV_TEMPLATE_NAME": getenv("ENV_TEMPLATE_NAME"),
@@ -106,10 +113,6 @@ class PipelineParametersHandler(BaseModel):
             "METRICS_COLLECTOR_PARENT_ID": getenv("METRICS_COLLECTOR_PARENT_ID", ""),
             "METRICS_COLLECTOR_TRACE_ID": getenv("METRICS_COLLECTOR_TRACE_ID", ""),
         }
-
-        pipe_param_plugin = PluginEngine(plugins_dir='/module/scripts/plugins/pipe_parameters')
-        if pipe_param_plugin.modules:
-            pipe_param_plugin.run(pipeline_params=params)
 
         for k, v in params.items():
             try:
@@ -214,3 +217,17 @@ class PipelineParametersHandler(BaseModel):
         elif isinstance(data, list):
             for item in data:
                 self._hide_secrets(item)
+
+
+def snapshot_inputs() -> dict[str, str]:
+    """The pipeline parameters the user passed, as passed: read before build_params() normalizes them.
+
+    An empty value counts as not passed. METRICS_COLLECTOR_TRACE_ID is not a parameter: CI may export a generated one.
+    """
+    try:
+        names = PipelineParametersHandler.build_params()
+    except Exception:
+        logger.warning("Failed to read the pipeline parameters for the Metrics Collector report.", exc_info=True)
+        return {}
+    return {name: value for name in names
+            if name != METRICS_TRACE_ID_PARAMETER and (value := os.getenv(name))}
