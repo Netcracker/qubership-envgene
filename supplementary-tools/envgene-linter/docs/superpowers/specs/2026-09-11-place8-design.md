@@ -30,7 +30,7 @@ are skipped until that usage can be established.
 Source of resolution behavior: local `qubership-envgene`, `feature/modern-toolset`:
 `scripts/build_env/resource_profiles.py:get_env_specific_resource_profiles`,
 `scripts/build_env/create_credentials.py:findSharedCredentials`, and
-`modules/envgene/envgenehelper/yaml_helper.py:find_yaml_file`.
+`modules/envgene-yaml/envgene/yaml/io.py:find_yaml_file`.
 ParameterSet staging uses the linter's existing `effective.resolve_reference`.
 
 ## Discovery and data model
@@ -77,7 +77,7 @@ Never include credential IDs, credential values, or file contents in findings.
 
 Known implicit usage: each discovered environment uses the exact file
 `Inventory/credentials/inventory_generation_creds.yml`, read by EnvGene
-`envgenehelper/env_helper.py:Environment` through `INV_GEN_CREDS_PATH`, even without
+`envgene-instance/envgene/instance/environment.py:Environment` through `INV_GEN_CREDS_PATH`, even without
 a shared-file binding. If it exists and is empty, report Information / Review.
 The generator permits the file to be absent (`allow_default=True`); missing files
 produce no finding. Same-named repository/cluster files are not implicitly used.

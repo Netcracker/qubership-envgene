@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-from envgenehelper import logger
+from envgene.common.logging import logger
 from utils import handle_certs
 from utils.handle_certs import (
     SYSTEM_CA_BUNDLE,

@@ -10,8 +10,8 @@ from cyclonedx.model.component import ComponentType, Component
 from cyclonedx.model.license import License
 from cyclonedx.schema.schema import SchemaVersion1Dot6, SchemaVersion1Dot0, SchemaVersion1Dot1, SchemaVersion1Dot2, \
     SchemaVersion1Dot3, SchemaVersion1Dot4, SchemaVersion1Dot5
-from envgenehelper import logger
-from envgenehelper.models import ArtifactCoordinateSource
+from envgene.common.logging import logger
+from envgene.core.enums import ArtifactCoordinateSource
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator, Field
 from pydantic.alias_generators import to_camel
 

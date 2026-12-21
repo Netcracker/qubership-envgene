@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "envgene-creds"
+version = "0.0.1"
+description = "EnvGene: credential macros and external credentials"
+requires-python = "~=3.12"
+dependencies = [
+    "envgene-common",
+    "envgene-yaml",
+    "envgene-models",
+    "envgene-crypto",
+    "pyyaml==6.0.3",
+    "qubership-pipelines-common-library==2.1.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.5", "ruff==0.11.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["envgene*"]
+namespaces = true
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+pythonpath = ["."]

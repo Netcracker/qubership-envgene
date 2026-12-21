@@ -9,8 +9,8 @@ from scripts.tests.base_test import BaseTest
 
 from build_env.appregdef_render import write_app_reg_defs
 from build_env.render_config_env import EnvGenerator
-from envgenehelper import getEnvDefinition
-from envgenehelper.test_helpers import TestHelpers
+from envgene.instance.environment import getEnvDefinition
+from tests.test_helpers import TestHelpers
 
 
 class TestAppRegDefRendering(BaseTest):

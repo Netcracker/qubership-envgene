@@ -2,7 +2,7 @@ import os
 import subprocess
 import yaml
 from pathlib import Path
-from envgene_shared.crypto.sops_handler import decrypt_SOPS_bytes, is_encrypted_SOPS_text
+from envgene.crypto.sops import decrypt_SOPS_bytes, is_encrypted_SOPS_text
 from .data_builders import DataBuilder
 from .base_workspace import BaseWorkspace
 

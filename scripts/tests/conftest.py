@@ -2,11 +2,11 @@ from pathlib import Path
 
 import pytest
 
-import envgene_shared.utils.business_utils as envgene_shared_business
-from envgene_shared.utils.business_utils import get_envgene_config_yaml
-from envgene_shared.utils.crypt_utils import get_crypt
+import envgene.common.env as envgene_env
+from envgene.yaml.config import get_envgene_config_yaml
+from envgene.crypto.files import get_crypt
 
-envgene_shared_business.get_schema_dir = lambda: Path(__file__).resolve().parents[2] / "schemas"
+envgene_env.get_schema_dir = lambda: Path(__file__).resolve().parents[2] / "schemas"
 
 
 @pytest.fixture(autouse=True)

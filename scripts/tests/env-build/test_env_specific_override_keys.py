@@ -5,7 +5,7 @@ import pytest
 from ruamel.yaml import YAML
 
 from build_env.env_specific_overrides import validate_env_specific_override_keys
-from envgenehelper import open_current_env_instance_store
+from envgene.instance.store import open_current_env_instance_store
 
 
 def _write_env_definition(env_dir: Path, env_template: dict) -> None:
