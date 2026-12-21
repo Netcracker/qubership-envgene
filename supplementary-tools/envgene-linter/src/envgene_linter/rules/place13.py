@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -99,7 +100,8 @@ class _SharedView:
 @dataclass(frozen=True)
 class _GapApp:
     name: str
-    sd_paths: tuple[str, ...]
+    version: str
+    sources: tuple[Path, ...]
     services: tuple[str, ...]
 
 
@@ -232,6 +234,111 @@ def _chart_reason(reason: str) -> str:
     return text or "the chart was not read"
 
 
+_MULTIPLE_SCHEMA = re.compile(
+    r"^(?P<kind>[A-Za-z_][\w]*): Multiple values\.schema\.json files found for dependency (?P<name>\S+)$"
+)
+
+
+def _approval(action: str) -> str:
+    return (
+        "User Approval Required\n"
+        "\n"
+        f"Proposed action: {action}\n"
+        "\n"
+        "Outcome: Awaiting approval. No file changed."
+    )
+
+
+def _record(action: str, outcome: str = "Recorded. No files changed.") -> str:
+    return f"No Approval Required\n\nAction: {action}\n\nOutcome: {outcome}"
+
+
+def _tick(value: str) -> str:
+    if "`" in value:
+        return value
+    return f"`{value}`"
+
+
+def _tick_join(values: Sequence[str]) -> str:
+    return _join(_tick(value) for value in values)
+
+
+def _plain_value(value: object) -> str | None:
+    if isinstance(value, str) and len(value) <= 80 and "\n" not in value:
+        return value
+    if isinstance(value, (int, float, bool)) or value is None:
+        return json.dumps(value)
+    return None
+
+
+def _versions_stay(paths: Sequence[Path]) -> str:
+    if len(paths) == 1:
+        return f"The version in the {paths[0].name} file stays unchanged."
+    name = paths[0].name
+    if all(path.name == name for path in paths):
+        return f"The versions in the {len(paths)} {name} files stay unchanged."
+    return f"The versions in the {len(paths)} files listed in this finding stay unchanged."
+
+
+def _download_action(count: int, paths: Sequence[Path]) -> str:
+    if count == 1:
+        coordinates = "the artifact coordinate exactly as listed in this finding"
+    else:
+        coordinates = f"the {count} artifact coordinates exactly as listed in this finding"
+    return (
+        f"Report {coordinates} to the artifact repository owner as not downloadable. "
+        f"{_versions_stay(paths)}"
+    )
+
+
+def _chart_detail(reason: str) -> str:
+    match = _MULTIPLE_SCHEMA.match(reason)
+    if match:
+        return (
+            f"`{match.group('kind')}`: multiple `values.schema.json` "
+            f"in dependency `{match.group('name')}`"
+        )
+    if ": " in reason:
+        kind, rest = reason.split(": ", 1)
+        if kind.isidentifier():
+            return f"`{kind}`: {rest}"
+    return reason
+
+
+def _chart_untouched(paths: Sequence[Path], plural: bool) -> str:
+    if len(paths) == 1:
+        descriptor = paths[0].name
+    elif paths and all(path.name == paths[0].name for path in paths):
+        descriptor = f"the {len(paths)} {paths[0].name} files"
+    else:
+        descriptor = "the solution descriptor files"
+    chart = "The charts" if plural else "The chart"
+    if descriptor.startswith("the "):
+        return f"{chart}, {descriptor}, and the parameter files are not touched."
+    return f"{chart}, {descriptor}, and parameter files are not touched."
+
+
+def _chart_action(rows: Sequence[tuple[str, str, str]], paths: Sequence[Path]) -> str:
+    if len(rows) == 1:
+        name, version, reason = rows[0]
+        return (
+            f"Record `{name}:{version}` as not schema-validated ({_chart_detail(reason)}). "
+            f"{_chart_untouched(paths, plural=False)}"
+        )
+    return (
+        f"Record the {len(rows)} applications listed in this finding as not schema-validated. "
+        f"{_chart_untouched(paths, plural=True)}"
+    )
+
+
+def _chart_outcome(count: int) -> str:
+    subject = "this application" if count == 1 else "these applications"
+    return (
+        f"Recorded. Parameters for {subject} stay compared only through "
+        "env-specific-param.yml, as stated in the finding."
+    )
+
+
 def _remember_source(sources: dict[tuple[str, str], list[Path]], name: str, version: str, path: Path) -> None:
     resolved = path.resolve()
     bucket = sources.setdefault((name, version), [])
@@ -278,11 +385,7 @@ def _group_download_failures(
     paths = [item.path for item in locations]
     envs = sorted({name for path in paths if (name := _env_from_path(path))})
     noun = "application" if len(apps) == 1 else "applications"
-    hint = (
-        "Check that this artifact is published, then run the check again."
-        if len(apps) == 1
-        else "Check that these artifacts are published, then run the check again."
-    )
+    hint = _approval(_download_action(len(apps), paths))
     bullets = "\n".join(f"- {app}" for app in apps)
     message = (
         f"Could not download deployment artifacts for the following {noun}:\n"
@@ -326,11 +429,7 @@ def _group_chart_failures(
         "\n"
         f"{_uncompared_sentence(len(rows))}"
     )
-    hint = (
-        "Fix the Helm chart, then run the check again."
-        if len(rows) == 1
-        else "Fix the Helm charts, then run the check again."
-    )
+    hint = _record(_chart_action(rows, paths), _chart_outcome(len(rows)))
     return Finding(
         rule=RULE,
         severity=Severity.WARNING,
@@ -441,7 +540,7 @@ def _unaccepted_card(items: list[_Unaccepted]) -> Finding:
         locations,
         "unaccepted",
         f"No application accepts these {len(keys)} parameters:\n\n{bullets}",
-        "Remove these parameters from this file, or leave them if they should stay.",
+        _approval(f"Remove the {len(keys)} keys listed in this finding from {anchor.path.name}."),
     )
 
 
@@ -450,10 +549,9 @@ def _absent_card(items: list[_AbsentApp]) -> Finding:
     names = items[0].names
     if len(names) == 1:
         target = f"{names[0]}, which is not in the Helm parameter catalog"
-        hint = "Add the missing application to the Helm parameter catalog and run the check again."
     else:
         target = f"{_join(names)}, which are not in the Helm parameter catalog"
-        hint = "Add the missing applications to the Helm parameter catalog and run the check again."
+    hint = _record(_absent_group_action(names, len(keys), anchor.path.name))
     bullets = "\n".join(f"- {key}" for key in keys)
     return _file_card(
         items,
@@ -818,39 +916,77 @@ def _schema_gap(env: EnvModel, leaf, names: list[str], catalogs: _Catalogs, depl
     apps: list[_GapApp] = []
     saw_schema = False
     for name in names:
-        catalog = _unresolved_catalog(catalogs.matching(name, deployed))
-        paths = tuple(_report_path(path) for path in _sd_paths(name, [deployed]))
-        services = tuple(catalog.unresolved) if catalog is not None and catalog.unresolved else ()
-        if services:
-            saw_schema = True
-        apps.append(_GapApp(name, paths, services))
+        for app in _gap_apps(name, catalogs, deployed):
+            if app.services:
+                saw_schema = True
+            apps.append(app)
     if not saw_schema:
         return None
     return _SchemaGap(env.full_name, leaf, tuple(apps))
 
 
+def _gap_apps(name: str, catalogs: _Catalogs, deployed: Sequence[DeployedApp]) -> list[_GapApp]:
+    versions = sorted({app.version for app in deployed if app.name == name and app.version})
+    if not versions:
+        versions = _fallback_versions(name, catalogs)
+    if not versions:
+        return [_GapApp(name, "", (), ())]
+    found: list[_GapApp] = []
+    for version in versions:
+        catalog = catalogs._get(name, version) if version else catalogs._plain.get(name)
+        if catalog is not None and not catalog.unresolved:
+            continue
+        services = tuple(catalog.unresolved) if catalog is not None else ()
+        found.append(_GapApp(name, version, _sources_for(name, version, deployed), services))
+    return found
+
+
+def _fallback_versions(name: str, catalogs: _Catalogs) -> list[str]:
+    versions = sorted(version for app_name, version in catalogs._by_version if app_name == name)
+    if len(versions) == 1:
+        return versions
+    if versions:
+        return []
+    if name in catalogs._plain:
+        return [""]
+    return []
+
+
+def _sources_for(name: str, version: str, deployed: Sequence[DeployedApp]) -> tuple[Path, ...]:
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for app in deployed:
+        if app.name != name or (version and app.version != version) or app.source in seen:
+            continue
+        seen.add(app.source)
+        found.append(app.source)
+    return tuple(found)
+
+
 def _group_schema_gaps(gaps: list[_SchemaGap]) -> Finding | None:
     if not gaps:
         return None
-    ordered = sorted(
-        gaps,
-        key=lambda gap: (
-            gap.leaf.provenance.file.path.as_posix(),
-            gap.leaf.provenance.position,
-            gap.leaf.key,
-            gap.env_name,
-        ),
-    )
-    locations = tuple(_location(gap.leaf) for gap in ordered)
-    buckets: dict[tuple[str, tuple[str, ...], tuple[str, ...]], list[str]] = {}
-    for gap in ordered:
+    merged: dict[tuple[str, str], tuple[list[Path], list[str]]] = {}
+    for gap in gaps:
         for app in gap.apps:
-            identity = (app.name, app.sd_paths, app.services)
-            buckets.setdefault(identity, []).append(gap.leaf.key)
-    lines = [_schema_gap_intro(len(ordered))]
-    for name, paths, services in sorted(buckets):
-        lines.append(_schema_gap_bullet(name, paths, services, buckets[(name, paths, services)]))
-    envs = sorted({gap.env_name for gap in ordered})
+            paths, services = merged.setdefault((app.name, app.version), ([], []))
+            for source in app.sources:
+                if source not in paths:
+                    paths.append(source)
+            for service in app.services:
+                if service not in services:
+                    services.append(service)
+    rows = [
+        (
+            name,
+            version,
+            tuple(sorted(services)),
+            tuple(sorted(paths, key=lambda item: item.as_posix())),
+        )
+        for (name, version), (paths, services) in sorted(merged.items())
+    ]
+    locations = _schema_gap_locations(gaps, rows)
+    envs = sorted({gap.env_name for gap in gaps})
     return Finding(
         rule=RULE,
         severity=Severity.WARNING,
@@ -861,63 +997,141 @@ def _group_schema_gaps(gaps: list[_SchemaGap]) -> Finding | None:
         column=locations[0].column,
         key="missing-schema",
         scope=", ".join(envs),
-        message="\n".join(lines),
-        hint=_schema_gap_hint(buckets),
+        message="\n".join(_schema_gap_sentence(name, version, services) for name, version, services, _paths in rows),
+        hint=_schema_gap_hint(gaps, rows),
         locations=locations,
     )
 
 
-def _schema_gap_intro(count: int) -> str:
-    if count == 1:
+def _schema_gap_locations(
+    gaps: list[_SchemaGap],
+    rows: list[tuple[str, str, tuple[str, ...], tuple[Path, ...]]],
+) -> tuple[Location, ...]:
+    sources: list[Path] = []
+    seen: set[Path] = set()
+    for _name, _version, _services, paths in rows:
+        for path in paths:
+            resolved = path.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            sources.append(path)
+    if sources:
+        sources.sort(key=lambda item: item.as_posix())
+        return tuple(Location(path, 1, 1) for path in sources)
+    ordered = sorted(
+        gaps,
+        key=lambda gap: (
+            gap.leaf.provenance.file.path.as_posix(),
+            gap.leaf.provenance.position,
+            gap.leaf.key,
+        ),
+    )
+    locations: list[Location] = []
+    seen_paths: set[Path] = set()
+    for gap in ordered:
+        loc = _location(gap.leaf)
+        resolved = loc.path.resolve()
+        if resolved in seen_paths:
+            continue
+        seen_paths.add(resolved)
+        locations.append(loc)
+    return tuple(locations)
+
+
+def _app_label(name: str, version: str) -> str:
+    return _em(f"{name}:{version}" if version else name)
+
+
+def _schema_gap_sentence(name: str, version: str, services: tuple[str, ...]) -> str:
+    label = _app_label(name, version)
+    if not services:
         return (
-            "PLACE-13 cannot judge this parameter. "
-            "The Helm chart is missing values.schema.json for one or more services."
+            f"{label} is not in the Helm parameter catalog. "
+            "The check will not produce results for this application."
         )
+    listed = _join(_em(service) for service in services)
+    verb = "has" if len(services) == 1 else "have"
     return (
-        f"PLACE-13 cannot judge these {count} parameters. "
-        "The Helm chart is missing values.schema.json for one or more services, "
-        "so every parameter that reaches that chart is reported once."
+        f"{label} was downloaded, but {listed} {verb} no values.schema.json. "
+        "The check will not produce results for this application."
     )
 
 
-def _schema_gap_bullet(name: str, paths: tuple[str, ...], services: tuple[str, ...], keys: list[str]) -> str:
-    if paths:
-        noun = "the solution descriptor" if len(paths) == 1 else "the solution descriptors"
-        label = f"{_em(name)}, described in {noun} {_join(_em(path) for path in paths)},"
+def _schema_gap_hint(
+    gaps: list[_SchemaGap],
+    rows: list[tuple[str, str, tuple[str, ...], tuple[Path, ...]]],
+) -> str:
+    service_rows = [row for row in rows if row[2]]
+    absent_rows = [row for row in rows if not row[2]]
+    sentences: list[str] = []
+    if service_rows:
+        sentences.append(_schema_record_sentence(gaps, service_rows))
+    if absent_rows:
+        labels = [f"{name}:{version}" if version else name for name, version, _services, _paths in absent_rows]
+        sentences.append(
+            f"Record {_tick_join(labels)} as absent from the Helm parameter catalog. "
+            "No catalog entry is created."
+        )
+    return _record(" ".join(sentences))
+
+
+def _schema_record_sentence(
+    gaps: list[_SchemaGap],
+    rows: list[tuple[str, str, tuple[str, ...], tuple[Path, ...]]],
+) -> str:
+    keys = {(name, version) for name, version, services, _paths in rows if services}
+    seen: set[tuple[Path, str]] = set()
+    for gap in gaps:
+        if not any((app.name, app.version) in keys and app.services for app in gap.apps):
+            continue
+        seen.add((gap.leaf.provenance.file.path.resolve(), gap.leaf.key))
+    services = sorted({service for _name, _version, listed, _paths in rows for service in listed})
+    apps = list(dict.fromkeys(name for name, _version, listed, _paths in rows if listed))
+    target = "it" if len(services) == 1 else "them"
+    marked = f"the parameter reaching {target}" if len(seen) == 1 else f"the {len(seen)} parameters reaching {target}"
+    if len(apps) == 1:
+        who = f"application {_em(apps[0])}"
     else:
-        label = f"{_em(name)}"
-    if services:
-        listed = _join(_em(service) for service in services)
-        if len(services) == 1:
-            fact = f"includes {listed}, and that service has no values.schema.json"
-        else:
-            fact = f"includes {listed}, and those services have no values.schema.json"
-    else:
-        fact = "is not in the Helm parameter catalog"
-    return f"- {label} {fact}. {_parameter_phrase(keys)}"
-
-
-def _parameter_phrase(keys: list[str]) -> str:
-    unique = sorted(set(keys))
-    if len(keys) == 1:
-        return f"1 parameter: {_em(unique[0])}."
-    shown = unique[:7]
-    return f"{len(keys)} parameters, including {_join(_em(key) for key in shown)}."
-
-
-def _schema_gap_hint(buckets: dict[tuple[str, tuple[str, ...], tuple[str, ...]], list[str]]) -> str:
-    missing = any(not services for _, _, services in buckets)
-    named = [service for _, _, services in sorted(buckets) for service in services]
-    services = list(dict.fromkeys(named))
-    schema = (
-        "Add values.schema.json for the services named above, rebuild the Helm parameter catalog, "
-        "and run the check again."
+        who = f"applications {_join(_em(name) for name in apps)}"
+    return (
+        f"Record {_tick_join(services)} as having no `values.schema.json`, and mark {marked} "
+        f"({who}) as not assessable. No schema is created or inferred."
     )
-    if services and missing:
-        return f"Add the missing application to the Helm parameter catalog. {schema}"
-    if services:
-        return schema
-    return "Add the missing application to the Helm parameter catalog and run the check again."
+
+
+def _absent_group_action(names: Sequence[str], count: int, filename: str) -> str:
+    whose = "its" if len(names) == 1 else "their"
+    noun = "parameter" if count == 1 else "parameters"
+    return (
+        f"Record {_tick_join(names)} as absent from the Helm parameter catalog "
+        f"and mark {whose} {count} {noun} in {filename} as not schema-assessed. "
+        "No catalog entry is created."
+    )
+
+
+def _absent_one_action(leaf, names: Sequence[str]) -> str:
+    line, _column = leaf.provenance.position
+    shown = _plain_value(leaf.value)
+    key = _tick(leaf.key)
+    if shown is None:
+        target = f"{key} at line {line} of {leaf.provenance.file.path.name}"
+    else:
+        target = f"{key} (value {_tick(shown)}) at line {line} of {leaf.provenance.file.path.name}"
+    return (
+        f"Record {_tick_join(names)} as absent from the Helm parameter catalog "
+        f"and mark {target} as not schema-assessed. No catalog entry is created."
+    )
+
+
+def _remove_one(leaf) -> str:
+    line, _column = leaf.provenance.position
+    shown = _plain_value(leaf.value)
+    key = _tick(leaf.key)
+    filename = leaf.provenance.file.path.name
+    if shown is None:
+        return f"Remove {key} at line {line} of {filename}."
+    return f"Remove {key} (value {_tick(shown)}) at line {line} of {filename}."
 
 
 def _unresolved_finding(env: EnvModel, leaf, names: list[str], catalogs: _Catalogs, deployed) -> Finding:
@@ -935,12 +1149,12 @@ def _unresolved_finding(env: EnvModel, leaf, names: list[str], catalogs: _Catalo
         for service in catalog.unresolved
     ]
     if services:
-        hint = (
-            f"Add values.schema.json for {_join(_em(service) for service in services)} "
-            "to the Helm chart, rebuild the Helm parameter catalog, and run the check again."
+        hint = _record(
+            f"Record {_tick_join(sorted(set(services)))} as having no `values.schema.json`, "
+            f"and mark {_tick(leaf.key)} as not assessable. No schema is created or inferred."
         )
     else:
-        hint = "Add the missing application to the Helm parameter catalog and run the check again."
+        hint = _record(_absent_one_action(leaf, names))
     return _finding(env, leaf, Action.REVIEW, issue, hint)
 
 
@@ -1006,8 +1220,7 @@ def _schema_sentence(marked: str, names: Sequence[str], deployed_lists: Sequence
 def _delete_finding(env: EnvModel, leaf) -> Finding:
     marked = _em(leaf.key)
     issue = f"No application accepts {marked}.\n\nValue: {_shown(leaf.value)}"
-    hint = f"Remove {marked} from this file, or leave it if it should stay."
-    return _finding(env, leaf, Action.REVIEW, issue, hint)
+    return _finding(env, leaf, Action.REVIEW, issue, _approval(_remove_one(leaf)))
 
 
 def _move_finding(index, env, leaf, consumers: list[str], deployed) -> Finding:

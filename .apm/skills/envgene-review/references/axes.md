@@ -68,6 +68,10 @@ Every agent may read any file of the repository for context. It answers for ever
 - When the ledger has `design: skipped, no contract change` (a bug fix), check only that the diff touches no
   contract: a schema, a pipeline parameter, a CLI argument, an output format. A touched contract is an important
   finding: the change needs the design stage.
+- When the ledger has `mode: harness`, there is no Decision: check the diff against the `approach:` row of
+  implement and the constitution (`AGENTS.md`, section 5 of `envgene-code-review`, the ADRs `proposal.md` names).
+  A second way to do what the code already does, a new module boundary or a configuration key that no spec asks for
+  is an important finding. Each `C-n` of a contracts-only `component-design.md` is still checked under `spec`.
 - The code follows the approach in Decision. A deviation is flagged so the author confirms or fixes it.
 - The Constraints hold.
 - Nothing listed in Out of Scope was built.
@@ -84,9 +88,17 @@ Every agent may read any file of the repository for context. It answers for ever
 - `envgene-code-review` section 4: no mock of the system under test.
 - Each behaviour change has a test that fails without it. Say which test, and why it would fail.
 - The coverage of the diff: the `diff-coverage` rows that `envgene-verification` wrote to the ledger for `head`, and
-  the report in `reports/coverage/`. A `none` location is an important finding; `unknown` is not a finding, name the
+  the table in `reports/coverage/diff-coverage.md` (each location, the suite that covers it, why not reached, the
+  test that would reach it). A `none` location is an important finding; `unknown` is not a finding, name the
   suite. Without rows for `head`, say so.
 - BDD scenarios or test data changed: the ledger has the `envgene-bdd-review` rows of implement with no open finding.
+- The test-validity rows of `envgene-verification` for `head` (`references/test-validity.md` of that skill): a
+  changed test that passes on base without a regression guard row, a smell answered with a case that does not hold,
+  or a changed golden file that no scenario of the delta specs explains is an important finding.
+- The `mutation` rows of `envgene-verification` for `head`: a surviving mutant without its killed, equivalent or
+  accepted row is an important finding. An `equivalent` row whose mutant does change behaviour is a finding too.
+- With a `tests locked @ <sha>` row: `git diff <sha> head -- <locked test files>`. A change to a locked test with
+  no decision row is an important finding: the implementer bent the test to the code.
 - After a rename, search the whole repository for the old name; untracked tests break silently.
 
 ## security
@@ -97,6 +109,12 @@ Every agent may read any file of the repository for context. It answers for ever
 - New dependencies and their versions.
 
 ## compat: interfaces
+
+- `AGENTS.md`, section Architecture: boundaries and invariants. A diff that breaks an invariant `I-n` is a
+  **critical** finding, named by its id, even when the specs ask for it: the specs cannot override an invariant
+  without an ADR and a change of that list in the same change. A diff that moves a boundary without updating the
+  section is an important finding. A diff that breaks an invariant of a module (`S-n` in `scripts/AGENTS.md`, the
+  invariant of `build_effective_set_generator/AGENTS.md`) is an important finding.
 
 - Schemas: a field removed, renamed or made required breaks existing inventories.
 - Pipeline parameters, CLI arguments, environment variables: names, defaults, meaning.

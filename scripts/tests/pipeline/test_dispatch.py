@@ -123,6 +123,7 @@ class TestPrepareJob:
     @pytest.mark.unit
     def test_logs_prepare_job_success(self, monkeypatch, caplog):
         monkeypatch.setenv("ENV_NAMES", "cluster-01/env-01")
+        monkeypatch.setenv("IS_LOCAL_DEV_TEST_ENVGENE", "true")
         monkeypatch.setattr("pipeline.orchestrator.run_single_env_pipeline", lambda *args: None)
         monkeypatch.setattr(logger, "propagate", True)
 

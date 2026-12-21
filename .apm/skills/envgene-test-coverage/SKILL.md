@@ -191,7 +191,11 @@ Use cases: <n> documented variations without a scenario (envgene-bdd-review, axi
 
 List first the uncovered locations that handle credentials, delete data or decide where output is written.
 
+Save the whole report, the table included, as `reports/coverage/diff-coverage.md`. The reasons and the tests that
+would reach each location exist only in it: `diff-cov.html` lists the uncovered lines without them, and the review
+agents start in a fresh context, so they read this file, not the conversation.
+
 In the flow, the ledger gets one row per suite (format: `envgene-orchestration/references/ledger.md`), stage
-`verify`, result `diff-coverage <suite>: <covered>/<changed> locations @ <sha>, report <path>`, or
+`verify`, result `diff-coverage <suite>: <covered>/<changed> locations @ <sha>, report reports/coverage/diff-coverage.md`, or
 `diff-coverage <suite>: not run: <reason>`. The rows are evidence for review, not a gate: uncovered code does
 not fail verification.

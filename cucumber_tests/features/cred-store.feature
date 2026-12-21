@@ -111,6 +111,23 @@ Feature: Cred store - cred-store.md
     And in the "test-app" collision-credentials.yaml the value of "web" is encrypted
     And in the "test-app" collision-credentials.yaml the value of "worker" is encrypted
 
+  Scenario: UC-CS-ES-5: Regenerated custom parameters replace a plaintext file and are encrypted
+    Given the workspace is initialized with test data from "e2e/uc_cc_cp_5"
+    And the pipeline has GENERATE_EFFECTIVE_SET set to "true"
+    And the pipeline parameter "CUSTOM_PARAMS" is set to "{\"deployment\":{\"override_key\":\"first-value\"}}"
+    When the unified pipeline orchestrator runs
+    Then the effective set is generated successfully
+    And the custom-params.yaml for application "test-app" is SOPS-encrypted
+    And in the custom-params.yaml for application "test-app" the value of "override_key" is encrypted
+    And the decrypted custom-params.yaml for application "test-app" has "override_key" equal to "first-value"
+    When the custom-params.yaml for application "test-app" is set to plaintext "override_key: previous-value"
+    And the pipeline parameter "CUSTOM_PARAMS" is changed to "{\"deployment\":{\"override_key\":\"updated-value\"}}"
+    And the unified pipeline orchestrator runs
+    Then the effective set is generated successfully
+    And the custom-params.yaml for application "test-app" is SOPS-encrypted
+    And in the custom-params.yaml for application "test-app" the value of "override_key" is encrypted
+    And the decrypted custom-params.yaml for application "test-app" has "override_key" equal to "updated-value"
+
   Scenario: UC-CS-KEY-1: A newly added AGE recipient is applied to an existing ES cred file
     Given the workspace is initialized with test data from "e2e/uc_cc_cp_5"
     And the pipeline has GENERATE_EFFECTIVE_SET set to "true"

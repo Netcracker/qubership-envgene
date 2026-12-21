@@ -31,3 +31,4 @@ def test_get_files_with_filter(tmp_path):
     result = get_files_with_filter(str(tmp_path), dummy_filter)
 
     assert result == {str(file1)}
+

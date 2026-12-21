@@ -102,6 +102,12 @@ Every candidate receives Information / Review with the title `Repeated values ma
 Without local template context, the recommendation gives a portable recipe with actual YAML and logical attachment steps.
 Explicit local context adds exact destinations while retaining confirmation of template consumers and intentional overrides.
 No candidate receives Fix, and the rule changes no files.
+The HTML suggestion keeps the recipe in a preformatted block and adds an approval chip and an outcome.
+A recipe that would edit the template or the instance shows User Approval Required.
+Its outcome is Awaiting approval. No file changed.
+A blocked recipe, where no relocation is proposed, shows No Approval Required.
+Its outcome is Recorded. No files changed.
+JSON keeps the recipe text.
 
 Console, HTML, and JSON use the existing finding contract. JSON retains its six fields and has no Type field.
 Findings leave the CLI exit code at `0`. No qualifying paths produce an empty PLACE-12 findings list.

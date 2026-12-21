@@ -6,7 +6,7 @@ from pathlib import Path
 
 from envgene.common.collections import dict_merge
 from envgene.common.env import getenv_with_error
-from envgene.common.errors import ValidationError
+from envgene.common.errors import ReferenceError, ValidationError
 from envgene.common.logging import logger
 from envgene.core.enums import CredentialMode
 from envgene.core.models.base import YamlBacked
@@ -254,7 +254,13 @@ def fetch_cred_value(val, cred_config) -> str:
     if match:
         cred_name = match.group(1)
         cred_property = match.group(2)
-        return cred_config[cred_name]["data"][cred_property]
+        try:
+            return cred_config[cred_name]["data"][cred_property]
+        except (KeyError, TypeError) as e:
+            raise ReferenceError(
+                f"Credential '{cred_name}' with property '{cred_property}' was not found in the credentials."
+                f"Please check that configuration/credentials/credentials.yml exists and contains the expected credential ID and property."
+            ) from e
     else:
         raise ValueError(f"Value '{val}' does not match expected format")
 
@@ -281,7 +287,10 @@ def register_extra_creds(creds: dict) -> None:
 
 def get_cred_config():
     base_dir = getenv_with_error('CI_PROJECT_DIR')
-    cred_config = current_cred_store().load_decrypted(Path(f"{base_dir}/configuration/credentials/credentials.yml"))
+    cred_path = Path(f"{base_dir}/configuration/credentials/credentials.yml")
+    cred_config = current_cred_store().load_decrypted(cred_path, allow_default=True)
+    if not cred_config:
+        logger.warning(f"{cred_path} is either missing or empty, using empty credentials.")
     extra_creds = _extra_creds.get()
     return dict_merge(cred_config, extra_creds) if extra_creds else cred_config
 

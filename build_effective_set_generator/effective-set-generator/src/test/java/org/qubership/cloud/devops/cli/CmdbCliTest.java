@@ -30,6 +30,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.qubership.cloud.devops.cli.pojo.dto.input.InputData;
 import org.qubership.cloud.devops.cli.pojo.dto.shared.SharedData;
 import org.qubership.cloud.devops.cli.utils.FileTestUtils;
@@ -49,6 +51,9 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -80,10 +85,28 @@ public class CmdbCliTest {
     private final PrintStream originalOut = System.out;
     private ByteArrayOutputStream capturedOut;
 
+    private final StringBuffer logCapture = new StringBuffer();
+    private final Handler logHandler = new Handler() {
+        @Override
+        public void publish(LogRecord logRecord) {
+            logCapture.append(logRecord.getMessage()).append('\n');
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+    };
+
     @BeforeEach
     void captureStdout() {
         capturedOut = new ByteArrayOutputStream();
         System.setOut(new PrintStream(capturedOut, true, StandardCharsets.UTF_8));
+        logCapture.setLength(0);
+        Logger.getLogger("").addHandler(logHandler);
     }
 
     private JsonNode returnedCredentials() throws Exception {
@@ -220,12 +243,8 @@ public class CmdbCliTest {
                 FileTestUtils.resource("namespace-custom-param/pg-custom-params.yaml"),
                 pgCustomParams);
 
-        String keyPrefix = outputPath.toString().replace('\\', '/');
-        JsonNode returned = returnedCredentials();
-        assertEquals(new ObjectMapper(new YAMLFactory()).readTree(
-                        FileTestUtils.resource("namespace-custom-param/pg-runtime-credentials.yaml").toFile()),
-                returned.get(keyPrefix + "/runtime/pg/postgres/credentials.yaml"));
-        assertEquals(0, returned.get(keyPrefix + "/runtime/monitoring-origin/MONITORING/credentials.yaml").size());
+        assertEquals("runtime-custom-value-1", runtimeParameters(outputPath, "pg/postgres").get("customparam1"));
+        assertFalse(runtimeParameters(outputPath, "monitoring-origin/MONITORING").containsKey("customparam1"));
         assertCredentialFilesNotOnDisk(outputPath);
     }
 
@@ -405,6 +424,257 @@ public class CmdbCliTest {
         assertTrue(Files.exists(outputPath.resolve("external-credential/external-credentials.yaml")));
         JsonNode returned = returnedCredentials();
         returned.fieldNames().forEachRemaining(key -> assertFalse(key.endsWith("external-credentials.yaml")));
+    }
+
+    private static final String PL01_CREDS_GET = "${creds.get(\"minio-cred\").password}";
+    private static final String PL01_TENANT = "cluster-01/pl-01/tenant.yml";
+    private static final String PL01_CLOUD = "cluster-01/pl-01/cloud.yml";
+    private static final String PL01_PG_NAMESPACE = "cluster-01/pl-01/Namespaces/pg/namespace.yml";
+    private static final String PL01_POSTGRES_APP = "cluster-01/pl-01/Namespaces/pg/Applications/postgres.yml";
+    private static final String PL01_MONITORING_APP =
+            "cluster-01/pl-01/Namespaces/monitoring-origin/Applications/MONITORING.yml";
+
+    @ParameterizedTest
+    @ValueSource(strings = {PL01_TENANT, PL01_CLOUD, PL01_PG_NAMESPACE, PL01_POSTGRES_APP})
+    void testCredsGetInTechnicalParametersFailsInLocalMode(String objectFile, @TempDir Path tempDir) throws Exception {
+        Path envsPath = copyEnvironments(tempDir);
+        putTechnicalParameter(envsPath, objectFile, "RUNTIME_DB_PASSWORD", PL01_CREDS_GET);
+
+        int exitCode = executePl01(envsPath, tempDir.resolve("effective-set"), "@config.json");
+
+        assertNotEquals(0, exitCode);
+        String log = capturedLog();
+        assertTrue(log.contains("RUNTIME_DB_PASSWORD"), log);
+        assertTrue(log.contains("technicalConfigurationParameters"), log);
+        assertTrue(log.contains("deployParameters"), log);
+        assertTrue(log.contains("Failed to process application postgres from namespace pg"), log);
+        assertFalse(log.contains(minioPassword(envsPath)), "the error must not contain the value");
+    }
+
+    @Test
+    void testCredsGetDerivedValueInTechnicalParametersFails(@TempDir Path tempDir) throws Exception {
+        Path envsPath = copyEnvironments(tempDir);
+        putTechnicalParameter(envsPath, PL01_POSTGRES_APP, "RUNTIME_DB_URL",
+                "jdbc://admin:" + PL01_CREDS_GET + "@db");
+
+        int exitCode = executePl01(envsPath, tempDir.resolve("effective-set"), "@config.json");
+
+        assertNotEquals(0, exitCode);
+        assertTrue(capturedLog().contains("  - RUNTIME_DB_URL, from the Application"), capturedLog());
+    }
+
+    @Test
+    void testCredRefInTechnicalParametersFailsInLocalMode(@TempDir Path tempDir) throws Exception {
+        Path envsPath = copyEnvironments(tempDir);
+        putTechnicalParameter(envsPath, PL01_POSTGRES_APP, "RUNTIME_REF",
+                Map.of("$type", "credRef", "credId", "minio-cred", "property", "password"));
+
+        int exitCode = executePl01(envsPath, tempDir.resolve("effective-set"), "@config.json");
+
+        assertNotEquals(0, exitCode);
+        String log = capturedLog();
+        assertTrue(log.contains("RUNTIME_REF"), log);
+        assertTrue(log.contains("deployParameters"), log);
+        assertTrue(log.contains("Failed to process application postgres from namespace pg"), log);
+    }
+
+    @Test
+    void testCredRefInTechnicalParametersFailsInExternalMode(@TempDir Path tempDir) throws Exception {
+        Path envsPath = copyEnvironments(tempDir);
+        putTechnicalParameter(envsPath, "cluster-01/pl-02/Namespaces/ns-test/Applications/vals-app.yml",
+                "RUNTIME_REF", Map.of("$type", "credRef", "credId", "app-db-cred", "property", "password"));
+
+        int exitCode = executeGenerate(envsPath, FileTestUtils.resource("sboms"),
+                envsPath.resolve("cluster-01/pl-02/Inventory/deploy-plan.yml"),
+                FileTestUtils.resource("configuration/registry.yml"), tempDir.resolve("effective-set"),
+                "d3ef5cc0-df5c-42b7-82a8-b1aaaca8532d");
+
+        assertNotEquals(0, exitCode, "a Credential Reference must not be dropped silently");
+        String log = capturedLog();
+        assertTrue(log.contains("RUNTIME_REF"), log);
+        assertTrue(log.contains("deployParameters"), log);
+        assertTrue(log.contains("Failed to process application vals-app from namespace ns-test"), log);
+    }
+
+    @Test
+    void testCredsGetInTechnicalParametersFailsInExternalMode(@TempDir Path tempDir) throws Exception {
+        Path envsPath = copyEnvironments(tempDir);
+        putTechnicalParameter(envsPath, "cluster-01/pl-02/Namespaces/ns-test/Applications/vals-app.yml",
+                "RUNTIME_DB_PASSWORD", "${creds.get(\"app-db-cred\").password}");
+
+        int exitCode = executeGenerate(envsPath, FileTestUtils.resource("sboms"),
+                envsPath.resolve("cluster-01/pl-02/Inventory/deploy-plan.yml"),
+                FileTestUtils.resource("configuration/registry.yml"), tempDir.resolve("effective-set"),
+                "d3ef5cc0-df5c-42b7-82a8-b1aaaca8532d");
+
+        // The credential macro cannot resolve an external Credential, so generation fails before the runtime check
+        // runs. In a pipeline run, Environment Instance generation rejects this case earlier.
+        assertNotEquals(0, exitCode);
+        String log = capturedLog();
+        assertTrue(log.contains("Failed to process application vals-app from namespace ns-test"), log);
+        assertTrue(log.contains("Failed to resolve parameter RUNTIME_DB_PASSWORD: Credential app-db-cred has a type"
+                + " that the credential macro (creds.get) cannot resolve"), log);
+    }
+
+    @Test
+    void testCredentialsInTwoApplicationsAreAllReported(@TempDir Path tempDir) throws Exception {
+        Path envsPath = copyEnvironments(tempDir);
+        putTechnicalParameter(envsPath, PL01_POSTGRES_APP, "PG_RUNTIME_SECRET", PL01_CREDS_GET);
+        putTechnicalParameter(envsPath, PL01_MONITORING_APP, "MON_RUNTIME_SECRET", PL01_CREDS_GET);
+
+        int exitCode = executePl01(envsPath, tempDir.resolve("effective-set"), "@config.json");
+
+        assertNotEquals(0, exitCode);
+        String log = capturedLog();
+        assertTrue(log.contains("Failed to process application postgres from namespace pg"), log);
+        assertTrue(log.contains("PG_RUNTIME_SECRET"), log);
+        assertTrue(log.contains("Failed to process application MONITORING from namespace monitoring-origin"), log);
+        assertTrue(log.contains("MON_RUNTIME_SECRET"), log);
+    }
+
+    @Test
+    void testRuntimeContextHasNoCredentialsFile(@TempDir Path tempDir) throws Exception {
+        Path outputPath = tempDir.resolve("effective-set");
+
+        int exitCode = executePl01(FileTestUtils.resource("environments"), outputPath, "@config.json");
+
+        assertEquals(0, exitCode);
+        JsonNode returned = returnedCredentials();
+        returned.fieldNames().forEachRemaining(key ->
+                assertFalse(key.contains("/runtime/"), "runtime credentials returned: " + key));
+        assertTrue(Files.exists(outputPath.resolve("runtime/pg/postgres/parameters.yaml")));
+        assertTrue(Files.exists(outputPath.resolve("runtime/mapping.yaml")));
+    }
+
+    @Test
+    void testGlobalRuntimeCustomParamsGoToEveryParametersFile(@TempDir Path tempDir) throws Exception {
+        Path outputPath = tempDir.resolve("effective-set");
+
+        int exitCode = executePl01(FileTestUtils.resource("environments"), outputPath,
+                "{\"runtime\":{\"runtime_key\":\"from-custom\"}}");
+
+        assertEquals(0, exitCode);
+        assertEquals("from-custom", runtimeParameters(outputPath, "pg/postgres").get("runtime_key"));
+        assertEquals("from-custom", runtimeParameters(outputPath, "monitoring-origin/MONITORING").get("runtime_key"));
+    }
+
+    @Test
+    void testNamespaceScopedRuntimeCustomParamsGoToThatNamespaceOnly(@TempDir Path tempDir) throws Exception {
+        Path outputPath = tempDir.resolve("effective-set");
+
+        int exitCode = executePl01(FileTestUtils.resource("environments"), outputPath,
+                "{\"namespaces\":{\"pg\":{\"runtime\":{\"runtime_key\":\"from-custom\"}}}}");
+
+        assertEquals(0, exitCode);
+        assertEquals("from-custom", runtimeParameters(outputPath, "pg/postgres").get("runtime_key"));
+        assertFalse(runtimeParameters(outputPath, "monitoring-origin/MONITORING").containsKey("runtime_key"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"runtime\":{\"RT_SECRET\":\"${creds.get('minio-cred').password}\"}}",
+            "{\"runtime\":{\"RT_SECRET\":{\"$type\":\"credRef\",\"credId\":\"minio-cred\",\"property\":\"password\"}}}",
+            "{\"namespaces\":{\"pg\":{\"runtime\":{\"RT_SECRET\":\"${creds.get('minio-cred').password}\"}}}}",
+            "{\"namespaces\":{\"pg\":{\"runtime\":{\"nested\":{\"RT_SECRET\":"
+                    + "{\"$type\":\"credRef\",\"credId\":\"minio-cred\",\"property\":\"password\"}}}}}}"
+    })
+    void testCredentialInRuntimeCustomParamsFailsBeforeAnyOutput(String customParams, @TempDir Path tempDir)
+            throws Exception {
+        Path outputPath = tempDir.resolve("effective-set");
+
+        int exitCode = executePl01(FileTestUtils.resource("environments"), outputPath, customParams);
+
+        assertNotEquals(0, exitCode);
+        String log = capturedLog();
+        assertTrue(log.contains("RT_SECRET"), log);
+        assertTrue(log.contains("CUSTOM_PARAMS"), log);
+        assertTrue(log.contains("Credentials are not allowed in CUSTOM_PARAMS. Move them to deployParameters:"), log);
+        assertFalse(log.contains("minio-cred"), "the error must not contain the value");
+        assertFalse(Files.exists(outputPath) && hasAnyFile(outputPath), "no Effective Set output may be written");
+    }
+
+    @Test
+    void testCredentialInRuntimeCustomParamsIsNotCheckedInVersion1(@TempDir Path tempDir) throws Exception {
+        Path outputPath = tempDir.resolve("effective-set");
+
+        int exitCode = executePl01(FileTestUtils.resource("environments"), outputPath,
+                "{\"runtime\":{\"RT_SECRET\":\"${creds.get('minio-cred').password}\"}}", "v1.0");
+
+        assertEquals(0, exitCode, capturedLog());
+        assertFalse(capturedLog().contains("Credentials are not allowed in CUSTOM_PARAMS"));
+    }
+
+    private Path copyEnvironments(Path tempDir) throws Exception {
+        Path envsPath = tempDir.resolve("environments");
+        FileUtils.copyDirectory(FileTestUtils.resource("environments").toFile(), envsPath.toFile());
+        FileUtils.copyDirectory(FileTestUtils.resource("configuration").toFile(), tempDir.resolve("configuration").toFile());
+        Path appFile = envsPath.resolve(PL01_POSTGRES_APP);
+        if (!Files.exists(appFile)) {
+            Files.writeString(appFile, "name: \"postgres\"\ndeployParameters: {}\ntechnicalConfigurationParameters: {}\n");
+        }
+        Path monitoringFile = envsPath.resolve(PL01_MONITORING_APP);
+        if (!Files.exists(monitoringFile)) {
+            Files.createDirectories(monitoringFile.getParent());
+            Files.writeString(monitoringFile,
+                    "name: \"MONITORING\"\ndeployParameters: {}\ntechnicalConfigurationParameters: {}\n");
+        }
+        return envsPath;
+    }
+
+    private static void putTechnicalParameter(Path envsPath, String objectFile, String key, Object value)
+            throws Exception {
+        ObjectMapper yaml = new ObjectMapper(new YAMLFactory());
+        Path file = envsPath.resolve(objectFile);
+        ObjectNode root = (ObjectNode) yaml.readTree(file.toFile());
+        JsonNode existing = root.get("technicalConfigurationParameters");
+        ObjectNode technical = existing instanceof ObjectNode ? (ObjectNode) existing : yaml.createObjectNode();
+        technical.set(key, yaml.valueToTree(value));
+        root.set("technicalConfigurationParameters", technical);
+        yaml.writeValue(file.toFile(), root);
+    }
+
+    private static String minioPassword(Path envsPath) throws Exception {
+        JsonNode creds = new ObjectMapper(new YAMLFactory())
+                .readTree(envsPath.resolve("cluster-01/pl-01/Credentials/credentials.yml").toFile());
+        return creds.path("minio-cred").path("data").path("password").asText();
+    }
+
+    private int executePl01(Path envsPath, Path outputPath, String customParams) throws Exception {
+        return executePl01(envsPath, outputPath, customParams, "v2.0");
+    }
+
+    private int executePl01(Path envsPath, Path outputPath, String customParams, String effectiveSetVersion)
+            throws Exception {
+        System.setIn(new ByteArrayInputStream(Files.readAllBytes(
+                envsPath.resolve("cluster-01/pl-01/Credentials/credentials.yml"))));
+        return new CommandLine(cli).execute(
+                "--env-id", "cluster-01/pl-01",
+                "--envs-path", envsPath.toString(),
+                "--sboms-path", FileTestUtils.resource("sboms").toString(),
+                "--deploy-plan-path", envsPath.resolve("cluster-01/pl-01/Inventory/deploy-plan.yml").toString(),
+                "--registries", FileTestUtils.resource("configuration/registry.yml").toString(),
+                "--output", outputPath.toString(),
+                "--effective-set-version", effectiveSetVersion,
+                "--extra_params", "DEPLOYMENT_SESSION_ID=6d5a6ce9-0b55-429d-8877-f7a88dae3d9c",
+                "--custom-params", customParams);
+    }
+
+    private static Map<String, Object> runtimeParameters(Path outputPath, String namespaceAndApp) throws Exception {
+        Map<String, Object> params = new ObjectMapper(new YAMLFactory()).readValue(
+                outputPath.resolve("runtime/" + namespaceAndApp + "/parameters.yaml").toFile(),
+                new TypeReference<Map<String, Object>>() {
+                });
+        return params == null ? Map.of() : params;
+    }
+
+    private static boolean hasAnyFile(Path dir) throws Exception {
+        try (Stream<Path> files = Files.walk(dir)) {
+            return files.anyMatch(Files::isRegularFile);
+        }
+    }
+
+    private String capturedLog() {
+        return logCapture.toString();
     }
 
     private void assertCredentialFilesNotOnDisk(Path outputPath) throws Exception {
@@ -852,12 +1122,19 @@ public class CmdbCliTest {
 
         assertEquals(0, exitCode);
         assertEquals("", capturedOut.toString(StandardCharsets.UTF_8));
+        String customParamsKey = outputPath.toString().replace('\\', '/')
+                + "/deployment/pg/postgres/values/custom-params.yaml";
+        JsonNode returned = normalizedCredentials(new ObjectMapper().readTree(credsOutput.toFile()));
+        assertTrue(returned.has(customParamsKey), "Custom Params must be returned through creds-output");
+        assertFalse(Files.exists(outputPath.resolve("deployment/pg/postgres/values/custom-params.yaml")),
+                "Custom Params must not be written to disk when creds-output is enabled");
         FileTestUtils.compareFolders(FileTestUtils.resource("environments/cluster-01/pl-01/effective-set"), outputPath,
-                normalizedCredentials(new ObjectMapper().readTree(credsOutput.toFile())));
+                returned);
     }
 
     @AfterEach
     void tearDown() {
+        Logger.getLogger("").removeHandler(logHandler);
         System.setOut(originalOut);
         System.setIn(originalIn);
         resetInputData(inputData);

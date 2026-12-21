@@ -64,6 +64,13 @@ envgene-linter check -i /path/to/instance-repository -t /path/to/template-reposi
 
 The instance supplies `current_env`. The template is where the literals are read. Reports stay in the instance.
 
+Instance macros run without a template. From the instance repository, or with only `-i`:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -r TPL-11
+envgene-linter check -r TPL-11
+```
+
 The long options are `--instance-repo` and `--template-repo`.
 Template context does not render Jinja, download artifacts, or run a separate template check.
 
@@ -87,9 +94,11 @@ envgene-linter check -i /path/to/instance-repository -t /path/to/template-reposi
 ```
 
 For TPL-11, `-i` is the instance and `-t` is the template.
+Omit `-t` to check the instance macros only.
 One repository that contains both `environments/` and `templates/` needs only its own path.
 
-A named rule runs even when its build flag is off. `NAME-1`, `NAME-3`, and `NAME-4` are off in this build.
+A named rule runs even when its build flag is off.
+`PLACE-1`, `NAME-1`, `NAME-3`, and `NAME-4` are off in this build.
 Naming one of them runs it for that command and does not change the build flags.
 The report lists only the rules from that command.
 

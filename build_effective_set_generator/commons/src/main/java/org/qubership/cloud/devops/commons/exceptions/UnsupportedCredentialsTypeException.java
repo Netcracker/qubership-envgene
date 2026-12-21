@@ -16,9 +16,14 @@
 
 package org.qubership.cloud.devops.commons.exceptions;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+
 public class UnsupportedCredentialsTypeException extends RuntimeException {
 
     private static final long serialVersionUID = -7018432368741669934L;
+
+    private final Deque<String> keyPath = new ArrayDeque<>();
 
     public UnsupportedCredentialsTypeException(String message) {
         super(message);
@@ -33,5 +38,20 @@ public class UnsupportedCredentialsTypeException extends RuntimeException {
     }
 
     public UnsupportedCredentialsTypeException() {
+    }
+
+    /**
+     * Adds the key of the enclosing parameter in front of the key path, so the message names the parameter that
+     * failed. The message never holds the parameter value.
+     */
+    public UnsupportedCredentialsTypeException withParentKey(String key) {
+        keyPath.addFirst(key);
+        return this;
+    }
+
+    @Override
+    public String getMessage() {
+        return keyPath.isEmpty() ? super.getMessage()
+                : "Failed to resolve parameter " + String.join(".", keyPath) + ": " + super.getMessage();
     }
 }
