@@ -6,9 +6,8 @@
 | ----------- | ----------- | ----------------------------------- | ----------- | ----------------------------------------- |
 | Placement mode selects the output locations | attribute absent and the default applies; root placement; env placement; dual placement writes both locations | `scripts/build_env/appregdef_render.py::write_app_reg_defs` | tracked | `appregdef_render.py:7-27` takes `placement_mode`, branches on `dual` at lines 19-20 and 26-27, and `run_appregdef_render` reads the value with a `dual` default at line 78 |
 | Definition overrides land in the mode-selected locations | root placement; env placement | `scripts/build_env/appregdef_render.py::override_app_reg_defs` | tracked | `appregdef_render.py:41-65` copies every override to the root pair at line 61 and to the per-environment pair only under `dual` at lines 63-64 |
-| Placement value is validated against the allowed set | unknown value is rejected before any folder change; value is matched case-sensitively | `schemas/config.schema.json` | tracked | `config.schema.json` is the schema `get_envgene_config_yaml` validates `configuration/config.yml` against (`modules/envgene-shared/envgene_shared/utils/business_utils.py:46`); it does not declare `app_reg_defs_placement` today and allows unknown properties |
+| Placement value is validated against the allowed set | unknown value is rejected before any folder change | `schemas/config.schema.json` | tracked | `config.schema.json` is the schema `get_envgene_config_yaml` validates `configuration/config.yml` against (`modules/envgene-shared/envgene_shared/utils/business_utils.py:46`); it does not declare `app_reg_defs_placement` today and allows unknown properties |
 | Unknown value is rejected before any folder change | unknown value is rejected before any folder change | `scripts/build_env/appregdef_render.py::write_app_reg_defs` guard | tracked | `appregdef_render.py:8-9` raises `ValueError` for a value outside `root` / `dual`, locked by `scripts/tests/app_reg_defs/test_appregdef_write.py:54` |
-| Value is matched case-sensitively | value is matched case-sensitively | `scripts/build_env/appregdef_render.py::run_appregdef_render` | tracked | `appregdef_render.py:78` lower-cases the configured value, which the exact-match scenario removes |
 | Root placement removes the per-environment directories | legacy per-environment directories are removed under root placement | `scripts/build_env/appregdef_render.py::write_app_reg_defs` | tracked | `appregdef_render.py:17-18` removes `AppDefs/` and `RegDefs/` from the environment directory in every mode today; under `root` neither directory is recreated |
 | Files no definition produces are removed from the rebuilt pair | files no definition produces are removed from the rebuilt pair | `scripts/tests/app_reg_defs/test_appregdef_write.py` | tracked | `test_appregdef_write.py:88-96` asserts the per-environment pair is rebuilt, so an orphan disappears under `env` and `dual` |
 | Env placement clears the root copies of its own definitions | env placement clears the root copies of its own definitions; clearing the root pair leaves other environments untouched | `scripts/build_env/appregdef_render.py::write_app_reg_defs` | tracked | `appregdef_render.py:16` only creates the root pair and never removes anything from it, so root cleanup is new behavior added by C-7 |
@@ -51,7 +50,7 @@ Every row is `tracked` or `new-in-repo`. No `not-in-repo` row, so the design is 
 
 Approach A, accepted by toma0422 in chat at the design gate. The write side, the readers and the exported `LOCAL_*`
 paths all take their locations from the resolver, so no consumer computes a definition path on its own. The behavior
-the specs settle is not reopened here: `root` is the default and the value is matched exactly. The durable record of
+the specs settle is not reopened here: `root` is the default. The durable record of
 this decision, with the options weighed and the cost accepted, is
 [ADR-0013](/docs/adr/0013-resolve-definitions-from-the-placement-mode.md).
 
@@ -76,7 +75,7 @@ The design stage rows are in `ledger.md`. The gate row carries the commit sha on
 
 - C-1 | provides | the effective placement mode | `resolve_placement_mode(config) -> str` in
   `scripts/utils/app_reg_defs_placement.py`. Returns `root` when `app_reg_defs_placement` is absent, the configured
-  value when it is one of `root`, `env`, `dual`. No case folding.
+  value when it is one of `root`, `env`, `dual`.
 - C-2 | provides | the write targets of one run | `definition_write_dirs(base_dir, env_dir, mode) -> list[Path]`,
   ordered. `[<base>/appdefs, <base>/regdefs]` for `root`, the environment `AppDefs` and `RegDefs` pair for `env`, the
   root pair followed by the environment pair for `dual`. `write_app_reg_defs` and `override_app_reg_defs` write to
@@ -125,8 +124,6 @@ implementation ticket #2007 rather than a follow-up, because the plan stage is t
 
 - The production default is `root` in code and in `schemas/config.schema.json`. The string `dual` stays out of every
   production default and appears only in BDD fixture `configuration/config.yml` files.
-- Exact match: drop the `.lower()` at `appregdef_render.py:78` and the case-insensitive path it implies, so the code
-  and the schema enum agree.
 - The out-of-enum guard in `write_app_reg_defs` is updated to name all three allowed values rather than only
   `root` or `dual`.
 - Schema enum is `["root", "env", "dual"]` with `"default": "root"`. `dual` is documented as the mode that publishes

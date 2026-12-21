@@ -7,10 +7,9 @@ does not decide placement behavior through them.
 ## 1. Placement resolver
 
 - [ ] 1.1 Write failing unit tests for the resolver in `scripts/utils/app_reg_defs_placement.py` covering the effective
-  mode for an absent attribute and for each of `root`, `env`, `dual`, and the rejection of an upper-case or otherwise
-  unknown value. Verify: the tests fail with the module missing, and every case of C-1 is named.
+  mode for an absent attribute and for each of `root`, `env`, `dual`, and the rejection of an unknown value. Verify: the tests fail with the module missing, and every case of C-1 is named.
 - [ ] 1.2 Add the resolver module: the effective mode per C-1, the write targets per C-2, and the single selected
-  directory per C-3, with no case folding. Verify against the scenarios "root placement", "env placement", "dual
+  directory per C-3. Verify against the scenarios "root placement", "env placement", "dual
   placement writes both locations", "root placement points the internal read at the root location" and "env placement
   points the internal read at the per-environment location".
 - [ ] 1.3 Add a resolver test for the failure case: a definition absent from the selected directory reports the
@@ -20,11 +19,10 @@ does not decide placement behavior through them.
 ## 2. Configuration schema and default
 
 - [ ] 2.1 Add a failing schema test asserting `configuration/config.yml` with `app_reg_defs_placement: root`, `env`
-  and `dual` validates, and that `ROOT` and an unknown value fail validation through `get_envgene_config_yaml`.
+  and `dual` validates, and that an unknown value fails validation through `get_envgene_config_yaml`.
   Verify: the tests fail against the current schema, which does not declare the property.
 - [ ] 2.2 Declare `app_reg_defs_placement` in `schemas/config.schema.json` as an enum of `root`, `env`, `dual` with a
-  `root` default. Verify against the scenarios "unknown value is rejected before any folder change" and "value is
-  matched case-sensitively" (C-5).
+  `root` default. Verify against the scenario "unknown value is rejected before any folder change" (C-5).
 - [ ] 2.3 Confirm `scripts/tests/test_schema_distribution.py` still passes unchanged, since it stages the whole
   `config.schema.json` into `git_hooks/`. Verify: no new entry is needed for the property.
 
@@ -39,8 +37,8 @@ does not decide placement behavior through them.
   rebuild the environment pair under `env` and `dual`, remove it under `root`, and under `env` delete the definitions
   the run produced from the root pair by filename. Never remove the root directory itself. Update the out-of-enum
   guard message to name all three values.
-- [ ] 3.3 Read the mode through the resolver in `run_appregdef_render` with the `root` default, and drop the
-  `.lower()` call. Verify against the scenario "a repeated run is idempotent in every mode" and "files no definition
+- [ ] 3.3 Read the mode through the resolver in `run_appregdef_render` with the `root` default. Verify against the
+  scenario "a repeated run is idempotent in every mode" and "files no definition
   produces are removed from the rebuilt pair".
 - [ ] 3.4 Apply the definition overrides to every write target of the mode in `override_app_reg_defs`. Verify against
   the root and env placement scenarios, where the overrides must reach the same directories as the rendered

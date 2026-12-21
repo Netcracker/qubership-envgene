@@ -48,8 +48,7 @@ disagree with the run that wrote them.
 The decision settles this model:
 
 - The placement mode, `app_reg_defs_placement` in the instance repository configuration, selects the published
-  locations, and its value is matched exactly, so a mis-cased or unknown value is rejected before any definition
-  location changes.
+  locations.
 - A run publishes to the locations its mode owns and removes its own definitions from the location it does not publish
   to, so a location a repository no longer uses holds no definition this run produced.
 - A consumer inside the pipeline reads the location the pipeline computed for the mode. It does not read the placement
@@ -58,12 +57,12 @@ The decision settles this model:
   pair second. The symmetry rule is what makes that order safe.
 - A definition the selected location does not hold fails the run, naming the definition and the location searched.
   Falling through to another location is not a fallback, it is a stale read.
-- A repository that specializes a definition name across environments sets `env` or `dual` explicitly, because the
-  root-level pair holds one rendering per name for the whole repository.
+- A repository that specializes a definition name across environments sets `env` explicitly, because the root-level
+  pair holds one rendering per name for the whole repository, and a differing write to it collides and fails the run.
 
-Worked example: two environments render `common-app` with a different registry host in each. Under `env` and under
-`dual` each environment resolves its own host. Under `root` the shared file holds whichever rendering was written last
-and the other is not retained, which is why `root` is not the mode for that repository.
+Worked example: two environments render `common-app` with a different registry host in each. Under `env` each
+environment resolves its own host. Under `root` and under `dual` the two writes to the shared file collide and the run
+fails, which is why `env` is the mode for that repository.
 
 ## Pros and cons of the options
 
@@ -79,9 +78,10 @@ and the other is not retained, which is why `root` is not the mode for that repo
 - Bad, because a repository switching from root-level publishing to per-environment publishing has a window in which
   an environment that is not yet rebuilt resolves nothing: the shared copy of a name goes as soon as the first
   environment producing it is rebuilt. Every environment must be rebuilt in one run.
-- Bad, because publishing both pairs keeps two copies of every definition committed, and the root-level copy of a
-  specialized name belongs to whichever environment wrote it last. That is why the read rule prefers the
-  per-environment pair, and it is a cost only the symmetric clearing rule keeps from being visible.
+- Bad, because publishing both pairs keeps two copies of every definition committed, and a specialized name cannot be
+  carried in the root-level pair, because two environments rendering it differently collide there and fail the run.
+  That is why the read rule prefers the per-environment pair, and it is a cost only the symmetric clearing rule keeps
+  from being visible.
 
 ### Option B
 
@@ -111,10 +111,11 @@ and the other is not retained, which is why `root` is not the mode for that repo
 - Negative: the default change is breaking. An instance repository that relies on the per-environment pair must select
   its mode explicitly or lose those folders on its next run, and every end-to-end fixture that commits per-environment
   definitions needs a pin before the default flips.
-- Negative: under `dual` the root-level copy of a specialized name is not the authoritative one, so a consumer reading
-  the root-level pair directly sees a repository-wide file rather than its environment's rendering.
-- Publishing both pairs stays an accepted value for a repository that specializes definitions while a consumer still
-  reads the root-level pair. This change neither deprecates that mode nor schedules its removal, and it drops the
+- Negative: under `root` and `dual` a definition name two environments render differently cannot be carried in the
+  root-level pair, because the colliding write fails the run. Such a repository must move that name to `env`.
+- Publishing both pairs stays an accepted value for a repository that wants the per-environment pair and a root-level
+  set of the names it renders the same across environments. This change neither deprecates that mode nor schedules its
+  removal, and it drops the
   earlier description of the per-environment pair as a backward-compatibility copy, which the specialization behavior
   contradicts.
 

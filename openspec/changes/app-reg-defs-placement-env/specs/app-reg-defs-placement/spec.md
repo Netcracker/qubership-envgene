@@ -5,8 +5,8 @@
 Defines where the instance pipeline publishes rendered Application and Registry Definitions for each value of
 `app_reg_defs_placement`, which location each mode clears, and how a definition is resolved. The capability covers the
 write side of `app_reg_def_process`, the placement validation rule, the single location the pipeline selects for its
-own consumers, the mode-blind order an external consumer follows, and the repository-level collision that limits
-`root` placement when environments specialize the same definition name.
+own consumers, the mode-blind order an external consumer follows, and the repository-level collision that fails the
+run under `root` and `dual` placement when two environments render the same definition name differently.
 
 ## ADDED Requirements
 
@@ -50,9 +50,8 @@ default, used when the attribute is absent, SHALL be `root`.
 ### Requirement: Placement value is validated against the allowed set
 
 `app_reg_defs_placement` SHALL be declared in the configuration schema with the `root`, `env` and `dual` enum and a
-`root` default. The value SHALL be matched exactly, so an upper-case or otherwise unknown value is rejected when the
-pipeline reads `configuration/config.yml`, before any definition directory is created or removed. The rejection SHALL
-name the rejected value and the allowed values.
+`root` default. An unknown value is rejected when the pipeline reads `configuration/config.yml`, before any definition
+directory is created or removed. The rejection SHALL name the rejected value and the allowed values.
 
 #### Scenario: unknown value is rejected before any folder change
 
@@ -60,11 +59,6 @@ name the rejected value and the allowed values.
   the pipeline reads the configuration
 - **THEN** the configuration validation fails, it names the rejected value and the allowed values, and
   `app_reg_def_process` does not create, overwrite or remove any definition directory
-
-#### Scenario: value is matched case-sensitively
-
-- **WHEN** `configuration/config.yml` sets `app_reg_defs_placement` to `ROOT`
-- **THEN** the configuration validation fails with the same rejection as an unknown value
 
 ### Requirement: Each placement mode clears the location it does not own
 
@@ -214,26 +208,26 @@ to `root` and removes the per-environment directories.
 
 The repository root `appdefs/` and `regdefs/` form a single location shared by every environment of the repository,
 with no per-environment dimension. When two environments render different content for the same definition name,
-`root` placement writes both renderings to one file and the last write wins. A repository whose environments specialize
-a definition name SHALL use `env` or `dual` placement.
+`root` and `dual` placement write both renderings to one file, the writes collide, and the run fails. A repository
+whose environments specialize a definition name SHALL use `env` placement.
 
 #### Scenario: two environments rendering one name differently collide under root placement
 
 - **WHEN** two environments of one repository render different content for the definition name `common-app` and
   `app_reg_def_process` runs for both with `root` placement
-- **THEN** `appdefs/common-app.yml` holds the content of whichever run wrote it last, and the other environment's
-  rendering is not retained anywhere in the repository
+- **THEN** the run fails, the error names `common-app` and the repository-root location, and neither environment's
+  rendering is written over the other
 
 #### Scenario: the same pair of environments is served by env placement
 
 - **WHEN** the same repository sets `app_reg_defs_placement: env` and `app_reg_def_process` runs for both environments
 - **THEN** each environment's `AppDefs/common-app.yml` holds that environment's own rendering
 
-#### Scenario: dual placement keeps each environment's own rendering
+#### Scenario: dual placement fails on the shared write like root
 
 - **WHEN** the same repository sets `app_reg_defs_placement: dual` and `app_reg_def_process` runs for both environments
-- **THEN** each environment's per-environment file holds that environment's own rendering, and the repository-level
-  `appdefs/common-app.yml` holds the rendering written last
+- **THEN** the write to the repository-level `appdefs/common-app.yml` collides and the run fails, the same as under
+  `root` placement
 
 ### Requirement: Switching from root to env placement requires every environment to be rebuilt
 
@@ -249,46 +243,36 @@ removed as soon as the first environment producing that name is rebuilt.
 - **THEN** the external lookup for the second environment misses both locations, and the run that resolves it fails
   with the missing definition named rather than resolving a stale root copy
 
-### Requirement: A multi-environment run tolerates a shared root-pair collision without failing
+### Requirement: A multi-environment run fails on a shared root-pair collision
 
 Under `root` and `dual` placement every environment of a multi-environment run writes the one repository root
 `appdefs/` and `regdefs/` pair, so two environments that render a definition name differently write the same file. The
-run SHALL NOT fail on that collision, the repository-root file SHALL hold the rendering committed last, and each
-environment's own build SHALL use its own rendering. The run SHALL warn, naming the definition, in a channel
-observable for the whole run.
+run SHALL fail on that collision, naming the definition and the repository-root location. The run SHALL NOT resolve the
+collision by keeping one rendering over the other.
 
-#### Scenario: a root collision does not fail a multi-environment run
+#### Scenario: a root collision fails a multi-environment run
 
 - **WHEN** `ENV_NAMES` lists two environments that render different content for the definition name `common-app`, and
   the run executes under `root` placement
-- **THEN** the run completes without failure, and `appdefs/common-app.yml` on the branch holds the rendering of
-  whichever environment committed last
+- **THEN** the run fails, and the error names `common-app` and the repository-root location as colliding
 
-#### Scenario: a root collision is reported as a run-wide warning
+#### Scenario: a root collision is not resolved by a silent winner
 
 - **WHEN** the two environments render `common-app` differently under `root` placement in one multi-environment run
-- **THEN** the run log carries a warning that names `common-app` as colliding at the repository root across the
-  environments, and the warning is not confined to a single environment's log
+- **THEN** the run fails rather than writing either rendering over the other, so no environment silently receives the
+  other environment's rendering
 
-#### Scenario: each environment's own build keeps its own rendering
-
-- **WHEN** two environments render `common-app` differently under `root` placement in one multi-environment run
-- **THEN** the environment instance generated for each environment holds that environment's own rendering of
-  `common-app`, and only the shared `appdefs/common-app.yml` converges to one
-
-#### Scenario: identical renderings do not collide and raise no warning
+#### Scenario: identical renderings do not collide
 
 - **WHEN** two environments render `common-app` identically under `root` placement in one multi-environment run
-- **THEN** the run completes without failure, `appdefs/common-app.yml` holds that shared rendering, and no collision
-  warning names `common-app`
+- **THEN** the run completes without failure, and `appdefs/common-app.yml` holds that shared rendering
 
-#### Scenario: dual placement tolerates the root collision and keeps both renderings
+#### Scenario: dual placement fails on the root collision like root
 
 - **WHEN** `ENV_NAMES` lists two environments that render `common-app` differently, and the run executes under `dual`
   placement
-- **THEN** the run completes without failure, each environment's `AppDefs/common-app.yml` holds that environment's own
-  rendering, the repository-root `appdefs/common-app.yml` holds the rendering committed last, and the run log carries
-  a warning that names `common-app` as colliding at the repository root
+- **THEN** the run fails and the error names `common-app` as colliding at the repository root, the same as under `root`
+  placement
 
 #### Scenario: env placement has no shared file to collide on
 
