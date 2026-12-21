@@ -388,12 +388,14 @@ artifact_definitions_discovery_mode: enum [`auto`, `true`, `false`]
 # `regdef` - Always reconstruct the chart/image coordinates from the Registry Definition, ignoring the Deployment Descriptor embedded coordinates even when present
 # See /docs/features/sbom-generation.md#handling-dd-after-delivery for the canonical behavioral description
 artifact_coordinate_source: enum [`auto`, `regdef`]
-# Optional. Default value - `dual`
+# Optional. Default value - `root`
 # Controls where rendered Application and Registry Definitions are written
-# `dual` - written to both `/appdefs/`, `/regdefs/` AND per-environment compatibility folders `/environments/<cluster>/<env>/AppDefs|RegDefs/`
 # `root` - written only to `/appdefs/`, `/regdefs/`. Any pre-existing per-environment files are removed on each run
+# `env` - written only to the per-environment folders `/environments/<cluster>/<env>/AppDefs|RegDefs/`. The definitions of the run are removed by name from the root-level folders, which hold no outdated copy
+# `dual` - written to both `/appdefs/`, `/regdefs/` AND the per-environment specialization folders `/environments/<cluster>/<env>/AppDefs|RegDefs/`. Each environment resolves its own per-environment copy, so the root-level copy of a name two environments specialize holds the rendering written last
+# The value is matched exactly, so use lowercase. Any other value fails configuration validation
 # See /docs/features/app-reg-defs.md#placement-modes for details
-app_reg_defs_placement: enum [`dual`, `root`]
+app_reg_defs_placement: enum [`root`, `env`, `dual`]
 # Optional
 # SBOM cache configuration
 # Governs whether SBOM generation stores its output as the `/sboms/` cache in the Instance Repository
