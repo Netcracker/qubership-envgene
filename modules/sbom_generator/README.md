@@ -10,9 +10,9 @@
 
 ## Performance environment variables
 
-| name                   | default | description                                                                                                       |
-|------------------------|---------|-------------------------------------------------------------------------------------------------------------------|
-| `TCP_CONNECTION_LIMIT` | `100`   | Maximum number of deployment descriptors and app charts resolved at once; known-URL downloads use `10` when unset |
+| name                   | default | description                                                                                      |
+|------------------------|---------|--------------------------------------------------------------------------------------------------|
+| `TCP_CONNECTION_LIMIT` | `3`     | Number of artifacts resolved or downloaded at once, and so the registry connections held at once |
 
 ## FAQ
 

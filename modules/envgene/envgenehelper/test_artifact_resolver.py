@@ -976,7 +976,7 @@ def _serve_nexus(mock, present: dict[str, str]):
 
 def test_max_workers_defaults_to_the_documented_limit(monkeypatch):
     monkeypatch.delenv("TCP_CONNECTION_LIMIT", raising=False)
-    assert artifact_resolver.max_workers_from_env() == 100
+    assert artifact_resolver.max_workers_from_env() == 3
 
 
 def test_max_workers_reads_tcp_connection_limit(monkeypatch):
@@ -1201,7 +1201,7 @@ def test_download_urls_reuses_providers_of_resolve_and_download_many(monkeypatch
     assert (tmp_path / "chart.tgz").read_text() == "chart"
 
 
-@pytest.mark.parametrize("env_limit,expected", [(None, 10), ("4", 4), ("30", 12)])
+@pytest.mark.parametrize("env_limit,expected", [(None, 3), ("4", 4), ("30", 12)])
 def test_download_urls_download_with_few_connections(monkeypatch, tmp_path, env_limit, expected):
     sized = []
 

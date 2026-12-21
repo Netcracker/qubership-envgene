@@ -34,11 +34,12 @@ class UrlDownloadError(ValueError):
 
 
 # Upper bound of parallel registry calls of one bulk resolution or download, as documented for the SBOM generator.
+# One worker holds one connection to a registry and the runner opens a connection serially, so the number is a
+# connection budget and not a throughput knob: a 50-application instance run measured 4.11 s at 3 workers, 6.51 s
+# at 10 and 8.76-9.73 s at the 100 this phase used before, and 1 worker is as slow as 3 because the files are small.
+# A bigger environment on a faster network raises it through TCP_CONNECTION_LIMIT.
 MAX_WORKERS_ENV = "TCP_CONNECTION_LIMIT"
-DEFAULT_MAX_WORKERS = 100
-# A download holds its connection for the whole file and a connection is opened serially on the runner (HANDOFF.md),
-# so the known-URL downloads keep a small number of them and reuse each for many files.
-DEFAULT_DOWNLOAD_WORKERS = 10
+DEFAULT_MAX_WORKERS = 3
 
 
 def max_workers_from_env(default: int = DEFAULT_MAX_WORKERS) -> int:
@@ -311,7 +312,7 @@ def download_urls(targets: list[UrlTarget], env_creds: Optional[dict] = None,
     """
     if not targets:
         return
-    workers = min(max_workers or max_workers_from_env(DEFAULT_DOWNLOAD_WORKERS), len(targets))
+    workers = min(max_workers or max_workers_from_env(), len(targets))
     providers = {} if providers is None else providers
     _build_providers([target.application.registry for target in targets], env_creds, providers)
     finders = {}
