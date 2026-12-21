@@ -1258,7 +1258,7 @@ deploy-scope variables. The Cloud Passport and the derived cluster host facts (`
 pipeline or runtime parameter fails to resolve and stops generation. A deploy parameter, on any object,
 does see these, so the same reference is fine there. From a pipeline or runtime parameter,
 resolve the value at generation to a literal instead, building it from the passport host per TPL-7. See
-[Template macros](/docs/template-macros.md#macro-resolution-scope) for which context sees which scope.
+[Macro resolution and parameter interpolation](/docs/features/macro-resolution.md) for which context sees which scope.
 
 ```yaml
 # Not OK - a pipeline (e2e) parameter references a deploy-scope host var -> unresolved, generation fails
