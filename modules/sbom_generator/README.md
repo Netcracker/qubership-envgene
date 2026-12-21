@@ -12,7 +12,7 @@
 
 | name                   | default | description                                                                                                             |
 |------------------------|---------|-------------------------------------------------------------------------------------------------------------------------|
-| `TCP_CONNECTION_LIMIT` | `100`   | Maximum number of deployment descriptors and app charts resolved and downloaded at the same time, across all registries |
+| `TCP_CONNECTION_LIMIT` | `100`   | Maximum number of deployment descriptors and app charts resolved at the same time, across all registries. Downloads of URLs already known, the app charts, use `10` when it is unset |
 
 ## FAQ
 

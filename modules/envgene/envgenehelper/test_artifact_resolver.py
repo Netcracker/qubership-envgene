@@ -1201,6 +1201,33 @@ def test_download_urls_reuses_providers_of_resolve_and_download_many(monkeypatch
     assert (tmp_path / "chart.tgz").read_text() == "chart"
 
 
+@pytest.mark.parametrize("env_limit,expected", [(None, 10), ("4", 4), ("30", 12)])
+def test_download_urls_download_with_few_connections(monkeypatch, tmp_path, env_limit, expected):
+    sized = []
+
+    class _Provider:
+        def configure_connection_pool(self, workers):
+            sized.append(workers)
+
+    class _Finder:
+        def download_artifact(self, url, target_path):
+            Path(target_path).write_text(url)
+
+    monkeypatch.delenv("TCP_CONNECTION_LIMIT", raising=False)
+    if env_limit:
+        monkeypatch.setenv("TCP_CONNECTION_LIMIT", env_limit)
+    monkeypatch.setattr(artifact_resolver, "build_provider", lambda registry, env_creds=None: _Provider())
+    monkeypatch.setattr(artifact_resolver, "_artifact_finder", lambda provider: _Finder())
+    app = _bulk_nexus_application("one")
+    targets = [artifact_resolver.UrlTarget(app, f"https://registry.example/{index}.tgz",
+                                           str(tmp_path / f"{index}.tgz")) for index in range(12)]
+
+    artifact_resolver.download_urls(targets, env_creds={})
+
+    assert sized == [expected]
+    assert len(list(tmp_path.glob("*.tgz"))) == 12
+
+
 def test_providers_of_several_registries_are_built_at_the_same_time(monkeypatch):
     import threading
 
