@@ -41,3 +41,12 @@ class TestSopsSubprocessEnvKeyPrecedence:
         env = _sops_subprocess_env(None)
 
         assert env["SOPS_AGE_KEY"] == RUNNER_KEY
+
+    @pytest.mark.unit
+    def test_does_not_cache_the_key_into_the_module_global(self, monkeypatch):
+        monkeypatch.setenv("SOPS_AGE_KEY", RUNNER_KEY)
+        monkeypatch.setenv("ENVGENE_AGE_PRIVATE_KEY", ENVGENE_KEY)
+
+        _sops_subprocess_env(None)
+
+        assert sops_handler.ENVGENE_AGE_PRIVATE_KEY is None
