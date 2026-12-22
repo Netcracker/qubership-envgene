@@ -130,10 +130,21 @@ def _sops_subprocess_env(secret_key=None, **extra):
     env = os.environ.copy()
     if secret_key:
         env['SOPS_AGE_KEY'] = secret_key
-    elif not env.get('SOPS_AGE_KEY'):
-        if ENVGENE_AGE_PRIVATE_KEY is None:
+    else:
+        envgene_key = ENVGENE_AGE_PRIVATE_KEY or os.environ.get("ENVGENE_AGE_PRIVATE_KEY")
+        if envgene_key:
+            # ENVGENE_AGE_PRIVATE_KEY is the documented EnvGene key and takes precedence over a
+            # stray SOPS_AGE_KEY inherited from the runner or the CI environment.
+            if not ENVGENE_AGE_PRIVATE_KEY:
+                ENVGENE_AGE_PRIVATE_KEY = envgene_key
+            inherited = env.get('SOPS_AGE_KEY')
+            if inherited and inherited != envgene_key:
+                logger.warning("A SOPS_AGE_KEY is set in the environment; decrypting with "
+                               "ENVGENE_AGE_PRIVATE_KEY instead of the inherited SOPS_AGE_KEY")
+            env['SOPS_AGE_KEY'] = envgene_key
+        elif not env.get('SOPS_AGE_KEY'):
             ENVGENE_AGE_PRIVATE_KEY = getenv_with_error("ENVGENE_AGE_PRIVATE_KEY", no_log=True)
-        env['SOPS_AGE_KEY'] = ENVGENE_AGE_PRIVATE_KEY
+            env['SOPS_AGE_KEY'] = ENVGENE_AGE_PRIVATE_KEY
     env.update(extra)
     return env
 
