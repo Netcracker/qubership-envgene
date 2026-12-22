@@ -130,9 +130,6 @@ def _sops_subprocess_env(secret_key=None, **extra):
     if secret_key:
         env['SOPS_AGE_KEY'] = secret_key
     else:
-        # ENVGENE_AGE_PRIVATE_KEY is the documented EnvGene key and takes precedence over a
-        # stray SOPS_AGE_KEY inherited from the runner or the CI environment. It is read here but
-        # never cached back: crypt_SOPS loads PUBLIC_AGE_KEYS only while the global is still None.
         envgene_key = ENVGENE_AGE_PRIVATE_KEY or os.environ.get("ENVGENE_AGE_PRIVATE_KEY")
         if envgene_key:
             inherited = env.get('SOPS_AGE_KEY')
