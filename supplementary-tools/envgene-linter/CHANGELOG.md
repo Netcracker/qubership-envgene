@@ -1,5 +1,8 @@
 # EnvGene Linter changelog
 
+- [1.2.9](#129)
+- [1.2.8](#128)
+- [1.2.7](#127)
 - [1.2.6](#126)
 - [1.2.5](#125)
 - [1.2.4](#124)
@@ -19,6 +22,58 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.9
+
+- The TPL-11 public-host hint names the host `${CLOUD_PUBLIC_HOST}` contains
+  for this cloud.
+  A copied `deployParameters` literal uses
+  `Replace it with ${CLOUD_PUBLIC_HOST}, which contains **host**.`
+- TPL-11 reads parameter sets and Cloud Passport sections that exist before
+  generation, not only `tenant.yml`, `cloud.yml`, and namespace files.
+- TPL-11 leaves a public-host literal silent when one parameter set or Cloud
+  Passport is read by clouds whose `${CLOUD_PUBLIC_HOST}` values differ.
+- Discovery skips a Cloud Passport path that resolves outside the repository
+  or into `.git`. An internal alias stays indexed.
+- A `.gitignore` that is not valid UTF-8 stays unchanged. The check still
+  writes both reports, prints `cannot update .gitignore`, and exits 0.
+
+## 1.2.8
+
+- Run the TPL-11 instance macros without a template repository.
+  Pass `-i`, or run the command from the instance repository root.
+  The checks still report a repeated environment name and a `deployParameters`
+  copy of the cluster public host.
+  The public-host hint is `${CLOUD_PUBLIC_HOST}`.
+  Pass `-t` when the template is a separate repository.
+- PLACE-13 review suggestions say whether a change waits for approval
+  or only records a fact.
+  The HTML card shows that as a chip, an action, and an outcome.
+  The issue text is unchanged.
+- PLACE-12 keeps its recipe.
+  The HTML report adds the same chip and outcome around that recipe.
+  JSON keeps the recipe text.
+- No configuration migration is required. The command does not modify configuration files.
+
+## 1.2.7
+
+- Report a downloaded Helm chart that is missing `values.schema.json` as one Review.
+  The card names each application version and the services without a schema.
+  It does not list the parameters.
+  The files on the card are the solution descriptors that name those applications.
+  One application version stays one sentence, including when several environments deploy it.
+  The suggestion asks to add `values.schema.json` for that application's Helm chart, one line per application version.
+- In an instance object the Effective Set reads, point a repeated environment name at the
+  parameter that already holds it.
+  The hint is `${environmentName}`, `${ENVIRONMENT_NAME}`, or `${DEPLOYMENT_ENV}`, in that order.
+  The maps are `deployParameters`, `e2eParameters`, `technicalConfigurationParameters`, and
+  `globalE2EParameters.environmentParameters`.
+  `inventory.environmentName` is not a calculator parameter, so a single copy stays silent.
+- In `deployParameters` on an instance object the Effective Set reads, point a literal cluster
+  public host at `${CLOUD_PUBLIC_HOST}`.
+  One copy is enough. `publicUrl` is the source and stays silent.
+  The key `CLOUD_PUBLIC_HOST` stays silent, because that entry replaces the macro.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.6
 

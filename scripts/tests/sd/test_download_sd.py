@@ -2,7 +2,7 @@ import re
 
 import pytest
 import responses
-from envgenehelper.registry_models import Application, RegistryV2
+from envgene.instance.registry_models import Application, RegistryV2
 
 import sd.process_sd as process_sd
 

@@ -2,15 +2,15 @@ import json
 import time
 from pathlib import Path
 
-import envgenehelper as helper
-from envgenehelper.artifact_resolver import (ArtifactsNotFoundError, ArtifactTarget, UrlDownloadError, UrlTarget,
-                                             download_urls, resolve_and_download_many)
-from envgenehelper.registry_models import ArtifactDownload, ArtifactSource, FileExtension
-from envgenehelper.business_helper import get_app_artifacts_dir, get_version
-from envgenehelper.models import ArtifactCoordinateSource
-from envgenehelper.file_helper import unpack_archive
-from envgenehelper.logger import logger
-from envgenehelper.plugin_engine import PluginEngine
+from envgene.creds.macros import get_cred_config
+from envgene.instance.artifact_resolver import (ArtifactsNotFoundError, ArtifactTarget, UrlDownloadError, UrlTarget,
+                                                download_urls, resolve_and_download_many)
+from envgene.instance.registry_models import ArtifactDownload, ArtifactSource, FileExtension
+from envgene.instance.environment import get_app_artifacts_dir, get_version
+from envgene.core.enums import ArtifactCoordinateSource
+from envgene.files.ops import unpack_archive
+from envgene.common.logging import logger
+from envgene.plugins.engine import PluginEngine
 from sbom_generator.generate_bom import CHART_DIR_NAME
 
 from sd.process_sd import get_appdef_for_app
@@ -27,7 +27,7 @@ def _dd_target(appver: str, app_artifacts_dir: str, plugins: PluginEngine, ctx=N
 
 
 def resolve_dd_artifacts(app_versions: list[str], ctx=None, providers: dict | None = None) -> list[ArtifactDownload]:
-    env_creds = helper.get_cred_config()
+    env_creds = get_cred_config()
     app_artifacts_dir = get_app_artifacts_dir()
     app_def_getter_plugins = PluginEngine(plugins_dir=APP_DEF_GETTER_PLUGINS_DIR)
     targets = [_dd_target(appver, app_artifacts_dir, app_def_getter_plugins, ctx=ctx) for appver in app_versions]
@@ -113,7 +113,7 @@ def download_dd_and_chart_artifacts(
         for app_version, dd_artifact in zip(app_versions, dd_artifacts)
         if app_version in chart_app_versions
     ]
-    env_creds = helper.get_cred_config()
+    env_creds = get_cred_config()
     start_time = time.perf_counter()
     _download_charts(chart_artifacts, env_creds, providers)
     downloaded_at = time.perf_counter()

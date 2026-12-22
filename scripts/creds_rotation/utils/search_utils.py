@@ -3,9 +3,9 @@ from typing import Any, Dict, List, Optional, Tuple
 from functools import lru_cache
 from creds_rotation.models import AffectedParameter
 from pathlib import Path, PurePath
-from envgene_shared.utils.logger import logger
+from envgene.common.logging import logger
 from creds_rotation.utils.error_constants import *
-from envgenehelper.errors import  ReferenceError
+from envgene.common.errors import ReferenceError
 import re
 
 CONTEXT_MAP = {

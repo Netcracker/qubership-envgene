@@ -274,22 +274,19 @@ def _under_credentials(path: Path, root: Path) -> bool:
     return any(part in {"credentials", "Credentials"} for part in relative.parts)
 
 
-def _passport_files(directory: Path) -> list[Path]:
-    if not directory.is_dir():
-        return []
-    files = [
-        path
-        for path in directory.rglob("*")
-        if path.is_file()
-        and not _under_credentials(path, directory)
-        and not _is_creds_passport(path)
-        and (
-            path.suffix in {".yml", ".yaml"}
-            or path.name.endswith(".yml.j2")
-            or path.name.endswith(".yaml.j2")
-        )
-    ]
-    return sorted(files)
+def _passport_files(directory: Path, root: Path, skipped: list[str]) -> list[Path]:
+    files = []
+    for path in _recursive_yaml_files(directory, root, skipped):
+        if _under_credentials(path, directory) or _is_creds_passport(path):
+            continue
+        try:
+            resolved = path.resolve()
+        except OSError:
+            continue
+        if ".git" in resolved.parts:
+            continue
+        files.append(path)
+    return files
 
 
 def _load_passport(
@@ -446,7 +443,8 @@ def _build_index(root: Path) -> RepoIndex:
     passports: list[PassportFile] = []
     for folder in PASSPORT_DIRS:
         passports.extend(
-            _load_passport(path, None, None, skipped, scope) for path in _passport_files(environments_dir / folder)
+            _load_passport(path, None, None, skipped, scope)
+            for path in _passport_files(environments_dir / folder, root, skipped)
         )
     site = _parameter_files(environments_dir / PARAMETERS_DIR, root, Layer.REPOSITORY,
                             None, None, skipped, incomplete, layouts, scope)
@@ -460,7 +458,7 @@ def _build_index(root: Path) -> RepoIndex:
         for folder in PASSPORT_DIRS:
             passports.extend(
                 _load_passport(path, cluster.name, None, skipped, scope)
-                for path in _passport_files(cluster_dir / folder)
+                for path in _passport_files(cluster_dir / folder, root, skipped)
             )
         for env_dir in environment_directories[cluster_dir]:
             if env_dir.name in NON_ENV_DIRS:
@@ -507,7 +505,7 @@ def _build_index(root: Path) -> RepoIndex:
             for folder in PASSPORT_DIRS:
                 passports.extend(
                     _load_passport(path, cluster.name, env.name, skipped, scope)
-                    for path in _passport_files(env_dir / INVENTORY_DIR / folder)
+                    for path in _passport_files(env_dir / INVENTORY_DIR / folder, root, skipped)
                 )
             cluster.environments.append(env)
         clusters[cluster.name] = cluster

@@ -25,6 +25,7 @@ import org.qubership.cloud.devops.commons.pojo.extcreds.ExtCredEntities;
 import org.qubership.cloud.devops.commons.pojo.parameterset.CustomParameterDTO;
 import org.qubership.cloud.devops.commons.utils.Parameter;
 import org.qubership.cloud.devops.commons.utils.ParameterUtils;
+import org.qubership.cloud.devops.commons.utils.RuntimeCredentialScanner;
 import org.qubership.cloud.devops.commons.utils.constant.ExternalCredConstants;
 import org.qubership.cloud.devops.commons.utils.extcreds.ExternalCredUtils;
 import org.qubership.cloud.parameters.processor.ParametersProcessor;
@@ -38,6 +39,7 @@ import org.slf4j.LoggerFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
+import static org.qubership.cloud.devops.commons.exceptions.constant.ExceptionAdditionalInfoMessages.RUNTIME_TECHNICAL_PARAMS_CREDENTIALS;
 import static org.qubership.cloud.devops.commons.utils.constant.ApplicationConstants.*;
 import static org.qubership.cloud.devops.commons.utils.constant.ExternalCredConstants.ESO_SUPPORT;
 import static org.qubership.cloud.devops.commons.utils.constant.ExternalCredConstants.VALS;
@@ -212,6 +214,10 @@ public class ParametersCalculationServiceV2 {
             return;
         }
 
+        if (parameterType == ParameterType.TECHNICAL) {
+            rejectRuntimeCredentials(parameters);
+        }
+
         if (extCredEntities.isExternalOnly) {
             prepareExternalCredentialContext(parameters, parameterType, extCredEntities);
         }
@@ -227,9 +233,9 @@ public class ParametersCalculationServiceV2 {
         } else if (parameterType == ParameterType.DEPLOY) {
             handleDeployParameters(parameterBundle, finalSecuredParams, inSecuredParamsAsObject, extCredEntities);
         } else if (parameterType == ParameterType.TECHNICAL) {
-            ParameterUtils.mergeCustomIntoSecured(inSecuredParamsAsObject, finalSecuredParams,
-                    parameterBundle.getCustomTechParameters());
-            parameterBundle.setSecuredConfigParams(new TreeMap<>(finalSecuredParams));
+            if (MapUtils.isNotEmpty(parameterBundle.getCustomTechParameters())) {
+                inSecuredParamsAsObject.putAll(parameterBundle.getCustomTechParameters());
+            }
             parameterBundle.setConfigServerParams(inSecuredParamsAsObject);
         } else if (parameterType == ParameterType.CLEANUP) {
             parameterBundle.setCleanupSecureParameters(finalSecuredParams);
@@ -353,6 +359,14 @@ public class ParametersCalculationServiceV2 {
             if (entities.contains(entry.getKey())) {
                 inSecuredParams.put(entry.getKey(), entry.getValue());
             }
+        }
+    }
+
+    private void rejectRuntimeCredentials(Map<String, Parameter> parameters) {
+        List<String> credentialKeys = RuntimeCredentialScanner.findInResolved(parameters);
+        if (!credentialKeys.isEmpty()) {
+            throw new IllegalArgumentException(
+                    String.format(RUNTIME_TECHNICAL_PARAMS_CREDENTIALS, RuntimeCredentialScanner.asList(credentialKeys)));
         }
     }
 

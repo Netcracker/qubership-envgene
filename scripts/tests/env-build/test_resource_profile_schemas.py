@@ -3,7 +3,7 @@ from pathlib import Path
 
 import jsonschema
 import pytest
-from envgenehelper import EnvDefinitionModel
+from envgene.core.models.inventory import EnvDefinitionModel
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[3] / "schemas"
 

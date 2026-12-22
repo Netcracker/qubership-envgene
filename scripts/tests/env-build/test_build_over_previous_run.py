@@ -3,9 +3,11 @@ import shutil
 import pytest
 
 from build_env.main import render_environment
-from envgene_shared.crypto.cred_store import open_cred_store
-from envgenehelper import delete_dir_if_exists, open_current_env_instance_store, render_workspace_dir
-from envgenehelper.business_helper import NamespaceRole
+from envgene.crypto.cred_store import open_cred_store
+from envgene.files.ops import delete_dir_if_exists
+from envgene.instance.store import open_current_env_instance_store
+from envgene.core.paths import render_workspace_dir
+from envgene.instance.environment import NamespaceRole
 
 from scripts.tests.base_test import BaseTest
 

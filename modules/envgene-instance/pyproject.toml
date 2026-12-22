@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "envgene-instance"
+version = "0.0.1"
+description = "EnvGene: environments of the instance repository, SD, deploy plan, deployer, instance store"
+requires-python = "~=3.12"
+dependencies = [
+    "envgene-common",
+    "envgene-yaml",
+    "envgene-models",
+    "envgene-crypto",
+    "envgene-creds",
+    "deploy-plan-generator",
+    "ruyaml==0.91.0",
+    "requests==2.32.3",
+    # TEMP: fork pin until a release has the Maven provider bearer token, registry-URL content base, HTTP trace, info-level miss log and the first-match resolution (task 1.5)
+    "qubership-pipelines-common-library @ git+https://github.com/miyamuraga/qubership-pipelines-common-python-library@8b9803c162210a0d8b13c5693339c761daed0f81",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.5", "ruff==0.11.0", "responses==0.25.7"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["envgene*"]
+namespaces = true
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+pythonpath = ["."]

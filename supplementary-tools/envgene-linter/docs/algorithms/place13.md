@@ -60,10 +60,17 @@ Reports list it in that same place.
    A key every reached application accepts is silent.
    Credential macros are compared as text.
    Parameters blocked because a reached application has a service with no `values.schema.json` join one Review
-   for the whole repository. The card names each such application, the services without a schema, and the
-   parameters that reach it. It does not repeat each parameter value.
+   for the whole repository. The card names each application version and the services without a schema.
+   It does not list the parameters.
+   The files on the card are the solution descriptors that name those applications.
+   One application version stays one sentence, including when several environments deploy it.
+   The suggestion records each service that has no `values.schema.json`.
+   It does not ask for a schema to be created.
    Parameters in one file that no application accepts are one Review for that file.
+   The suggestion proposes removing the listed keys and waits for approval.
+   It does not change the file.
    `env-specific-param.yml` groups parameters that reach an application absent from the catalog into one Review.
+   The suggestion records that absence and does not create a catalog entry.
    A file with one such parameter keeps a Review for that parameter.
    The grouped card lists the parameter names and does not repeat their values.
    `env-specific-param.yml` is compared even when the application has no Helm chart.
@@ -89,11 +96,20 @@ Every environment is checked against the versions that loaded.
 When the failure is a download of the deployment artifact, those applications become one Review.
 The card names each application version and the solution descriptors that name it.
 Parameters of those applications are not compared with a Helm schema, except in `env-specific-param.yml`.
+The suggestion asks to report those coordinates as not downloadable and waits for approval.
+It does not change the solution descriptors.
 A Helm chart that downloaded but could not be read becomes one Review for that version.
 The card names the application version, the error, and the solution descriptors.
+The suggestion records that application as not schema-validated.
+It does not change the chart, the solution descriptor, or the parameter files.
 `env-specific-param.yml` is still compared.
 Any other parameter file is not compared when that application has no loaded Helm chart.
-A loaded chart that is missing `values.schema.json` stays one Review.
+A loaded chart that is missing `values.schema.json` stays one Review for the repository.
+The card names each application version and the services without a schema.
+It does not list the parameters.
+The files on the card are the solution descriptors that name those applications.
+The suggestion records each service that has no `values.schema.json`.
+It does not ask for a schema to be created.
 A failure before any catalog is built, such as a temporary directory that cannot be created, fails PLACE-13 for the repository.
 The same happens when every artifact fails to load. The other rules still run.
 

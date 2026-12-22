@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from envgenehelper import current_env_instance_store
-from envgenehelper.business_helper import get_namespaces_path
+from envgene.instance.store import current_env_instance_store
+from envgene.instance.environment import get_namespaces_path
 
 ENV_SPECIFIC_TARGET_FIELDS = (
     "envSpecificParamsets",

@@ -8,10 +8,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..model import Action, EnvModel, Finding, IssueType, RepoIndex, Severity
+from ..model import Action, Category, EnvModel, Finding, IssueType, ParamsetFile, RepoIndex, Severity
+from ..paramset_sources import resolve_reference
+from ..passport import resolve_passport
 from ..parsing import ParseFailure, parse_yaml
 from ..read_errors import ReadProblem, record_read_error
 from ..template_sources import configuration_paths
+from ..yamlio import LoadedYaml
 
 _RULE = "TPL-11"
 _ROOTS = ("templates", "configuration")
@@ -37,6 +40,8 @@ _KEYS = {
     "cloud_api_port": ("port", "a cluster port", "{{ current_env.cluster.cloud_api_port }}"),
 }
 _NAME_KEYS = frozenset({"DEPLOYMENT_ENV", "ENVIRONMENT_NAME", "environmentName"})
+_NAME_SOURCE_ORDER = ("environmentName", "ENVIRONMENT_NAME", "DEPLOYMENT_ENV")
+_INSTANCE_PARAMETER_MAPS = ("deployParameters", "e2eParameters", "technicalConfigurationParameters")
 _CLOUD_KEYS = frozenset({"CLOUD_NAME", "cloudName"})
 _CLOUD_WITH_CLUSTER_KEYS = frozenset({"cloudNameWithCluster"})
 _CLUSTER_KEYS = frozenset({"CLUSTER_NAME", "cluster_name"})
@@ -90,7 +95,363 @@ def check(index: RepoIndex, template_root: Path | None = None) -> list[Finding]:
                 continue
             identity = (path.resolve(), finding.line, finding.key)
             findings.setdefault(identity, finding)
+    for finder in (
+        _instance_name_findings,
+        _instance_public_host_findings,
+        _inventory_findings,
+    ):
+        for finding in finder(index):
+            identity = (finding.path.resolve(), finding.line, finding.key)
+            findings.setdefault(identity, finding)
     return sorted(findings.values(), key=lambda item: (item.path.as_posix(), item.line, item.key))
+
+
+def _instance_name_findings(index: RepoIndex) -> list[Finding]:
+    """Point a repeated environment name at a parameter the calculator can expand."""
+    found: list[Finding] = []
+    for env in index.environments:
+        env_name = _environment_name(index, env)
+        if not env_name:
+            continue
+        for path in _effective_set_parameter_files(env):
+            found.extend(_repeated_environment_name(path, env_name))
+    return found
+
+
+def _environment_name(index: RepoIndex, env: EnvModel) -> str:
+    inventory, _passport = _inventory_and_passport(index, env)
+    named = _text(inventory.get("environmentName"))
+    return named or env.name
+
+
+def _effective_set_parameter_files(env: EnvModel) -> list[Path]:
+    """Files the Effective Set calculator reads into its parameter maps."""
+    found: list[Path] = []
+    for name in ("tenant.yml", "tenant.yaml", "cloud.yml", "cloud.yaml"):
+        _append_yaml(found, env.path / name)
+    namespaces = env.path / "Namespaces"
+    if namespaces.is_dir() and not namespaces.is_symlink():
+        children = (path for path in namespaces.iterdir() if path.is_dir() and not path.is_symlink())
+        for child in sorted(children):
+            for name in ("namespace.yml", "namespace.yaml"):
+                _append_yaml(found, child / name)
+            found.extend(_yaml_files(child / "Applications"))
+    found.extend(_yaml_files(env.path / "Applications"))
+    return found
+
+
+def _append_yaml(found: list[Path], path: Path) -> None:
+    if path.is_file() and not path.is_symlink():
+        found.append(path)
+
+
+def _yaml_files(directory: Path) -> list[Path]:
+    if not directory.is_dir() or directory.is_symlink():
+        return []
+    return [
+        path
+        for path in sorted(directory.iterdir())
+        if path.is_file() and not path.is_symlink() and path.suffix in {".yml", ".yaml"}
+    ]
+
+
+def _repeated_environment_name(path: Path, env_name: str) -> list[Finding]:
+    loaded = _quiet_yaml(path)
+    if loaded is None or not isinstance(loaded.doc, dict):
+        return []
+    found: list[Finding] = []
+    for key_path, mapping in _calculator_maps(loaded.doc):
+        found.extend(_name_reference(loaded, key_path, mapping, env_name))
+    return found
+
+
+def _quiet_yaml(path: Path) -> LoadedYaml | None:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+    try:
+        document = parse_yaml(text)
+    except ParseFailure:
+        return None
+    return LoadedYaml(path=path, doc=document)
+
+
+def _calculator_maps(document: dict) -> list[tuple[tuple, dict]]:
+    maps: list[tuple[tuple, dict]] = []
+    for key in _INSTANCE_PARAMETER_MAPS:
+        value = document.get(key)
+        if isinstance(value, dict):
+            maps.append(((key,), value))
+    e2e = document.get("globalE2EParameters")
+    if isinstance(e2e, dict) and isinstance(e2e.get("environmentParameters"), dict):
+        maps.append((("globalE2EParameters", "environmentParameters"), e2e["environmentParameters"]))
+    return maps
+
+
+def _name_reference(loaded: LoadedYaml, key_path: tuple, mapping: dict, env_name: str) -> list[Finding]:
+    holders = [
+        key for key, value in mapping.items()
+        if key in _NAME_KEYS and _plain_name(value) == env_name
+    ]
+    if len(holders) < 2:
+        return []
+    source = next(key for key in _NAME_SOURCE_ORDER if key in holders)
+    findings: list[Finding] = []
+    for key in holders:
+        if key == source:
+            continue
+        line, column = loaded.position((*key_path, key))
+        findings.append(Finding(
+            rule=_RULE,
+            severity=Severity.WARNING,
+            issue_type=IssueType.WARNING,
+            action=Action.FIX,
+            path=loaded.path,
+            line=line,
+            column=column,
+            key=key,
+            scope="instance",
+            message=f"**{key}** repeats the environment name.\n\nValue: {_shown(env_name)}",
+            hint=f"Replace it with ${{{source}}}.",
+        ))
+    return findings
+
+
+def _plain_name(value) -> str:
+    text = _text(value)
+    if not text or _CONTEXT.search(text):
+        return ""
+    return text
+
+
+_PUBLIC_HOST_SKIP = frozenset({"CLOUD_PUBLIC_HOST", "publicUrl"})
+
+
+def _instance_public_host_findings(index: RepoIndex) -> list[Finding]:
+    """Point a copied cluster public host at the calculator macro."""
+    found: list[Finding] = []
+    for env in index.environments:
+        public_host = _calculator_public_host(index, env)
+        if not public_host:
+            continue
+        for path in _effective_set_parameter_files(env):
+            found.extend(_copied_public_host(path, public_host))
+    return found
+
+
+def _calculator_public_host(index: RepoIndex, env: EnvModel) -> str:
+    cloud = _generated_cloud(env)
+    facts = (
+        _calculator_from_cloud(index, env, cloud)
+        if cloud is not None
+        else _calculator_from_inventory(index, env)
+    )
+    for fact in facts:
+        if fact.expression == "${CLOUD_PUBLIC_HOST}":
+            return fact.value
+    return ""
+
+
+_PASSPORT_ATTRIBUTE_KEYS = frozenset({
+    "CLOUD_API_HOST",
+    "CLOUD_API_PORT",
+    "CLOUD_PRIVATE_HOST",
+    "CLOUD_PUBLIC_HOST",
+    "CLOUD_DEPLOY_TOKEN",
+    "CLOUD_PROTOCOL",
+    "PRODUCTION_MODE",
+})
+_PASSPORT_CONSUMED_SECTIONS = frozenset({"version", "maas", "vault", "dbaas", "consul"})
+
+
+def _inventory_findings(index: RepoIndex) -> list[Finding]:
+    """Check parameter sets and passports that exist before generation."""
+    found: list[Finding] = []
+    consumers = _deploy_host_consumers(index)
+    for env in index.environments:
+        found.extend(_inventory_env_findings(index, env, consumers))
+    return found
+
+
+def _inventory_env_findings(
+    index: RepoIndex, env: EnvModel, consumers: dict[Path, set[str]],
+) -> list[Finding]:
+    found: list[Finding] = []
+    env_name = _environment_name(index, env)
+    deploy = _bound_paramsets(index, env, Category.DEPLOY)
+    cloud_host = _cloud_macro_host(index, env, deploy)
+    for category in Category:
+        bound = deploy if category is Category.DEPLOY else _bound_paramsets(index, env, category)
+        for target, paramset in bound:
+            loaded = paramset.loaded
+            if loaded is None or not isinstance(loaded.doc, dict):
+                continue
+            host = _target_host(target, deploy, cloud_host) if category is Category.DEPLOY else ""
+            if host and not _one_public_host(consumers, loaded.path):
+                host = ""
+            parameters = loaded.doc.get("parameters")
+            if isinstance(parameters, dict):
+                if env_name:
+                    found.extend(_name_reference(loaded, ("parameters",), parameters, env_name))
+                if host:
+                    found.extend(_copied_mapping(loaded, ("parameters",), parameters, host))
+            for position, _app_name, application in paramset.applications:
+                key_path = ("applications", position, "parameters")
+                if env_name:
+                    found.extend(_name_reference(loaded, key_path, application, env_name))
+                if host:
+                    app_host = _plain_name(application.get("CLOUD_PUBLIC_HOST")) or host
+                    found.extend(_copied_mapping(loaded, key_path, application, app_host))
+    found.extend(_passport_deploy_findings(index, env, cloud_host, env_name, consumers))
+    return found
+
+
+def _deploy_host_consumers(index: RepoIndex) -> dict[Path, set[str]]:
+    """Public hosts of every deploy binding that reads one source file."""
+    consumers: dict[Path, set[str]] = {}
+    for env in index.environments:
+        deploy = _bound_paramsets(index, env, Category.DEPLOY)
+        cloud_host = _cloud_macro_host(index, env, deploy)
+        for target, paramset in deploy:
+            host = _target_host(target, deploy, cloud_host)
+            consumers.setdefault(paramset.path.resolve(), set()).add(host)
+        resolution = resolve_passport(index, env)
+        if resolution.file is not None:
+            consumers.setdefault(resolution.file.path.resolve(), set()).add(cloud_host)
+    return consumers
+
+
+def _one_public_host(consumers: dict[Path, set[str]], path: Path) -> bool:
+    return len(consumers.get(path.resolve(), ())) == 1
+
+
+def _bound_paramsets(index: RepoIndex, env: EnvModel, category: Category) -> list[tuple[str, ParamsetFile]]:
+    found: list[tuple[str, ParamsetFile]] = []
+    for target, references in env.bound_targets(category).items():
+        for reference in references:
+            for entry in resolve_reference(index, env, reference):
+                found.append((str(target), entry.file))
+    return found
+
+
+def _cloud_macro_host(index: RepoIndex, env: EnvModel, deploy: list[tuple[str, ParamsetFile]]) -> str:
+    host = _passport_parameter_host(index, env)
+    for _target, paramset in deploy:
+        if _target != "cloud":
+            continue
+        value = _plain_name(paramset.parameters.get("CLOUD_PUBLIC_HOST"))
+        if value:
+            host = value
+    return host or _authored_public_host(index, env)
+
+
+def _target_host(target: str, deploy: list[tuple[str, ParamsetFile]], cloud_host: str) -> str:
+    if target == "cloud":
+        return cloud_host
+    host = cloud_host
+    for bound, paramset in deploy:
+        if bound != target:
+            continue
+        value = _plain_name(paramset.parameters.get("CLOUD_PUBLIC_HOST"))
+        if value:
+            host = value
+    return host
+
+
+def _authored_public_host(index: RepoIndex, env: EnvModel) -> str:
+    """Host that generation writes to Cloud.publicUrl before a deploy key replaces it."""
+    inventory, passport = _inventory_and_passport(index, env)
+    passport_host = _plain_name(passport.get("CLOUD_PUBLIC_HOST"))
+    if passport_host:
+        return passport_host
+    if "clusterUrl" in inventory:
+        url = _text(inventory.get("clusterUrl"))
+        if not url:
+            return ""
+        return (urlsplit(url).hostname or "").replace("api.", "")
+    return ""
+
+
+def _passport_parameter_host(index: RepoIndex, env: EnvModel) -> str:
+    document = _passport_document(index, env)
+    if document is None:
+        return ""
+    host = ""
+    for section, body in document.items():
+        if section in _PASSPORT_CONSUMED_SECTIONS or section == "cloud" or not isinstance(body, dict):
+            continue
+        value = _plain_name(body.get("CLOUD_PUBLIC_HOST"))
+        if value:
+            host = value
+    return host
+
+
+def _passport_deploy_findings(
+    index: RepoIndex, env: EnvModel, cloud_host: str, env_name: str, consumers: dict[Path, set[str]],
+) -> list[Finding]:
+    resolution = resolve_passport(index, env)
+    passport = resolution.file
+    if passport is None or passport.loaded is None or not isinstance(passport.loaded.doc, dict):
+        return []
+    found: list[Finding] = []
+    if cloud_host and not _one_public_host(consumers, passport.loaded.path):
+        cloud_host = ""
+    for section, body in passport.loaded.doc.items():
+        if section in _PASSPORT_CONSUMED_SECTIONS or not isinstance(body, dict):
+            continue
+        mapping = {
+            key: value
+            for key, value in body.items()
+            if not isinstance(value, (dict, list)) and not (section == "cloud" and key in _PASSPORT_ATTRIBUTE_KEYS)
+        }
+        if not mapping:
+            continue
+        if env_name:
+            found.extend(_name_reference(passport.loaded, (section,), mapping, env_name))
+        if cloud_host:
+            found.extend(_copied_mapping(passport.loaded, (section,), mapping, cloud_host))
+    return found
+
+
+def _passport_document(index: RepoIndex, env: EnvModel) -> dict | None:
+    resolution = resolve_passport(index, env)
+    passport = resolution.file
+    if passport is None or passport.loaded is None or not isinstance(passport.loaded.doc, dict):
+        return None
+    return passport.loaded.doc
+
+
+def _copied_public_host(path: Path, public_host: str) -> list[Finding]:
+    loaded = _quiet_yaml(path)
+    if loaded is None or not isinstance(loaded.doc, dict):
+        return []
+    deploy = loaded.doc.get("deployParameters")
+    if not isinstance(deploy, dict):
+        return []
+    return _copied_mapping(loaded, ("deployParameters",), deploy, public_host)
+
+
+def _copied_mapping(loaded: LoadedYaml, key_path: tuple, mapping: dict, public_host: str) -> list[Finding]:
+    findings: list[Finding] = []
+    for key, value in mapping.items():
+        if key in _PUBLIC_HOST_SKIP or _plain_name(value) != public_host:
+            continue
+        line, column = loaded.position((*key_path, key))
+        findings.append(Finding(
+            rule=_RULE,
+            severity=Severity.WARNING,
+            issue_type=IssueType.WARNING,
+            action=Action.FIX,
+            path=loaded.path,
+            line=line,
+            column=column,
+            key=key,
+            scope="instance",
+            message=f"**{key}** repeats the cluster public host.\n\nValue: {_shown(public_host)}",
+            hint=f"Replace it with ${{CLOUD_PUBLIC_HOST}}, which contains {_shown(public_host)}.",
+        ))
+    return findings
 
 
 def _paths(index: RepoIndex, root: Path | None):

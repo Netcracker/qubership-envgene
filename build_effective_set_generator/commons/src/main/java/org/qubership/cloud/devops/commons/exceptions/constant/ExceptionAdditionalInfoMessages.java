@@ -30,5 +30,8 @@ public class ExceptionAdditionalInfoMessages {
 
     public static final String ENTITY_NOT_FOUND_PARAMS = "%s data is unavailable.Check if file is present or logs for any errors.Might impact some parameters";
 
-
+    public static final String RUNTIME_TECHNICAL_PARAMS_CREDENTIALS = "Credentials are not allowed in"
+            + " technicalConfigurationParameters, which are stored in plaintext. Move them to deployParameters:%n%s";
+    public static final String RUNTIME_CUSTOM_PARAMS_CREDENTIALS = "Credentials are not allowed in CUSTOM_PARAMS."
+            + " Move them to deployParameters:%n%s";
 }

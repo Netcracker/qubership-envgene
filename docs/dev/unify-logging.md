@@ -35,7 +35,7 @@ All other modules import and use it.
 - Consistent format across the repository
 - Usage of one logging library (`import logging`)
 
-[Link to file](/modules/envgene/envgenehelper/logger.py)
+[Link to file](/modules/envgene-common/envgene/common/logging.py)
 
 ---
 

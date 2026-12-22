@@ -422,7 +422,7 @@ Functions:
           value names the namespace (scalar, or `origin`/`peer` of a per-side entry), `BG_NS_TARGET`-independent. No
           match fails naming the namespace
       - filter DP, plan filter (filter vars)
-    - the SD artifact is resolved and read through `envgenehelper.artifact_resolver`, on
+    - the SD artifact is resolved and read through `envgene.instance.artifact_resolver`, on
       `qubership-pipelines-common-library`, so public cloud registries are supported
 2. `resolve_warmup_delta`
     - triggers:

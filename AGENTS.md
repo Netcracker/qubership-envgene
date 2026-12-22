@@ -57,16 +57,38 @@ The Instance pipeline has two jobs (`docs/envgene-pipelines.md`). `env-prepare` 
 
 ### Python module layout
 
-`modules/envgene`, `modules/envgene-shared`, `modules/external-cred-provision`, `modules/dpg`,
-`modules/sbom_generator` are ordinary pip packages (`pyproject.toml` + `[build-system]`), installed
-editable (`pip install -e`) in dev/CI and plain (`pip install`) in the Docker image — see each `pyproject.toml`'s
+The `envgene` package is split into distributions under `modules/`, one per set of external dependencies:
+`envgene-common` (`envgene.common`, `envgene.core.enums`, `envgene.core.paths`, `envgene.core.constants`,
+`envgene.files`, `envgene.plugins`, no external dependencies), `envgene-git` (`envgene.git`, GitPython and pydantic),
+`envgene-yaml` (`envgene.yaml`, `envgene.yaml.config`, ruyaml and the JSON schema libraries), and `envgene-api`
+(`envgene.http`, `envgene.gitlab`, requests). `envgene` and `envgene.core` are namespace packages (PEP 420): their
+directories have no `__init__.py`. Every other package directory has an `__init__.py` with a docstring only. Import
+layers are checked by `lint-imports` with the root `.importlinter`. `envgenehelper` and `envgene_shared` still hold the
+code that has not moved yet. Where code moved, the old module only re-exports the names from `envgene.*`. The package
+`__init__.py` files of `envgenehelper` and `envgene_shared` re-export lazily (PEP 562): a name is imported on first
+access. New code imports from `envgene.*` by the full module name.
+
+All local distributions are installed with one `pip install` command, because the internal dependencies
+(`envgene-common`) have no version and must resolve to the local directories, not to a package index. Editable
+installs use `--config-settings editable_mode=compat`, so the namespace package resolves across distributions.
+
+`modules/envgene-instance` (`envgene.instance`) holds the instance-repository objects and the Maven artifact
+resolution: `artifact_resolver.py`, `registry_auth.py` and `registry_models.py` resolve and download artifacts
+through `qubership-pipelines-common-library`.
+
+`modules/envgene`, `modules/envgene-shared`, `modules/envgene-common`, `modules/envgene-git`, `modules/envgene-yaml`,
+`modules/envgene-api`, `modules/external-cred-provision`, `modules/dpg` and
+`modules/sbom_generator` are ordinary pip packages (`pyproject.toml` + `[build-system]`), installed editable
+(`pip install -e`) in dev/CI and plain (`pip install`) in the Docker image — see each `pyproject.toml`'s
 `[project] version`, which is a required-by-setuptools formality, not a tracked release version. None of them are ever
 published anywhere (no PyPI, no internal registry) — `pip install -e`/`pip install <dir>` only registers the package
 into the local `site-packages`, nothing leaves the machine. `scripts/` itself is not a package; it's resolved purely via
 `PYTHONPATH` (see `scripts/AGENTS.md`). Directory-vs-package-name note: `modules/envgene` contains package
-`envgenehelper`; `modules/envgene-shared` contains package `envgene_shared`;
-`modules/external-cred-provision/src` contains package `external_cred_provision`;
-`modules/dpg/src` contains package `dpg`; `modules/sbom_generator` contains package `sbom_generator`.
+`envgenehelper`; `modules/envgene-shared` contains package `envgene_shared`; `modules/envgene-common`,
+`modules/envgene-git`, `modules/envgene-yaml`, and `modules/envgene-api` contain parts of package `envgene`;
+`modules/external-cred-provision/src` contains
+package `external_cred_provision`; `modules/dpg/src` contains package `dpg`; `modules/sbom_generator` contains
+package `sbom_generator`.
 
 ### Core Concepts
 
@@ -74,6 +96,14 @@ into the local `site-packages`, nothing leaves the machine. `scripts/` itself is
 - **Instance Repository** → `environments/<cluster>/<env>/` tree: `Inventory/env_definition.yml`, `Namespaces/`, `Credentials/credentials.yml`, `Inventory/solution-descriptor/sd.yaml`.
 - **Effective Set** → `effective-set/{topology,pipeline,deployment,runtime,cleanup}/` — final YAML for deployers.
 - **Solution Descriptor (SD)** - list of `application:version` + `deployPostfix` entries driving ES generation. Merge modes: `basic-merge`, `basic-exclusion-merge`, `replace`.
+
+### Instance pipeline CI precedence
+
+Instance pipeline CI behavior is defined by the current GitLab delivery template. The public GitHub
+instance workflow may lag behind and is not the source of truth for runtime scheduling rules. If a GitHub
+workflow condition and the GitLab template condition differ, follow the GitLab template and record the
+divergence. `sync_scheduled()` follows the GitLab `sync` rule, not the GitHub workflow rule. See
+[ADR-0014](/docs/adr/0014-prefer-gitlab-instance-pipeline-conditions-over-github.md).
 
 ### Key Environment Variables (runtime)
 
@@ -93,8 +123,9 @@ All credential files (matching `*credentials*.yml`, `*creds*.yml` in `Credential
 
 When a word has several meanings, check its senses in the glossary: @docs/glossary.md
 
-Each module keeps its own `AGENTS.md` with the rules for that module. It loads when you work in the module:
-`scripts/`, `scripts/creds_rotation/`, `modules/envgene/`, `modules/envgene-shared/`, `schemas/`,
+Each module keeps its own `AGENTS.md` with the rules for that module. It loads when you work in the module: `scripts/`,
+`scripts/creds_rotation/`, `modules/envgene/`, `modules/envgene-shared/`, `modules/envgene-common/`,
+`modules/envgene-git/`, `modules/envgene-yaml/`, `modules/envgene-api/`, `schemas/`,
 `build_envgene/`, `build_effective_set_generator/`.
 
 ## Architecture: boundaries and invariants
@@ -183,9 +214,13 @@ document type plus the cross-type rules for document structure, mechanics, conte
 Each Python module has its own pytest suite, installed editable first (`pip install -e "modules/envgene[dev]"`, etc. — see `.github/actions/run-tests/action.yml`), then run from its own directory:
 
 ```bash
-pip install -e "modules/envgene-shared[dev]"
-pip install -e "modules/envgene[dev]"
-pip install -e "modules/external-cred-provision"
+pip install --config-settings editable_mode=compat -e "modules/envgene-common[dev]" -e "modules/envgene-git[dev]" \
+  -e "modules/envgene-yaml[dev]" -e "modules/envgene-api[dev]" -e "modules/envgene-shared[dev]" \
+  -e "modules/envgene[dev]" \
+  -e "modules/external-cred-provision"
+(cd modules/envgene-common && python -m pytest tests)
+(cd modules/envgene-git && python -m pytest tests)
+(cd modules/envgene-yaml && python -m pytest tests)
 cd modules/envgene-shared && python -m pytest envgene_shared/tests/
 cd modules/envgene/envgenehelper && python -m pytest
 cd modules/external-cred-provision && python -m pytest
@@ -236,6 +271,13 @@ docker run --rm -e RUN_LOCAL=true --env-file .github/super-linter.env -v "$(pwd)
 ```
 
 Not run in every environment: without Docker, record `lint: not run: no docker` in the ledger.
+
+The import layers of the `envgene` package are checked separately, from the repository root, after the local
+distributions are installed:
+
+```bash
+lint-imports
+```
 
 ---
 

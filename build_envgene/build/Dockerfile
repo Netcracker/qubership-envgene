@@ -86,11 +86,17 @@ RUN mkdir -p /module/metrics-collector-deps/wheels && \
 
 RUN pip install --no-cache-dir --retries 10 --timeout 60 \
     -r /build/requirements.txt \
-    /modules/envgene \
+    /modules/envgene-common \
+    /modules/envgene-git \
+    /modules/envgene-yaml \
+    /modules/envgene-api \
+    /modules/envgene-models \
+    /modules/envgene-crypto \
+    /modules/envgene-creds \
+    /modules/envgene-instance \
     /modules/external-cred-provision \
     /modules/dpg \
-    /modules/sbom_generator \
-    /modules/envgene-shared && \
+    /modules/sbom_generator && \
     pip uninstall -y \
     kubernetes durationpy websocket-client oauthlib requests-oauthlib \
     minio pycryptodome argon2-cffi argon2-cffi-bindings \

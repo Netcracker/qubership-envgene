@@ -2,7 +2,7 @@ import os
 import subprocess
 import yaml
 from pathlib import Path
-from envgene_shared.crypto.sops_handler import decrypt_SOPS_bytes, is_encrypted_SOPS_text
+from envgene.crypto.sops import decrypt_SOPS_bytes, is_encrypted_SOPS_text
 from .data_builders import DataBuilder
 from .base_workspace import BaseWorkspace
 
@@ -116,13 +116,14 @@ class EnvGeneWorkspace(BaseWorkspace):
         with open(self.config_file, 'w') as f:
             yaml.dump(self.config_data, f)
 
-    def run_module(self, module_name: str, extra_env: dict = None):
+    def run_module(self, module_name: str, extra_env: dict = None, args: list[str] | None = None):
         self.write_config()
 
         env = os.environ.copy()
         env["CI_PROJECT_DIR"] = str(self.base_dir)
         env["ENVGENE_AGE_PRIVATE_KEY"] = TEST_AGE_PRIVATE_KEY
         env["PUBLIC_AGE_KEYS"] = TEST_AGE_PUBLIC_KEY
+        env["EXTERNAL_CREDENTIAL_PROVISIONING"] = "skip"
 
         # Mock run_effective_set_cli for local tests (cross-platform)
         effective_set_cli_mock = self.base_dir / "run_effective_set_cli.bat"
@@ -134,10 +135,6 @@ class EnvGeneWorkspace(BaseWorkspace):
         )
         os.chmod(effective_set_cli_mock, 0o755)
         env["EFFECTIVE_SET_CLI_PATH"] = str(effective_set_cli_mock)
-
-        external_cred_provision_mock = self.base_dir / "external-cred-provision"
-        external_cred_provision_mock.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-        os.chmod(external_cred_provision_mock, 0o755)
 
         if extra_env:
             env.update(extra_env)
@@ -154,7 +151,7 @@ class EnvGeneWorkspace(BaseWorkspace):
         python_exe = sys.executable
 
         result = subprocess.run(
-            [python_exe, "-m", module_name],
+            [python_exe, "-m", module_name, *(args or [])],
             env=env,
             capture_output=True,
             text=True,

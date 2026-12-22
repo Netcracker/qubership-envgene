@@ -25,7 +25,7 @@ auth parameters are retired.
 EnvGene has two artifact download paths with different auth models, so the step feeds each in the form its
 library consumes:
 
-- The artifact resolver path (`envgenehelper.artifact_resolver`: Solution Descriptor in `process_sd`, application in
+- The artifact resolver path (`envgene.instance.artifact_resolver`: Solution Descriptor in `process_sd`, application in
   `get_sboms`) already consumes a RegDef v2 `authConfig`.
 - The dpg path (`generate_deployment_plan`) reads registry auth parameters.
 

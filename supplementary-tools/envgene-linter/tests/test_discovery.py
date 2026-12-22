@@ -79,6 +79,51 @@ def test_indexes_named_entities(repo):
     assert entity.loaded is not None
 
 
+def test_internal_passport_alias_is_indexed(repo):
+    repo.env("cluster-01", "env-01", cloud_passport="passport")
+    directory = repo.root / "environments" / "cluster-01" / "cloud-passport"
+    directory.mkdir(parents=True)
+    target = repo.root / "fixtures" / "passport.yml"
+    target.parent.mkdir()
+    target.write_text("cloud:\n  CLOUD_PUBLIC_HOST: apps.sample.test\n", encoding="utf-8")
+    alias = directory / "passport.yml"
+    alias.symlink_to(target)
+
+    index = build_index(repo.root)
+
+    assert [item.path for item in index.passports] == [alias]
+    assert index.passports[0].loaded is not None
+    assert index.passports[0].loaded.doc["cloud"]["CLOUD_PUBLIC_HOST"] == "apps.sample.test"
+
+
+def test_passport_outside_the_repository_is_not_indexed(repo):
+    repo.env("cluster-01", "env-01", cloud_passport="passport")
+    directory = repo.root / "environments" / "cluster-01" / "cloud-passport"
+    directory.mkdir(parents=True)
+    outside = repo.root.parent / f"{repo.root.name}-outside-passport.yml"
+    outside.write_text("cloud:\n  CLOUD_PUBLIC_HOST: apps.sample.test\n", encoding="utf-8")
+    (directory / "passport.yml").symlink_to(outside)
+    try:
+        index = build_index(repo.root)
+        assert index.passports == []
+    finally:
+        outside.unlink(missing_ok=True)
+
+
+def test_passport_symlink_into_git_is_not_indexed(repo):
+    repo.env("cluster-01", "env-01", cloud_passport="passport")
+    directory = repo.root / "environments" / "cluster-01" / "cloud-passport"
+    directory.mkdir(parents=True)
+    hidden = repo.root / ".git" / "hidden.yml"
+    hidden.parent.mkdir()
+    hidden.write_text("cloud:\n  CLOUD_PUBLIC_HOST: apps.sample.test\n", encoding="utf-8")
+    (directory / "passport.yml").symlink_to(hidden)
+
+    index = build_index(repo.root)
+
+    assert index.passports == []
+
+
 def test_place8_model_fields_are_backward_compatible_defaults(tmp_path):
     env = EnvModel(cluster="c", name="e", path=tmp_path)
     index = RepoIndex(root=tmp_path)

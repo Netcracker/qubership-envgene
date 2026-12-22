@@ -10,9 +10,9 @@ from scripts.tests.base_test import BaseTest
 import pytest
 import responses
 from build_env.env_template.process_env_template import process_env_template
-from envgenehelper.business_helper import NamespaceRole
-from envgene_shared.crypto.cred_store import open_cred_store
-from envgenehelper.test_helpers import TestHelpers
+from envgene.instance.environment import NamespaceRole
+from envgene.crypto.cred_store import open_cred_store
+from tests.test_helpers import TestHelpers
 
 GROUP_ID = "org.qubership"
 PROJECT_GROUP_ID = "org.qubership.project"

@@ -8,7 +8,7 @@ from pathlib import Path
 import jschon
 import jschon_tools
 import jsonschema
-from envgenehelper.registry_models import Application, ArtifactDownload, Registry, parse_registry
+from envgene.instance.registry_models import Application, ArtifactDownload, Registry, parse_registry
 from cyclonedx.model import Property, HashType, HashAlgorithm
 from cyclonedx.model.bom import Bom, BomMetaData
 from cyclonedx.model.component import Component, ComponentType
@@ -16,7 +16,8 @@ from cyclonedx.model.tool import ToolRepository
 from cyclonedx.output.json import JsonV1Dot6
 from cyclonedx.schema import SchemaVersion
 from cyclonedx.validation.json import JsonStrictValidator
-from envgenehelper import get_schema, logger
+from envgene.yaml.schema import get_schema
+from envgene.common.logging import logger
 from jsonschema.exceptions import ValidationError as JsonSchemaValidationError
 from packageurl import PackageURL
 from pydantic import ValidationError
@@ -27,8 +28,9 @@ from sbom_generator.utils.models import MimeType, SBOMOutput, Service, Data, \
 from sbom_generator.utils.utils import encode_dict_to_base64, load_file, list_files, \
     find_file_by_name_in_dir
 
-from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan, DeployPlanEntity
-from envgenehelper.models import ArtifactCoordinateSource
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity
+from envgene.core.enums import ArtifactCoordinateSource
 
 jschon.create_catalog('2020-12')
 

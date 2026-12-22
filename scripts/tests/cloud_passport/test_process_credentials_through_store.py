@@ -5,15 +5,15 @@ import yaml
 from cryptography.fernet import Fernet
 
 from cloud_passport.main import header_text, process_credentials
-from envgene_shared.crypto.cred_store import current_cred_store, open_cred_store
-from envgene_shared.crypto.crypt import decrypt_file, encrypt_file
-from envgene_shared.crypto.sops_handler import is_encrypted_SOPS
-from envgene_shared.tests.crypto.test_crypt import crypt_test_data
-from envgene_shared.utils.business_utils import get_envgene_config_yaml
-from envgene_shared.utils.constants import FERNET_STR
-from envgene_shared.utils.file_utils import writeToFile
-from envgenehelper import cleanup_dir
-from envgenehelper.errors import ValidationError
+from envgene.crypto.cred_store import current_cred_store, open_cred_store
+from envgene.crypto.crypt import decrypt_file, encrypt_file
+from envgene.crypto.sops import is_encrypted_SOPS
+from tests.crypt_test_keys import crypt_test_data
+from envgene.yaml.config import get_envgene_config_yaml
+from envgene.crypto.constants import FERNET_STR
+from envgene.files.ops import writeToFile
+from envgene.files.ops import cleanup_dir
+from envgene.common.errors import ValidationError
 
 SOPS_DATA = crypt_test_data[0]
 DISCOVERY_KEY = "n1588R0sm7Df4WJkFLEXd_d-rnKMoPl_8KFlC8yM5CY="
