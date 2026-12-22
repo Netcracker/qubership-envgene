@@ -15,6 +15,7 @@
   - [UC-CS-KEY-5: Argo CD key is added only to environment cred files](#uc-cs-key-5-argo-cd-key-is-added-only-to-environment-cred-files)
   - [UC-CS-KEY-7: Plain cred files are encrypted for the recipients of their layer](#uc-cs-key-7-plain-cred-files-are-encrypted-for-the-recipients-of-their-layer)
   - [UC-CS-KEY-8: Runs of two environments of one cluster from the same commit do not conflict in Git](#uc-cs-key-8-runs-of-two-environments-of-one-cluster-from-the-same-commit-do-not-conflict-in-git)
+  - [UC-CS-KEY-9: ENVGENE_AGE_PRIVATE_KEY is used when SOPS_AGE_KEY holds another key](#uc-cs-key-9-envgene_age_private_key-is-used-when-sops_age_key-holds-another-key)
   - [Related scenarios in other features](#related-scenarios-in-other-features)
 
 ## Overview
@@ -356,6 +357,33 @@ production Git code cherry-picks and pushes them to a local remote.
 - The Git remote has the commits of both runs
 - The repository, site and cluster cred files are byte-equal to the baseline
 - The cred files of both environments have the default and Argo CD recipients
+
+## UC-CS-KEY-9: ENVGENE_AGE_PRIVATE_KEY is used when SOPS_AGE_KEY holds another key
+
+**Status:** Active
+
+**Description:** `ENVGENE_AGE_PRIVATE_KEY` is the documented key for decryption. A `SOPS_AGE_KEY` that a runner or the
+CI environment adds is a different age identity and must not override it: the pipeline decrypts and re-encrypts the
+cred files with `ENVGENE_AGE_PRIVATE_KEY` even while that `SOPS_AGE_KEY` is present.
+
+**Test Data:**
+
+- `cucumber_tests/test_data/e2e/uc_cr_common_sops`
+
+**Pre-requisites:**
+
+1. The cred files are SOPS-encrypted with the test key
+
+**Steps:**
+
+- Set `SOPS_AGE_KEY` to an unrelated age secret key, other than the test key
+- Run the pipeline with `CRED_ROTATION_PAYLOAD` that rotates `TOKEN_PARAM` and `CRED_ROTATION_FORCE: true`
+
+**Expected Results:**
+
+- The run succeeds
+- `Credentials/credentials.yml` of the environment decrypts to the rotated value, so it was read and re-encrypted
+  with the test key, not the `SOPS_AGE_KEY` one
 
 ## Related scenarios in other features
 
