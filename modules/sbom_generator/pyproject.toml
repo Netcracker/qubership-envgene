@@ -19,7 +19,10 @@ dependencies = [
     "jsonschema==4.24.1",
     "jschon-sort==0.2.0",
     "deepmerge==2.0",
-    "flatten_dict==0.4.2"
+    "flatten_dict==0.4.2",
+    # TEMP: fork pin until a release has the Maven provider bearer token, registry-URL content base, HTTP trace, info-level miss log and the first-match resolution (task 1.5)
+    # sbom_generator must carry it too: uv rejects the URL dependency of envgene-instance as a transitive one
+    "qubership-pipelines-common-library @ git+https://github.com/miyamuraga/qubership-pipelines-common-python-library@8b9803c162210a0d8b13c5693339c761daed0f81"
 ]
 
 [project.optional-dependencies]
