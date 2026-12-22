@@ -28,7 +28,7 @@ def test_missing_sd_fails_naming_the_application_version(monkeypatch, empty_regi
     app = Application(name="solution", artifact_id="solution", group_id="com.example",
                       registry=RegistryV2.model_validate(REGISTRY), solution_descriptor=True)
     monkeypatch.setattr(process_sd, "get_appdef_for_app", lambda appver, plugins, ctx: app)
-    monkeypatch.setattr(process_sd.helper, "get_cred_config", lambda: {})
+    monkeypatch.setattr(process_sd, "get_cred_config", lambda: {})
 
     with pytest.raises(ValueError, match="Solution descriptor was not found for solution:1.0"):
         process_sd.download_sd_by_appver("solution", "1.0", None, None)
