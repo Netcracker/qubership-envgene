@@ -353,10 +353,8 @@ class TestReconcileBlueGreen:
     @pytest.mark.unit
     def test_bgd_peer_duplicate_dropped(self, warnings_log):
         saved = _plan(("app:1.0", "bss", "env-bss-peer-old"), ("app:1.0", "bss", "env-bss-peer"))
-        committed_bgd = {"originNamespace": {"name": "env-bss-origin"},
-                         "peerNamespace": {"name": "env-bss-peer-old"}}
 
-        reconciled = reconcile_deploy_plan(saved, BSS_PAIR, committed_bgd)
+        reconciled = reconcile_deploy_plan(saved, BSS_PAIR, COMMITTED_BGD)
 
         assert _entries(reconciled) == [("app:1.0", "bss", "env-bss-peer")]
         assert any("env-bss-peer-old" in m for m in _warnings(warnings_log))
