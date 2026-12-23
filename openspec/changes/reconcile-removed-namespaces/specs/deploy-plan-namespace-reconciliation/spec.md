@@ -125,17 +125,27 @@ Environment Template no longer renders SHALL be skipped with a warning, and `sd.
   application whose `deployPostfix` is no longer rendered
 - **THEN** the run succeeds and `deploy-plan.yml` is written without that application
 
-### Requirement: An incoming SD application with an unrendered deployPostfix fails unless it is excluded
+### Requirement: An incoming SD application with an unrendered deployPostfix fails unless the template removed it
 
 An application of the incoming SD whose `deployPostfix` the Environment Template does not render SHALL fail
-the run with `basic-merge` and `replace`, and SHALL be skipped with a warning with `basic-exclusion-merge`.
+the run with `basic-merge` and `replace`. With `basic-exclusion-merge` it SHALL be skipped with a warning when
+the `deployPostfix` exists in the committed Environment Instance or in the saved `deploy-plan.yml`, and SHALL
+fail the run when it exists in neither.
 
 #### Scenario: Exclusion of an application of a removed namespace
 
 - **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes an application whose
-  `deployPostfix` is no longer rendered
+  `deployPostfix` is no longer rendered, and the committed Environment Instance still has the namespace of that
+  `deployPostfix`
 - **THEN** the run succeeds, the application is excluded from `sd.yaml`, the delta Deploy Plan has no entry of
   it, and the run logs a warning that names it
+
+#### Scenario: Exclusion with a deployPostfix that never existed
+
+- **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes an application whose
+  `deployPostfix` is neither rendered, nor in the committed Environment Instance, nor in the saved
+  `deploy-plan.yml`
+- **THEN** the run fails with an error that names that `deployPostfix`
 
 #### Scenario: Mistyped deployPostfix with basic-merge
 

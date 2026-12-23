@@ -27,7 +27,9 @@ the Deploy Plan only.
 - [ ] 3.1 `adapt_sd_to_deploy_plan` skips an application with an unrendered `deployPostfix` with a warning
   when asked to, and raises as today otherwise. Verified by unit tests for skip and raise, red first.
 - [ ] 3.2 `MigrateSdToDeployPlanStep` asks to skip for the committed `sd.yaml` unless the incoming SD is the
-  whole `sd.yaml` (`replace`, or the first SD), and for `delta_sd.yaml` only with `basic-exclusion-merge`.
+  whole `sd.yaml` (`replace`, or the first SD), and for `delta_sd.yaml` only with `basic-exclusion-merge` and
+  only for a `deployPostfix` that exists in the committed Environment Instance or in the saved
+  `deploy-plan.yml`; any other unrendered `deployPostfix` fails the run.
   Verified by tests in `scripts/tests/` for each scenario of the last two requirements, red first.
 
 ## 4. BDD
