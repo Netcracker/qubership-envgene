@@ -56,7 +56,8 @@ def resolve_namespace_entry(namespace_entry, bg_ns_target, deploy_postfix: str):
 
 
 def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = SD_FILE_NAME,
-                            output_path: Path = None) -> EnvgeneDeployPlan:
+                            output_path: Path = None,
+                            removed_postfixes: frozenset[str] = frozenset()) -> EnvgeneDeployPlan:
     sd_path = get_sd_dir().joinpath(file_name)
     sd_data = openYaml(sd_path, safe_load=True, allow_default=True, default_yaml=dict) or {}
     apps = sd_data.get("applications", [])
@@ -72,6 +73,10 @@ def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = 
     for app in apps:
         deploy_postfix = app.get("deployPostfix")
         namespace = namespace_by_deploy_postfix.get(deploy_postfix)
+        if namespace is None and deploy_postfix in removed_postfixes:
+            logger.warning(f"deployPostfix '{deploy_postfix}' is no longer rendered by the Environment Template - "
+                           f"skipping '{app.get('version')}' of {file_name}")
+            continue
         if namespace is None:
             raise ReferenceError(
                 f"No namespace found for deployPostfix '{deploy_postfix}' in the committed environment instance")

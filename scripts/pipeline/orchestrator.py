@@ -9,6 +9,7 @@ from os import getenv
 from pathlib import Path
 
 from envgene_shared.utils.logger import logger, CustomFormatter
+from envgene_shared.utils.yaml_utils import openYaml
 from envgene_shared.crypto.cred_store import open_cred_store
 from envgene_shared.crypto.sops_handler import merge_pipeline_age_key_into_public_keys
 from envgenehelper import log_section, colorize, colorize_segment, banner, validate_creds, validate_parameters, get_artifact_size_limit_mb, extra_creds_scope
@@ -18,7 +19,7 @@ from envgenehelper import delete_dir_if_exists, detect_credential_mode, get_curr
 from envgenehelper.plugin_engine import PluginEngine
 from envgenehelper.effective_set_helper import GenerationMode, resolve_partial_merge_mode, is_committed_sd_enabled, \
     apply_no_sd_mode, ES_DIR_NAME
-from envgenehelper.sd_helper import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir
+from envgenehelper.sd_helper import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir, calculate_merge_mode, MergeType
 
 from bg_manage.bg_manage import run_change_bg_state, run_warmup
 from build_env.appregdef_render import run_appregdef_render
@@ -46,7 +47,7 @@ from publish_artifacts.publish_artifacts import (
     write_env_prepare_report,
 )
 from envgenehelper.deploy_plan_adapter import adapt_sd_to_deploy_plan, reconcile_deploy_plan, EnvgeneDeployPlan
-from sd.process_sd import handle_sd
+from sd.process_sd import handle_sd, calculate_sd_delta
 from utils.handle_certs import configure_git_server_trust, install_certificates
 from utils.sparse_checkout import run_sparse_checkout
 
@@ -198,9 +199,20 @@ class MigrateSdToDeployPlanStep(PipelineStep):
         return needs_migration
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
-        ctx.deploy_plan = adapt_sd_to_deploy_plan(ctx.namespace_by_deploy_postfix, SD_FILE_NAME)
+        # An application the incoming SD brings must have a rendered deployPostfix; a stale one of the
+        # committed sd.yaml, or one basic-exclusion-merge removes, is skipped when the template removed it.
+        merge_mode = calculate_merge_mode(ctx.params.get("SD_REPO_MERGE_MODE"),
+                                          calculate_sd_delta(ctx.params.get("SD_DELTA")))
+        has_delta = get_sd_dir().joinpath(DELTA_SD_FILE_NAME).is_file()
+        incoming_only = ctx.has_sd_input() and (merge_mode == MergeType.REPLACE or not has_delta)
+        sd_skip = frozenset() if incoming_only else ctx.removed_postfixes
+        delta_skip = ctx.removed_postfixes if merge_mode == MergeType.BASIC_EXCLUSION else frozenset()
+
         ctx.deploy_plan_delta = adapt_sd_to_deploy_plan(
-            ctx.namespace_by_deploy_postfix, DELTA_SD_FILE_NAME, output_path=EnvgeneDeployPlan.delta_path())
+            ctx.namespace_by_deploy_postfix, DELTA_SD_FILE_NAME, output_path=EnvgeneDeployPlan.delta_path(),
+            removed_postfixes=delta_skip)
+        ctx.deploy_plan = adapt_sd_to_deploy_plan(ctx.namespace_by_deploy_postfix, SD_FILE_NAME,
+                                                  removed_postfixes=sd_skip)
 
 
 class SetTemplateVersionStep(PipelineStep):
@@ -262,10 +274,18 @@ class DeployPostfixNamespaceMapStep(PipelineStep):
     def execute(self, ctx: PipelineParametersHandler) -> None:
         # env_build rebuilds the instance from the template only with ENV_BUILDER or in GITLAB_DEPLOY;
         # otherwise the committed instance is what this run deploys to
+        instance_map = get_namespace_map_from_instance()
         if ctx.is_gitlab_deploy() or ctx.params.get('ENV_BUILDER'):
             ctx.namespace_by_deploy_postfix = compute_namespace_map()
         else:
-            ctx.namespace_by_deploy_postfix = get_namespace_map_from_instance()
+            ctx.namespace_by_deploy_postfix = instance_map
+        # read before process_sd changes sd.yaml
+        committed_sd = openYaml(get_sd_dir().joinpath(SD_FILE_NAME), safe_load=True, allow_default=True,
+                                default_yaml=dict) or {}
+        known = (set(instance_map)
+                 | {entity.deploy_postfix for entity in ctx.deploy_plan.entities if entity.deploy_postfix}
+                 | {app.get("deployPostfix") for app in committed_sd.get("applications", []) if app.get("deployPostfix")})
+        ctx.removed_postfixes = frozenset(known - set(ctx.namespace_by_deploy_postfix))
 
 
 class ReconcileDeployPlanStep(PipelineStep):

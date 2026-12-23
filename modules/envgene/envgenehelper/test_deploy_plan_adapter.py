@@ -110,6 +110,26 @@ class TestEnvgeneDeployPlanDpPath:
         assert EnvgeneDeployPlan.path().is_file()
 
 
+class TestAdaptSkipsRemovedPostfixes:
+    @pytest.mark.unit
+    def test_skips_application_of_removed_postfix_with_warning(self, env_dir, warnings_log):
+        writeYamlToFile(env_dir / "Inventory" / "solution-descriptor" / "sd.yaml", {"applications": [
+            {"version": "billing:1.0", "deployPostfix": "billing"}, {"version": "core-app:1.0", "deployPostfix": "core"}]})
+
+        plan = adapt_sd_to_deploy_plan({"core": "env-core"}, removed_postfixes=frozenset({"billing"}))
+
+        assert _entries(plan) == [("core-app:1.0", "core", "env-core")]
+        assert any("billing:1.0" in m and "billing" in m for m in _warnings(warnings_log))
+
+    @pytest.mark.unit
+    def test_raises_for_unrendered_postfix_not_in_removed(self, env_dir):
+        writeYamlToFile(env_dir / "Inventory" / "solution-descriptor" / "sd.yaml", {"applications": [
+            {"version": "app:1.0", "deployPostfix": "cor"}]})
+
+        with pytest.raises(ReferenceError, match="'cor'"):
+            adapt_sd_to_deploy_plan({"core": "env-core"}, removed_postfixes=frozenset({"billing"}))
+
+
 class TestReconcileDeployPlan:
     @pytest.mark.unit
     def test_drops_entries_of_removed_namespace(self):

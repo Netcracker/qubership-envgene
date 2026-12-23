@@ -8,6 +8,7 @@ from envgene_shared.crypto.cred_store import open_cred_store
 from pipeline import orchestrator
 from pipeline.pipeline_parameters import PipelineParametersHandler
 from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
+from envgenehelper.errors import ReferenceError
 
 CLUSTER = "cluster-01"
 ENV = "env-01"
@@ -63,6 +64,10 @@ class Instance:
     def read_plan(self) -> list[tuple[str, str, str]]:
         raw = yaml.safe_load(self.plan_path.read_text()) or []
         return [(e["version"], e["deployPostfix"], e["namespace"]) for e in raw]
+
+    def delta_sd(self, apps: list[tuple[str, str]]) -> "Instance":
+        self.delta_sd_path.write_text(yaml.safe_dump(_sd(apps)))
+        return self
 
     def read_sd_versions(self) -> list[str]:
         return [app["version"] for app in (yaml.safe_load(self.sd_path.read_text()) or {}).get("applications", [])]
@@ -304,3 +309,140 @@ class TestReconcileDeployPlanStep:
         _run(_gitlab_deploy(monkeypatch, dpg_calculate, [("app:1.1", "bss")], BG_NS_TARGET="PEER"), SD_STEPS)
 
         assert instance.read_plan() == [("app:1.1", "bss", "env-01-bss-peer-new")]
+
+
+class TestRemovedPostfixes:
+    """The deployPostfix values the template removed: known before this run and not rendered now."""
+
+    @pytest.mark.unit
+    def test_removed_postfixes_from_instance_and_plan(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
+        instance.plan([("old-app:1.0", "legacy", "env-01-legacy")])
+        rendered_map["map"] = {"core": "env-01-core"}
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True)
+
+        _run(ctx, ["DeployPostfixNamespaceMapStep"])
+
+        assert ctx.removed_postfixes == frozenset({"billing", "legacy"})
+
+    @pytest.mark.unit
+    def test_removed_postfixes_include_committed_sd_yaml(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core"})
+        instance.sd([("billing:1.0", "billing"), ("core-app:1.0", "core")])
+        rendered_map["map"] = {"core": "env-01-core"}
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True)
+
+        _run(ctx, ["DeployPostfixNamespaceMapStep"])
+
+        assert ctx.removed_postfixes == frozenset({"billing"})
+
+
+class TestSdBuildSkipsRemovedNamespace:
+    """Requirements: the plan built from the committed SD skips a removed namespace; an incoming SD
+    application with an unrendered deployPostfix fails unless the template removed it."""
+
+    @pytest.mark.unit
+    def test_basic_merge_skips_stale_sd_entry(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
+        instance.sd([("billing:1.0", "billing")])
+        rendered_map["map"] = {"core": "env-01-core"}
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="basic-merge",
+                   SD_DATA=json.dumps(_sd([("core-app:1.0", "core")])))
+
+        _run(ctx, SD_STEPS)
+
+        assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
+        assert sorted(instance.read_sd_versions()) == ["billing:1.0", "core-app:1.0"]
+
+    @pytest.mark.unit
+    def test_migration_skips_stale_sd_entry(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
+        instance.sd([("billing:1.0", "billing"), ("core-app:1.0", "core")])
+        rendered_map["map"] = {"core": "env-01-core"}
+
+        ran = _run(_ctx(monkeypatch, ENV_BUILDER=True), SD_STEPS)
+
+        assert "migrate_sd_to_deploy_plan" in ran
+        assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
+
+    @pytest.mark.unit
+    def test_later_sd_run_after_rebuild_skips_stale_entry(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core"})
+        instance.sd([("billing:1.0", "billing")])
+        instance.plan([("core-app:1.0", "core", "env-01-core")])
+        ctx = _ctx(monkeypatch, ENV_BUILDER=False, SD_REPO_MERGE_MODE="basic-merge",
+                   SD_DATA=json.dumps(_sd([("core-app:1.1", "core")])))
+
+        _run(ctx, SD_STEPS)
+
+        assert instance.read_plan() == [("core-app:1.1", "core", "env-01-core")]
+
+    @pytest.mark.unit
+    def test_exclusion_of_removed_namespace_succeeds(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
+        instance.sd([("billing:1.0", "billing"), ("core-app:1.0", "core")])
+        rendered_map["map"] = {"core": "env-01-core"}
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="basic-exclusion-merge",
+                   SD_DATA=json.dumps(_sd([("billing:1.0", "billing")])))
+
+        _run(ctx, SD_STEPS)
+
+        assert instance.read_sd_versions() == ["core-app:1.0"]
+        assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
+        assert ctx.deploy_plan_delta.entities == []
+
+    @pytest.mark.unit
+    def test_exclusion_after_earlier_rebuild_succeeds(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core"})
+        instance.sd([("billing:1.0", "billing"), ("core-app:1.0", "core")])
+        instance.plan([("core-app:1.0", "core", "env-01-core")])
+        rendered_map["map"] = {"core": "env-01-core"}
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="basic-exclusion-merge",
+                   SD_DATA=json.dumps(_sd([("billing:1.0", "billing")])))
+
+        _run(ctx, SD_STEPS)
+
+        assert instance.read_sd_versions() == ["core-app:1.0"]
+
+    @pytest.mark.unit
+    def test_exclusion_of_never_existing_postfix_fails(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core"})
+        instance.sd([("core-app:1.0", "core")])
+        rendered_map["map"] = {"core": "env-01-core"}
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="basic-exclusion-merge",
+                   SD_DATA=json.dumps(_sd([("billing:1.0", "biling")])))
+
+        with pytest.raises(ReferenceError, match="'biling'"):
+            _run(ctx, SD_STEPS)
+
+    @pytest.mark.unit
+    def test_basic_merge_typo_fails(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
+        instance.sd([("core-app:1.0", "core")])
+        rendered_map["map"] = {"core": "env-01-core"}
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="basic-merge",
+                   SD_DATA=json.dumps(_sd([("billing:2.0", "billing")])))
+
+        with pytest.raises(ReferenceError, match="'billing'"):
+            _run(ctx, SD_STEPS)
+
+    @pytest.mark.unit
+    def test_first_sd_typo_fails(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
+        rendered_map["map"] = {"core": "env-01-core"}
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="basic-merge",
+                   SD_DATA=json.dumps(_sd([("billing:1.0", "billing")])))
+
+        with pytest.raises(ReferenceError, match="'billing'"):
+            _run(ctx, SD_STEPS)
+
+    @pytest.mark.unit
+    def test_replace_typo_fails(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
+        instance.sd([("core-app:1.0", "core")])
+        rendered_map["map"] = {"core": "env-01-core"}
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="replace",
+                   SD_DATA=json.dumps(_sd([("billing:1.0", "billing")])))
+
+        with pytest.raises(ReferenceError, match="'billing'"):
+            _run(ctx, SD_STEPS)
