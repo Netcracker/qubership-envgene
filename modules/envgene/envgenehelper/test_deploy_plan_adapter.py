@@ -197,16 +197,6 @@ class TestReconcileDeployPlan:
             ("019492ea-9b2c-7e58-9f41-2d6a8c0e3b5f", "app-c:2.0", "new-name")]
 
     @pytest.mark.unit
-    def test_keeps_blue_green_entries_untouched(self):
-        saved = EnvgeneDeployPlan.from_dict([
-            {"version": "app-d:1.0", "deployPostfix": "bg-ns", "namespace": "bg-origin"},
-        ])
-
-        reconciled = reconcile_deploy_plan(saved, {"bg-ns": {"origin": "bg-origin", "peer": "bg-peer"}})
-
-        assert [(e.version, e.namespace) for e in reconciled.entities] == [("app-d:1.0", "bg-origin")]
-
-    @pytest.mark.unit
     def test_keeps_entries_without_deploy_postfix(self):
         saved = EnvgeneDeployPlan.from_dict([
             {"version": "app-f:1.0", "namespace": "billing"},
@@ -267,3 +257,164 @@ class TestReconcileDeployPlan:
         assert len(gone_warnings) == 2
         assert all("app-b" in message and "old-name" in message for message in gone_warnings)
         assert sum("renamed-ns" in message for message in warnings) == 1
+
+    @pytest.mark.unit
+    def test_renamed_entry_dropped_when_new_namespace_already_has_the_application(self):
+        saved = _plan(("app:1.0", "core", "env-core-old"), ("app:2.0", "core", "env-core"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"})
+
+        assert _entries(reconciled) == [("app:2.0", "core", "env-core")]
+
+    @pytest.mark.unit
+    def test_two_renamed_entries_of_one_application_keep_the_first(self):
+        saved = _plan(("app:1.0", "core", "env-core-v1"), ("app:1.1", "core", "env-core-v2"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"})
+
+        assert _entries(reconciled) == [("app:1.0", "core", "env-core")]
+
+
+BSS_PAIR = {"bss": {"origin": "env-bss-origin", "peer": "env-bss-peer"}}
+COMMITTED_BGD = {"originNamespace": {"name": "env-bss-origin"}, "peerNamespace": {"name": "env-bss-peer"}}
+
+
+def _plan(*entries):
+    return EnvgeneDeployPlan.from_dict(
+        [{"version": version, "deployPostfix": postfix, "namespace": namespace}
+         for version, postfix, namespace in entries])
+
+
+def _entries(plan):
+    return [(e.version, e.deploy_postfix, e.namespace) for e in plan.entities]
+
+
+def _warnings(caplog):
+    return [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING]
+
+
+@pytest.fixture
+def warnings_log(caplog, monkeypatch):
+    from envgene_shared.utils.logger import logger
+    monkeypatch.setattr(logger, "propagate", True)
+    caplog.set_level(logging.WARNING)
+    return caplog
+
+
+class TestReconcileBlueGreen:
+    @pytest.mark.unit
+    def test_bgd_pair_unchanged_keeps_both_sides(self):
+        saved = _plan(("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer"))
+
+        reconciled = reconcile_deploy_plan(saved, BSS_PAIR, COMMITTED_BGD)
+
+        assert _entries(reconciled) == [("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer")]
+
+    @pytest.mark.unit
+    def test_bgd_side_not_chosen_by_bg_ns_target(self, monkeypatch):
+        monkeypatch.setenv("BG_NS_TARGET", "PEER")
+        saved = _plan(("app:1.0", "bss", "env-bss-origin-old"))
+        committed_bgd = {"originNamespace": {"name": "env-bss-origin-old"},
+                         "peerNamespace": {"name": "env-bss-peer"}}
+
+        reconciled = reconcile_deploy_plan(
+            saved, {"bss": {"origin": "env-bss-origin", "peer": "env-bss-peer"}}, committed_bgd)
+
+        assert _entries(reconciled) == [("app:1.0", "bss", "env-bss-origin")]
+
+    @pytest.mark.unit
+    def test_bgd_peer_renamed_moves_entry_to_new_peer(self, warnings_log):
+        saved = _plan(("app:1.0", "bss", "env-bss-peer"))
+
+        reconciled = reconcile_deploy_plan(
+            saved, {"bss": {"origin": "env-bss-origin", "peer": "env-bss-peer-new"}}, COMMITTED_BGD)
+
+        assert _entries(reconciled) == [("app:1.0", "bss", "env-bss-peer-new")]
+        assert any("env-bss-peer" in m and "env-bss-peer-new" in m for m in _warnings(warnings_log))
+
+    @pytest.mark.unit
+    def test_bgd_origin_renamed_moves_entry_to_new_origin(self):
+        saved = _plan(("app:1.0", "bss", "env-bss-origin"))
+
+        reconciled = reconcile_deploy_plan(
+            saved, {"bss": {"origin": "env-bss-origin-new", "peer": "env-bss-peer"}}, COMMITTED_BGD)
+
+        assert _entries(reconciled) == [("app:1.0", "bss", "env-bss-origin-new")]
+
+    @pytest.mark.unit
+    def test_bgd_both_sides_renamed(self):
+        saved = _plan(("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer"))
+
+        reconciled = reconcile_deploy_plan(
+            saved, {"bss": {"origin": "env-bss-blue", "peer": "env-bss-green"}}, COMMITTED_BGD)
+
+        assert _entries(reconciled) == [("app:1.0", "bss", "env-bss-blue"), ("app:1.1", "bss", "env-bss-green")]
+
+    @pytest.mark.unit
+    def test_bgd_peer_duplicate_dropped(self, warnings_log):
+        saved = _plan(("app:1.0", "bss", "env-bss-peer-old"), ("app:1.0", "bss", "env-bss-peer"))
+        committed_bgd = {"originNamespace": {"name": "env-bss-origin"},
+                         "peerNamespace": {"name": "env-bss-peer-old"}}
+
+        reconciled = reconcile_deploy_plan(saved, BSS_PAIR, committed_bgd)
+
+        assert _entries(reconciled) == [("app:1.0", "bss", "env-bss-peer")]
+        assert any("env-bss-peer-old" in m for m in _warnings(warnings_log))
+
+    @pytest.mark.unit
+    def test_bgd_common_turned_into_pair_drops_entry(self, warnings_log):
+        saved = _plan(("app:1.0", "bss", "env-bss"))
+
+        reconciled = reconcile_deploy_plan(saved, BSS_PAIR, None)
+
+        assert _entries(reconciled) == []
+        assert any("app:1.0" in m and "env-bss" in m and "bss" in m for m in _warnings(warnings_log))
+
+    @pytest.mark.unit
+    def test_bgd_entry_older_than_bg_domain_dropped(self, warnings_log):
+        saved = _plan(("app:1.0", "bss", "env-bss-peer-v1"))
+        committed_bgd = {"originNamespace": {"name": "env-bss-origin"},
+                         "peerNamespace": {"name": "env-bss-peer-v2"}}
+
+        reconciled = reconcile_deploy_plan(saved, BSS_PAIR, committed_bgd)
+
+        assert _entries(reconciled) == []
+        assert any("env-bss-peer-v1" in m for m in _warnings(warnings_log))
+
+    @pytest.mark.unit
+    def test_bgd_pair_to_common_drops_application_on_both_sides(self, warnings_log):
+        saved = _plan(("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer"))
+
+        reconciled = reconcile_deploy_plan(saved, {"bss": "env-bss"}, COMMITTED_BGD)
+
+        assert _entries(reconciled) == []
+        messages = _warnings(warnings_log)
+        assert any("app:1.0" in m and "app:1.1" in m and "APPLICATION_VERSIONS" in m for m in messages)
+
+    @pytest.mark.unit
+    def test_bgd_pair_to_common_redeployed_in_the_same_run(self):
+        saved = _plan(("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer"))
+        current = _plan(("app:1.2", "bss", "env-bss"))
+
+        reconciled = reconcile_deploy_plan(saved, {"bss": "env-bss"}, COMMITTED_BGD)
+        merged = DeploymentPlanCalculator.merge(source=reconciled, dest=current)
+
+        assert _entries(merged) == [("app:1.2", "bss", "env-bss")]
+
+    @pytest.mark.unit
+    def test_bgd_pair_to_common_moves_one_side_entry(self):
+        saved = _plan(("app:1.0", "bss", "env-bss-origin"))
+
+        reconciled = reconcile_deploy_plan(saved, {"bss": "env-bss"}, COMMITTED_BGD)
+
+        assert _entries(reconciled) == [("app:1.0", "bss", "env-bss")]
+
+    @pytest.mark.unit
+    def test_bgd_removed_postfix_drops_both_sides(self, warnings_log):
+        saved = _plan(("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer"),
+                      ("core-app:1.0", "core", "env-core"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"}, COMMITTED_BGD)
+
+        assert _entries(reconciled) == [("core-app:1.0", "core", "env-core")]
+        assert sum("bss" in m for m in _warnings(warnings_log)) == 2

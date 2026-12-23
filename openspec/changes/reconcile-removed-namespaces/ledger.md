@@ -35,3 +35,6 @@
 | 2026-12-23 14:11 | implement | `pytest scripts/tests/pipeline/test_namespace_reconcile.py` | 1 | red: test_legacy_basic_merge_keeps_stale_application_in_sd_yaml - PR trim drops app1:1.0 from sd.yaml; test_legacy_without_sd_keeps_sd_yaml and test_gitlab_deploy_keeps_sd_yaml pass on the PR code, regression guards; uncommitted (on bd8e714c) |
 | 2026-12-23 14:12 | implement | `pytest scripts/tests/pipeline/test_namespace_reconcile.py` | 1 | trim reverted: sd.yaml kept; test_legacy_basic_merge_keeps_stale_application_in_sd_yaml now fails on ReferenceError for billing, expected until task 3.2 |
 | 2026-12-23 14:12 | implement | `cd modules/envgene/envgenehelper && pytest` | 1 | 271 passed, 13 failed (test_git_helper 12, test_current_env_instance_store 1, same as before the change); 6 fewer: test_sd_helper.py removed |
+| 2026-12-23 14:13 | implement | `pytest test_deploy_plan_adapter.py` | 1 | red: 14 of 14 new tests fail (2 duplicate, 12 Blue-Green: no committed_bgd argument, dict map value skipped) @ f981a729 |
+| 2026-12-23 14:13 | implement | `pytest test_deploy_plan_adapter.py` | 0 | green: 34 passed, uncommitted (on f981a729) |
+| 2026-12-23 14:13 | implement | `cd modules/envgene/envgenehelper && pytest` | 1 | 284 passed, 13 failed (same 13 as before the change) |

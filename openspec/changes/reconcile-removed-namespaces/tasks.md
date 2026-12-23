@@ -12,10 +12,10 @@ the Deploy Plan only.
 
 ## 2. Reconcile the saved Deploy Plan
 
-- [ ] 2.1 `reconcile_deploy_plan`: drop the entry of a removed `deployPostfix`, rename the entry of a renamed
+- [x] 2.1 `reconcile_deploy_plan`: drop the entry of a removed `deployPostfix`, rename the entry of a renamed
   one, drop a renamed entry that duplicates an entry already in the new namespace. Verified by unit tests in
   `test_deploy_plan_adapter.py`, one per scenario of the first two requirements, red first.
-- [ ] 2.2 `reconcile_deploy_plan` for Blue-Green: keep an entry on its side, never pick the side by
+- [x] 2.2 `reconcile_deploy_plan` for Blue-Green: keep an entry on its side, never pick the side by
   `BG_NS_TARGET`; give a renamed side's entry the new name of that side from the committed BG Domain; drop a
   renamed entry that duplicates one already on the new side; drop an entry whose side is not found; when a pair
   turns into a common namespace, move a one-side entry and drop the entries of an application on both sides;
