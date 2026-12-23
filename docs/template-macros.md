@@ -575,7 +575,9 @@ For a deploy postfix of a [BG Domain](/docs/envgene-objects.md#bg-domain), the v
   peer: <peer-namespace-name>
 ```
 
-Use this variable to resolve the namespace of another deployment from a ParameterSet, where the `NAMESPACE` macro is not available. A key that does not exist gives an empty value with the `default` filter, and an error when a filter is applied to it directly. A migration guide with the worked examples is [Migrate Groovy expressions to Jinja expressions](/docs/how-to/migrate-inline-groovy-expressions.md#case-3-the-namespace-of-another-deployment).
+Use this variable to resolve the namespace of another deployment from a ParameterSet, where the `NAMESPACE` macro
+is not available. A key that does not exist resolves to an empty value, with the `default` filter or with a filter
+applied to it directly, and the build reports no error.
 
 **Type:** HashMap
 

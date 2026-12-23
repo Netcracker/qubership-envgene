@@ -105,6 +105,7 @@ in the name of a field, and has more than one meaning.
 - **External Credential Context** - see [External Credential
   Context](/docs/features/calculator-cli.md#version-20-external-credential-context).
 - **Full SD** - see [Full SD](/docs/features/sd-processing.md#full-sd).
+- **GString expression** - see [GString expression](/docs/how-to/migrate-inline-groovy-expressions.md#description).
 - **Instance Pipeline** - see [Instance pipeline](/docs/envgene-pipelines.md#instance-pipeline).
 - **Instance Repository** - see [Instance Repository Objects](/docs/envgene-objects.md#instance-repository-objects).
 - **`integration.yml`** - see [`integration.yml`](/docs/envgene-configs.md#integrationyml).
