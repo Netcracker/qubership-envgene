@@ -118,7 +118,7 @@ def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict,
             logger.warning(f"Cannot tell origin or peer of namespace '{entity.namespace}' for Blue-Green "
                            f"deployPostfix '{postfix}' - dropping '{entity.version}'")
             continue
-        if new_name == entity.namespace:
+        if new_name == entity.namespace and not _left_a_pair(entity, namespace_map[postfix], committed_bgd):
             kept.append(entity)
             continue
         old_name = entity.namespace
@@ -144,8 +144,9 @@ def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict,
                            f"'{entity.namespace}' - dropping {dropped}, the saved plan does not tell which "
                            f"version is current. Pass the application in APPLICATION_VERSIONS to deploy it again")
             continue
-        logger.warning(f"Namespace of deployPostfix '{entity.deploy_postfix}' is renamed '{old_name}' -> "
-                       f"'{entity.namespace}' - updating '{entity.version}'")
+        if old_name != entity.namespace:
+            logger.warning(f"Namespace of deployPostfix '{entity.deploy_postfix}' is renamed '{old_name}' -> "
+                           f"'{entity.namespace}' - updating '{entity.version}'")
         reconciled.add(id(entity))
         for duplicate, duplicate_old in group[1:]:
             logger.warning(f"'{duplicate.version}' from '{duplicate_old}' duplicates '{entity.version}' in "
@@ -166,6 +167,12 @@ def _rendered_namespace(entity: DeployPlanEntity, map_entry, committed_bgd: dict
     if role == NamespaceRole.COMMON:
         return None
     return map_entry.get(role.name.lower())
+
+
+def _left_a_pair(entity: DeployPlanEntity, map_entry, committed_bgd: dict) -> bool:
+    """A common namespace that replaced a pair, and the entry was on a side of that pair."""
+    return (not isinstance(map_entry, dict)
+            and get_namespace_role(entity.namespace, committed_bgd) != NamespaceRole.COMMON)
 
 
 def _is_both_sides_of_a_pair(group: list[tuple[DeployPlanEntity, str]], committed_bgd: dict) -> bool:

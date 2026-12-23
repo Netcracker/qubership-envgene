@@ -408,6 +408,14 @@ class TestReconcileBlueGreen:
         assert _entries(reconciled) == [("app:1.0", "bss", "env-bss")]
 
     @pytest.mark.unit
+    def test_bgd_pair_to_common_named_as_old_side_drops_both(self):
+        saved = _plan(("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer"))
+
+        reconciled = reconcile_deploy_plan(saved, {"bss": "env-bss-origin"}, COMMITTED_BGD)
+
+        assert _entries(reconciled) == []
+
+    @pytest.mark.unit
     def test_bgd_removed_postfix_drops_both_sides(self, warnings_log):
         saved = _plan(("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer"),
                       ("core-app:1.0", "core", "env-core"))

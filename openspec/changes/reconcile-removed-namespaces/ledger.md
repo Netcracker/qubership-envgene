@@ -41,3 +41,5 @@
 | 2026-12-23 14:15 | implement | `cd modules/envgene/envgenehelper && pytest` | 1 | baseline: 277 passed, 13 failed (test_git_helper 12, test_current_env_instance_store 1) @ bd8e714c |
 | 2026-12-23 14:15 | implement | `PYTHONPATH=.:./scripts pytest scripts/tests/` | 1 | baseline: 523 passed, 61 failed, 2 errors (test_credenial_processing 20, test_render_envs 12, test_cred_readers_through_store 9, test_process_sd_local 8, test_appregdef_render 7, test_process_credentials_through_store 3, env_inventory_generation 2, test_update_file_through_store 2 errors) @ bd8e714c |
 | 2026-12-23 14:15 | implement | `pytest test_deploy_plan_adapter.py` | 0 | test_bgd_peer_duplicate_dropped aligned with the spec scenario (committed peer env-bss-peer): 34 passed |
+| 2026-12-23 14:31 | implement | `pytest test_deploy_plan_adapter.py` | 1 | red: test_bgd_pair_to_common_named_as_old_side_drops_both - pair turned into a common namespace named as the old origin kept app:1.0 @ 2fc7bd9f |
+| 2026-12-23 14:31 | implement | `cd modules/envgene/envgenehelper && pytest` | 1 | green: test_deploy_plan_adapter 35 passed; module 285 passed, 13 failed (same 13 as baseline) |
