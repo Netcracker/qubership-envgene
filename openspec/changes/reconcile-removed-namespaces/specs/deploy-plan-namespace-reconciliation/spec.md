@@ -65,6 +65,33 @@ the new name.
   `test-env-core`
 - **THEN** `namespace-map.yml` maps `core` to `test-env-core-new`
 
+### Requirement: The Deploy Plan is reconciled, the Solution Descriptor is not
+
+When a namespace is removed or renamed in the Environment Template, the Instance pipeline SHALL reconcile only
+`deploy-plan.yml`, SHALL NOT change the committed `sd.yaml` for it, and SHALL generate the Effective Set from the
+reconciled `deploy-plan.yml`.
+
+#### Scenario: LEGACY run without an incoming SD keeps sd.yaml
+
+- **WHEN** a `LEGACY` run with `ENV_BUILDER: true` and no incoming SD starts, the committed `sd.yaml` has an
+  application whose `deployPostfix` is no longer rendered, and `deploy-plan.yml` exists
+- **THEN** the committed `sd.yaml` is the same as before the run, `deploy-plan.yml` has no entry of that
+  application, and the Effective Set has no folder for it
+
+#### Scenario: LEGACY run with an incoming SD keeps the stale application in sd.yaml
+
+- **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-merge` brings `app2:1.0` for `deployPostfix` `core`,
+  and the committed `sd.yaml` also has `app1:1.0` for `deployPostfix` `billing`, which is no longer rendered
+- **THEN** `sd.yaml` lists `app1:1.0` and `app2:1.0`, `deploy-plan.yml` lists only `app2:1.0`, and the Effective
+  Set is generated for `app2` only
+
+#### Scenario: GITLAB_DEPLOY run does not read sd.yaml
+
+- **WHEN** a `GITLAB_DEPLOY` run with `OPERATION_TYPE: DEPLOY` starts after a namespace is removed, and the
+  committed `sd.yaml` has an application of that namespace
+- **THEN** the committed `sd.yaml` is the same as before the run, and the merged `deploy-plan.yml` has no entry
+  of that namespace
+
 ### Requirement: The saved Deploy Plan is reconciled with the rendered namespaces on every run
 
 In the step `reconcile_deploy_plan`, right after `deploy_postfix_namespace_map` and before the Solution

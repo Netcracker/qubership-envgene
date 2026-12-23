@@ -6,8 +6,9 @@ the Deploy Plan only.
 ## 1. Revert the Solution Descriptor trim
 
 - [ ] 1.1 Remove `trim_committed_solution_descriptor` from `sd_helper.py`, `__init__.py`, `process_sd.py` and
-  `MigrateSdToDeployPlanStep`, with `test_sd_helper.py`. Verified by the envgenehelper and scripts suites
-  staying green.
+  `MigrateSdToDeployPlanStep`, with `test_sd_helper.py`. Verified by tests in `scripts/tests/` for the three
+  scenarios of the requirement that the Deploy Plan is reconciled and the Solution Descriptor is not: `sd.yaml`
+  unchanged, red first on the PR code.
 
 ## 2. Reconcile the saved Deploy Plan
 

@@ -23,3 +23,5 @@
 | 2026-12-23 13:10 | design | - | - | gate: approach A accepted by miyamuraga (component-design.md @ a624a5fb) |
 | 2026-12-23 13:14 | propose | - | - | decision: LEGACY with ENV_BUILDER false reads the map from the committed instance; with no namespace in it the run fails asking for ENV_BUILDER true, as today; the render fallback of process_sd goes (miyamuraga, chat). Reopens the propose gate |
 | 2026-12-23 13:14 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, uncommitted (on a624a5fb): proposal.md, spec.md |
+| 2026-12-23 13:15 | propose | - | - | decision: the spec states as its own requirement that only deploy-plan.yml is reconciled and sd.yaml is not changed (miyamuraga, chat) |
+| 2026-12-23 13:15 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 14 requirements, 36 scenarios, uncommitted (on 41de57ed): spec.md, tasks.md |
