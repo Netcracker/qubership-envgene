@@ -14,13 +14,20 @@ the Deploy Plan only.
 - [ ] 2.1 `reconcile_deploy_plan`: drop the entry of a removed `deployPostfix`, rename the entry of a renamed
   one, drop a renamed entry that duplicates an entry already in the new namespace. Verified by unit tests in
   `test_deploy_plan_adapter.py`, one per scenario of the first two requirements, red first.
-- [ ] 2.2 `reconcile_deploy_plan`: keep a Blue-Green entry in the origin or peer namespace, give a renamed one
-  the new name of its side from the committed BG Domain, drop one whose side is not found. Verified by unit
-  tests for the three Blue-Green scenarios, red first.
-- [ ] 2.3 A new pipeline step before `process_sd` that renders the namespace map, reconciles
-  `deploy-plan.yml` and writes it, for `LEGACY` and `GITLAB_DEPLOY`, not for `CLEAN`; later steps reuse its
-  namespace map; the call in `merge_deployment_plan` is removed. Verified by tests in `scripts/tests/` for the
-  step condition and the step result, red first.
+- [ ] 2.2 `reconcile_deploy_plan` for Blue-Green: keep an entry on its side, never pick the side by
+  `BG_NS_TARGET`; give a renamed side's entry the new name of that side from the committed BG Domain; drop a
+  renamed entry that duplicates one already on the new side; drop an entry whose side is not found; keep the
+  origin entry when a pair turns into a common namespace; drop both sides when the `deployPostfix` is removed.
+  Verified by unit tests, one per scenario of the six Blue-Green requirements, red first; the PR test
+  `test_keeps_blue_green_entries_untouched` is replaced.
+- [ ] 2.3 `deploy_postfix_namespace_map` runs for `GITLAB_DEPLOY` with `DEPLOY` and for every `LEGACY` run,
+  renders or reads the committed instance as the spec says, and is the only place that computes the map;
+  `migrate_sd_to_deploy_plan` and `process_sd` read it from the context. Verified by tests in `scripts/tests/`
+  for the step condition and the map source, red first; the BDD scenario that pins `SKIPPED` for `LEGACY` in
+  `deploy-sub-flows.feature` is updated to `SUCCESS`.
+- [ ] 2.4 A new step `reconcile_deploy_plan` right after it reconciles `deploy-plan.yml` with that map and
+  writes it, not for `CLEAN`; the call in `merge_deployment_plan` is removed. Verified by tests in
+  `scripts/tests/` for the step condition and the step result, red first.
 
 ## 3. Build the Deploy Plan from the Solution Descriptor
 
