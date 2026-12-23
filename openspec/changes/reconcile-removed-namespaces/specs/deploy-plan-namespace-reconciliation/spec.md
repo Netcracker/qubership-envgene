@@ -8,6 +8,26 @@ keeps stale or duplicate entries.
 
 ## ADDED Requirements
 
+### Requirement: The namespace map follows the Environment Template of this run
+
+The namespace map that the reconciliation and the Deploy Plan read SHALL be rendered from the Environment
+Template of this run: a namespace removed from the `namespaces` list of the Template Descriptor SHALL have no
+`deployPostfix` key in it, and a namespace whose template renders a new `name` SHALL map its `deployPostfix` to
+the new name.
+
+#### Scenario: Namespace removed from the Template Descriptor
+
+- **WHEN** a run with `ENV_BUILDER: true` renders an Environment Template whose Template Descriptor no longer
+  lists the namespace of `deployPostfix` `bss`, and the committed Environment Instance still has it
+- **THEN** `namespace-map.yml` has no `bss` key, and still maps every other rendered `deployPostfix`
+
+#### Scenario: Namespace renamed in its template
+
+- **WHEN** a run with `ENV_BUILDER: true` renders an Environment Template whose namespace template for
+  `deployPostfix` `core` now renders `name: test-env-core-new`, and the committed Environment Instance has
+  `test-env-core`
+- **THEN** `namespace-map.yml` maps `core` to `test-env-core-new`
+
 ### Requirement: The saved Deploy Plan is reconciled with the rendered namespaces on every run
 
 Before the Solution Descriptor is processed, the Instance pipeline SHALL reconcile the saved `deploy-plan.yml`

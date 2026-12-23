@@ -8,3 +8,4 @@
 | 2026-12-23 11:03 | propose | - | - | class: bug fix; mode: guided (no row needed); design: skipped, no contract change - no parameter, key, schema or Effective Set path moves |
 | 2026-12-23 11:03 | propose | - | - | decision: fix in the Deploy Plan only, the SD trim of PR #2058 is reverted; an unrendered deployPostfix fails only when it comes in the incoming SD (basic-merge, replace), stale entries are skipped with a warning (miyamuraga, chat) |
 | 2026-12-23 11:05 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, uncommitted (on d7a35001): proposal.md, specs/, tasks.md |
+| 2026-12-23 11:36 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, uncommitted (on e0dcfdf9): spec.md adds the namespace map requirement, tasks.md adds BDD task 4.1 (miyamuraga, chat) |
