@@ -25,3 +25,6 @@
 | 2026-12-23 13:14 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, uncommitted (on a624a5fb): proposal.md, spec.md |
 | 2026-12-23 13:15 | propose | - | - | decision: the spec states as its own requirement that only deploy-plan.yml is reconciled and sd.yaml is not changed (miyamuraga, chat) |
 | 2026-12-23 13:15 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 14 requirements, 36 scenarios, uncommitted (on 41de57ed): spec.md, tasks.md |
+| 2026-12-23 13:20 | propose | - | - | gate: proposal approved by miyamuraga on PR #2062 (chat) @ 7ba0b59e |
+| 2026-12-23 13:23 | propose | - | - | finding: removed_postfixes from instance and plan only misses a namespace an earlier ENV_BUILDER run already removed while sd.yaml still lists it; the committed sd.yaml before process_sd joins the known set; 2 scenarios added. Reopens the propose gate |
+| 2026-12-23 13:23 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 14 requirements, 38 scenarios, uncommitted (on 7ba0b59e): proposal.md, spec.md, tasks.md, component-design.md, plan.md |

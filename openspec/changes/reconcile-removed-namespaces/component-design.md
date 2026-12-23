@@ -21,8 +21,10 @@
 **A. Pure function in `envgenehelper`, thin steps in the orchestrator (recommended).**
 `reconcile_deploy_plan(plan, namespace_map, committed_bgd)` stays in `deploy_plan_adapter.py` and reads no file:
 the step passes the committed BG Domain it read. `deploy_postfix_namespace_map` also puts into the context the
-set `removed_postfixes`: the `deployPostfix` values of the committed Environment Instance and of the saved plan
-that the new map lacks. `adapt_sd_to_deploy_plan` gets one keyword argument, `removed_postfixes`, default empty,
+set `removed_postfixes`: the `deployPostfix` values of the committed Environment Instance, of the saved plan
+and of the committed `sd.yaml` (read before `process_sd` merges into it) that the new map lacks. `sd.yaml` is in
+the set because an earlier run may already have removed the namespace from the instance and the plan; a typo
+cannot be in it, because an incoming SD is checked strictly when it arrives. `adapt_sd_to_deploy_plan` gets one keyword argument, `removed_postfixes`, default empty,
 so today's callers keep raising: a `deployPostfix` in the set is skipped with a warning, any other unrendered one
 raises `ReferenceError`. `MigrateSdToDeployPlanStep` passes `ctx.removed_postfixes` for `sd.yaml` unless the
 incoming SD is the whole `sd.yaml`, and for `delta_sd.yaml` only with `basic-exclusion-merge`; otherwise it passes
@@ -65,7 +67,7 @@ Dropped variants of the skip rule: a predicate argument (harder to read), `None`
 - C-4 | provides | `envgenehelper.deploy_plan_adapter.adapt_sd_to_deploy_plan(..., removed_postfixes=frozenset())` |
   keyword argument; a `deployPostfix` in it is skipped with a warning, the default keeps today's `ReferenceError`.
 - C-7 | provides | `PipelineParametersHandler.removed_postfixes` | set of `deployPostfix` values removed by the
-  template in this run, filled by `deploy_postfix_namespace_map`, empty when the map is read from the instance.
+  template, filled by `deploy_postfix_namespace_map` from the instance, the saved plan and the committed `sd.yaml`.
 - C-5 | consumes | committed `bg_domain.yml` through `get_bgd_object` | read before `env_build` rewrites it.
 - C-6 | provides | `Inventory/namespace-map.yml` | written once per run, by `deploy_postfix_namespace_map`.
 

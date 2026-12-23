@@ -40,9 +40,10 @@ Deploy Plan built from the Solution Descriptor, `LEGACY`:
 - An application of the committed `sd.yaml` whose `deployPostfix` is no longer rendered is skipped with a
   warning instead of failing the run.
 - With `basic-exclusion-merge`, an application of the incoming SD whose `deployPostfix` is no longer rendered
-  is skipped with a warning when the `deployPostfix` exists in the committed Environment Instance or in the
-  saved Deploy Plan: the template removed the namespace, and there is nothing left to exclude the application
-  from. A `deployPostfix` found in neither is wrong input and fails the run. This separates a template change
+  is skipped with a warning when the `deployPostfix` exists in the committed Environment Instance, in the
+  saved Deploy Plan or in the committed `sd.yaml` as it was before the run: the template removed the namespace,
+  and there is nothing left to exclude the application from. A `deployPostfix` found in none of them is wrong
+  input and fails the run. This separates a template change
   from a mistake in the incoming SD.
 - With `basic-merge` and `replace`, an application of the incoming SD whose `deployPostfix` is not rendered
   still fails the run, so a mistyped `deployPostfix` is not dropped in silence.

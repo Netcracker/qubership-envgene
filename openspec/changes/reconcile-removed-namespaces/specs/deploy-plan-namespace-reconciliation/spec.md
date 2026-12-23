@@ -287,6 +287,13 @@ Environment Template no longer renders SHALL be skipped with a warning, and `sd.
 - **THEN** the run succeeds, `deploy-plan.yml` has no entry of that application, `sd.yaml` still lists it, and
   the run logs a warning that names the application and its `deployPostfix`
 
+#### Scenario: Later run with an incoming SD after the environment was rebuilt without the namespace
+
+- **WHEN** an earlier run with `ENV_BUILDER: true` removed the namespace of `deployPostfix` `billing` from the
+  Environment Instance and from `deploy-plan.yml`, the committed `sd.yaml` still lists `billing:1.0`, and a
+  `LEGACY` run with `ENV_BUILDER: false` and `basic-merge` brings an SD for another application
+- **THEN** the run succeeds, `deploy-plan.yml` has no entry of `billing`, and the run logs a warning that names it
+
 #### Scenario: Migration of the committed SD after a namespace is removed
 
 - **WHEN** a `LEGACY` run without an incoming SD finds `sd.yaml` and no `deploy-plan.yml`, and `sd.yaml` has an
@@ -297,8 +304,8 @@ Environment Template no longer renders SHALL be skipped with a warning, and `sd.
 
 An application of the incoming SD whose `deployPostfix` the Environment Template does not render SHALL fail
 the run with `basic-merge` and `replace`. With `basic-exclusion-merge` it SHALL be skipped with a warning when
-the `deployPostfix` exists in the committed Environment Instance or in the saved `deploy-plan.yml`, and SHALL
-fail the run when it exists in neither.
+the `deployPostfix` exists in the committed Environment Instance, in the saved `deploy-plan.yml` or in the
+committed `sd.yaml` as it was before this run, and SHALL fail the run when it exists in none of them.
 
 #### Scenario: Exclusion of an application of a removed namespace
 
@@ -308,11 +315,18 @@ fail the run when it exists in neither.
 - **THEN** the run succeeds, the application is excluded from `sd.yaml`, the delta Deploy Plan has no entry of
   it, and the run logs a warning that names it
 
+#### Scenario: Exclusion after an earlier run already rebuilt the environment without the namespace
+
+- **WHEN** an earlier run with `ENV_BUILDER: true` removed the namespace of `deployPostfix` `billing` from the
+  Environment Instance and from `deploy-plan.yml`, the committed `sd.yaml` still lists `billing:1.0` for
+  `billing`, and a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes `billing:1.0`
+- **THEN** the run succeeds, `billing:1.0` is excluded from `sd.yaml`, and the run logs a warning that names it
+
 #### Scenario: Exclusion with a deployPostfix that never existed
 
 - **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes an application whose
   `deployPostfix` is neither rendered, nor in the committed Environment Instance, nor in the saved
-  `deploy-plan.yml`
+  `deploy-plan.yml`, nor in the committed `sd.yaml`
 - **THEN** the run fails with an error that names that `deployPostfix`
 
 #### Scenario: Mistyped deployPostfix with basic-merge

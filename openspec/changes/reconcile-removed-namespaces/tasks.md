@@ -37,8 +37,8 @@ the Deploy Plan only.
   today otherwise. Verified by unit tests for skip and raise, red first.
 - [ ] 3.2 `MigrateSdToDeployPlanStep` asks to skip for the committed `sd.yaml` unless the incoming SD is the
   whole `sd.yaml` (`replace`, or the first SD), and for `delta_sd.yaml` only with `basic-exclusion-merge` and
-  only for a `deployPostfix` that exists in the committed Environment Instance or in the saved
-  `deploy-plan.yml`; any other unrendered `deployPostfix` fails the run.
+  only for a `deployPostfix` that exists in the committed Environment Instance, in the saved
+  `deploy-plan.yml` or in the committed `sd.yaml` before `process_sd`; any other unrendered `deployPostfix` fails the run.
   Verified by tests in `scripts/tests/` for each scenario of the last two requirements, red first.
 
 ## 4. BDD
