@@ -1,0 +1,10 @@
+# Ledger: reconcile-removed-namespaces
+
+| time (UTC) | stage | command | exit | result |
+| --- | --- | --- | --- | --- |
+| 2026-12-23 11:03 | propose | `git rev-parse --short HEAD` | 0 | start at propose; branch fix/unused-namespace-reconcile from PR #2058 @ d7a35001; base main @ 438ec1dc |
+| 2026-12-23 11:03 | propose | - | - | permissions: commit yes (local branch), push and PR only after a separate yes (miyamuraga, chat) |
+| 2026-12-23 11:03 | propose | - | - | owner: chethana-shastry-p, GlimmerCape, miyamuraga, ormig from CODEOWNERS; approver of this change miyamuraga (chat) |
+| 2026-12-23 11:03 | propose | - | - | class: bug fix; mode: guided (no row needed); design: skipped, no contract change - no parameter, key, schema or Effective Set path moves |
+| 2026-12-23 11:03 | propose | - | - | decision: fix in the Deploy Plan only, the SD trim of PR #2058 is reverted; an unrendered deployPostfix fails only when it comes in the incoming SD (basic-merge, replace), stale entries are skipped with a warning (miyamuraga, chat) |
+| 2026-12-23 11:05 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, uncommitted (on d7a35001): proposal.md, specs/, tasks.md |
