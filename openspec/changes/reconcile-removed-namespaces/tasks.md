@@ -31,8 +31,9 @@ the Deploy Plan only.
 
 ## 3. Build the Deploy Plan from the Solution Descriptor
 
-- [ ] 3.1 `adapt_sd_to_deploy_plan` skips an application with an unrendered `deployPostfix` with a warning
-  when asked to, and raises as today otherwise. Verified by unit tests for skip and raise, red first.
+- [ ] 3.1 `deploy_postfix_namespace_map` puts `removed_postfixes` into the context; `adapt_sd_to_deploy_plan`
+  skips an application whose `deployPostfix` is in its `removed_postfixes` argument with a warning, and raises as
+  today otherwise. Verified by unit tests for skip and raise, red first.
 - [ ] 3.2 `MigrateSdToDeployPlanStep` asks to skip for the committed `sd.yaml` unless the incoming SD is the
   whole `sd.yaml` (`replace`, or the first SD), and for `delta_sd.yaml` only with `basic-exclusion-merge` and
   only for a `deployPostfix` that exists in the committed Environment Instance or in the saved

@@ -15,3 +15,8 @@
 | 2026-12-23 12:20 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 31 scenarios, uncommitted (on f708d60e): proposal.md, spec.md, tasks.md |
 | 2026-12-23 12:27 | propose | - | - | decision: a Blue-Green pair turned into a common namespace drops the entries of an application on both sides with a warning to redeploy; a one-side entry moves (miyamuraga, chat) |
 | 2026-12-23 12:27 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 33 scenarios, uncommitted (on 08bffd58): proposal.md, spec.md, tasks.md |
+| 2026-12-23 12:33 | propose | - | - | gate: proposal approved by miyamuraga on branch fix/unused-namespace-reconcile (chat) @ efae2fb9 |
+| 2026-12-23 12:34 | design | - | - | correction: class is small change, not bug fix - the change adds the step reconcile_deploy_plan and changes the LEGACY status of deploy_postfix_namespace_map in EnvPrepareReport (contract C-1); design runs |
+| 2026-12-23 12:34 | design | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, uncommitted (on efae2fb9): component-design.md |
+| 2026-12-23 13:10 | design | - | - | approach A chosen by miyamuraga (chat): logic in envgenehelper, removed_postfixes in the context passed to the adapter as an argument, PR #2058 code extended, one commit per task group |
+| 2026-12-23 13:10 | design | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, uncommitted (on efae2fb9): component-design.md, tasks.md |
