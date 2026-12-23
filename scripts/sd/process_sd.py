@@ -13,7 +13,7 @@ from envgenehelper.file_helper import identify_yaml_extension, deleteFileIfExist
 from envgene_shared.utils.logger import logger
 from envgenehelper.plugin_engine import PluginEngine
 from envgenehelper.sd_helper import (basic_merge_multiple, MergeType, calculate_merge_mode,
-                                     SD_FILE_NAME, DELTA_SD_FILE_NAME, trim_committed_solution_descriptor)
+                                     SD_FILE_NAME, DELTA_SD_FILE_NAME)
 from envgenehelper.yaml_helper import load_json_or_yaml, dumpYamlToStr
 from typing_extensions import deprecated
 
@@ -122,12 +122,6 @@ def handle_sd(handler: PipelineParametersHandler):
     helper.check_dir_exist_and_create(base_sd_path)
     # do not commit delta sd to repo, delete old ones
     deleteFileIfExists(base_sd_path.joinpath(DELTA_SD_FILE_NAME))
-
-    if handler.params.get("ENV_BUILDER"):
-        handler.namespace_by_deploy_postfix = handler.namespace_by_deploy_postfix or compute_namespace_map()
-        if effective_merge_mode != MergeType.REPLACE:
-            trim_committed_solution_descriptor(base_sd_path.joinpath(SD_FILE_NAME),
-                                               handler.namespace_by_deploy_postfix)
 
     if load_json_or_yaml(sd_source):
         extract_sds_from_content(handler.namespace_by_deploy_postfix, base_sd_path, sd_source, effective_merge_mode)

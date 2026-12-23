@@ -28,3 +28,10 @@
 | 2026-12-23 13:20 | propose | - | - | gate: proposal approved by miyamuraga on PR #2062 (chat) @ 7ba0b59e |
 | 2026-12-23 13:23 | propose | - | - | finding: removed_postfixes from instance and plan only misses a namespace an earlier ENV_BUILDER run already removed while sd.yaml still lists it; the committed sd.yaml before process_sd joins the known set; 2 scenarios added. Reopens the propose gate |
 | 2026-12-23 13:23 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 14 requirements, 38 scenarios, uncommitted (on 7ba0b59e): proposal.md, spec.md, tasks.md, component-design.md, plan.md |
+| 2026-12-23 13:24 | plan | - | - | gate: plan.md written, 9 steps for 9 tasks, contracts 7/7 covered @ bd8e714c |
+| 2026-12-23 13:50 | propose | - | - | gate: proposal approved by miyamuraga on PR #2062 (chat) @ bd8e714c |
+| 2026-12-23 13:50 | propose | - | - | permission: push the proposal commits (miyamuraga, chat) |
+| 2026-12-23 14:11 | implement | - | - | test environment: Linux container envgene-test:local (python:3.12-slim + CI deps from .github/actions/run-tests/action.yml); scripts tests need fcntl, not on Windows |
+| 2026-12-23 14:11 | implement | `pytest scripts/tests/pipeline/test_namespace_reconcile.py` | 1 | red: test_legacy_basic_merge_keeps_stale_application_in_sd_yaml - PR trim drops app1:1.0 from sd.yaml; test_legacy_without_sd_keeps_sd_yaml and test_gitlab_deploy_keeps_sd_yaml pass on the PR code, regression guards; uncommitted (on bd8e714c) |
+| 2026-12-23 14:12 | implement | `pytest scripts/tests/pipeline/test_namespace_reconcile.py` | 1 | trim reverted: sd.yaml kept; test_legacy_basic_merge_keeps_stale_application_in_sd_yaml now fails on ReferenceError for billing, expected until task 3.2 |
+| 2026-12-23 14:12 | implement | `cd modules/envgene/envgenehelper && pytest` | 1 | 271 passed, 13 failed (test_git_helper 12, test_current_env_instance_store 1, same as before the change); 6 fewer: test_sd_helper.py removed |
