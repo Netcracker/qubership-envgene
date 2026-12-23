@@ -287,12 +287,34 @@ class TestReconcileDeployPlan:
         assert _entries(reconciled) == [("app:2.0", "core", "env-core")]
 
     @pytest.mark.unit
-    def test_two_renamed_entries_of_one_application_keep_the_first(self):
+    def test_two_renamed_entries_of_one_application_keep_the_first(self, warnings_log):
         saved = _plan(("app:1.0", "core", "env-core-v1"), ("app:1.1", "core", "env-core-v2"))
 
         reconciled = reconcile_deploy_plan(saved, {"core": "env-core"})
 
         assert _entries(reconciled) == [("app:1.0", "core", "env-core")]
+        assert any("app:1.1" in m and "env-core-v2" in m for m in _warnings(warnings_log))
+
+    @pytest.mark.unit
+    def test_entry_without_postfix_does_not_stop_the_reconciliation(self):
+        saved = EnvgeneDeployPlan.from_dict([
+            {"version": "app-f:1.0", "namespace": "billing"},
+            {"version": "app:1.0", "deployPostfix": "core", "namespace": "env-core-old"},
+        ])
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"})
+
+        assert [(e.version, e.namespace) for e in reconciled.entities] == [
+            ("app-f:1.0", "billing"), ("app:1.0", "env-core")]
+
+    @pytest.mark.unit
+    def test_duplicate_does_not_stop_the_next_rename(self):
+        saved = _plan(("app:1.0", "core", "env-core-old"), ("app:2.0", "core", "env-core"),
+                      ("other:1.0", "core", "env-core-old"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"})
+
+        assert _entries(reconciled) == [("app:2.0", "core", "env-core"), ("other:1.0", "core", "env-core")]
 
 
 BSS_PAIR = {"bss": {"origin": "env-bss-origin", "peer": "env-bss-peer"}}
@@ -418,6 +440,15 @@ class TestReconcileBlueGreen:
         merged = DeploymentPlanCalculator.merge(source=reconciled, dest=current)
 
         assert _entries(merged) == [("app:1.2", "bss", "env-bss")]
+
+    @pytest.mark.unit
+    def test_bgd_pair_to_common_conflict_does_not_stop_the_next_application(self):
+        saved = _plan(("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer"),
+                      ("other:1.0", "bss", "env-bss-origin"))
+
+        reconciled = reconcile_deploy_plan(saved, {"bss": "env-bss"}, COMMITTED_BGD)
+
+        assert _entries(reconciled) == [("other:1.0", "bss", "env-bss")]
 
     @pytest.mark.unit
     def test_bgd_pair_to_common_moves_one_side_entry(self):
