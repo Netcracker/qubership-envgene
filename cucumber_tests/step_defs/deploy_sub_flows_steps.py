@@ -80,3 +80,74 @@ def then_effective_set_cleanup_mapping_contains_namespace(
         f"got keys: {list(mapping)}.\n"
         f"STDOUT:\n{workspace.stdout}\nSTDERR:\n{workspace.stderr}"
     )
+
+
+def _env_dir(workspace: EnvGeneWorkspace):
+    return workspace.builder.get_env_dir(workspace.cluster_name, workspace.env_name)
+
+
+def _read_yaml_list(path) -> list:
+    return (yaml.safe_load(path.read_text(encoding="utf-8")) or []) if path.is_file() else []
+
+
+@given(parsers.parse(
+    'the committed environment instance has namespace "{namespace}" for deployPostfix "{deploy_postfix}"'))
+def given_committed_namespace(workspace: EnvGeneWorkspace, namespace: str, deploy_postfix: str):
+    definition = _env_dir(workspace) / "Namespaces" / deploy_postfix / "namespace.yml"
+    definition.parent.mkdir(parents=True, exist_ok=True)
+    definition.write_text(yaml.safe_dump({"name": namespace}), encoding="utf-8")
+
+
+@given(parsers.parse('the committed BG Domain has origin "{origin}" and peer "{peer}"'))
+def given_committed_bg_domain(workspace: EnvGeneWorkspace, origin: str, peer: str):
+    (_env_dir(workspace) / "bg_domain.yml").write_text(yaml.safe_dump({
+        "name": f"{workspace.env_name}-bg-domain", "type": "bgdomain",
+        "originNamespace": {"name": origin, "type": "namespace"},
+        "peerNamespace": {"name": peer, "type": "namespace"},
+        "controllerNamespace": {"name": f"{workspace.env_name}-controller", "type": "namespace"},
+    }), encoding="utf-8")
+
+
+@given(parsers.parse(
+    'the saved deploy plan has "{version}" for deployPostfix "{deploy_postfix}" in namespace "{namespace}"'))
+def given_saved_deploy_plan_entry(workspace: EnvGeneWorkspace, version: str, deploy_postfix: str, namespace: str):
+    plan_path = _env_dir(workspace) / "Inventory" / "deploy-plan.yml"
+    plan_path.parent.mkdir(parents=True, exist_ok=True)
+    entries = _read_yaml_list(plan_path)
+    entries.append({"version": version, "deployPostfix": deploy_postfix, "namespace": namespace, "wave": 0,
+                    "generationType": "UniqForApp", "generationId": ""})
+    plan_path.write_text(yaml.safe_dump(entries, sort_keys=False), encoding="utf-8")
+
+
+def _namespace_map(workspace: EnvGeneWorkspace) -> dict:
+    map_path = _env_dir(workspace) / "Inventory" / "namespace-map.yml"
+    workspace.assert_file_exists(map_path)
+    return yaml.safe_load(map_path.read_text(encoding="utf-8")) or {}
+
+
+@then(parsers.parse('the namespace map contains "{deploy_postfix}" as "{namespace}"'))
+def then_namespace_map_has_postfix(workspace: EnvGeneWorkspace, deploy_postfix: str, namespace: str):
+    namespace_map = _namespace_map(workspace)
+    assert namespace_map.get(deploy_postfix) == namespace, (
+        f"Expected namespace-map.yml['{deploy_postfix}'] == '{namespace}', got {namespace_map}")
+
+
+@then(parsers.parse('the namespace map does not contain "{deploy_postfix}"'))
+def then_namespace_map_lacks_postfix(workspace: EnvGeneWorkspace, deploy_postfix: str):
+    namespace_map = _namespace_map(workspace)
+    assert deploy_postfix not in namespace_map, (
+        f"Expected no '{deploy_postfix}' in namespace-map.yml, got {namespace_map}")
+
+
+@then(parsers.parse('the deploy plan has no entry for namespace "{namespace}"'))
+def then_deploy_plan_has_no_namespace(workspace: EnvGeneWorkspace, namespace: str):
+    entries = _read_yaml_list(_env_dir(workspace) / "Inventory" / "deploy-plan.yml")
+    matches = [entry for entry in entries if entry.get("namespace") == namespace]
+    assert not matches, f"Expected no deploy-plan.yml entry for namespace '{namespace}', found {matches}"
+
+
+@then(parsers.parse('the deploy plan has {count:d} entries for deployPostfix "{deploy_postfix}"'))
+def then_deploy_plan_postfix_count(workspace: EnvGeneWorkspace, count: int, deploy_postfix: str):
+    entries = _read_yaml_list(_env_dir(workspace) / "Inventory" / "deploy-plan.yml")
+    matches = [entry for entry in entries if entry.get("deployPostfix") == deploy_postfix]
+    assert len(matches) == count, f"Expected {count} entries for '{deploy_postfix}', got {matches}"

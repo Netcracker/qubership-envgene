@@ -43,12 +43,12 @@ the Deploy Plan only.
 
 ## 4. BDD
 
-- [ ] 4.1 Cucumber scenarios for the namespace map: a namespace removed from the Template Descriptor has no key
+- [x] 4.1 Cucumber scenarios for the namespace map: a namespace removed from the Template Descriptor has no key
   in `namespace-map.yml`, a renamed one maps to the new name. Test data under `cucumber_tests/test_data/e2e/`
   with a committed Environment Instance that still has the old namespace. Verified by the two scenarios of the
   first requirement, run in the BDD suite; they pin the behaviour the reconciliation relies on, so they are
   expected green on the base code and are recorded as a regression guard.
-- [ ] 4.2 Cucumber scenarios for a removed and a renamed namespace in `LEGACY` without an incoming SD and in
+- [x] 4.2 Cucumber scenarios for a removed and a renamed namespace in `LEGACY` without an incoming SD and in
   `GITLAB_DEPLOY`, where the harness has the hooks; a scenario the harness cannot run is named in the ledger
   with the unit test that covers it.
 

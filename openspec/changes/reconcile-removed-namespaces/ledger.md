@@ -52,3 +52,7 @@
 | 2026-12-23 15:13 | implement | `cd modules/envgene/envgenehelper && pytest` | 1 | green: 287 passed, 13 failed (same 13 as baseline) |
 | 2026-12-23 15:13 | implement | `PYTHONPATH=.:./scripts pytest scripts/tests/` | 1 | green 3.1 and 3.2: 557 passed, 61 failed, 2 errors; same failures as baseline, 0 new, 0 fixed; test_legacy_basic_merge_keeps_stale_application_in_sd_yaml passes |
 | 2026-12-23 15:13 | implement | - | - | plan edit 3.2: the delta SD is adapted before sd.yaml, so a wrong deployPostfix of the incoming SD fails before deploy-plan.yml is written; the merge mode reuses calculate_sd_delta and calculate_merge_mode as process_sd does |
+| 2026-12-23 16:04 | implement | - | - | plan edit 4.1: the namespace map scenarios are asserted in the runs of the 4.2 scenarios (one run, one scenario, envgene-bdd-implementation) |
+| 2026-12-23 16:04 | implement | `pytest cucumber_tests/step_defs/ -k 'namespace_is_removed or namespace_is_renamed or peer_renamed'` (devtools-cucumber image, podman) | 0 | green: 5 passed at HEAD, uncommitted (on b2277d78) |
+| 2026-12-23 16:04 | implement | - | - | red run of the 5 BDD scenarios on the PR code d7a35001: not run, miyamuraga asked to check on CI instead of local runs; the unit tests of the same scenarios were red before the code |
+| 2026-12-23 16:04 | implement | - | - | push permission for fix/unused-namespace-reconcile and checking BDD on CI: miyamuraga (chat) |
