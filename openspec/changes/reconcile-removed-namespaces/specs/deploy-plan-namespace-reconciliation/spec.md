@@ -208,18 +208,32 @@ a warning that names the application, the namespace and the `deployPostfix`.
 - **THEN** `deploy-plan.yml` has no entry of `app` in `env-bss-peer-v1`, and the run logs a warning that names
   it
 
-### Requirement: A Blue-Green pair turned into a common namespace keeps one entry per application
+### Requirement: A Blue-Green pair turned into a common namespace drops conflicting entries
 
 When the Environment Template renders a `deployPostfix` that was an origin and peer pair as one namespace, the
-reconciliation SHALL move the entries of both sides to that namespace and SHALL keep one entry per application:
-the entry of the origin side, dropping the entry of the peer side with a warning.
+reconciliation SHALL move an application that has an entry on one side only to that namespace, and SHALL drop
+the entries of an application that has an entry on both sides, with a warning that asks to deploy it again,
+because the saved Deploy Plan does not tell which of its versions is current.
 
-#### Scenario: Pair turned into a common namespace
+#### Scenario: Pair turned into a common namespace, application on both sides
 
 - **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-bss-origin` and `app:1.1` in `env-bss-peer`, both
-  with `deployPostfix: bss`, and the Environment Template now renders `bss` as `env-bss`
-- **THEN** `deploy-plan.yml` has one entry of `app`, `app:1.0` in `env-bss`, and the run logs a warning that
-  names the dropped `app:1.1` in `env-bss-peer`
+  with `deployPostfix: bss`, a `GITLAB_DEPLOY` run does not deploy `app`, and the Environment Template now
+  renders `bss` as `env-bss`
+- **THEN** `deploy-plan.yml` has no entry of `app`, and the run logs a warning that names both dropped entries
+  and asks to pass `app` in `APPLICATION_VERSIONS`
+
+#### Scenario: Pair turned into a common namespace, application deployed in the same run
+
+- **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-bss-origin` and `app:1.1` in `env-bss-peer`, the
+  Environment Template now renders `bss` as `env-bss`, and a `GITLAB_DEPLOY` run deploys `app:1.2`
+- **THEN** `deploy-plan.yml` has one entry of `app`, `app:1.2` in `env-bss`
+
+#### Scenario: Pair turned into a common namespace, application on one side
+
+- **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-bss-origin` only, and the Environment Template
+  now renders `bss` as `env-bss`
+- **THEN** `deploy-plan.yml` has `app:1.0` in `env-bss`
 
 ### Requirement: A removed Blue-Green deployPostfix drops the entries of both sides
 

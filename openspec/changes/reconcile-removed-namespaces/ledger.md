@@ -13,3 +13,5 @@
 | 2026-12-23 11:45 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 19 scenarios, uncommitted (on c44bd1f6): proposal.md, spec.md, tasks.md |
 | 2026-12-23 12:20 | propose | - | - | decision: deploy_postfix_namespace_map is the one step that computes the namespace map, for GITLAB_DEPLOY DEPLOY and every LEGACY run; reconcile_deploy_plan is a separate step right after it; Blue-Green cases described in full in the spec (miyamuraga, chat) |
 | 2026-12-23 12:20 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 31 scenarios, uncommitted (on f708d60e): proposal.md, spec.md, tasks.md |
+| 2026-12-23 12:27 | propose | - | - | decision: a Blue-Green pair turned into a common namespace drops the entries of an application on both sides with a warning to redeploy; a one-side entry moves (miyamuraga, chat) |
+| 2026-12-23 12:27 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 33 scenarios, uncommitted (on 08bffd58): proposal.md, spec.md, tasks.md |

@@ -30,7 +30,8 @@ Deploy Plan, both pipeline types:
   old name in the BG Domain committed by the previous run, and takes the new name of that side. It never picks
   the side by `BG_NS_TARGET`, which names the side of this run's deploy. An entry whose side cannot be found,
   such as a common namespace turned into a pair, is dropped with a warning. When a pair turns into one common
-  namespace, the origin entry of each application is kept and the peer entry is dropped. When the
+  namespace, an application on one side moves to it, and an application on both sides is dropped with a
+  warning to deploy it again: the saved plan does not tell which of its two versions is current. When the
   `deployPostfix` is removed, the entries of both sides are dropped.
 - Neither step runs for `OPERATION_TYPE: CLEAN`, which does not render namespaces.
 

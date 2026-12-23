@@ -16,9 +16,9 @@ the Deploy Plan only.
   `test_deploy_plan_adapter.py`, one per scenario of the first two requirements, red first.
 - [ ] 2.2 `reconcile_deploy_plan` for Blue-Green: keep an entry on its side, never pick the side by
   `BG_NS_TARGET`; give a renamed side's entry the new name of that side from the committed BG Domain; drop a
-  renamed entry that duplicates one already on the new side; drop an entry whose side is not found; keep the
-  origin entry when a pair turns into a common namespace; drop both sides when the `deployPostfix` is removed.
-  Verified by unit tests, one per scenario of the six Blue-Green requirements, red first; the PR test
+  renamed entry that duplicates one already on the new side; drop an entry whose side is not found; when a pair
+  turns into a common namespace, move a one-side entry and drop the entries of an application on both sides;
+  drop both sides when the `deployPostfix` is removed. Verified by unit tests, one per scenario of the six Blue-Green requirements, red first; the PR test
   `test_keeps_blue_green_entries_untouched` is replaced.
 - [ ] 2.3 `deploy_postfix_namespace_map` runs for `GITLAB_DEPLOY` with `DEPLOY` and for every `LEGACY` run,
   renders or reads the committed instance as the spec says, and is the only place that computes the map;
