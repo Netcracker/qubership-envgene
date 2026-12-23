@@ -73,3 +73,8 @@
 | 2026-12-23 16:51 | verify | `mutmut run ... (second run with the new tests)` | 0 | mutation envgenehelper: 55 killed, 20 survived, 1 suspicious of 76 on changed lines |
 | 2026-12-23 16:51 | verify | - | - | mutant envgenehelper#71 business_helper.py role in -> not in: suspicious by time only, killed by test_namespace_map_from_instance_groups_blue_green_sides when applied |
 | 2026-12-23 16:51 | verify | - | - | mutants envgenehelper 4 6 10 11 12 21 22 26 27 41 42 44 45 47 48 49 52 53 55 56: equivalent, each wraps the text of a warning or of the empty-map error in XX; every substring the tests and the spec THEN name stays |
+| 2026-12-23 17:32 | verify | `mutmut run --paths-to-mutate scripts/pipeline/orchestrator.py --use-patch-file changed-scripts.diff` (tests: test_namespace_reconcile, test_step_gating) | 0 | mutation scripts: 33 killed, 2 survived, 1 suspicious of 36 on changed lines @ 17502af7 |
+| 2026-12-23 17:32 | verify | - | - | mutant scripts#24 orchestrator.py committed_sd 'or {}' -> 'and {}': suspicious by time only, killed by test_removed_postfixes_include_committed_sd_yaml when applied |
+| 2026-12-23 17:32 | verify | - | - | mutant scripts#2 orchestrator.py SD_DELTA key renamed: equivalent, SD_DELTA selects replace only when SD_REPO_MERGE_MODE is empty, and replace makes process_sd delete delta_sd.yaml, so incoming_only is true either way |
+| 2026-12-23 17:32 | verify | - | - | mutant scripts#22 orchestrator.py safe_load True -> False: equivalent, the round-trip loader returns the same applications and deployPostfix values |
+| 2026-12-23 17:32 | verify | - | - | full scripts and envgenehelper suites, BDD and lint: from CI on PR #2062 (miyamuraga); local unit runs of the change green at 17502af7 |
