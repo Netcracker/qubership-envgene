@@ -20,3 +20,6 @@
 | 2026-12-23 12:34 | design | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, uncommitted (on efae2fb9): component-design.md |
 | 2026-12-23 13:10 | design | - | - | approach A chosen by miyamuraga (chat): logic in envgenehelper, removed_postfixes in the context passed to the adapter as an argument, PR #2058 code extended, one commit per task group |
 | 2026-12-23 13:10 | design | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, uncommitted (on efae2fb9): component-design.md, tasks.md |
+| 2026-12-23 13:10 | design | - | - | gate: approach A accepted by miyamuraga (component-design.md @ a624a5fb) |
+| 2026-12-23 13:14 | propose | - | - | decision: LEGACY with ENV_BUILDER false reads the map from the committed instance; with no namespace in it the run fails asking for ENV_BUILDER true, as today; the render fallback of process_sd goes (miyamuraga, chat). Reopens the propose gate |
+| 2026-12-23 13:14 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, uncommitted (on a624a5fb): proposal.md, spec.md |

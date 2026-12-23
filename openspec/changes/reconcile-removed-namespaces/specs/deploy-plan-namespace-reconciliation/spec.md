@@ -28,8 +28,8 @@ and for every `LEGACY` run, and SHALL NOT run for `OPERATION_TYPE: CLEAN`.
 ### Requirement: The namespace map source depends on ENV_BUILDER
 
 The step `deploy_postfix_namespace_map` SHALL render the Environment Template when `ENV_BUILDER` is `true` or
-the run is `GITLAB_DEPLOY`, and otherwise SHALL read the committed Environment Instance, rendering the template
-only when the instance has no namespace.
+the run is `GITLAB_DEPLOY`, because `env_build` rebuilds the instance from it in this run, and otherwise SHALL
+read the committed Environment Instance, which this run does not rebuild.
 
 #### Scenario: LEGACY run without ENV_BUILDER
 
@@ -42,7 +42,8 @@ only when the instance has no namespace.
 
 - **WHEN** a `LEGACY` run with `ENV_BUILDER: false` and an incoming SD starts, and the committed Environment
   Instance has no namespace
-- **THEN** the namespace map is rendered from the Environment Template
+- **THEN** the run fails with an error that asks to run with `ENV_BUILDER: true`, as it does today, and the
+  Environment Template is not rendered
 
 ### Requirement: The namespace map follows the Environment Template of this run
 

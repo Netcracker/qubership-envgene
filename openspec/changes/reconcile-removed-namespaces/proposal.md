@@ -15,8 +15,8 @@ Namespace map, both pipeline types:
 - The step `deploy_postfix_namespace_map` is the one place that computes the namespace map of a run, and the
   later steps read it from there. It runs for `GITLAB_DEPLOY` with `OPERATION_TYPE: DEPLOY` and, new, for every
   `LEGACY` run. It renders the Environment Template when `ENV_BUILDER` is `true` or the run is `GITLAB_DEPLOY`;
-  otherwise it reads the committed Environment Instance, and renders the template only when the instance has no
-  namespace yet, as `process_sd` does today. `migrate_sd_to_deploy_plan` and `process_sd` no longer compute the
+  otherwise it reads the committed Environment Instance, which the run does not rebuild. With no namespace in
+  the instance the run fails and asks for `ENV_BUILDER: true`, as it does today. `migrate_sd_to_deploy_plan` and `process_sd` no longer compute the
   map themselves. In the `EnvPrepareReport` of a `LEGACY` run the step turns from `SKIPPED` to `SUCCESS`; the
   report schema does not change.
 
