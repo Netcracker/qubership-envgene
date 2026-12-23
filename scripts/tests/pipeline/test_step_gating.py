@@ -128,7 +128,7 @@ class TestStepGating:
         ctx = _ctx(ENV_BUILDER="true", SD_VERSION="Cloud-Core:1.0")
 
         assert AppregdefRenderStep().should_run(ctx)
-        assert not DeployPostfixNamespaceMapStep().should_run(ctx)
+        assert DeployPostfixNamespaceMapStep().should_run(ctx)
         assert ProcessSdStep().should_run(ctx)
         assert EnvBuildStep().should_run(ctx)
         assert not ProcessDeploymentPlanStep().should_run(ctx)
@@ -184,15 +184,32 @@ class TestStepGating:
         assert CleanupStep().should_run(ctx)
 
     @pytest.mark.unit
-    @pytest.mark.parametrize("operation, bgd_operation, expected", [
-        ("DEPLOY", "", True),
-        ("CLEAN", "", False),
-        ("BGD", "warmup", False),
+    @pytest.mark.parametrize("pipeline_type, operation, bgd_operation, expected", [
+        (GITLAB_DEPLOY, "DEPLOY", "", True),
+        (GITLAB_DEPLOY, "CLEAN", "", False),
+        (GITLAB_DEPLOY, "BGD", "warmup", False),
+        ("LEGACY", "DEPLOY", "", True),
+        ("LEGACY", "CLEAN", "", False),
+        ("LEGACY", "BGD", "warmup", False),
     ])
-    def test_deploy_postfix_namespace_map_runs_only_for_gitlab_deploy(self, operation, bgd_operation, expected):
-        ctx = _ctx(PIPELINE_TYPE=GITLAB_DEPLOY, OPERATION_TYPE=operation, BGD_OPERATION=bgd_operation)
+    def test_deploy_postfix_namespace_map_gating(self, pipeline_type, operation, bgd_operation, expected):
+        ctx = _ctx(PIPELINE_TYPE=pipeline_type, OPERATION_TYPE=operation, BGD_OPERATION=bgd_operation)
 
         assert DeployPostfixNamespaceMapStep().should_run(ctx) == expected
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize("pipeline_type, operation, bgd_operation, expected", [
+        (GITLAB_DEPLOY, "DEPLOY", "", True),
+        (GITLAB_DEPLOY, "CLEAN", "", False),
+        (GITLAB_DEPLOY, "BGD", "warmup", False),
+        ("LEGACY", "DEPLOY", "", True),
+        ("LEGACY", "CLEAN", "", False),
+        ("LEGACY", "BGD", "warmup", False),
+    ])
+    def test_reconcile_step_gating(self, pipeline_type, operation, bgd_operation, expected):
+        ctx = _ctx(PIPELINE_TYPE=pipeline_type, OPERATION_TYPE=operation, BGD_OPERATION=bgd_operation)
+
+        assert orchestrator.ReconcileDeployPlanStep().should_run(ctx) == expected
 
     @pytest.mark.parametrize("pipeline_type, operation", [
         ("LEGACY", "CLEAN"), ("GITLAB_DEPLOY", "DEPLOY"), ("GITLAB_DEPLOY", "BGD"),

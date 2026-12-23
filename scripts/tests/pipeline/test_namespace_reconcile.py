@@ -7,13 +7,15 @@ from envgene_shared.crypto.cred_store import open_cred_store
 
 from pipeline import orchestrator
 from pipeline.pipeline_parameters import PipelineParametersHandler
+from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
 
 CLUSTER = "cluster-01"
 ENV = "env-01"
 
 # The steps from the namespace map up to the Deploy Plan built from the SD, in the order of the pipeline.
 # A step that does not exist yet is left out, so a test reads the behaviour of the code it runs on.
-SD_STEPS = ["DeployPostfixNamespaceMapStep", "ReconcileDeployPlanStep", "ProcessSdStep", "MigrateSdToDeployPlanStep"]
+SD_STEPS = ["DeployPostfixNamespaceMapStep", "ReconcileDeployPlanStep", "ProcessSdStep", "MigrateSdToDeployPlanStep",
+            "ProcessDeploymentPlanStep"]
 
 _PIPELINE_ENV = ("PIPELINE_TYPE", "OPERATION_TYPE", "ENV_BUILDER", "GENERATE_EFFECTIVE_SET", "SD_DATA",
                  "SD_VERSION", "SD_REPO_MERGE_MODE", "SD_DELTA", "APPLICATION_VERSIONS", "BG_NS_TARGET",
@@ -98,6 +100,26 @@ def rendered_map(monkeypatch, instance):
     return state
 
 
+@pytest.fixture
+def dpg_calculate(monkeypatch):
+    """Stub the DPG calculation: the applications of APPLICATION_VERSIONS with their deployPostfix."""
+    state = {"entries": []}
+
+    def fake_calculate(applications, output_file, rootdir):
+        return EnvgeneDeployPlan.from_dict(
+            [{"version": version, "deployPostfix": postfix} for version, postfix in state["entries"]])
+
+    monkeypatch.setattr("deployment_plan.process_deployment_plan.DeploymentPlanGeneratorCommand.calculate",
+                        fake_calculate)
+    return state
+
+
+def _gitlab_deploy(monkeypatch, dpg_calculate, apps: list[tuple[str, str]], **params) -> PipelineParametersHandler:
+    dpg_calculate["entries"] = apps
+    return _ctx(monkeypatch, PIPELINE_TYPE="GITLAB_DEPLOY", OPERATION_TYPE="DEPLOY",
+                APPLICATION_VERSIONS=",".join(version for version, _ in apps), **params)
+
+
 def _ctx(monkeypatch, **params) -> PipelineParametersHandler:
     for key, value in params.items():
         monkeypatch.setenv(key, str(value).lower() if isinstance(value, bool) else str(value))
@@ -147,13 +169,138 @@ class TestSolutionDescriptorIsNotReconciled:
         assert instance.read_plan() == [("app2:1.0", "core", "env-01-core")]
 
     @pytest.mark.unit
-    def test_gitlab_deploy_keeps_sd_yaml(self, monkeypatch, instance, rendered_map):
+    def test_gitlab_deploy_keeps_sd_yaml(self, monkeypatch, instance, rendered_map, dpg_calculate):
         instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
         instance.sd([("billing:1.0", "billing")])
         instance.plan([("billing:1.0", "billing", "env-01-billing")])
         sd_before = instance.sd_path.read_bytes()
         rendered_map["map"] = {"core": "env-01-core"}
 
-        _run(_ctx(monkeypatch, PIPELINE_TYPE="GITLAB_DEPLOY", OPERATION_TYPE="DEPLOY"), SD_STEPS)
+        _run(_gitlab_deploy(monkeypatch, dpg_calculate, [("core-app:1.0", "core")]), SD_STEPS)
 
         assert instance.sd_path.read_bytes() == sd_before
+        assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
+
+
+class TestNamespaceMapStep:
+    """Requirements: the namespace map is computed once per run by one step; its source depends on ENV_BUILDER."""
+
+    @pytest.mark.unit
+    def test_map_rendered_once_with_env_builder(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core"})
+        rendered_map["map"] = {"core": "env-01-core"}
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="basic-merge",
+                   SD_DATA=json.dumps(_sd([("app2:1.0", "core")])))
+
+        ran = _run(ctx, SD_STEPS)
+
+        assert "deploy_postfix_namespace_map" in ran
+        assert rendered_map["renders"] == 1
+
+    @pytest.mark.unit
+    def test_map_read_from_instance_without_env_builder(self, monkeypatch, instance, rendered_map):
+        instance.namespaces({"core": "env-01-core", "bss-origin": "env-01-bss-origin",
+                             "bss-peer": "env-01-bss-peer"})
+        instance.bg_domain("env-01-bss-origin", "env-01-bss-peer")
+        ctx = _ctx(monkeypatch, ENV_BUILDER=False, SD_REPO_MERGE_MODE="basic-merge",
+                   SD_DATA=json.dumps(_sd([("app2:1.0", "core")])))
+
+        ran = _run(ctx, SD_STEPS)
+
+        assert "deploy_postfix_namespace_map" in ran
+        assert rendered_map["renders"] == 0
+        assert ctx.namespace_by_deploy_postfix == {
+            "core": "env-01-core", "bss": {"origin": "env-01-bss-origin", "peer": "env-01-bss-peer"}}
+
+    @pytest.mark.unit
+    def test_map_without_env_builder_and_no_namespace_fails(self, monkeypatch, instance, rendered_map):
+        ctx = _ctx(monkeypatch, ENV_BUILDER=False, SD_REPO_MERGE_MODE="basic-merge",
+                   SD_DATA=json.dumps(_sd([("app2:1.0", "core")])))
+
+        with pytest.raises(RuntimeError, match="ENV_BUILDER=true"):
+            _run(ctx, SD_STEPS)
+
+        assert rendered_map["renders"] == 0
+
+
+class TestReconcileDeployPlanStep:
+    """Requirement: the saved Deploy Plan is reconciled with the rendered namespaces on every run."""
+
+    @pytest.mark.unit
+    def test_legacy_without_sd_drops_removed_entry(self, monkeypatch, instance, rendered_map):
+        instance.plan([("billing:1.0", "billing", "env-01-billing"), ("core-app:1.0", "core", "env-01-core")])
+        rendered_map["map"] = {"core": "env-01-core"}
+
+        ran = _run(_ctx(monkeypatch, ENV_BUILDER=True), SD_STEPS)
+
+        assert "reconcile_deploy_plan" in ran
+        assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
+
+    @pytest.mark.unit
+    def test_legacy_without_sd_renames_entry(self, monkeypatch, instance, rendered_map):
+        instance.plan([("core-app:1.0", "core", "env-01-core-old")])
+        rendered_map["map"] = {"core": "env-01-core"}
+
+        _run(_ctx(monkeypatch, ENV_BUILDER=True), SD_STEPS)
+
+        assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
+
+    @pytest.mark.unit
+    def test_gitlab_deploy_drops_removed_entry(self, monkeypatch, instance, rendered_map, dpg_calculate):
+        instance.plan([("billing:1.0", "billing", "env-01-billing"), ("core-app:3.0", "core", "env-01-core")])
+        rendered_map["map"] = {"core": "env-01-core"}
+
+        _run(_gitlab_deploy(monkeypatch, dpg_calculate, [("core-app:3.1", "core")]), SD_STEPS)
+
+        assert instance.read_plan() == [("core-app:3.1", "core", "env-01-core")]
+
+    @pytest.mark.unit
+    def test_gitlab_deploy_renamed_entry_once(self, monkeypatch, instance, rendered_map, dpg_calculate):
+        instance.plan([("app:1.0", "core", "env-01-core-old")])
+        rendered_map["map"] = {"core": "env-01-core"}
+
+        _run(_gitlab_deploy(monkeypatch, dpg_calculate, [("app:2.0", "core")]), SD_STEPS)
+
+        assert instance.read_plan() == [("app:2.0", "core", "env-01-core")]
+
+    @pytest.mark.unit
+    def test_clean_does_not_reconcile(self, monkeypatch, instance, rendered_map):
+        instance.plan([("billing:1.0", "billing", "env-01-billing")])
+        plan_before = instance.plan_path.read_bytes()
+        rendered_map["map"] = {"core": "env-01-core"}
+
+        ran = _run(_ctx(monkeypatch, PIPELINE_TYPE="GITLAB_DEPLOY", OPERATION_TYPE="CLEAN"), SD_STEPS)
+
+        assert "reconcile_deploy_plan" not in ran
+        assert instance.plan_path.read_bytes() == plan_before
+
+    @pytest.mark.unit
+    def test_empty_map_fails_and_keeps_plan(self, monkeypatch, instance, rendered_map):
+        instance.plan([("core-app:1.0", "core", "env-01-core")])
+        plan_before = instance.plan_path.read_bytes()
+        rendered_map["map"] = {}
+
+        with pytest.raises(ValueError, match="empty"):
+            _run(_ctx(monkeypatch, ENV_BUILDER=True), SD_STEPS)
+
+        assert instance.plan_path.read_bytes() == plan_before
+
+    @pytest.mark.unit
+    def test_deploy_to_one_side_keeps_other_side(self, monkeypatch, instance, rendered_map, dpg_calculate):
+        instance.bg_domain("env-01-bss-origin", "env-01-bss-peer")
+        instance.plan([("app:1.0", "bss", "env-01-bss-origin")])
+        rendered_map["map"] = {"bss": {"origin": "env-01-bss-origin", "peer": "env-01-bss-peer"}}
+
+        _run(_gitlab_deploy(monkeypatch, dpg_calculate, [("app:1.1", "bss")], BG_NS_TARGET="PEER"), SD_STEPS)
+
+        assert instance.read_plan() == [("app:1.0", "bss", "env-01-bss-origin"), ("app:1.1", "bss", "env-01-bss-peer")]
+
+    @pytest.mark.unit
+    def test_deploy_to_renamed_side_after_rename(self, monkeypatch, instance, rendered_map, dpg_calculate):
+        instance.bg_domain("env-01-bss-origin", "env-01-bss-peer")
+        instance.plan([("app:1.0", "bss", "env-01-bss-peer")])
+        rendered_map["map"] = {"bss": {"origin": "env-01-bss-origin", "peer": "env-01-bss-peer-new"}}
+
+        _run(_gitlab_deploy(monkeypatch, dpg_calculate, [("app:1.1", "bss")], BG_NS_TARGET="PEER"), SD_STEPS)
+
+        assert instance.read_plan() == [("app:1.1", "bss", "env-01-bss-peer-new")]

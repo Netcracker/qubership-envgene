@@ -12,8 +12,8 @@ from envgene_shared.utils.logger import logger, CustomFormatter
 from envgene_shared.crypto.cred_store import open_cred_store
 from envgene_shared.crypto.sops_handler import merge_pipeline_age_key_into_public_keys
 from envgenehelper import log_section, colorize, colorize_segment, banner, validate_creds, validate_parameters, get_artifact_size_limit_mb, extra_creds_scope
-from envgenehelper.business_helper import is_inventory_generation_needed, parse_bg_ns_target, get_namespaces, \
-    render_workspace_dir
+from envgenehelper.business_helper import is_inventory_generation_needed, parse_bg_ns_target, \
+    get_namespace_map_from_instance, get_bgd_object, render_workspace_dir
 from envgenehelper import delete_dir_if_exists, detect_credential_mode, get_current_env_dir_from_env_vars, open_current_env_instance_store
 from envgenehelper.plugin_engine import PluginEngine
 from envgenehelper.effective_set_helper import GenerationMode, resolve_partial_merge_mode, is_committed_sd_enabled, \
@@ -45,7 +45,7 @@ from publish_artifacts.publish_artifacts import (
     finalize_artifacts,
     write_env_prepare_report,
 )
-from envgenehelper.deploy_plan_adapter import adapt_sd_to_deploy_plan, EnvgeneDeployPlan
+from envgenehelper.deploy_plan_adapter import adapt_sd_to_deploy_plan, reconcile_deploy_plan, EnvgeneDeployPlan
 from sd.process_sd import handle_sd
 from utils.handle_certs import configure_git_server_trust, install_certificates
 from utils.sparse_checkout import run_sparse_checkout
@@ -198,11 +198,6 @@ class MigrateSdToDeployPlanStep(PipelineStep):
         return needs_migration
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
-        if ctx.params.get('ENV_BUILDER'):
-            ctx.namespace_by_deploy_postfix = ctx.namespace_by_deploy_postfix or compute_namespace_map()
-        else:
-            ctx.namespace_by_deploy_postfix = {ns.postfix: ns.name for ns in get_namespaces()}
-
         ctx.deploy_plan = adapt_sd_to_deploy_plan(ctx.namespace_by_deploy_postfix, SD_FILE_NAME)
         ctx.deploy_plan_delta = adapt_sd_to_deploy_plan(
             ctx.namespace_by_deploy_postfix, DELTA_SD_FILE_NAME, output_path=EnvgeneDeployPlan.delta_path())
@@ -262,10 +257,31 @@ class DeployPostfixNamespaceMapStep(PipelineStep):
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
         # CLEAN does not render namespaces, so it keeps the namespace-map.yml already in the
         # instance repository and validates NAMESPACE_NAMES against it.
-        return ctx.is_gitlab_deploy() and OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
+        return OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
-        ctx.namespace_by_deploy_postfix = compute_namespace_map()
+        # env_build rebuilds the instance from the template only with ENV_BUILDER or in GITLAB_DEPLOY;
+        # otherwise the committed instance is what this run deploys to
+        if ctx.is_gitlab_deploy() or ctx.params.get('ENV_BUILDER'):
+            ctx.namespace_by_deploy_postfix = compute_namespace_map()
+        else:
+            ctx.namespace_by_deploy_postfix = get_namespace_map_from_instance()
+
+
+class ReconcileDeployPlanStep(PipelineStep):
+    @property
+    def name(self) -> str:
+        return "reconcile_deploy_plan"
+
+    def should_run(self, ctx: PipelineParametersHandler) -> bool:
+        return DeployPostfixNamespaceMapStep().should_run(ctx)
+
+    def execute(self, ctx: PipelineParametersHandler) -> None:
+        if not ctx.deploy_plan.entities:
+            return
+        # bg_domain.yml is still the one of the previous run here: env_build rewrites it later
+        reconcile_deploy_plan(ctx.deploy_plan, ctx.namespace_by_deploy_postfix, get_bgd_object())
+        ctx.deploy_plan.write()
 
 
 class ProcessDeploymentPlanStep(PipelineStep):
@@ -437,6 +453,7 @@ def run_single_env_pipeline() -> None:
         AppregdefRenderStep(),
         RegdefV2AdapterStep(),
         DeployPostfixNamespaceMapStep(),
+        ReconcileDeployPlanStep(),
         ProcessSdStep(),
         MigrateSdToDeployPlanStep(),
         ProcessDeploymentPlanStep(),

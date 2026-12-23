@@ -21,12 +21,12 @@ the Deploy Plan only.
   turns into a common namespace, move a one-side entry and drop the entries of an application on both sides;
   drop both sides when the `deployPostfix` is removed. Verified by unit tests, one per scenario of the six Blue-Green requirements, red first; the PR test
   `test_keeps_blue_green_entries_untouched` is replaced.
-- [ ] 2.3 `deploy_postfix_namespace_map` runs for `GITLAB_DEPLOY` with `DEPLOY` and for every `LEGACY` run,
+- [x] 2.3 `deploy_postfix_namespace_map` runs for `GITLAB_DEPLOY` with `DEPLOY` and for every `LEGACY` run,
   renders or reads the committed instance as the spec says, and is the only place that computes the map;
   `migrate_sd_to_deploy_plan` and `process_sd` read it from the context. Verified by tests in `scripts/tests/`
   for the step condition and the map source, red first; the BDD scenario that pins `SKIPPED` for `LEGACY` in
   `deploy-sub-flows.feature` is updated to `SUCCESS`.
-- [ ] 2.4 A new step `reconcile_deploy_plan` right after it reconciles `deploy-plan.yml` with that map and
+- [x] 2.4 A new step `reconcile_deploy_plan` right after it reconciles `deploy-plan.yml` with that map and
   writes it, not for `CLEAN`; the call in `merge_deployment_plan` is removed. Verified by tests in
   `scripts/tests/` for the step condition and the step result, red first.
 

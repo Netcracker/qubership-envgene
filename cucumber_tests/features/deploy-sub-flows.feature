@@ -50,11 +50,9 @@ Feature: Deploy sub-flows - deploy.md
     And the effective set cleanup mapping contains namespace "test-env-core"
     And the effective set folder "cleanup/bss" contains file "parameters.yaml"
     And the effective set cleanup mapping contains namespace "test-env-bss"
-    # Per code, not the doc's flow list: DeployPostfixNamespaceMapStep itself requires
-    # GITLAB_DEPLOY, so it does not run for LEGACY - the namespace map that process_sd needs is
-    # instead seeded by MigrateSdToDeployPlanStep.execute() via compute_namespace_map() when
-    # ENV_BUILDER is set. Pinned here so a change either way is caught.
-    And the pipeline step "deploy_postfix_namespace_map" has status "SKIPPED"
+    # The namespace map is computed once, by deploy_postfix_namespace_map, for LEGACY as well:
+    # process_sd and the SD migration read it from that step.
+    And the pipeline step "deploy_postfix_namespace_map" has status "SUCCESS"
     And the pipeline step "process_deployment_plan" has status "SKIPPED"
     And the pipeline step "warmup" has status "SKIPPED"
     And the pipeline step "change_bg_state" has status "SKIPPED"

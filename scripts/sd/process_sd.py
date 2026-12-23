@@ -5,7 +5,6 @@ from pathlib import Path
 import envgenehelper as helper
 from artifact_searcher import artifact
 from artifact_searcher.utils import models as artifact_models
-from build_env.namespace_render import compute_namespace_map
 from envgenehelper.business_helper import get_version
 from envgene_shared.utils.collections_utils import split_multi_value_param
 from envgenehelper.env_helper import Environment
@@ -39,8 +38,6 @@ def handle_deploy_postfix_namespace_transformation(sd_data: dict, namespace_by_d
     user_data = sd_data.get("userData", {})
 
     if isinstance(user_data, dict) and user_data.get("useDeployPostfixAsNamespace") is True:
-        if not namespace_by_deploy_postfix:
-            namespace_by_deploy_postfix = compute_namespace_map()
         for app in sd_data.get("applications", []):
             if "deployPostfix" in app and isinstance(app["deployPostfix"], str):
                 namespace_name = app["deployPostfix"]
