@@ -83,3 +83,4 @@
 | 2026-12-24 04:32 | verify | `pytest tests/instance/test_deploy_plan.py tests/instance/test_environment.py` (modules/envgene-instance) | 0 | 47 passed after the merge |
 | 2026-12-24 04:32 | verify | `PYTHONPATH=.:./scripts pytest scripts/tests/pipeline` | 0 | 276 passed after the merge |
 | 2026-12-24 04:32 | verify | `lint-imports` | 0 | 2 contracts kept |
+| 2026-12-24 04:33 | review | - | - | findings recorded in review.md, fixes to be chosen by the developer |
