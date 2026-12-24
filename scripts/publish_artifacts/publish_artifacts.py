@@ -3,9 +3,10 @@ import os
 import shutil
 from pathlib import Path
 
-from envgenehelper import get_save_artifacts_strategy, logger
-from envgenehelper.models import SaveArtifactsStrategy
-from envgenehelper.file_helper import writeToFile
+from envgene.instance.config import get_save_artifacts_strategy
+from envgene.common.logging import logger
+from envgene.core.enums import SaveArtifactsStrategy
+from envgene.files.ops import writeToFile
 
 from publish_artifacts.scope import copy_scope
 

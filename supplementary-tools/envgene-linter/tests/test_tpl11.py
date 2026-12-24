@@ -1,5 +1,13 @@
+import json
+
+import pytest
+from click.testing import CliRunner
+
+from envgene_linter.cli import main
 from envgene_linter.engine import run_check
+from envgene_linter.html_report import REPORT_FILENAME
 from envgene_linter.model import Action, Severity
+from envgene_linter.report import JSON_REPORT_FILENAME
 
 
 def _findings(root):
@@ -559,12 +567,12 @@ def test_public_host_literal_points_at_the_calculator_macro(tmp_path):
     assert found == {
         (
             cloud, 5, "public_cluster_host", "instance",
-            "Replace it with ${CLOUD_PUBLIC_HOST}.",
+            "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **sample.test**.",
             message.format(key="public_cluster_host"),
         ),
         (
             application, 2, "endpoint", "instance",
-            "Replace it with ${CLOUD_PUBLIC_HOST}.",
+            "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **sample.test**.",
             message.format(key="endpoint"),
         ),
     }
@@ -597,8 +605,11 @@ def test_public_host_follows_the_cluster_until_cloud_sets_public_url(tmp_path):
     )
 
     derived = run_check(tmp_path, rules=("TPL-11",)).findings
-    assert [(item.path, item.line, item.key) for item in derived] == [
-        (namespace, 2, "public_cluster_host"),
+    assert [(item.path, item.line, item.key, item.hint) for item in derived] == [
+        (
+            namespace, 2, "public_cluster_host",
+            "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **sample.test**.",
+        ),
     ]
 
     (env / "cloud.yml").write_text(
@@ -619,9 +630,419 @@ def test_public_host_follows_the_cluster_until_cloud_sets_public_url(tmp_path):
     )
     cloud = env / "cloud.yml"
     overridden = run_check(tmp_path, rules=("TPL-11",)).findings
-    assert [(item.path, item.line, item.key) for item in overridden] == [
-        (namespace, 3, "passport_copy"),
-        (cloud, 5, "endpoint"),
+    assert [(item.path, item.line, item.key, item.hint) for item in overridden] == [
+        (
+            namespace, 3, "passport_copy",
+            "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **apps.sample.test**.",
+        ),
+        (
+            cloud, 5, "endpoint",
+            "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **apps.sample.test**.",
+        ),
+    ]
+
+
+def test_parameter_set_copies_the_public_host_before_generation(tmp_path):
+    env = _instance(tmp_path, name="lab01")
+    (env / "Inventory" / "env_definition.yml").write_text(
+        "inventory:\n"
+        "  environmentName: lab01\n"
+        "  clusterUrl: https://api.sample.test:6443\n"
+        "envTemplate:\n"
+        "  name: composite\n"
+        "  envSpecificParamsets:\n"
+        "    cloud:\n"
+        "    - lab01-cloud\n",
+        encoding="utf-8",
+    )
+    parameters = env / "Inventory" / "parameters" / "lab01-cloud.yml"
+    parameters.parent.mkdir()
+    parameters.write_text(
+        "name: lab01-cloud\n"
+        "parameters:\n"
+        "  copied_host: sample.test\n"
+        "  CLOUD_PUBLIC_HOST: sample.test\n"
+        "  gateway: ${CLOUD_PUBLIC_HOST}\n"
+        "  service: https://my-service.sample.test\n"
+        "  neighbor: apps.other.test\n",
+        encoding="utf-8",
+    )
+
+    found = [
+        (item.path, item.line, item.key, item.hint)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    ]
+
+    assert found == [
+        (
+            parameters,
+            3,
+            "copied_host",
+            "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **sample.test**.",
+        ),
+    ]
+
+
+def test_passport_host_wins_over_cluster_url_in_a_parameter_set(tmp_path):
+    env = _instance(tmp_path, name="ci01")
+    (env / "Inventory" / "env_definition.yml").write_text(
+        "inventory:\n"
+        "  environmentName: ci01\n"
+        "  clusterUrl: https://api.sample.test:6443\n"
+        "  cloudPassport: passport\n"
+        "envTemplate:\n"
+        "  name: composite\n"
+        "  envSpecificParamsets:\n"
+        "    cloud:\n"
+        "    - ci01-cloud\n"
+        "  envSpecificE2EParamsets:\n"
+        "    cloud:\n"
+        "    - ci01-e2e\n",
+        encoding="utf-8",
+    )
+    passport = env.parent / "cloud-passport" / "passport.yml"
+    passport.parent.mkdir(parents=True)
+    passport.write_text(
+        "version: '1.5'\n"
+        "cloud:\n"
+        "  CLOUD_PUBLIC_HOST: apps.sample.test\n"
+        "  CLOUD_API_HOST: api.sample.test\n"
+        "ingress:\n"
+        "  PUBLIC_CLUSTER_HOST: apps.sample.test\n"
+        "  SERVICE_URL: https://my-service.apps.sample.test\n",
+        encoding="utf-8",
+    )
+    parameters = env / "Inventory" / "parameters" / "ci01-cloud.yml"
+    parameters.parent.mkdir()
+    parameters.write_text(
+        "name: ci01-cloud\n"
+        "parameters:\n"
+        "  copied_host: apps.sample.test\n"
+        "  derived_host: sample.test\n"
+        "applications:\n"
+        "  - appName: sample-catalog\n"
+        "    parameters:\n"
+        "      APP_PUBLIC_HOST: apps.sample.test\n",
+        encoding="utf-8",
+    )
+    e2e = env / "Inventory" / "parameters" / "ci01-e2e.yml"
+    e2e.write_text(
+        "name: ci01-e2e\n"
+        "parameters:\n"
+        "  E2E_PUBLIC_HOST: apps.sample.test\n",
+        encoding="utf-8",
+    )
+
+    found = {
+        (item.path, item.line, item.key)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    }
+
+    assert found == {
+        (passport, 6, "PUBLIC_CLUSTER_HOST"),
+        (parameters, 3, "copied_host"),
+        (parameters, 8, "APP_PUBLIC_HOST"),
+    }
+
+
+def test_namespace_parameter_set_uses_its_own_public_host_key(tmp_path):
+    env = _instance(tmp_path, name="lab01")
+    (env / "Inventory" / "env_definition.yml").write_text(
+        "inventory:\n"
+        "  environmentName: lab01\n"
+        "  clusterUrl: https://api.sample.test:6443\n"
+        "envTemplate:\n"
+        "  name: composite\n"
+        "  envSpecificParamsets:\n"
+        "    cloud:\n"
+        "    - lab01-cloud\n"
+        "    edge:\n"
+        "    - lab01-edge\n",
+        encoding="utf-8",
+    )
+    cloud = env / "Inventory" / "parameters" / "lab01-cloud.yml"
+    cloud.parent.mkdir()
+    cloud.write_text(
+        "name: lab01-cloud\n"
+        "parameters:\n"
+        "  copied_host: sample.test\n",
+        encoding="utf-8",
+    )
+    edge = env / "Inventory" / "parameters" / "lab01-edge.yml"
+    edge.write_text(
+        "name: lab01-edge\n"
+        "parameters:\n"
+        "  CLOUD_PUBLIC_HOST: edge.sample.test\n"
+        "  copied_host: edge.sample.test\n"
+        "  cluster_host: sample.test\n",
+        encoding="utf-8",
+    )
+
+    found = {
+        (item.path, item.line, item.key, item.hint)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    }
+
+    assert found == {
+        (
+            cloud, 3, "copied_host",
+            "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **sample.test**.",
+        ),
+        (
+            edge, 4, "copied_host",
+            "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **edge.sample.test**.",
+        ),
+    }
+
+
+def test_shared_parameter_set_keeps_a_host_valid_for_both_clusters(tmp_path):
+    for cluster, name, url, public_host in (
+        ("sample-alpha", "lab01", "https://api.alpha.sample.test:6443", "alpha.sample.test"),
+        ("sample-beta", "ci01", "https://api.beta.sample.test:6443", "apps.beta.sample.test"),
+    ):
+        inventory = tmp_path / "environments" / cluster / name / "Inventory"
+        inventory.mkdir(parents=True)
+        (inventory / "env_definition.yml").write_text(
+            "inventory:\n"
+            f"  environmentName: {name}\n"
+            f"  clusterUrl: {url}\n"
+            "  cloudPassport: passport\n"
+            "envTemplate:\n"
+            "  name: composite\n"
+            "  envSpecificParamsets:\n"
+            "    cloud:\n"
+            "    - sample-copied-host\n"
+            f"    - {name}-cloud\n",
+            encoding="utf-8",
+        )
+        passport = tmp_path / "environments" / cluster / "cloud-passport" / "passport.yml"
+        passport.parent.mkdir(parents=True)
+        passport.write_text(
+            "cloud:\n"
+            f"  CLOUD_PUBLIC_HOST: {public_host}\n",
+            encoding="utf-8",
+        )
+        local = inventory / "parameters" / f"{name}-cloud.yml"
+        local.parent.mkdir()
+        local.write_text(
+            f"name: {name}-cloud\n"
+            "parameters:\n"
+            f"  copied_host: {public_host}\n",
+            encoding="utf-8",
+        )
+    shared = tmp_path / "environments" / "parameters" / "sample-copied-host.yml"
+    shared.parent.mkdir(parents=True)
+    shared.write_text(
+        "name: sample-copied-host\n"
+        "parameters:\n"
+        "  SITE_PUBLIC_HOST: alpha.sample.test\n"
+        "  SITE_SERVICE_URL: https://my-service.alpha.sample.test\n",
+        encoding="utf-8",
+    )
+
+    found = {
+        (item.path, item.key)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    }
+
+    assert found == {
+        (
+            tmp_path / "environments" / "sample-alpha" / "lab01" / "Inventory" / "parameters" / "lab01-cloud.yml",
+            "copied_host",
+        ),
+        (
+            tmp_path / "environments" / "sample-beta" / "ci01" / "Inventory" / "parameters" / "ci01-cloud.yml",
+            "copied_host",
+        ),
+    }
+
+
+def test_shared_parameter_set_still_flags_one_public_host(tmp_path):
+    for name in ("lab01", "lab02"):
+        inventory = tmp_path / "environments" / "sample-alpha" / name / "Inventory"
+        inventory.mkdir(parents=True)
+        (inventory / "env_definition.yml").write_text(
+            "inventory:\n"
+            f"  environmentName: {name}\n"
+            "  clusterUrl: https://api.alpha.sample.test:6443\n"
+            "envTemplate:\n"
+            "  name: composite\n"
+            "  envSpecificParamsets:\n"
+            "    cloud:\n"
+            "    - sample-copied-host\n",
+            encoding="utf-8",
+        )
+    shared = tmp_path / "environments" / "parameters" / "sample-copied-host.yml"
+    shared.parent.mkdir(parents=True)
+    shared.write_text(
+        "name: sample-copied-host\n"
+        "parameters:\n"
+        "  SITE_PUBLIC_HOST: alpha.sample.test\n",
+        encoding="utf-8",
+    )
+
+    found = [
+        (item.path, item.line, item.key, item.hint)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    ]
+
+    assert found == [
+        (
+            shared,
+            3,
+            "SITE_PUBLIC_HOST",
+            "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **alpha.sample.test**.",
+        ),
+    ]
+
+
+def test_shared_passport_keeps_a_host_valid_for_both_clusters(tmp_path):
+    for cluster, name, url in (
+        ("sample-alpha", "lab01", "https://api.alpha.sample.test:6443"),
+        ("sample-beta", "ci01", "https://api.beta.sample.test:6443"),
+    ):
+        inventory = tmp_path / "environments" / cluster / name / "Inventory"
+        inventory.mkdir(parents=True)
+        (inventory / "env_definition.yml").write_text(
+            "inventory:\n"
+            f"  environmentName: {name}\n"
+            f"  clusterUrl: {url}\n"
+            "  cloudPassport: shared\n"
+            "envTemplate:\n"
+            "  name: composite\n"
+            "  envSpecificParamsets:\n"
+            "    cloud:\n"
+            f"    - {name}-cloud\n",
+            encoding="utf-8",
+        )
+        local = inventory / "parameters" / f"{name}-cloud.yml"
+        local.parent.mkdir()
+        host = "alpha.sample.test" if cluster == "sample-alpha" else "beta.sample.test"
+        local.write_text(
+            f"name: {name}-cloud\n"
+            "parameters:\n"
+            f"  copied_host: {host}\n",
+            encoding="utf-8",
+        )
+    passport = tmp_path / "environments" / "cloud-passport" / "shared.yml"
+    passport.parent.mkdir(parents=True)
+    passport.write_text(
+        "ingress:\n"
+        "  PASSPORT_PUBLIC_HOST: alpha.sample.test\n",
+        encoding="utf-8",
+    )
+
+    found = {
+        (item.path, item.key)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    }
+
+    assert found == {
+        (
+            tmp_path / "environments" / "sample-alpha" / "lab01" / "Inventory" / "parameters" / "lab01-cloud.yml",
+            "copied_host",
+        ),
+        (
+            tmp_path / "environments" / "sample-beta" / "ci01" / "Inventory" / "parameters" / "ci01-cloud.yml",
+            "copied_host",
+        ),
+    }
+
+
+def test_shared_passport_still_flags_one_public_host(tmp_path):
+    for name in ("lab01", "lab02"):
+        inventory = tmp_path / "environments" / "sample-alpha" / name / "Inventory"
+        inventory.mkdir(parents=True)
+        (inventory / "env_definition.yml").write_text(
+            "inventory:\n"
+            f"  environmentName: {name}\n"
+            "  clusterUrl: https://api.alpha.sample.test:6443\n",
+            encoding="utf-8",
+        )
+    passport = tmp_path / "environments" / "sample-alpha" / "cloud-passport" / "passport.yml"
+    passport.parent.mkdir(parents=True)
+    passport.write_text(
+        "ingress:\n"
+        "  PASSPORT_PUBLIC_HOST: alpha.sample.test\n",
+        encoding="utf-8",
+    )
+
+    found = [
+        (item.path, item.line, item.key, item.hint)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    ]
+
+    assert found == [
+        (
+            passport,
+            2,
+            "PASSPORT_PUBLIC_HOST",
+            "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **alpha.sample.test**.",
+        ),
+    ]
+
+
+def test_site_parameter_set_used_by_one_environment_is_still_flagged(tmp_path):
+    inventory = tmp_path / "environments" / "sample-alpha" / "lab01" / "Inventory"
+    inventory.mkdir(parents=True)
+    (inventory / "env_definition.yml").write_text(
+        "inventory:\n"
+        "  environmentName: lab01\n"
+        "  clusterUrl: https://api.alpha.sample.test:6443\n"
+        "envTemplate:\n"
+        "  name: composite\n"
+        "  envSpecificParamsets:\n"
+        "    cloud:\n"
+        "    - sample-copied-host\n",
+        encoding="utf-8",
+    )
+    shared = tmp_path / "environments" / "parameters" / "sample-copied-host.yml"
+    shared.parent.mkdir(parents=True)
+    shared.write_text(
+        "name: sample-copied-host\n"
+        "parameters:\n"
+        "  SITE_PUBLIC_HOST: alpha.sample.test\n",
+        encoding="utf-8",
+    )
+
+    found = [
+        (item.path, item.key)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    ]
+
+    assert found == [(shared, "SITE_PUBLIC_HOST")]
+
+
+def test_parameter_set_repeats_the_environment_name_before_generation(tmp_path):
+    env = _instance(tmp_path, name="lab01")
+    (env / "Inventory" / "env_definition.yml").write_text(
+        "inventory:\n"
+        "  environmentName: lab01\n"
+        "envTemplate:\n"
+        "  name: composite\n"
+        "  envSpecificParamsets:\n"
+        "    cloud:\n"
+        "    - lab01-cloud\n",
+        encoding="utf-8",
+    )
+    parameters = env / "Inventory" / "parameters" / "lab01-cloud.yml"
+    parameters.parent.mkdir()
+    parameters.write_text(
+        "name: lab01-cloud\n"
+        "parameters:\n"
+        "  environmentName: lab01\n"
+        "  DEPLOYMENT_ENV: lab01\n"
+        "  PUBLIC_HOSTNAME: lab01\n",
+        encoding="utf-8",
+    )
+
+    found = [
+        (item.path, item.line, item.key, item.hint)
+        for item in run_check(tmp_path, rules=("TPL-11",)).findings
+    ]
+
+    assert found == [
+        (parameters, 4, "DEPLOYMENT_ENV", "Replace it with ${environmentName}."),
     ]
 
 
@@ -683,3 +1104,60 @@ def test_environment_name_reference_and_a_single_copy_stay_silent(tmp_path):
     )
 
     assert run_check(tmp_path, rules=("TPL-11",)).findings == []
+
+
+def _instance_without_template(tmp_path):
+    instance = tmp_path / "instance"
+    env = _instance(instance)
+    (env / "Inventory" / "env_definition.yml").write_text(
+        "inventory:\n"
+        "  environmentName: env01\n"
+        "  clusterUrl: https://api.sample.test:6443\n",
+        encoding="utf-8",
+    )
+    namespace = env / "Namespaces" / "sample-ns" / "namespace.yml"
+    namespace.parent.mkdir(parents=True)
+    namespace.write_text(
+        "name: sample-ns\n"
+        "deployParameters:\n"
+        "  environmentName: env01\n"
+        "  DEPLOYMENT_ENV: env01\n"
+        "  public_cluster_host: sample.test\n",
+        encoding="utf-8",
+    )
+    return instance
+
+
+def test_instance_without_a_template_reports_calculator_macros(tmp_path):
+    instance = _instance_without_template(tmp_path)
+
+    result = run_check(instance, rules=("TPL-11",))
+
+    assert not (instance / "templates").exists()
+    assert "TPL-11" not in result.not_applicable_rules
+    assert [(item.line, item.key, item.hint, item.scope) for item in result.findings] == [
+        (4, "DEPLOYMENT_ENV", "Replace it with ${environmentName}.", "instance"),
+        (5, "public_cluster_host", "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **sample.test**.", "instance"),
+    ]
+
+
+@pytest.mark.parametrize("mode", ["flag", "cwd"])
+def test_instance_only_cli_reports_calculator_macros(tmp_path, monkeypatch, mode):
+    instance = _instance_without_template(tmp_path)
+    if mode == "flag":
+        monkeypatch.chdir(tmp_path)
+        args = ["check", "-i", str(instance), "-r", "TPL-11"]
+    else:
+        monkeypatch.chdir(instance)
+        args = ["check", "-r", "TPL-11"]
+
+    result = CliRunner().invoke(main, args)
+
+    assert result.exit_code == 0, result.output
+    assert (instance / REPORT_FILENAME).is_file()
+    assert not (tmp_path / REPORT_FILENAME).exists()
+    payload = json.loads((instance / JSON_REPORT_FILENAME).read_text(encoding="utf-8"))
+    assert {item["fix_suggestion"] for item in payload} == {
+        "Replace it with ${environmentName}.",
+        "Replace it with ${CLOUD_PUBLIC_HOST}, which contains **sample.test**.",
+    }

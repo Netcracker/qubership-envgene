@@ -5,11 +5,11 @@ from typing import List
 
 import yaml
 
-from envgene_shared.utils.business_utils import to_bool
-from envgene_shared.utils.logger import logger
+from envgene.common.env import to_bool
+from envgene.common.logging import logger
 from creds_rotation.core_rotation import process_entry_in_payload
-from envgene_shared.crypto import crypt
-from envgenehelper.errors import RuntimeError, ValidationError, ValueError
+from envgene.crypto import crypt
+from envgene.common.errors import RuntimeError, ValidationError, ValueError
 from creds_rotation.models import PayloadEntry, RotationResult, EnvConfig
 from creds_rotation.utils.cred_utils import (
     collect_shared_credentials,
@@ -23,7 +23,8 @@ from creds_rotation.utils.error_constants import *
 from creds_rotation.utils.file_utils import scan_and_get_yaml_files, write_cred_file_path
 from creds_rotation.utils.yaml_utils import write_yaml_to_file
 from creds_rotation.utils.error_constants import ErrorMessages, ErrorCodes
-from envgenehelper import CredentialMode, detect_credential_mode
+from envgene.core.enums import CredentialMode
+from envgene.creds.external import detect_credential_mode
 
 
 def validate_env_vars(is_encrypted: bool):

@@ -3,12 +3,12 @@ from pathlib import Path
 
 import pytest
 import yaml
-from envgene_shared.crypto.cred_store import open_cred_store
+from envgene.crypto.cred_store import open_cred_store
 
 from pipeline import orchestrator
 from pipeline.pipeline_parameters import PipelineParametersHandler
-from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
-from envgenehelper.errors import ReferenceError
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from envgene.common.errors import ReferenceError
 
 CLUSTER = "cluster-01"
 ENV = "env-01"

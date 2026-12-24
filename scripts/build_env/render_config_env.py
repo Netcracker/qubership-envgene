@@ -9,12 +9,23 @@ from pydantic import BaseModel, Field
 
 from build_env.jinja.jinja import create_jinja_env, jinja_template
 from build_env.jinja.replace_ansible_stuff import replace_ansible_stuff, escaping_quotation
-from envgenehelper import CredentialMode, Optional, OrderedDict, Path, create_yaml_processor, current_env_instance_store, dumpYamlToStr, dump_as_yaml_format, fill_missing_environment_name, find_cloud_passport_definition, find_files_by_basename, getEnvDefinition, get_schema_dir, get_template_dirs, logger, merge_yaml_into_target, openFileAsString, openYaml, os, readYaml, validate_yaml_by_scheme_or_fail, writeYamlToFile
-from envgenehelper.deploy_plan_adapter import DEPLOY_PLAN_FILE_NAME, EnvgeneDeployPlan
-from envgenehelper.business_helper import (
-    get_namespace_role, NamespaceRole,
-)
-from envgenehelper.validations import ensure_valid_fields, ensure_required_keys
+from envgene.core.enums import CredentialMode
+from typing import Optional, OrderedDict
+from pathlib import Path
+from envgene.yaml.io import (create_yaml_processor, dumpYamlToStr, dump_as_yaml_format, find_files_by_basename,
+                             merge_yaml_into_target, openYaml, readYaml)
+from envgene.instance.store import current_env_instance_store
+from envgene.instance.environment import (fill_missing_environment_name, find_cloud_passport_definition,
+                                          getEnvDefinition, get_template_dirs)
+from envgene.common.env import get_schema_dir
+from envgene.common.logging import logger
+from envgene.files.ops import openFileAsString
+import os
+from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
+from envgene.instance.deploy_plan import DEPLOY_PLAN_FILE_NAME, EnvgeneDeployPlan
+from envgene.instance.environment import get_namespace_role, NamespaceRole
+from envgene.instance.validation import ensure_valid_fields, ensure_required_keys
+from envgene.yaml.io import write_yaml_file
 
 EXTERNAL_CRED_COMMENT = "external credential template"
 PARAMSET_TAGS = ("deployParameterSets", "e2eParameterSets", "technicalConfigurationParameterSets")
@@ -306,7 +317,7 @@ class EnvGenerator:
         rendered = jinja_template(template).render(self.ctx.as_dict())
         logger.debug(f"Rendered entity: \n{rendered}")
         rendered_obj = readYaml(escaping_quotation(rendered), safe_load=True)
-        writeYamlToFile(target_file_path, rendered_obj)
+        write_yaml_file(target_file_path, rendered_obj)
         return rendered_obj
 
     def render_from_file_to_store(self, src_template_path, target_file_path) -> dict:

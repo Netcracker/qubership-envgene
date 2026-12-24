@@ -69,9 +69,8 @@ hook at Git commit time.
   environment build, cloud passport processing, Effective Set generation). The scope is the environment being
   built. This isolates parallel matrix builds, so broken credentials in a sibling environment do not affect
   the current one.
-- **Pre-commit hook.** Runs on Git commit against the working tree. The scope is the whole repository. The
-  hook makes encryption a Git-level guarantee, so credential files never enter Git history in plaintext,
-  regardless of whether the configurator ran the EnvGene pipeline locally.
+- **Pre-commit hook.** Runs on Git commit and encrypts every credential file in the working tree, across all
+  environments, regardless of which files are staged.
 
 Both actors apply the same file selector, the same encryption rules per level, the same backend selection,
 and the same safeguards.
@@ -290,7 +289,7 @@ Each step names the section that governs it and does not restate the rule conten
    anything.
 3. Read `crypt_backend` to select the backend for this run (see [Backends](#backends)).
 4. List candidate files by the selector (see [Scope of encryption](#scope-of-encryption)). EnvGene runtime
-   narrows to the environment being built. The pre-commit hook uses the whole working tree.
+   narrows to the environment being built. The pre-commit hook uses the whole working tree as checked out.
 5. For each candidate file:
    1. If the file is an empty document, skip it (see [Skip cases](#skip-cases)).
    2. If the file is already encrypted, warn and skip (see [Safeguards](#safeguards)).

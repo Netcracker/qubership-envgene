@@ -66,6 +66,19 @@ runs:
         cp schemas/config.schema.json schemas/credential.schema.json \
           "gsf_packages/envgene_instance_project/git-system-follower-package/scripts/templates/default/{{ cookiecutter.gsf_repository_name }}/git_hooks/schemas/"
 
+    - name: Copy envgene packages to git_hooks
+      shell: bash
+      run: |
+        # Staged before "Update history.log", so the hooks code is listed there and GSF replaces it on upgrade
+        HOOKS_DIR="gsf_packages/envgene_instance_project/git-system-follower-package/scripts/templates/default/{{ cookiecutter.gsf_repository_name }}/git_hooks"
+        # Only the subpackages that envgene.crypto.cli imports: envgene.core and envgene.plugins stay out
+        mkdir -p "$HOOKS_DIR/envgene"
+        for subpackage in envgene-common/envgene/common envgene-common/envgene/files \
+                          envgene-yaml/envgene/yaml envgene-crypto/envgene/crypto; do
+          cp -R "modules/$subpackage" "$HOOKS_DIR/envgene/"
+        done
+        find "$HOOKS_DIR/envgene" -name __pycache__ -type d -prune -exec rm -rf {} +
+
     - name: Update history.log
       shell: bash
       run: |

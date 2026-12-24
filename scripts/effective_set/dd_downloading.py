@@ -3,14 +3,14 @@ import json
 import time
 from pathlib import Path
 
-import envgenehelper as helper
+from envgene.creds.macros import get_cred_config
 from artifact_searcher import artifact
 from artifact_searcher.utils.models import ArtifactDownload, ArtifactSource, FileExtension
-from envgenehelper.business_helper import get_app_artifacts_dir, get_version
-from envgenehelper.models import ArtifactCoordinateSource
-from envgenehelper.file_helper import unpack_archive
-from envgenehelper.logger import logger
-from envgenehelper.plugin_engine import PluginEngine
+from envgene.instance.environment import get_app_artifacts_dir, get_version
+from envgene.core.enums import ArtifactCoordinateSource
+from envgene.files.ops import unpack_archive
+from envgene.common.logging import logger
+from envgene.plugins.engine import PluginEngine
 from sbom_generator.generate_bom import CHART_DIR_NAME
 
 from sd.process_sd import get_appdef_for_app
@@ -32,7 +32,7 @@ async def resolve_dd_info(appver: str, app_artifacts_dir: str, env_creds: dict,
 
 
 def resolve_dd_artifacts(app_versions: list[str], ctx=None) -> list[ArtifactDownload]:
-    env_creds = helper.get_cred_config()
+    env_creds = get_cred_config()
     app_artifacts_dir = get_app_artifacts_dir()
     app_def_getter_plugins = PluginEngine(plugins_dir=APP_DEF_GETTER_PLUGINS_DIR)
 

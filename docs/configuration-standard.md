@@ -1173,6 +1173,8 @@ deployParameters:
 The cluster public host has a calculator macro. A literal on another `deployParameters` key points
 at `${CLOUD_PUBLIC_HOST}`. `publicUrl` is the source and stays as written. The key
 `CLOUD_PUBLIC_HOST` stays as written, because that entry replaces the macro.
+A parameter set shared by clouds with different public hosts keeps the concrete host.
+`${CLOUD_PUBLIC_HOST}` would change that value on one of those clouds.
 
 ```yaml
 # Not OK - the public host copied onto another parameter

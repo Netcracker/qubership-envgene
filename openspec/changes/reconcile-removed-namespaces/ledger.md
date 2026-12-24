@@ -78,3 +78,8 @@
 | 2026-12-23 17:32 | verify | - | - | mutant scripts#2 orchestrator.py SD_DELTA key renamed: equivalent, SD_DELTA selects replace only when SD_REPO_MERGE_MODE is empty, and replace makes process_sd delete delta_sd.yaml, so incoming_only is true either way |
 | 2026-12-23 17:32 | verify | - | - | mutant scripts#22 orchestrator.py safe_load True -> False: equivalent, the round-trip loader returns the same applications and deployPostfix values |
 | 2026-12-23 17:32 | verify | - | - | full scripts and envgenehelper suites, BDD and lint: from CI on PR #2062 (miyamuraga); local unit runs of the change green at 17502af7 |
+| 2026-12-24 04:32 | review | - | - | review: 19 reviewers, verified: 7 confirmed important (F-1, F-5, F-6, F-7, F-11, F-16, F-17), 14 minor, 3 rejected (F-10, F-12, F-13); fixes pending |
+| 2026-12-24 04:32 | implement | - | - | merge origin/main e14a7eb1 (layered packages): change ported to envgene.instance.deploy_plan and envgene.instance.environment, conflicts in imports only |
+| 2026-12-24 04:32 | verify | `pytest tests/instance/test_deploy_plan.py tests/instance/test_environment.py` (modules/envgene-instance) | 0 | 47 passed after the merge |
+| 2026-12-24 04:32 | verify | `PYTHONPATH=.:./scripts pytest scripts/tests/pipeline` | 0 | 276 passed after the merge |
+| 2026-12-24 04:32 | verify | `lint-imports` | 0 | 2 contracts kept |
