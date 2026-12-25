@@ -276,6 +276,21 @@ class TestReconcileDeployPlanStep:
         assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
 
     @pytest.mark.unit
+    @pytest.mark.parametrize("incoming, core_version", [
+        (("core-app:1.1", "core"), "core-app:1.1"),
+        (("bss-app:1.0", "bss"), "core-app:1.0"),
+    ])
+    def test_legacy_with_sd_renames_entry(self, monkeypatch, instance, fake_template_render, incoming, core_version):
+        instance.namespaces({"core": "env-core-old", "bss": "env-bss"})
+        instance.sd([("core-app:1.0", "core"), ("bss-app:1.0", "bss")])
+        instance.plan([("core-app:1.0", "core", "env-core-old"), ("bss-app:1.0", "bss", "env-bss")])
+        fake_template_render["map"] = {"core": "env-core", "bss": "env-bss"}
+
+        _run(_ctx(monkeypatch, ENV_BUILDER=True, SD_DATA=json.dumps(_sd([incoming]))), SD_STEPS)
+
+        assert sorted(instance.read_plan()) == [("bss-app:1.0", "bss", "env-bss"), (core_version, "core", "env-core")]
+
+    @pytest.mark.unit
     def test_gitlab_deploy_drops_removed_entry(self, monkeypatch, instance, fake_template_render, fake_dpg_calculate):
         instance.plan([("billing:1.0", "billing", "env-01-billing"), ("core-app:3.0", "core", "env-01-core")])
         fake_template_render["map"] = {"core": "env-01-core"}

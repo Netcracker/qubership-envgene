@@ -101,6 +101,7 @@ Feature: Deploy sub-flows - deploy.md
     And the deploy plan contains an entry for namespace "test-env-core" with version "app1:1.0"
     And the committed Solution Descriptor lists only "app1:1.0"
     And the effective set cleanup mapping contains namespace "test-env-core"
+    And the effective set folder "deployment/core/app1/values" contains file "deployment-parameters.yaml"
 
   Scenario: LEGACY run without an incoming SD after a namespace is renamed
     Given the workspace is initialized with test data from "e2e/uc_deploy_legacy_sd"
@@ -117,6 +118,7 @@ Feature: Deploy sub-flows - deploy.md
     And the deploy plan contains an entry for namespace "test-env-core" with version "app1:1.0"
     And the committed Solution Descriptor lists only "app1:1.0"
     And the effective set cleanup mapping contains namespace "test-env-core"
+    And the effective set folder "deployment/core/app1/values" contains file "deployment-parameters.yaml"
 
   Scenario: LEGACY run with an incoming SD that names a deployPostfix the template does not render
     Given the workspace is initialized with test data from "e2e/uc_deploy_legacy_sd"
