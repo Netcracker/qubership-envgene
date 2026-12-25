@@ -31,10 +31,8 @@ Deploy Plan, both pipeline types:
   new namespace appears when the application is deployed. In `LEGACY` the old entries are dropped too, and the
   entries in the new namespace are added at once, because a run without an incoming SD deploys the whole
   environment from the saved plan. The new entry is found by the unchanged `deployPostfix` and takes the application
-  version of the dropped one (\*).
-
-  (\*) To confirm with the analyst: the version source for a `LEGACY` run without an incoming SD. The updated design
-  rebuilds the plan from `sd.yaml` instead.
+  version of the dropped one. The updated design rebuilds the plan from `sd.yaml` instead. The analyst confirmed this
+  deviation.
 - Blue-Green entries are left as they are on `main`. Their reconciliation is out of scope.
 - The plan filter of the deployment plan generator (DPG) logs every entry it removes.
 
