@@ -63,7 +63,7 @@ Revised on December 25, 2026 by the updated design, "solution A", and miyamuraga
 
 "Before" is the behavior on `main`, "After" is the behavior with this change. Every case here changes.
 
-| Case | Mode | 🔴 Before | 🟢 After |
+| Case | Mode | Before | After |
 | --- | --- | --- | --- |
 | Namespace removed from the template | `GITLAB_DEPLOY` | Its entries stay in `deploy-plan.yml` | Its entries are dropped |
 | Namespace removed from the template | `LEGACY` without an SD | Its entries stay in `deploy-plan.yml`, its applications stay in `sd.yaml` | Dropped from both files |
@@ -75,18 +75,18 @@ Revised on December 25, 2026 by the updated design, "solution A", and miyamuraga
 ## CLEAN cases
 
 `GITLAB_DEPLOY` only. `ns1` and `ns2` are deployed. The steps, the run status, and the state of `ns2` describe run 2,
-the `CLEAN`. 🟡 marks a case that behaves differently from `main`: 🔴 is the behavior before, 🟢 the behavior after.
+the `CLEAN`. 🟡 marks a case that behaves differently from `main`, ⚪ a case that does not change.
 
 | Case | Run 1, before | Run 2 | Step 1. EnvGene (`reduce_deployment_plan`) | Step 2. `argocd-dpg cleanup structure` (1) | Run 2 status | `ns2` in the cluster after run 2 (1) |
 | --- | --- | --- | --- | --- | --- | --- |
-| **A** | Deploy of `ns2` or of everything | CLEAN `ns2` | The `ns2` folder exists: goes on, removes the `ns2` entries from the Deploy Plan | Finds `ns2` in `mapping.yaml`, cleans its folder in the Effective Set | Green | Removed |
-| **B** | Deploy of **`ns1` only**, `ns2` is in the template | CLEAN `ns2` | Same as A | `ns2` is not in `mapping.yaml`: **cleans nothing** | Does not fail (2) | **Keeps running** |
-| 🟡 **C** | `ns2` **removed from the template**, then deploy of `ns1` | CLEAN `ns2` | 🔴 **Before:** fails, no `ns2` folder<br>🟢 **After:** warns, goes on | 🔴 **Before:** does not start<br>🟢 **After:** `ns2` is not in `mapping.yaml`, **cleans nothing** | 🔴 **Before:** red<br>🟢 **After:** does not fail (2) | **Keeps running** |
-| 🟡 **D1** | `ns2` **renamed**, then deploy to the new namespace | CLEAN of the **old** name | 🔴 **Before:** fails, no folder with the old name<br>🟢 **After:** warns, goes on | 🔴 **Before:** does not start<br>🟢 **After:** the old name is not in `mapping.yaml`, **cleans nothing** | 🔴 **Before:** red<br>🟢 **After:** does not fail (2) | **The old one keeps running**, the new one too |
-| **D2** | `ns2` **renamed**, then deploy to the new namespace | CLEAN of the **new** name | The folder with the new name exists: goes on, removes its entries from the Deploy Plan | Finds the new name in `mapping.yaml`, cleans its folder in the Effective Set | Green | The new one is removed, **the old one keeps running** |
-| 🟡 **E** | Any deploy | CLEAN with a **mistyped** name | 🔴 **Before:** fails, no such folder<br>🟢 **After:** warns, the Deploy Plan does not change | 🔴 **Before:** does not start<br>🟢 **After:** the name is not in `mapping.yaml`, cleans nothing | 🔴 **Before:** red<br>🟢 **After:** does not fail (2) | Keeps running, it was not the target |
-| **F** | CLEAN `ns2`, as in case A | CLEAN `ns2` **again** | The folder exists, the Deploy Plan has no entries: warns, goes on | Finds `ns2`, its folder is already empty | Does not fail (2) | Already removed |
-| 🟡 **G** | Any deploy | CLEAN of `ns1` and an **absent** name together | 🔴 **Before:** fails, `ns1` is not cleaned either<br>🟢 **After:** warns about the absent name, removes the `ns1` entries from the Deploy Plan | 🔴 **Before:** does not start<br>🟢 **After:** cleans the folder of `ns1` | 🔴 **Before:** red<br>🟢 **After:** does not fail (2) | Not affected, `ns1` is removed |
+| ⚪ **A** | Deploy of `ns2` or of everything | CLEAN `ns2` | The `ns2` folder exists: goes on, removes the `ns2` entries from the Deploy Plan | Finds `ns2` in `mapping.yaml`, cleans its folder in the Effective Set | Green | Removed |
+| ⚪ **B** | Deploy of **`ns1` only**, `ns2` is in the template | CLEAN `ns2` | Same as A | `ns2` is not in `mapping.yaml`: **cleans nothing** | Does not fail (2) | **Keeps running** |
+| 🟡 **C** | `ns2` **removed from the template**, then deploy of `ns1` | CLEAN `ns2` | **Before:** fails, no `ns2` folder<br>**After:** warns, goes on | **Before:** does not start<br>**After:** `ns2` is not in `mapping.yaml`, **cleans nothing** | **Before:** red<br>**After:** does not fail (2) | **Keeps running** |
+| 🟡 **D1** | `ns2` **renamed**, then deploy to the new namespace | CLEAN of the **old** name | **Before:** fails, no folder with the old name<br>**After:** warns, goes on | **Before:** does not start<br>**After:** the old name is not in `mapping.yaml`, **cleans nothing** | **Before:** red<br>**After:** does not fail (2) | **The old one keeps running**, the new one too |
+| ⚪ **D2** | `ns2` **renamed**, then deploy to the new namespace | CLEAN of the **new** name | The folder with the new name exists: goes on, removes its entries from the Deploy Plan | Finds the new name in `mapping.yaml`, cleans its folder in the Effective Set | Green | The new one is removed, **the old one keeps running** |
+| 🟡 **E** | Any deploy | CLEAN with a **mistyped** name | **Before:** fails, no such folder<br>**After:** warns, the Deploy Plan does not change | **Before:** does not start<br>**After:** the name is not in `mapping.yaml`, cleans nothing | **Before:** red<br>**After:** does not fail (2) | Keeps running, it was not the target |
+| ⚪ **F** | CLEAN `ns2`, as in case A | CLEAN `ns2` **again** | The folder exists, the Deploy Plan has no entries: warns, goes on | Finds `ns2`, its folder is already empty | Does not fail (2) | Already removed |
+| 🟡 **G** | Any deploy | CLEAN of `ns1` and an **absent** name together | **Before:** fails, `ns1` is not cleaned either<br>**After:** warns about the absent name, removes the `ns1` entries from the Deploy Plan | **Before:** does not start<br>**After:** cleans the folder of `ns1` | **Before:** red<br>**After:** does not fail (2) | Not affected, `ns1` is removed |
 
 "Fails" is the error `Namespace '...' is absent from the environment instance`. Step 2 does not start after it.
 
