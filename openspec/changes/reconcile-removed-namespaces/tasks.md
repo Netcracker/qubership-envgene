@@ -36,14 +36,14 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 - [x] 3.3 `reconcile_deploy_plan` removes from the committed `sd.yaml` the applications of a removed namespace, in
   `LEGACY` only. Verified by unit tests in `modules/envgene-instance/tests/instance/` and by pipeline tests, one per
   scenario, red first.
-- [x] 3.4 `removed_postfixes` goes. `adapt_sd_to_deploy_plan` skips an unrendered `deployPostfix` only for
-  `basic-exclusion-merge`. Verified by tests in `scripts/tests/pipeline/`, one per scenario, red first.
+- [x] 3.4 `removed_postfixes` goes. Superseded in part by 3.5.
+- [x] 3.5 `adapt_sd_to_deploy_plan` skips an unrendered `deployPostfix` in every merge mode, and
+  `reconcile_deploy_plan` runs after `process_sd`. Verified by tests in `scripts/tests/pipeline/`, one per scenario,
+  red first.
 
 ## 4. CLEAN of an absent namespace
 
-- [x] 4.1 `reduce_deployment_plan` logs a warning for a name absent from the Environment Instance and goes on.
-  Verified by unit tests in `scripts/tests/pipeline/test_cleanup.py`, one per scenario, red first. The two tests that
-  expect a failure change to the new behavior.
+- [x] 4.1 Withdrawn: `CLEAN` fails on an absent name, as on `main`. The code and its tests are reverted.
 
 ## 5. BDD
 
@@ -51,8 +51,7 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 - [x] 5.2 Cucumber scenarios for a removed and a renamed namespace in `LEGACY` without an incoming SD, with an
   Effective Set assertion, and in `GITLAB_DEPLOY`, where a renamed entry is now dropped. The scenario of a renamed
   Blue-Green peer goes. Verified by the BDD suite.
-- [x] 5.3 In `clean-sub-flows.feature`, the scenarios of an unknown namespace and of an environment without
-  namespaces expect success with a warning. Verified by the BDD suite.
+- [x] 5.3 Withdrawn with 4.1.
 
 ## 6. Review findings
 
@@ -64,6 +63,5 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 - [ ] 7.1 Update the Instance pipeline flow, the step designs, and the SD processing feature doc with the
   reconciliation and the skip rules. Verified by the docs stage.
 - [ ] 7.2 State in `docs/technical-design/instance-pipeline/sub-flows/clean.md`, `docs/features/clean.md`, and under
-  `NAMESPACE_NAMES` in `docs/instance-pipeline-parameters.md` that an absent name only logs a warning, that the
-  other namespaces are cleaned, and that a mistyped name is not told apart from a removed namespace. Remove the
-  failure from `flow.md`. Verified by the docs stage.
+  `NAMESPACE_NAMES` in `docs/instance-pipeline-parameters.md` the known limitation: `CLEAN` of a namespace that a deploy
+  already removed fails, so `CLEAN` runs before the template changes. Verified by the docs stage.

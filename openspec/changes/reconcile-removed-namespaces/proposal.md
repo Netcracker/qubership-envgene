@@ -7,8 +7,6 @@ When a namespace is removed or renamed in the Environment Template, the saved de
 fails with a reference error while it builds the Deploy Plan from the committed Solution Descriptor. In
 `GITLAB_DEPLOY` nothing fails, but the saved Deploy Plan gains a second entry for a renamed namespace and never
 loses the entry of a removed one. The only workaround today is to edit `sd.yaml` and `deploy-plan.yml` by hand.
-A later `CLEAN` of the removed namespace fails too, because the deploy already deleted its folder from the
-Environment Instance.
 
 ## What Changes
 
@@ -23,9 +21,8 @@ Namespace map, both pipeline types:
 
 Deploy Plan, both pipeline types:
 
-- A new step `reconcile_deploy_plan`, right after `deploy_postfix_namespace_map`, compares the namespaces of the
-  saved `deploy-plan.yml` with that namespace map. It runs before the Solution Descriptor is processed, whether or
-  not an SD comes in this run.
+- A new step `reconcile_deploy_plan`, after `process_sd`, compares the namespaces of the saved `deploy-plan.yml` with
+  that namespace map. It runs before the Deploy Plan is built or merged, whether or not an SD comes in this run.
 - The entries of a removed namespace are dropped with a warning, by the same plan filter that `CLEAN` uses.
 - A renamed namespace is a removal plus a creation. In `GITLAB_DEPLOY` its entries are dropped, and an entry in the
   new namespace appears when the application is deployed. In `LEGACY` the old entries are dropped too, and the
@@ -36,38 +33,31 @@ Deploy Plan, both pipeline types:
 - Blue-Green entries are left as they are on `main`. Their reconciliation is out of scope.
 - The plan filter of the deployment plan generator (DPG) logs every entry it removes.
 
-`CLEAN`, `GITLAB_DEPLOY`:
-
-- A name in `NAMESPACE_NAMES` that is absent from the Environment Instance logs a warning instead of failing the
-  run. The other listed namespaces are cleaned.
-- Known and accepted: the pipeline cannot tell a mistyped name from a namespace the template removed. Before this
-  change `NAMESPACE_NAMES: env-core;env-typo` failed and changed nothing. Now it cleans `env-core` and warns about
-  `env-typo`. The documentation of `CLEAN` states it.
-
 Solution Descriptor, `LEGACY`:
 
-- The same step removes from the committed `sd.yaml` the applications whose `deployPostfix` is no longer rendered,
-  with a warning, so `sd.yaml` and `deploy-plan.yml` do not diverge. The Deploy Plan is then built from
-  `sd.yaml` without a failure.
-- With `basic-exclusion-merge`, an application of the incoming SD whose `deployPostfix` is not rendered is skipped
-  with a warning. A mistyped `deployPostfix` gets the same warning. Known and accepted, as for `CLEAN`.
-- With `basic-merge` and `replace` it still fails the run, so a mistyped `deployPostfix` is not dropped in silence.
+- The same step removes from `sd.yaml` the applications whose `deployPostfix` is not rendered, with a warning, so
+  `sd.yaml` and `deploy-plan.yml` do not diverge. The Deploy Plan is then built from `sd.yaml` without a failure.
+- The rule is the same for the applications of the incoming SD, in every merge mode.
+- Known and accepted: the pipeline cannot tell a mistyped `deployPostfix` from a namespace the template removed. Before
+  this change such an application failed the run. Now the run succeeds without it, and only a warning in the log names
+  it. With `replace` and an SD in which every `deployPostfix` is wrong, the Deploy Plan becomes empty.
 - `GITLAB_DEPLOY` does not change `sd.yaml`, because it does not build the Deploy Plan from it.
 
 The cost is that the pipeline edits `sd.yaml` itself. When a namespace is removed by mistake and comes back to the
 template, its applications must be passed in an SD again.
 
-This deviates from the updated design, which leaves `sd.yaml` unchanged.
+This deviates from the updated design, which skips such an application in every run and keeps it in `sd.yaml`.
 
-No parameter name or default, configuration key, schema, or Effective Set path changes. The Deploy Plan part applies
-to all three deployment architectures. The `CLEAN` part applies to `GITLAB_DEPLOY` only.
+No parameter name or default, configuration key, schema, or Effective Set path changes. The change
+applies to all three deployment architectures.
 
 Out of scope:
 
 - Blue-Green cases of a removed or renamed namespace.
+- `CLEAN` of a namespace that a deploy already removed from the Environment Instance. It fails, as on `main`. The
+  documentation of `CLEAN` states this limitation: run `CLEAN` before the namespace leaves the Environment Template.
 - Removal of the Effective Set, the Argo CD Application, and the Kubernetes namespace that a removed or renamed
-  namespace leaves behind. The old namespace keeps running, and by the reading of the `argocd-dpg` code a later
-  `CLEAN` does not remove it when `mapping.yaml` no longer lists it. A real run has not confirmed this.
+  namespace leaves behind. The old namespace keeps running.
 - Changes in `argocd-dpg`, and a partial render of the Environment Instance.
 
 ## Capabilities
@@ -76,7 +66,7 @@ Out of scope:
 
 - `deploy-plan-namespace-reconciliation`: how the saved Deploy Plan and the Deploy Plan built from the
   Solution Descriptor follow a namespace that is removed or renamed in the Environment Template, including the SD
-  merge modes, and how `CLEAN` treats a namespace that is absent from the Environment Instance.
+  merge modes.
 
 ### Modified Capabilities
 
@@ -85,8 +75,8 @@ Out of scope:
 ## Impact
 
 - Pipeline steps: `deploy_postfix_namespace_map` also runs for a `LEGACY` deploy and is the only step that computes the
-  namespace map; a new step `reconcile_deploy_plan` after it; `process_sd`, `migrate_sd_to_deploy_plan` and
-  `process_deployment_plan` read the map and the reconciled plan. `cleanup` warns where it failed.
+  namespace map; a new step `reconcile_deploy_plan` after `process_sd`; `process_sd`, `migrate_sd_to_deploy_plan` and
+  `process_deployment_plan` read the map and the reconciled plan.
 - Module `dpg`: the plan filter logs the entries it removes. Its result does not change.
 - Report: the status of `deploy_postfix_namespace_map` in a `LEGACY` run, and the new step
   `reconcile_deploy_plan`, in the `EnvPrepareReport`.

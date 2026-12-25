@@ -1,7 +1,6 @@
 # Plan: reconcile-removed-namespaces
 
-**Goal:** `deploy-plan.yml` follows a namespace removed or renamed in the Environment Template, and `CLEAN` does not
-fail on a namespace the template already removed.
+**Goal:** `deploy-plan.yml` follows a namespace removed or renamed in the Environment Template.
 **Approach:** approach A of `component-design.md`, revised on December 25, 2026. `reconcile_deploy_plan` matches the
 saved entries by `namespace`, drops the stale ones through the exclude mode of the `dpg` plan filter, and in `LEGACY`
 adds the entries of a renamed namespace and removes the applications of a removed one from `sd.yaml`. The Blue-Green
@@ -32,12 +31,11 @@ plan (commit `4eb73c2f`).
 - C-1: `EnvPrepareReport` steps, done; covered in step 2.5
 - C-2: `deploy-plan.yml` keeps its layout; covered in steps 2.1 and 2.5
 - C-3: `reconcile_deploy_plan(plan, namespace_map, committed_bgd, add_renamed)`; covered in steps 2.1 and 2.2
-- C-4: `adapt_sd_to_deploy_plan(..., skip_unrendered=False)`; covered in step 3.4
+- C-4: `adapt_sd_to_deploy_plan(...)` skips an unrendered `deployPostfix`; covered in step 3.5
 - C-5: committed `bg_domain.yml` read before `env_build`; covered in step 2.2
 - C-6: `namespace-map.yml`, done; its tests stay green in step 2.6
 - C-7: committed `sd.yaml` without the applications of a removed namespace; covered in step 3.3
 - C-8: `dpg` filter logs one line per removed entry; covered in step 2.7
-- C-9: `NAMESPACE_NAMES` with an absent name is a warning; covered in steps 4.1 and 5.3
 
 ## Review focus
 
@@ -45,7 +43,7 @@ plan (commit `4eb73c2f`).
 - An entry without `deployPostfix` in a removed namespace -> dropped, as nothing links it to a new one; test in 2.1
 - Two old namespaces of one application that become one -> one entry, the first; test in 2.1
 - Every saved entry is stale -> an empty plan is written, the run goes on; test in 2.1
-- `CLEAN` with absent names only -> the plan is unchanged; test in 4.1
+- `replace` with an SD in which no `deployPostfix` is rendered -> an empty plan, the run goes on; test in 3.5
 
 ## Task 2.7: the filter logs every removed entry
 
@@ -79,15 +77,6 @@ migrates the committed SD"
   operation is not `DEPLOY`.
 - [ ] 3. Run all scripts tests; no new failure against the baseline.
 
-## Task 4.1: CLEAN of an absent namespace
-
-**Files:** modify `scripts/deployment_plan/process_deployment_plan.py`; test `scripts/tests/pipeline/test_cleanup.py`
-**Scenario:** the three scenarios of the `CLEAN` requirement
-
-- [ ] 1. Turn the two tests that expect `ValueError` to a warning, add `test_clean_of_namespace_removed_by_a_deploy`;
-  run them; expect FAIL: `ValueError`.
-- [ ] 2. Log a warning instead of raising; run the scripts tests; expect PASS.
-
 ## Tasks 3.3 and 3.4: `sd.yaml` follows the plan
 
 **Files:** modify `modules/envgene-instance/envgene/instance/sd.py`,
@@ -103,9 +92,20 @@ migrates the committed SD"
   `skip_unrendered`.
 - [ ] 3. Run the tests of both modules; no new failure against the baseline.
 
-## Tasks 5.2 and 5.3: BDD
+## Task 3.5: one rule for an unrendered `deployPostfix`
 
-**Files:** `cucumber_tests/features/deploy-sub-flows.feature`, `cucumber_tests/features/clean-sub-flows.feature`,
+**Files:** modify `modules/envgene-instance/envgene/instance/deploy_plan.py`, `scripts/pipeline/orchestrator.py`; test
+`modules/envgene-instance/tests/instance/test_deploy_plan.py`, `scripts/tests/pipeline/test_namespace_reconcile.py`,
+`cucumber_tests/features/deploy-sub-flows.feature`
+**Scenario:** the scenarios of the incoming SD requirement
+
+- [ ] 1. Turn the three tests that expect a failure to a skip; run them; expect FAIL: `ReferenceError`.
+- [ ] 2. Skip in the adapter in every merge mode, drop `skip_unrendered`, move the step after `process_sd`.
+- [ ] 3. Run the tests of both modules and the BDD suite; no new failure against the baseline.
+
+## Task 5.2: BDD
+
+**Files:** `cucumber_tests/features/deploy-sub-flows.feature`,
 `cucumber_tests/step_defs/deploy_sub_flows_steps.py`
 
 - [ ] 1. Update the scenarios; run the changed ones; expect PASS. The unit tests of the same scenarios are red first.

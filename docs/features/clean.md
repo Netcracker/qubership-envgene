@@ -80,12 +80,11 @@ In No-CMDB v2, a cleanup is a `CLEAN` operation launched with:
 - [`PIPELINE_TYPE: GITLAB_DEPLOY`](/docs/instance-pipeline-parameters.md#pipeline_type)
 - [`NAMESPACE_NAMES`](/docs/instance-pipeline-parameters.md#namespace_names) sets the scope: a list cleans the named
   namespaces, and an empty value cleans the whole environment. A name that is absent from the Environment Instance
-  only gives a warning, and the other namespaces are cleaned. A mistyped name is not told apart from a namespace that
-  the Environment Template removed.
+  fails the run.
 
 To remove or rename a namespace, run `CLEAN` for it first, and change the Environment Template after that. A `DEPLOY`
 with the changed template drops the old namespace from the Environment Instance and from `deploy-plan.yml`, but does not
-remove it from the cluster. A later `CLEAN` of the old name only logs a warning, and the namespace can keep running.
+remove it from the cluster. A later `CLEAN` of the old name fails, and the namespace keeps running.
 
 The step-by-step behavior is in [CLEAN sub-flows](/docs/technical-design/instance-pipeline/sub-flows/clean.md).
 

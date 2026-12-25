@@ -200,7 +200,7 @@ The same as for [`basic-merge`](#basic-merge-sd-merge-mode-assumptions)
 
 ### Removed and renamed namespaces
 
-On a `DEPLOY` run in `LEGACY`, before the incoming SD is merged, EnvGene compares `sd.yaml` and `deploy-plan.yml` with
+On a `DEPLOY` run in `LEGACY`, after the incoming SD is merged, EnvGene compares `sd.yaml` and `deploy-plan.yml` with
 the namespaces of the environment. With `ENV_BUILDER: true` these are the namespaces that the Environment Template
 renders in this run, otherwise the ones in the committed Environment Instance.
 
@@ -212,8 +212,15 @@ renders in this run, otherwise the ones in the committed Environment Instance.
 
 Each removal is logged as a warning once, in the run that removes it. Blue-Green namespaces are not reconciled.
 
-An application of the incoming SD whose `deployPostfix` the Environment Template does not render fails the run. In
-`basic-exclusion-merge` such an application is skipped with a warning, because it is being removed.
+The same rule covers the applications of the incoming SD, in every merge mode. An application whose `deployPostfix` the
+Environment Template does not render gets into neither file.
+
+> [!WARNING]
+> EnvGene does not tell a mistyped `deployPostfix` from a removed namespace. The run succeeds, the application is not
+> deployed, and only a warning in the log names it. With `replace` and an SD in which every `deployPostfix` is wrong,
+> `sd.yaml` and `deploy-plan.yml` become empty.
+
+An SD with `useDeployPostfixAsNamespace` is different: a namespace name that no `deployPostfix` matches fails the run.
 
 In `GITLAB_DEPLOY`, `sd.yaml` is not read and not changed. Only `deploy-plan.yml` is reconciled, and the entries of a
 renamed namespace appear when its applications are deployed again.

@@ -128,8 +128,7 @@ step also writes `environments/<cluster-name>/<env-name>/Inventory/delta-deploy-
       empty entry list.
 
    3. When pipeline parameter `NAMESPACE_NAMES` lists one or more namespace names, the step removes
-      deploy-plan entries whose field `namespace` matches any listed name. For a name that is absent
-      from the committed `Namespaces/*/namespace.yml`, the step logs a warning and goes on.
+      deploy-plan entries whose field `namespace` matches any listed name.
 
    4. The step writes file `Inventory/deploy-plan.yml` with the reduced entry list.
 

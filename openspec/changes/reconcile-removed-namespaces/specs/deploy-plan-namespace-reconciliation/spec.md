@@ -4,7 +4,7 @@
 
 This capability defines how the saved Deploy Plan and the Deploy Plan built from the Solution Descriptor follow
 a namespace that is removed or renamed in the Environment Template, so the Instance pipeline neither fails nor
-keeps stale or duplicate entries. It also defines how `CLEAN` treats a namespace the template already removed.
+keeps stale or duplicate entries.
 
 ## ADDED Requirements
 
@@ -76,8 +76,8 @@ the new name.
 
 In a `LEGACY` run with `OPERATION_TYPE: DEPLOY`, the step `reconcile_deploy_plan` SHALL remove from the committed
 `sd.yaml` every application whose `deployPostfix` is not in the namespace map of this run, with a warning that
-names the application and the `deployPostfix`, before the incoming SD is processed. `sd.yaml` and `deploy-plan.yml`
-then list the same applications.
+names the application and the `deployPostfix`, after the incoming SD is merged into it. `sd.yaml` and
+`deploy-plan.yml` then list the same applications.
 
 #### Scenario: LEGACY run without an incoming SD
 
@@ -119,8 +119,8 @@ A `GITLAB_DEPLOY` run SHALL NOT change the committed `sd.yaml`, because it does 
 
 ### Requirement: The saved Deploy Plan is reconciled with the rendered namespaces on every deploy run
 
-In the step `reconcile_deploy_plan`, right after `deploy_postfix_namespace_map` and before the Solution
-Descriptor is processed, the Instance pipeline SHALL compare the `namespace` of every saved entry of
+In the step `reconcile_deploy_plan`, after `process_sd` and before the Deploy Plan is built or merged, the Instance
+pipeline SHALL compare the `namespace` of every saved entry of
 `deploy-plan.yml` with the namespace names in the namespace map of this run, whether or not an SD comes in this
 run, and SHALL do it for `OPERATION_TYPE: DEPLOY` only, in both `LEGACY` and `GITLAB_DEPLOY`.
 
@@ -229,40 +229,12 @@ version, the namespace, and the `deployPostfix`.
   in `env-bss`
 - **THEN** the log names the two entries of `env-core` and does not report the entry of `env-bss` as removed
 
-### Requirement: CLEAN accepts a namespace that is absent from the Environment Instance
+### Requirement: An unrendered deployPostfix in the incoming SD is skipped
 
-For `OPERATION_TYPE: CLEAN`, a name in `NAMESPACE_NAMES` that matches no namespace of the committed Environment
-Instance SHALL NOT fail the run. The pipeline SHALL log a warning that names it, SHALL clean the other listed
-namespaces, and SHALL remove the entries of the absent namespace from `deploy-plan.yml` when there are any.
-A mistyped name gets the same warning, because the pipeline cannot tell it from a namespace that the Environment
+An application of the incoming SD whose `deployPostfix` is not in the namespace map SHALL be skipped with a warning
+in every merge mode, and SHALL be neither in `sd.yaml` nor in the Deploy Plan after the run. A mistyped
+`deployPostfix` gets the same warning, because the pipeline cannot tell it from a namespace that the Environment
 Template removed. This is known and accepted behavior.
-
-#### Scenario: CLEAN of a namespace the template removed
-
-- **WHEN** a deploy run already removed the namespace `env-bss` from the Environment Instance and from
-  `deploy-plan.yml`, and a `CLEAN` run has `NAMESPACE_NAMES: env-bss`
-- **THEN** the run succeeds, the step `cleanup` has status `SUCCESS`, `deploy-plan.yml` is unchanged, and the run
-  logs a warning that names `env-bss`
-
-#### Scenario: CLEAN of a known and a mistyped namespace
-
-- **WHEN** a `CLEAN` run has `NAMESPACE_NAMES: env-core;env-typo`, the Environment Instance has `env-core`, and it
-  has no `env-typo`
-- **THEN** the run succeeds, `deploy-plan.yml` has no entry of `env-core`, and the run logs a warning that names
-  `env-typo`
-
-#### Scenario: CLEAN of an environment without namespaces
-
-- **WHEN** a `CLEAN` run has `NAMESPACE_NAMES: env-core`, the Environment Instance has no namespace, and the saved
-  `deploy-plan.yml` has an entry in `env-core`
-- **THEN** the run succeeds, the entry is removed, and the run logs a warning that names `env-core`
-
-### Requirement: An unrendered deployPostfix in the incoming SD fails the run, except for an exclusion
-
-An application of the incoming SD whose `deployPostfix` is not in the namespace map SHALL fail the run with
-`basic-merge` and `replace`. With `basic-exclusion-merge` into an existing `sd.yaml` it SHALL be skipped with a
-warning, because there is nothing left to exclude. A mistyped `deployPostfix` gets the same warning. This is known
-and accepted behavior, as for `CLEAN`.
 
 #### Scenario: Exclusion of an application of a removed namespace
 
@@ -277,20 +249,21 @@ and accepted behavior, as for `CLEAN`.
   run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes `billing:1.0`
 - **THEN** the run succeeds and logs a warning that names it
 
-#### Scenario: Mistyped deployPostfix with basic-merge
+#### Scenario: Unrendered deployPostfix with basic-merge
 
 - **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-merge` brings an application with a `deployPostfix`
-  the Environment Template does not render
-- **THEN** the run fails with an error that names that `deployPostfix`
+  the Environment Template does not render, and the committed `sd.yaml` has `app1:1.0` for a rendered one
+- **THEN** the run succeeds, both `sd.yaml` and `deploy-plan.yml` list only `app1:1.0`, and the run logs a warning
+  that names the skipped application
 
-#### Scenario: Mistyped deployPostfix in the first SD of an environment
+#### Scenario: Unrendered deployPostfix in the first SD of an environment
 
-- **WHEN** a `LEGACY` run brings the first SD of an environment that has no `sd.yaml` yet, and an application of it
-  has a `deployPostfix` the Environment Template does not render
-- **THEN** the run fails with an error that names that `deployPostfix`
+- **WHEN** a `LEGACY` run brings the first SD of an environment that has no `sd.yaml` yet, and one of its two
+  applications has a `deployPostfix` the Environment Template does not render
+- **THEN** the run succeeds, and both `sd.yaml` and `deploy-plan.yml` list only the other application
 
-#### Scenario: Mistyped deployPostfix with replace
+#### Scenario: No rendered deployPostfix with replace
 
-- **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: replace` brings an application with a `deployPostfix` the
-  Environment Template does not render
-- **THEN** the run fails with an error that names that `deployPostfix`
+- **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: replace` brings an SD in which no `deployPostfix` is rendered
+- **THEN** the run succeeds, `sd.yaml` and `deploy-plan.yml` have no application, and the run logs a warning that
+  names every skipped one
