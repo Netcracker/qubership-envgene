@@ -142,3 +142,6 @@
 | 2026-12-25 21:30 | verify | `pytest scripts/tests` | 1 | 69 failures and errors, the same ones as on e14a7eb1, no new; test_namespace_reconcile.py and the rest of pipeline pass @ 8782c7c2 |
 | 2026-12-25 22:44 | verify | GitHub Actions run 51813737462 | 0 | E2E BDD 233 passed, 11 skipped; unit tests, lint, link check and image builds green @ a09e9ce1; later commits change only tests and documents |
 | 2026-12-26 00:01 | review | - | - | gate: review confirmed by miyamuraga (chat) @ 34cb46d2; envgene-reviewer ready with fixes, 0 critical, 0 important, 2 minor open |
+| 2026-12-26 00:03 | docs | - | - | coverage: 12 rows (1 to write, 7 already updated, 0 not here, 4 no doc needed), range e14a7eb1..de6a1d9f |
+| 2026-12-26 00:03 | docs | - | - | 1 file updated, coverage 12/12 rows closed; reviewing-docs: pass; discrepancy-audit: no contradiction @ de6a1d9f |
+| 2026-12-26 00:03 | docs | - | - | no page of its own for reconcile_deploy_plan: flow.md describes it, as it does process_sd, which has no page either |
