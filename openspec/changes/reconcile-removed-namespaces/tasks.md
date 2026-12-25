@@ -27,7 +27,7 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
   `scripts/tests/pipeline/test_namespace_reconcile.py`, red first.
 - [ ] 2.6 A `LEGACY` run that is not a deploy migrates `sd.yaml` with the map of the committed instance (review
   finding F-1). Verified by a test in `scripts/tests/pipeline/`, red first.
-- [x] 2.7 The plan filter of `dpg` logs every entry it removes. Verified by a test in `modules/dpg`, red first.
+- [ ] 2.7 The plan filter of `dpg` logs every entry it removes. Verified by a test in `modules/dpg`, red first.
 
 ## 3. Solution Descriptor in `LEGACY`
 
@@ -41,7 +41,7 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 
 ## 4. CLEAN of an absent namespace
 
-- [x] 4.1 `reduce_deployment_plan` logs a warning for a name absent from the Environment Instance and goes on.
+- [ ] 4.1 `reduce_deployment_plan` logs a warning for a name absent from the Environment Instance and goes on.
   Verified by unit tests in `scripts/tests/pipeline/test_cleanup.py`, one per scenario, red first. The two tests that
   expect a failure change to the new behavior.
 
