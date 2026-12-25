@@ -152,6 +152,7 @@
 | 2026-12-18 | implement | - | - | the four TEMP fork pins moved from `de8096c` to `b6318af` (`build_envgene/build/requirements.txt` and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision` `pyproject.toml` files); task 1.5 still replaces the fork pin with a library release and blocks the merge |
 | 2026-12-18 | implement | - | - | the four TEMP fork pins moved from `b6318af` to `8b9803c` (`build_envgene/build/requirements.txt` and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision` `pyproject.toml` files); task 1.5 still replaces the fork pin with a library release and blocks the merge |
 | 2026-12-18 | implement | `python -m pytest test_artifact_resolver.py` | 0 | one bulk library call resolves every registry: `resolve_and_download_many` sends every DD with the provider of its registry (`ArtifactRequest.provider`, fork commit `8b9803c`) and the per-registry grouping in EnvGene is gone; the providers of several registries are built at once and shared with the `download_urls` pool; 81 passed |
+| 2026-12-25 | implement | CI pytest suites on 2.1.3; `scripts/tests`, `envgene-crypto`, `dpg` also on `8b9803c` | 1 | task 1.5: the fork pins are replaced with library release 2.1.3, which carries C-11 (library PR #108); the other suites pass (`envgene-instance` 202, `sbom_generator` 44); the 97 failures and errors of the three suites (Windows, no `fcntl` or `/dev/stdin`; 4 known in `dpg`) are the same on both versions |
 
 ## Hand-off (state after the fourth review round, 2026-12-16)
 
@@ -160,17 +161,13 @@ tests and super-linter are green in CI @ 49b58dda. The `artifact_searcher` modul
 answered. AWS, GCP and anonymous Azure keep the `artifact_searcher` logic through the library Maven provider; the
 RegDef v2 schema is unchanged. No new BDD scenarios (decision row).
 
-The library runs on a temporary pin to the fork commit `8b9803c` (branch `feat/maven-url-token-and-direct-base` of
-`miyamuraga/qubership-pipelines-common-python-library`, 2.1.2 plus C-11), marked `TEMP` in four declarations:
-`build_envgene/build/requirements.txt` and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision`
-`pyproject.toml` files.
+The library is pinned to release 2.1.3 (task 1.5).
 
 ### Remaining
 
 1. Done: BDD green in CI (task 8.3, 10.1); review and docs gates passed.
 2. Done: the developer confirmed the MR (review gate). Next: finish, the component owner's approval of the MR.
-3. Task 1.5 (external, before merge to main) - upstream PR for `5531b39` to `8b9803c`, a library release
-   carrying them, then the four TEMP pins replaced with the release. Do not merge the fork pin to main.
+3. Done: task 1.5, library release 2.1.3 replaced the fork pins.
 4. Follow-up issue for R-8.
 
 ### Open risks

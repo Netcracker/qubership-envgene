@@ -59,4 +59,4 @@ blocked the swap are closed and the resolver can be unified.
   library as the resolver.
 - External: the matched repository and resolved version ship on the result in 2.1.2. One library addition is needed
   so AWS and GCP keep their logic: `MavenHttpProvider`, a Maven repository over HTTP read by the Maven layout with a
-  bearer token and no search API. It is authored in the library fork and waits for a library release before merge.
+  bearer token and no search API. It is released in 2.1.3.

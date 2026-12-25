@@ -15,9 +15,10 @@
   direct-URL miss (C-11): fork branch `feat/maven-url-token-and-direct-base`, commits `5531b39` to `de8096c`, from
   2.1.2, with tests. Verify: the library suite is green apart
   from the podman test that fails on 2.1.2 too.
-- [ ] 1.5 Replace the temporary fork pin of `qubership-pipelines-common-library` (`build_envgene/build/requirements.txt`
-  and the `modules/envgene`, `modules/dpg`, `modules/external-cred-provision` `pyproject.toml` files) with a library
-  release that carries C-11. Blocks the merge.
+- [x] 1.5 Replace the temporary fork pin of `qubership-pipelines-common-library` with release 2.1.3, which carries C-11
+  (`build_envgene/build/requirements.txt` and the `modules/envgene-instance`, `modules/envgene-creds`, `modules/dpg`,
+  `modules/external-cred-provision` `pyproject.toml` files), and drop the pin from `modules/sbom_generator`, which does
+  not import the library.
 
 ## 2. RegDef v2 cloud repository fields
 

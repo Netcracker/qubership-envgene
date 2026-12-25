@@ -19,7 +19,7 @@ Provider construction for the self-hosted registries needs no library addition: 
 resolution is built in. AWS and GCP keep the logic of `artifact_searcher`: it never used the library's cloud providers.
 It took a cloud access token and resolved the Maven content URLs `repositoryDomainName` + target repository (or
 `repositoryDomainName` alone) over HTTP with `Authorization: Bearer <token>`. The library Maven providers lacked two
-things for that, a bearer token and a content base that is `registry_url` itself; both are added in the library fork
+things for that, a bearer token and a content base that is `registry_url` itself; both are in the library since 2.1.3
 (C-11).
 
 The matched repository and the resolved snapshot version (C-8) are on `BulkDownloadResult` from 2.1.2 for the Nexus and
@@ -79,7 +79,7 @@ the developer in chat):
 ## Contracts
 
 - C-1 | consumes | the pinned `qubership-pipelines-common-library` `ArtifactFinder`, `ArtifactRequest`,
-  `NexusProvider`, `ArtifactoryProvider` and `BulkDownloadReport` APIs as released in 2.1.2, plus C-11.
+  `NexusProvider`, `ArtifactoryProvider` and `BulkDownloadReport` APIs as released in 2.1.3.
 - C-2 | provides | the resolver builds the concrete library provider from the RegDef: the Nexus or Artifactory class
   from the `provider` field, self-hosted credentials as basic user and password or none for `authMethod: anonymous`, and
   for AWS and GCP the Artifactory class over `repositoryDomainName` with the bearer token of
@@ -115,8 +115,8 @@ the developer in chat):
 - C-10 | provides | a distinct `ArtifactNotFoundError` (a `ValueError`) raised when the library reports `NOT_FOUND` or
   a search returns no URL, so a caller can tell a missing artifact from a registry error; `FAILED` stays a plain error.
   The template deployment descriptor lookup catches both and falls back to the ZIP.
-- C-11 | consumes (external) | additions to the library, on the fork branch `feat/maven-url-token-and-direct-base`
-  (commits `5531b39` to `8b9803c`, from 2.1.2): `MavenHttpProvider`, a Maven repository over HTTP resolved by the Maven
+- C-11 | consumes (external) | additions to the library, released in 2.1.3 (library PR #108):
+  `MavenHttpProvider`, a Maven repository over HTTP resolved by the Maven
   layout alone - repositories under `registry_url`, or `registry_url` itself when none is given, no search API, so a
   miss is an empty result, basic auth or a `token` sent as `Authorization: Bearer <token>` through the session auth, so
   `.netrc` does not replace it; the Artifactory and Nexus search URL built from the server root, so a trailing slash or
@@ -132,15 +132,14 @@ the developer in chat):
 
 ## Order and dependencies
 
-The resolver, its callers and the consumers run on a temporary pin to the library fork commit `8b9803c`, which is
-2.1.2 plus C-11. The pin is marked TEMP in the four declarations (`build_envgene/build/requirements.txt` and the
-`modules/envgene`, `modules/dpg` and `modules/external-cred-provision` `pyproject.toml` files), it never reaches
-`main`, and task 1.5 replaces it with a library release that carries C-11 before merge. `modules/artifact-searcher` is
-deleted last, once no caller imports it.
+The resolver, its callers and the consumers run on library release 2.1.3, which carries C-11. The version is pinned in
+`build_envgene/build/requirements.txt` and in the `modules/envgene-instance`, `modules/envgene-creds`, `modules/dpg` and
+`modules/external-cred-provision` `pyproject.toml` files. `modules/artifact-searcher` is deleted last, once no caller
+imports it.
 
 ## Constraints
 
-- Use the pinned `qubership-pipelines-common-library` (the temporary fork pin, then the C-11 release); the resolver
+- Use the pinned `qubership-pipelines-common-library` 2.1.3; the resolver
   imports the library lazily so `envgenehelper` stays importable where an older version (2.0.14 in some dev envs) lacks
   the 2.1.2 symbols.
 - Keep the `ArtifactSource` result shape. The consumers change only where review asked: the deployment descriptor is
@@ -169,4 +168,4 @@ deleted last, once no caller imports it.
 
 ## Open questions
 
-- The library release that carries C-11, to replace the fork pin (task 1.5).
+None.

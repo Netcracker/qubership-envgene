@@ -16,8 +16,7 @@ dependencies = [
     "deploy-plan-generator",
     "ruyaml==0.91.0",
     "requests==2.32.3",
-    # TEMP: fork pin until a release has the Maven provider bearer token, registry-URL content base, HTTP trace, info-level miss log and the first-match resolution (task 1.5)
-    "qubership-pipelines-common-library @ git+https://github.com/miyamuraga/qubership-pipelines-common-python-library@8b9803c162210a0d8b13c5693339c761daed0f81",
+    "qubership-pipelines-common-library==2.1.3",
 ]
 
 [project.optional-dependencies]
