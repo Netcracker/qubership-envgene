@@ -7,13 +7,10 @@ description: >-
   is a docs PR, "check these guides before I open the PR", "is this how-to any good", "go over the
   documentation changes", "review the docs on this PR before merge". For a mixed code-and-docs PR, use this
   skill for the documentation part only. It judges whether each document does one job for its
-  reader, is named for that job, places each section in the right Diataxis quadrant and its canonical home,
-  covers the domain surface, and reuses existing vocabulary - the things the linters and link checker pass
-  over. Do NOT use this for code
+  reader, sits in its canonical home, and covers its domain. Do NOT use this for code
   review (that is envgene-code-review), for reviewing a PR through its BDD tests (that is envgene-bdd-review),
   for the explicit-trigger doc-vs-code reconciliation audit (that is discrepancy-audit), or for writing or
-  editing docs (that is writing-docs). The signal is judging documentation someone already wrote, against
-  both the house style and its fitness for the reader.
+  editing docs (that is writing-docs).
 ---
 
 # Reviewing docs

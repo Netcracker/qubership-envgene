@@ -10,8 +10,7 @@ description: >-
   semicolons, line length, sentence-case headings, vocabulary, verified identifiers - read `writing-style`
   first. This skill builds on it for the document-level layer. Do not trigger for the body of an issue, CR,
   PR, ADR, proposal, or spec (that is prose, handled by `writing-style`), nor for pure code, config-value
-  edits, debugging, or linter setup. The signal is authoring or reworking a document deliverable, not
-  generic prose.
+  edits, debugging, or linter setup.
 ---
 
 # writing-docs

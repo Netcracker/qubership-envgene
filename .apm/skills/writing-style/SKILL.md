@@ -10,8 +10,7 @@ description: >-
   tables, naming a concept with the product's existing term, verifying an identifier, or linking between
   in-repo files. It is the base voice layer other writing skills build on: `writing-docs` adds the
   document-authoring layer (Diataxis structure, callouts, validated examples, sample sets) on top of this
-  voice. Do not trigger for pure code, config-value edits, debugging, or linter or CI setup. The signal is
-  authoring or polishing the wording of any text, not code.
+  voice. Do not trigger for pure code, config-value edits, debugging, or linter or CI setup.
 ---
 
 # writing-style
