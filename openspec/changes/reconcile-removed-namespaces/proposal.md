@@ -49,7 +49,7 @@ Deploy Plan, both pipeline types:
 Solution Descriptor, `LEGACY`:
 
 - The same step removes from the committed `sd.yaml` the applications whose `deployPostfix` is no longer rendered,
-  with a warning, so `sd.yaml` and `deploy-plan.yml` do not diverge (\*\*). The Deploy Plan is then built from
+  with a warning, so `sd.yaml` and `deploy-plan.yml` do not diverge. The Deploy Plan is then built from
   `sd.yaml` without a failure.
 - With `basic-exclusion-merge`, an application of the incoming SD whose `deployPostfix` is not rendered is skipped
   with a warning. A mistyped `deployPostfix` gets the same warning. Known and accepted, as for `CLEAN`.
@@ -59,7 +59,7 @@ Solution Descriptor, `LEGACY`:
 The cost is that the pipeline edits `sd.yaml` itself. When a namespace is removed by mistake and comes back to the
 template, its applications must be passed in an SD again.
 
-(\*\*) To confirm with the analyst: the updated design says that `sd.yaml` is not changed.
+This deviates from the updated design, which leaves `sd.yaml` unchanged.
 
 No parameter name or default, configuration key, schema, or Effective Set path changes. The Deploy Plan part applies
 to all three deployment architectures. The `CLEAN` part applies to `GITLAB_DEPLOY` only.

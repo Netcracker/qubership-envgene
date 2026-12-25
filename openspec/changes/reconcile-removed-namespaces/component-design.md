@@ -53,33 +53,54 @@ Revised on December 25, 2026 by the updated design, "solution A", and miyamuraga
 - Blue-Green is out of scope. The side logic of the first version is removed.
 - The plan filter logs each removed entry. The updated design assumed it already does.
 - `CLEAN` warns for an absent namespace. A mistyped name is not told apart from a removed namespace.
-- In `LEGACY` `sd.yaml` follows the plan: the applications of a removed namespace leave both files (\*\*).
+- In `LEGACY` `sd.yaml` follows the plan: the applications of a removed namespace leave both files.
+  **Deviation:** the updated design leaves `sd.yaml` unchanged.
 
 (\*) To confirm with the analyst: the application version of the new entry is taken from the dropped entry with the same
 `deployPostfix`.
 
-(\*\*) To confirm with the analyst: the updated design says that `sd.yaml` is not changed.
+## Before and after
 
-## CLEAN cases
+"Before" is the behavior on `main`, "After" is the behavior with this change.
 
-`GITLAB_DEPLOY` only. `ns1` and `ns2` are deployed. The steps, the run status, and the state of `ns2` describe run 2,
-the `CLEAN`. **Changed** marks a case that behaves differently from `main`.
+### Deploy cases that change
 
-| Case | Run 1, before | Run 2 | Step 1. EnvGene (`reduce_deployment_plan`) | Step 2. `argocd-dpg cleanup structure` (1) | Run 2 status | `ns2` in the cluster after run 2 (1) |
-| --- | --- | --- | --- | --- | --- | --- |
-| **A** | Deploy of `ns2` or of everything | CLEAN `ns2` | The `ns2` folder exists: goes on, removes the `ns2` entries from the Deploy Plan | Finds `ns2` in `mapping.yaml`, cleans its folder in the Effective Set | Green | Removed |
-| **B** | Deploy of **`ns1` only**, `ns2` is in the template | CLEAN `ns2` | Same as A | `ns2` is not in `mapping.yaml`: **cleans nothing** | Does not fail (2) | **Keeps running** |
-| **C, changed** | `ns2` **removed from the template**, then deploy of `ns1` | CLEAN `ns2` | **Before:** fails, no `ns2` folder<br>**After:** warns, goes on | **Before:** does not start<br>**After:** `ns2` is not in `mapping.yaml`, **cleans nothing** | **Before:** red<br>**After:** does not fail (2) | **Keeps running** |
-| **D1, changed** | `ns2` **renamed**, then deploy to the new namespace | CLEAN of the **old** name | **Before:** fails, no folder with the old name<br>**After:** warns, goes on | **Before:** does not start<br>**After:** the old name is not in `mapping.yaml`, **cleans nothing** | **Before:** red<br>**After:** does not fail (2) | **The old one keeps running**, the new one too |
-| **D2** | `ns2` **renamed**, then deploy to the new namespace | CLEAN of the **new** name | The folder with the new name exists: goes on, removes its entries from the Deploy Plan | Finds the new name in `mapping.yaml`, cleans its folder in the Effective Set | Green | The new one is removed, **the old one keeps running** |
-| **E, changed** | Any deploy | CLEAN with a **mistyped** name | **Before:** fails, no such folder<br>**After:** warns, the Deploy Plan does not change | **Before:** does not start<br>**After:** the name is not in `mapping.yaml`, cleans nothing | **Before:** red<br>**After:** does not fail (2) | Keeps running, it was not the target |
-| **F** | CLEAN `ns2`, as in case A | CLEAN `ns2` **again** | The folder exists, the Deploy Plan has no entries: warns, goes on | Finds `ns2`, its folder is already empty | Does not fail (2) | Already removed |
+| Case | Mode | Before | After |
+| --- | --- | --- | --- |
+| Namespace removed from the template | `GITLAB_DEPLOY` | Its entries stay in `deploy-plan.yml` | Its entries are dropped |
+| Namespace removed from the template | `LEGACY` without an SD | Its entries stay in `deploy-plan.yml`, its applications stay in `sd.yaml` | Dropped from both files |
+| Namespace removed from the template | `LEGACY` with an SD | The run fails if `sd.yaml` still has its applications | Dropped from both files, the run goes on |
+| Namespace renamed, same `deployPostfix` | `GITLAB_DEPLOY` | The old entries stay next to the new ones | The old entries are dropped, the new ones appear when the application is deployed |
+| Namespace renamed, same `deployPostfix` | `LEGACY` without an SD | The entries keep the old name | The old entries are dropped, the same applications are added in the new namespace |
+| `basic-exclusion-merge` with a `deployPostfix` that is not rendered | `LEGACY` with an SD | The run fails | Warns and skips the application |
 
-"Fails" is the error `Namespace '...' is absent from the environment instance`. Step 2 does not start after it.
+### CLEAN cases that change
+
+`GITLAB_DEPLOY` only. All of them have one cause: a name in `NAMESPACE_NAMES` has no folder in the Environment Instance.
+
+| Case | `NAMESPACE_NAMES` | Before | After | In the cluster after `CLEAN` (1) |
+| --- | --- | --- | --- | --- |
+| **C** Namespace `ns2` removed from the template, then a deploy | `ns2` | The run fails | Warns, the run goes on (2) | `ns2` keeps running |
+| **D1** Namespace `ns2` renamed, then a deploy | The old name | The run fails | Warns, the run goes on (2) | Both the old and the new one keep running |
+| **E** Mistyped name | The mistyped name | The run fails | Warns, nothing is cleaned (2) | Nothing changes |
+| **G** One existing and one absent name | `ns1;ns2` | The run fails, `ns1` is not cleaned either | Warns about `ns2`, cleans `ns1` | `ns1` is removed |
+
+### CLEAN cases that do not change
+
+| Case | `NAMESPACE_NAMES` | Behavior | In the cluster after `CLEAN` (1) |
+| --- | --- | --- | --- |
+| **A** `ns2` was in the last deploy | `ns2` | Its entries leave `deploy-plan.yml` | `ns2` is removed |
+| **B** `ns2` is in the template, the last deploy was of `ns1` only | `ns2` | Its entries leave `deploy-plan.yml` (2) | `ns2` keeps running |
+| **D2** `ns2` renamed, then a deploy | The new name | The entries of the new name leave `deploy-plan.yml` | The new one is removed, the old one keeps running |
+| **F** `ns2` is already cleaned | `ns2` | Warns, the plan does not change (2) | Already removed |
+
+"The run fails" in the `CLEAN` tables is the error `Namespace '...' is absent from the environment instance`.
 
 1. From reading the `argocd-dpg` code, not confirmed by a real run: it finds the folder of a namespace through
-   `mapping.yaml` in the Effective Set repository, and a deploy replaces that file with its own delta.
-2. From reading the `argocd-dpg` code, not confirmed by a real run: it logs a warning when there is nothing to clean.
+   `mapping.yaml` in the Effective Set repository, and a deploy replaces that file with its own delta. A namespace that
+   `mapping.yaml` does not list is not cleaned.
+2. From reading the `argocd-dpg` code, not confirmed by a real run: it logs a warning and does not fail when there is
+   nothing to clean.
 
 ## Contracts
 
