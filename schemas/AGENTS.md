@@ -17,6 +17,7 @@ All JSON schemas used for runtime validation of EnvGene objects. Validated via `
 | `cloud.schema.json` | `Cloud/cloud.yml` |
 | `tenant.schema.json` | `Tenant/tenant.yml` |
 | `composite-structure.schema.json` | `CompositeStructure/composite_structure.yml` |
+| `bg-domain.schema.json` | `bg_domain.yml` |
 | `paramset.schema.json` | ParameterSet files |
 | `resource-profile.schema.json` | ResourceProfile files |
 | `regdef.schema.json` | Registry Definition v1.0 |
@@ -32,6 +33,7 @@ All JSON schemas used for runtime validation of EnvGene objects. Validated via `
 | `application-manifest-v2.schema.json` | Application manifest v2 |
 | `env-template.sbom.schema.json` | Environment template SBOM |
 | `application.sbom.schema.json` | Application SBOM |
+| `solution-descriptor.schema.json` | Solution Descriptor. No code in this repository loads it |
 | `template-descriptor.schema.json` | Template Descriptor |
 | `custom-params.schema.json` | `CUSTOM_PARAMS` pipeline variable |
 | `env-inventory-content.schema.json` | `ENV_INVENTORY_CONTENT` pipeline variable |
