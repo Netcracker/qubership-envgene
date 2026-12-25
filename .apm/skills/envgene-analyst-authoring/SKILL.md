@@ -4,10 +4,8 @@ description: >-
   Run the analyst authoring phase for a qubership-envgene change: a thin orchestrator that sequences the
   authoring crafts over one settled exploration brief into a propose-ready hand-off - a committed change
   folder plus a hand-off pull request. Invoke it deliberately, by name, when an analyst is ready to author
-  a whole change from a settled brief and carry it to the hand-off. It is a process entry point with real
-  side effects - it drives sub-skills and ends in a commit and pull request behind a human gate - not a
-  reactive helper, so it is not meant to auto-fire from ambient phrasing, and auto-firing it would
-  double-trigger against the very crafts it applies. For a single artifact, work from its contract directly:
+  a whole change from a settled brief and carry it to the hand-off. Do not auto-fire it from ambient
+  phrasing: it drives sub-skills and ends in a commit and pull request behind a human gate. For a single artifact, work from its contract directly:
   the proposal and the specs follow the envgene-component schema's per-artifact instruction, served by
   `openspec instructions`. For the discovery that produces the brief, use
   envgene-explore. Never use it for
