@@ -111,12 +111,14 @@ Python packages, `modules/`:
   `docs/technical-design/instance-pipeline/steps/regdefv2-adapter.md`
 - `modules/dpg/` - `docs/technical-design/instance-pipeline/steps/process-deployment-plan.md`,
   `docs/technical-design/instance-pipeline/steps/warmup.md`, `docs/features/effective-set-generation.md`
-- `modules/envgene/` - the feature that uses the changed helper, then `docs/envgene-objects.md`,
-  `docs/envgene-configs.md`
-- `modules/envgene-shared/` - the feature that uses the changed helper
-  - `envgene_shared/crypto/` - `docs/features/credential-encryption.md`, `docs/how-to/credential-encryption.md`,
-    `docs/features/external-creds.md`, `docs/how-to/configure-secret-store.md`,
-    `docs/how-to/configure-external-credentials.md`, `docs/dev/designs/cred-store.md`
+- `modules/envgene-common/`, `modules/envgene-git/`, `modules/envgene-api/` - the feature that uses the changed
+  helper
+- `modules/envgene-yaml/`, `modules/envgene-models/`, `modules/envgene-instance/` - the feature that uses the changed
+  helper, then `docs/envgene-objects.md`, `docs/envgene-configs.md`
+- `modules/envgene-crypto/` - `docs/features/credential-encryption.md`, `docs/how-to/credential-encryption.md`,
+  `docs/dev/designs/cred-store.md`
+- `modules/envgene-creds/` - `docs/features/external-creds.md`, `docs/how-to/configure-secret-store.md`,
+  `docs/how-to/configure-external-credentials.md`
 - `modules/external-cred-provision/` - `docs/features/external-creds-provisioning-cli.md`,
   `docs/how-to/configure-external-credentials.md`, `docs/dev/external-cred-provision-pypi-publish-workflow.md`
 - `modules/sbom_generator/` - `docs/features/sbom-generation.md`, `docs/features/sbom.md`

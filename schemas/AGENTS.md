@@ -1,6 +1,6 @@
 # schemas — JSON Schemas for EnvGene Objects
 
-All JSON schemas used for runtime validation of EnvGene objects. Validated via `envgenehelper.yaml_helper.validate_yaml_by_scheme_or_fail()` and `envgenehelper.config_helper`.
+All JSON schemas used for runtime validation of EnvGene objects. Validated via `envgene.yaml.schema.validate_yaml_by_scheme_or_fail()`.
 
 ## Schema Index
 
@@ -44,4 +44,4 @@ The SBOM generator uses `generated-application.sbom.schema.json`, which preserve
 without serial numbers or timestamps. `application.sbom.schema.json` keeps its separate contract.
 `solution.sbom.schema.json` also lives in this directory.
 
-Schema files are loaded from this directory through `JSON_SCHEMAS_DIR`. Runtime images use `/schemas`. Validation is performed via `envgene_shared.utils.yaml_utils.validate_yaml_by_scheme_or_fail`.
+Schema files are loaded from this directory through `JSON_SCHEMAS_DIR`. Runtime images use `/schemas`.
