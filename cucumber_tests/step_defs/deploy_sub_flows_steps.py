@@ -98,14 +98,25 @@ def given_committed_namespace(workspace: EnvGeneWorkspace, namespace: str, deplo
     definition.write_text(yaml.safe_dump({"name": namespace}), encoding="utf-8")
 
 
-@given(parsers.parse('the committed BG Domain has origin "{origin}" and peer "{peer}"'))
-def given_committed_bg_domain(workspace: EnvGeneWorkspace, origin: str, peer: str):
-    (_env_dir(workspace) / "bg_domain.yml").write_text(yaml.safe_dump({
-        "name": f"{workspace.env_name}-bg-domain", "type": "bgdomain",
-        "originNamespace": {"name": origin, "type": "namespace"},
-        "peerNamespace": {"name": peer, "type": "namespace"},
-        "controllerNamespace": {"name": f"{workspace.env_name}-controller", "type": "namespace"},
-    }), encoding="utf-8")
+def _solution_descriptor_path(workspace: EnvGeneWorkspace):
+    return _env_dir(workspace) / "Inventory" / "solution-descriptor" / "sd.yaml"
+
+
+@given(parsers.parse('the committed Solution Descriptor has "{version}" for deployPostfix "{deploy_postfix}"'))
+def given_committed_sd_application(workspace: EnvGeneWorkspace, version: str, deploy_postfix: str):
+    sd_path = _solution_descriptor_path(workspace)
+    sd_path.parent.mkdir(parents=True, exist_ok=True)
+    solution_descriptor = yaml.safe_load(sd_path.read_text(encoding="utf-8")) if sd_path.is_file() else {
+        "version": "2.1", "type": "solutionDeploy", "deployMode": "composite", "applications": []}
+    solution_descriptor["applications"].append({"version": version, "deployPostfix": deploy_postfix})
+    sd_path.write_text(yaml.safe_dump(solution_descriptor, sort_keys=False), encoding="utf-8")
+
+
+@then(parsers.parse('the committed Solution Descriptor lists only "{version}"'))
+def then_committed_sd_lists_only(workspace: EnvGeneWorkspace, version: str):
+    solution_descriptor = yaml.safe_load(_solution_descriptor_path(workspace).read_text(encoding="utf-8"))
+    versions = [app["version"] for app in solution_descriptor["applications"]]
+    assert versions == [version], f"Expected only '{version}' in sd.yaml, got {versions}"
 
 
 @given(parsers.parse(
@@ -146,7 +157,7 @@ def then_deploy_plan_has_no_namespace(workspace: EnvGeneWorkspace, namespace: st
     assert not matches, f"Expected no deploy-plan.yml entry for namespace '{namespace}', found {matches}"
 
 
-@then(parsers.parse('the deploy plan has {count:d} entries for deployPostfix "{deploy_postfix}"'))
+@then(parsers.parse('the deploy plan has exactly {count:d} entry for deployPostfix "{deploy_postfix}"'))
 def then_deploy_plan_postfix_count(workspace: EnvGeneWorkspace, count: int, deploy_postfix: str):
     entries = _read_yaml_list(_env_dir(workspace) / "Inventory" / "deploy-plan.yml")
     matches = [entry for entry in entries if entry.get("deployPostfix") == deploy_postfix]

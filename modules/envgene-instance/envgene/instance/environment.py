@@ -400,8 +400,6 @@ def get_namespaces(env_dir: Path | None = None) -> list[NamespaceFile]:
 
 
 def get_namespace_map_from_instance(env_dir: Path | None = None) -> dict:
-    """The namespace map of the committed Environment Instance, in the shape the template render gives:
-    deployPostfix -> name, or deployPostfix -> {origin, peer} for a Blue-Green pair."""
     namespace_map: dict = {}
     for ns in get_namespaces(env_dir):
         if ns.role in (NamespaceRole.ORIGIN, NamespaceRole.PEER):

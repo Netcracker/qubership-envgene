@@ -50,8 +50,6 @@ Feature: Deploy sub-flows - deploy.md
     And the effective set cleanup mapping contains namespace "test-env-core"
     And the effective set folder "cleanup/bss" contains file "parameters.yaml"
     And the effective set cleanup mapping contains namespace "test-env-bss"
-    # The namespace map is computed once, by deploy_postfix_namespace_map, for LEGACY as well:
-    # process_sd and the SD migration read it from that step.
     And the pipeline step "deploy_postfix_namespace_map" has status "SUCCESS"
     And the pipeline step "process_deployment_plan" has status "SKIPPED"
     And the pipeline step "warmup" has status "SKIPPED"
@@ -83,36 +81,42 @@ Feature: Deploy sub-flows - deploy.md
     And the SBOM directory "app1" contains the file "app1-1.0.0-20261027.123456-1.sbom.json"
 
   # ── Removed and renamed namespaces ───────────────────────────────────────────
-  # openspec change reconcile-removed-namespaces. The saved deploy-plan.yml follows the namespaces
-  # the Environment Template renders in this run; the template here renders core and bss only.
-  # The unit owners of the other scenarios are in scripts/tests/pipeline/test_namespace_reconcile.py
-  # and modules/envgene/envgenehelper/test_deploy_plan_adapter.py.
 
   Scenario: LEGACY run without an incoming SD after a namespace is removed
     Given the workspace is initialized with test data from "e2e/uc_deploy_legacy_sd"
     And the committed environment instance has namespace "test-env-legacy" for deployPostfix "legacy"
+    And the committed Solution Descriptor has "app1:1.0" for deployPostfix "core"
+    And the committed Solution Descriptor has "legacy-app:1.0" for deployPostfix "legacy"
     And the saved deploy plan has "app1:1.0" for deployPostfix "core" in namespace "test-env-core"
     And the saved deploy plan has "legacy-app:1.0" for deployPostfix "legacy" in namespace "test-env-legacy"
     And the pipeline parameter "ENV_BUILDER" is set to "true"
+    And the pipeline parameter "GENERATE_EFFECTIVE_SET" is set to "true"
     When the unified pipeline orchestrator runs
     Then the orchestrator completes successfully
     And the pipeline step "deploy_postfix_namespace_map" has status "SUCCESS"
     And the pipeline step "reconcile_deploy_plan" has status "SUCCESS"
+    And the pipeline step "generate_effective_set" has status "SUCCESS"
     And the namespace map does not contain "legacy"
     And the deploy plan has no entry for namespace "test-env-legacy"
     And the deploy plan contains an entry for namespace "test-env-core" with version "app1:1.0"
-    And the pipeline log contains "deployPostfix 'legacy' is no longer rendered"
+    And the committed Solution Descriptor lists only "app1:1.0"
+    And the effective set cleanup mapping contains namespace "test-env-core"
 
   Scenario: LEGACY run without an incoming SD after a namespace is renamed
     Given the workspace is initialized with test data from "e2e/uc_deploy_legacy_sd"
     And the committed environment instance has namespace "test-env-core-old" for deployPostfix "core"
+    And the committed Solution Descriptor has "app1:1.0" for deployPostfix "core"
     And the saved deploy plan has "app1:1.0" for deployPostfix "core" in namespace "test-env-core-old"
     And the pipeline parameter "ENV_BUILDER" is set to "true"
+    And the pipeline parameter "GENERATE_EFFECTIVE_SET" is set to "true"
     When the unified pipeline orchestrator runs
     Then the orchestrator completes successfully
+    And the pipeline step "generate_effective_set" has status "SUCCESS"
     And the namespace map contains "core" as "test-env-core"
     And the deploy plan has no entry for namespace "test-env-core-old"
     And the deploy plan contains an entry for namespace "test-env-core" with version "app1:1.0"
+    And the committed Solution Descriptor lists only "app1:1.0"
+    And the effective set cleanup mapping contains namespace "test-env-core"
 
   Scenario: GITLAB_DEPLOY run after a namespace is removed
     Given the workspace is initialized with test data from "e2e/uc_deploy"
@@ -132,26 +136,12 @@ Feature: Deploy sub-flows - deploy.md
     Given the workspace is initialized with test data from "e2e/uc_deploy"
     And the committed environment instance has namespace "test-env-core-old" for deployPostfix "core"
     And the saved deploy plan has "app1:0.9" for deployPostfix "core" in namespace "test-env-core-old"
+    And the saved deploy plan has "other-app:1.0" for deployPostfix "core" in namespace "test-env-core-old"
     And the pipeline parameter "PIPELINE_TYPE" is set to "GITLAB_DEPLOY"
     And the pipeline parameter "OPERATION_TYPE" is set to "DEPLOY"
     And the pipeline parameter "APPLICATION_VERSIONS" is set to a Solution Descriptor with deployPostfix "core" for "app1:1.0"
     When the unified pipeline orchestrator runs
     Then the orchestrator completes successfully
     And the namespace map contains "core" as "test-env-core"
-    And the deploy plan has 1 entries for deployPostfix "core"
+    And the deploy plan has exactly 1 entry for deployPostfix "core"
     And the deploy plan contains an entry for namespace "test-env-core" with version "app1:1.0"
-
-  Scenario: Blue-Green peer renamed keeps the saved entry on peer
-    Given the workspace is initialized with test data from "e2e/uc_bgd_deploy"
-    And the committed BG Domain has origin "test-env-bss-origin" and peer "test-env-bss-peer-old"
-    And the saved deploy plan has "app1:0.9" for deployPostfix "bss" in namespace "test-env-bss-peer-old"
-    And the pipeline parameter "PIPELINE_TYPE" is set to "GITLAB_DEPLOY"
-    And the pipeline parameter "OPERATION_TYPE" is set to "DEPLOY"
-    And the pipeline parameter "APPLICATION_VERSIONS" is set to "test-env-bss-origin:app1:1.0"
-    When the unified pipeline orchestrator runs
-    Then the orchestrator completes successfully
-    And the namespace map contains "bss" with origin "test-env-bss-origin" and peer "test-env-bss-peer"
-    And the deploy plan has no entry for namespace "test-env-bss-peer-old"
-    And the deploy plan contains an entry for namespace "test-env-bss-peer" with version "app1:0.9"
-    And the deploy plan contains an entry for namespace "test-env-bss-origin" with version "app1:1.0"
-

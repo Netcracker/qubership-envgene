@@ -9,7 +9,6 @@ from os import getenv
 from pathlib import Path
 
 from envgene.common.logging import install_excepthook, logger, CustomFormatter
-from envgene.yaml.io import openYaml
 from envgene.crypto.cred_store import open_cred_store
 from envgene.crypto.sops import merge_pipeline_age_key_into_public_keys
 from envgene.common.logging import log_section, colorize, colorize_segment, banner
@@ -26,7 +25,8 @@ from envgene.instance.store import open_current_env_instance_store
 from envgene.plugins.engine import PluginEngine
 from envgene.instance.effective_set import (GenerationMode, resolve_partial_merge_mode, is_committed_sd_enabled,
                                             apply_no_sd_mode, ES_DIR_NAME)
-from envgene.instance.sd import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir, calculate_merge_mode, MergeType
+from envgene.instance.sd import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir, calculate_merge_mode, MergeType, \
+    remove_unrendered_applications
 
 from bg_manage.bg_manage import run_change_bg_state, run_warmup
 from build_env.appregdef_render import run_appregdef_render
@@ -197,20 +197,16 @@ class MigrateSdToDeployPlanStep(PipelineStep):
         return needs_migration
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
-        # An application the incoming SD brings must have a rendered deployPostfix; a stale one of the
-        # committed sd.yaml, or one basic-exclusion-merge removes, is skipped when the template removed it.
-        merge_mode = calculate_merge_mode(ctx.params.get("SD_REPO_MERGE_MODE"),
-                                          calculate_sd_delta(ctx.params.get("SD_DELTA")))
-        has_delta = get_sd_dir().joinpath(DELTA_SD_FILE_NAME).is_file()
-        incoming_only = ctx.has_sd_input() and (merge_mode == MergeType.REPLACE or not has_delta)
-        sd_skip = frozenset() if incoming_only else ctx.removed_postfixes
-        delta_skip = ctx.removed_postfixes if merge_mode == MergeType.BASIC_EXCLUSION else frozenset()
+        if OperationType(ctx.params.get('OPERATION_TYPE')) != OperationType.DEPLOY:
+            ctx.namespace_by_deploy_postfix = get_namespace_map_from_instance()
+        is_exclusion = ctx.has_sd_input() and calculate_merge_mode(
+            ctx.params.get("SD_REPO_MERGE_MODE"), calculate_sd_delta(ctx.params.get("SD_DELTA"))
+        ) == MergeType.BASIC_EXCLUSION
 
         ctx.deploy_plan_delta = adapt_sd_to_deploy_plan(
             ctx.namespace_by_deploy_postfix, DELTA_SD_FILE_NAME, output_path=EnvgeneDeployPlan.delta_path(),
-            removed_postfixes=delta_skip)
-        ctx.deploy_plan = adapt_sd_to_deploy_plan(ctx.namespace_by_deploy_postfix, SD_FILE_NAME,
-                                                  removed_postfixes=sd_skip)
+            skip_unrendered=is_exclusion)
+        ctx.deploy_plan = adapt_sd_to_deploy_plan(ctx.namespace_by_deploy_postfix, SD_FILE_NAME)
 
 
 class SetTemplateVersionStep(PipelineStep):
@@ -265,25 +261,13 @@ class DeployPostfixNamespaceMapStep(PipelineStep):
         return "deploy_postfix_namespace_map"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        # CLEAN does not render namespaces, so it keeps the namespace-map.yml already in the
-        # instance repository and validates NAMESPACE_NAMES against it.
         return OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
-        # env_build rebuilds the instance from the template only with ENV_BUILDER or in GITLAB_DEPLOY;
-        # otherwise the committed instance is what this run deploys to
-        instance_map = get_namespace_map_from_instance()
         if ctx.is_gitlab_deploy() or ctx.params.get('ENV_BUILDER'):
             ctx.namespace_by_deploy_postfix = compute_namespace_map()
         else:
-            ctx.namespace_by_deploy_postfix = instance_map
-        # read before process_sd changes sd.yaml
-        committed_sd = openYaml(get_sd_dir().joinpath(SD_FILE_NAME), safe_load=True, allow_default=True,
-                                default_yaml=dict) or {}
-        known = (set(instance_map)
-                 | {entity.deploy_postfix for entity in ctx.deploy_plan.entities if entity.deploy_postfix}
-                 | {app.get("deployPostfix") for app in committed_sd.get("applications", []) if app.get("deployPostfix")})
-        ctx.removed_postfixes = frozenset(known - set(ctx.namespace_by_deploy_postfix))
+            ctx.namespace_by_deploy_postfix = get_namespace_map_from_instance()
 
 
 class ReconcileDeployPlanStep(PipelineStep):
@@ -292,14 +276,20 @@ class ReconcileDeployPlanStep(PipelineStep):
         return "reconcile_deploy_plan"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        return DeployPostfixNamespaceMapStep().should_run(ctx)
+        return OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
-        if not ctx.deploy_plan.entities:
-            return
-        # bg_domain.yml is still the one of the previous run here: env_build rewrites it later
-        reconcile_deploy_plan(ctx.deploy_plan, ctx.namespace_by_deploy_postfix, get_bgd_object())
-        ctx.deploy_plan.write()
+        is_legacy = not ctx.is_gitlab_deploy()
+        reconciled_plan = reconcile_deploy_plan(
+            ctx.deploy_plan, ctx.namespace_by_deploy_postfix, get_bgd_object(), add_renamed=is_legacy)
+        if reconciled_plan is not ctx.deploy_plan:
+            ctx.deploy_plan = reconciled_plan
+            ctx.deploy_plan.write()
+        if is_legacy:
+            blue_green_postfixes = {
+                postfix for postfix, namespace in get_namespace_map_from_instance().items()
+                if isinstance(namespace, dict)}
+            remove_unrendered_applications(ctx.namespace_by_deploy_postfix, blue_green_postfixes)
 
 
 class ProcessDeploymentPlanStep(PipelineStep):

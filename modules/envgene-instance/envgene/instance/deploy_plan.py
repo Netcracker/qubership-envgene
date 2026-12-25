@@ -1,6 +1,7 @@
 """Deploy plan model of EnvGene and the SD to deploy plan adapter."""
 from os import getenv
 from pathlib import Path
+from dpg.v1.cmd import DeploymentPlanGeneratorCommand
 from dpg.v1.internal.deployment_plan.models import DeployPlan, DeployPlanEntity, \
     GenerationType  # noqa: F401 - re-exported
 
@@ -61,7 +62,7 @@ def resolve_namespace_entry(namespace_entry, bg_ns_target, deploy_postfix: str):
 
 def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = SD_FILE_NAME,
                             output_path: Path = None,
-                            removed_postfixes: frozenset[str] = frozenset()) -> EnvgeneDeployPlan:
+                            skip_unrendered: bool = False) -> EnvgeneDeployPlan:
     sd_path = get_sd_dir().joinpath(file_name)
     sd_data = openYaml(sd_path, safe_load=True, allow_default=True, default_yaml=dict) or {}
     apps = sd_data.get("applications", [])
@@ -77,9 +78,9 @@ def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = 
     for app in apps:
         deploy_postfix = app.get("deployPostfix")
         namespace = namespace_by_deploy_postfix.get(deploy_postfix)
-        if namespace is None and deploy_postfix in removed_postfixes:
-            logger.warning(f"deployPostfix '{deploy_postfix}' is no longer rendered by the Environment Template - "
-                           f"skipping '{app.get('version')}' of {file_name}")
+        if namespace is None and skip_unrendered:
+            logger.warning(f"deployPostfix '{deploy_postfix}' is not rendered by the Environment Template: the template "
+                           f"removed it, or the name is mistyped - skipping '{app.get('version')}' of {file_name}")
             continue
         if namespace is None:
             raise ReferenceError(
@@ -93,14 +94,8 @@ def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = 
     return deploy_plan
 
 
-def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict,
-                          committed_bgd: dict | None = None) -> EnvgeneDeployPlan:
-    """Follow the namespaces the Environment Template renders in this run.
-
-    An entry of a removed deployPostfix is dropped, an entry of a renamed namespace gets the new name, and a renamed
-    entry that duplicates one already in the new namespace is dropped. For a Blue-Green pair the side of an entry is
-    read from the BG Domain committed by the previous run, never from BG_NS_TARGET.
-    """
+def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict, committed_bgd: dict,
+                          add_renamed: bool) -> EnvgeneDeployPlan:
     if not saved_plan.entities:
         return saved_plan
     if not namespace_map:
@@ -109,81 +104,40 @@ def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict,
             "namespaces - refusing to treat every namespace as removed. Check the Environment "
             "Template rendering."
         )
-    committed_bgd = committed_bgd or {}
 
-    kept: list[DeployPlanEntity] = []
-    moved: list[tuple[DeployPlanEntity, str]] = []  # (entity with its new namespace, old namespace)
-    for entity in saved_plan.entities:
-        postfix = entity.deploy_postfix
-        if not postfix:
-            kept.append(entity)
-            continue
-        if postfix not in namespace_map:
-            logger.warning(f"deployPostfix '{postfix}' is no longer rendered by the Environment Template - "
-                           f"dropping '{entity.version}' in namespace '{entity.namespace}'")
-            continue
-        new_name = _rendered_namespace(entity, namespace_map[postfix], committed_bgd)
-        if new_name is None:
-            logger.warning(f"Cannot tell origin or peer of namespace '{entity.namespace}' for Blue-Green "
-                           f"deployPostfix '{postfix}' - dropping '{entity.version}'")
-            continue
-        if new_name == entity.namespace and not _left_a_pair(entity, namespace_map[postfix], committed_bgd):
-            kept.append(entity)
-            continue
-        old_name = entity.namespace
-        entity.namespace = new_name
-        moved.append((entity, old_name))
+    rendered_names = set()
+    for rendered in namespace_map.values():
+        rendered_names.update(rendered.values() if isinstance(rendered, dict) else [rendered])
 
-    kept_ids = {entity._id for entity in kept}
-    by_id: dict[str, list[tuple[DeployPlanEntity, str]]] = {}
-    for entity, old_name in moved:
-        by_id.setdefault(entity._id, []).append((entity, old_name))
+    stale_entities = [
+        entity for entity in saved_plan.entities
+        if entity.namespace not in rendered_names
+        and get_namespace_role(entity.namespace, committed_bgd) == NamespaceRole.COMMON
+        and not isinstance(namespace_map.get(entity.deploy_postfix), dict)
+    ]
+    if not stale_entities:
+        return saved_plan
 
-    reconciled: set[int] = set()
-    for group in by_id.values():
-        entity, old_name = group[0]
-        if entity._id in kept_ids:
-            for duplicate, duplicate_old in group:
-                logger.warning(f"'{duplicate.version}' moves from renamed namespace '{duplicate_old}' to "
-                               f"'{duplicate.namespace}', which already has it - dropping the moved entry")
-            continue
-        if _is_both_sides_of_a_pair(group, committed_bgd):
-            dropped = ", ".join(f"'{e.version}' in '{old}'" for e, old in group)
-            logger.warning(f"Blue-Green pair of deployPostfix '{entity.deploy_postfix}' became namespace "
-                           f"'{entity.namespace}' - dropping {dropped}, the saved plan does not tell which "
-                           f"version is current. Pass the application in APPLICATION_VERSIONS to deploy it again")
-            continue
-        if old_name != entity.namespace:
-            logger.warning(f"Namespace of deployPostfix '{entity.deploy_postfix}' is renamed '{old_name}' -> "
-                           f"'{entity.namespace}' - updating '{entity.version}'")
-        reconciled.add(id(entity))
-        for duplicate, duplicate_old in group[1:]:
-            logger.warning(f"'{duplicate.version}' from '{duplicate_old}' duplicates '{entity.version}' in "
-                           f"'{entity.namespace}' - dropping it")
+    new_name_by_stale_namespace = {
+        entity.namespace: namespace_map.get(entity.deploy_postfix) for entity in stale_entities}
+    for stale_namespace, new_name in new_name_by_stale_namespace.items():
+        reason = f"is renamed to '{new_name}'" if new_name else "is removed"
+        logger.warning(f"Namespace '{stale_namespace}' {reason} in the Environment Template - dropping its entries "
+                       f"from {DEPLOY_PLAN_FILE_NAME}")
 
-    # DeployPlanEntity compares by its _id, so the kept entries are tracked by object identity
-    survivors = {id(entity) for entity in kept} | reconciled
-    saved_plan.entities = [entity for entity in saved_plan.entities if id(entity) in survivors]
-    return saved_plan
+    entities = DeploymentPlanGeneratorCommand.filter(
+        deploy_plan=saved_plan,
+        namespace_filter=";".join(f"!{namespace}" for namespace in new_name_by_stale_namespace),
+        output_file=EnvgeneDeployPlan.path(),
+    ).entities
 
+    if add_renamed:
+        for entity in stale_entities:
+            new_name = namespace_map.get(entity.deploy_postfix)
+            if new_name is None:
+                continue
+            renamed_entity = entity.model_copy(update={"namespace": new_name})
+            if renamed_entity not in entities:
+                entities.append(renamed_entity)
 
-def _rendered_namespace(entity: DeployPlanEntity, map_entry, committed_bgd: dict) -> str | None:
-    if not isinstance(map_entry, dict):
-        return map_entry
-    if entity.namespace in map_entry.values():
-        return entity.namespace
-    role = get_namespace_role(entity.namespace, committed_bgd)
-    if role == NamespaceRole.COMMON:
-        return None
-    return map_entry.get(role.name.lower())
-
-
-def _left_a_pair(entity: DeployPlanEntity, map_entry, committed_bgd: dict) -> bool:
-    """A common namespace that replaced a pair, and the entry was on a side of that pair."""
-    return (not isinstance(map_entry, dict)
-            and get_namespace_role(entity.namespace, committed_bgd) != NamespaceRole.COMMON)
-
-
-def _is_both_sides_of_a_pair(group: list[tuple[DeployPlanEntity, str]], committed_bgd: dict) -> bool:
-    roles = {get_namespace_role(old_name, committed_bgd) for _, old_name in group}
-    return {NamespaceRole.ORIGIN, NamespaceRole.PEER} <= roles
+    return EnvgeneDeployPlan(entities=entities)

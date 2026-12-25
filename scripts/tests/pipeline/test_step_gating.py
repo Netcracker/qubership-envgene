@@ -192,23 +192,10 @@ class TestStepGating:
         ("LEGACY", "CLEAN", "", False),
         ("LEGACY", "BGD", "warmup", False),
     ])
-    def test_deploy_postfix_namespace_map_gating(self, pipeline_type, operation, bgd_operation, expected):
+    def test_namespace_map_and_reconcile_gating(self, pipeline_type, operation, bgd_operation, expected):
         ctx = _ctx(PIPELINE_TYPE=pipeline_type, OPERATION_TYPE=operation, BGD_OPERATION=bgd_operation)
 
         assert DeployPostfixNamespaceMapStep().should_run(ctx) == expected
-
-    @pytest.mark.unit
-    @pytest.mark.parametrize("pipeline_type, operation, bgd_operation, expected", [
-        (GITLAB_DEPLOY, "DEPLOY", "", True),
-        (GITLAB_DEPLOY, "CLEAN", "", False),
-        (GITLAB_DEPLOY, "BGD", "warmup", False),
-        ("LEGACY", "DEPLOY", "", True),
-        ("LEGACY", "CLEAN", "", False),
-        ("LEGACY", "BGD", "warmup", False),
-    ])
-    def test_reconcile_step_gating(self, pipeline_type, operation, bgd_operation, expected):
-        ctx = _ctx(PIPELINE_TYPE=pipeline_type, OPERATION_TYPE=operation, BGD_OPERATION=bgd_operation)
-
         assert orchestrator.ReconcileDeployPlanStep().should_run(ctx) == expected
 
     @pytest.mark.parametrize("pipeline_type, operation", [

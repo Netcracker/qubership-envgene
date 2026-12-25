@@ -37,8 +37,6 @@ class PipelineParametersHandler(BaseModel):
     es_generation_mode: GenerationMode = GenerationMode.PARTIAL
     partial_merge_mode: PartialMergeMode | None = None
     namespace_by_deploy_postfix: dict = Field(default_factory=dict)
-    # deployPostfix values known before this run that the Environment Template no longer renders
-    removed_postfixes: frozenset[str] = Field(default_factory=frozenset)
     deploy_plan: EnvgeneDeployPlan = Field(default_factory=lambda: EnvgeneDeployPlan.read())
     deploy_plan_delta: EnvgeneDeployPlan = Field(default_factory=lambda: EnvgeneDeployPlan(entities=[]))
     work_dir: Path = Field(default_factory=lambda: Path(getenv('CI_PROJECT_DIR')))
