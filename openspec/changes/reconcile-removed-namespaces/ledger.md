@@ -141,3 +141,4 @@
 | 2026-12-25 21:28 | review | - | - | minor not fixed: SD_STEPS of test_namespace_reconcile.py copies the step order (the list is inside a function, BDD runs the real order); the ENV_BUILDER hint also shows in GITLAB_DEPLOY; the dpg filter log is the one log text a unit test checks, because the log is the requirement |
 | 2026-12-25 21:30 | verify | `pytest scripts/tests` | 1 | 69 failures and errors, the same ones as on e14a7eb1, no new; test_namespace_reconcile.py and the rest of pipeline pass @ 8782c7c2 |
 | 2026-12-25 22:44 | verify | GitHub Actions run 51813737462 | 0 | E2E BDD 233 passed, 11 skipped; unit tests, lint, link check and image builds green @ a09e9ce1; later commits change only tests and documents |
+| 2026-12-26 00:01 | review | - | - | gate: review confirmed by miyamuraga (chat) @ 34cb46d2; envgene-reviewer ready with fixes, 0 critical, 0 important, 2 minor open |

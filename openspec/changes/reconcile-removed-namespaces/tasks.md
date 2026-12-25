@@ -65,8 +65,8 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 
 ## 7. Documentation
 
-- [ ] 7.1 Update the Instance pipeline flow, the step designs, and the SD processing feature doc with the
+- [x] 7.1 Update the Instance pipeline flow, the step designs, and the SD processing feature doc with the
   reconciliation and the skip rules. Verified by the docs stage.
-- [ ] 7.2 State in `docs/technical-design/instance-pipeline/sub-flows/clean.md`, `docs/features/clean.md`, and under
+- [x] 7.2 State in `docs/technical-design/instance-pipeline/sub-flows/clean.md`, `docs/features/clean.md`, and under
   `NAMESPACE_NAMES` in `docs/instance-pipeline-parameters.md` the known limitation: `CLEAN` of a namespace that a deploy
   already removed fails, so `CLEAN` runs before the template changes. Verified by the docs stage.

@@ -291,10 +291,11 @@ The env-prepare `EnvPrepareReport` `steps` item fields:
    3. EnvGene sets the env-prepare stage `data` to the `EnvPrepareReport`. The Instance pipeline records
       one result per registered step in fixed run order: `get_passport`, `credential_rotation`,
       `change_bg_state`, `warmup`, `env_inventory_generation`, `set_template_version`, `appregdef_render`,
-      `regdefv2_adapter`, `deploy_postfix_namespace_map`, `process_sd`, `migrate_sd_to_deploy_plan`,
-      `process_deployment_plan`, `env_build`, `generate_effective_set`, `git_commit`, `CMDB_import`,
-      `argo_dpg_extension`. It then records `copy_env_artifact`. For each step, the Instance pipeline
-      records `name`, `status` (`SUCCESS`, `FAILED`, or `SKIPPED`), and `time` when the step ran.
+      `regdefv2_adapter`, `deploy_postfix_namespace_map`, `process_sd`, `reconcile_deploy_plan`,
+      `migrate_sd_to_deploy_plan`, `process_deployment_plan`, `env_build`, `generate_effective_set`,
+      `git_commit`, `CMDB_import`, `argo_dpg_extension`. It then records `copy_env_artifact`. For each step, the
+      Instance pipeline records `name`, `status` (`SUCCESS`, `FAILED`, or `SKIPPED`), and `time` when the
+      step ran.
 
    4. EnvGene recomputes `data.status` from the stage rollup and mirrors it to the envelope `status`.
 
