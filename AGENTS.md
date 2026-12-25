@@ -41,7 +41,7 @@ The Instance pipeline has two jobs (`docs/envgene-pipelines.md`). `env-prepare` 
 
 | Directory | Purpose |
 | ----------- | --------- |
-| `scripts/` | The steps of the `env-prepare` job: `pipeline/` (orchestrator + params), `build_env/`, `cloud_passport/`, `creds_rotation/`, `effective_set/`, `bg_manage/`, `inventory/`, `sd/`, `build_template/`, `utils/`, `tests/`, `git_commit/` (`git_commit.py`); also `report.py` (moved here from `build_envgene/scripts/`) |
+| `scripts/` | The steps of the `env-prepare` job: `pipeline/` (orchestrator + params), `build_env/`, `cloud_passport/`, `creds_rotation/`, `effective_set/`, `bg_manage/`, `inventory/`, `sd/`, `build_template/`, `utils/`, `tests/`, `git_commit/` (`git_commit.py`); also `report.py` |
 | `modules/envgene-*/` | The `envgene` package, split into distributions — see [Python module layout](#python-module-layout) |
 | `modules/dpg/` | `deploy-plan-generator` pip package, package `dpg`, console script `dpg` — computes the deployment plan; used by `scripts/deployment_plan/` and `scripts/bg_manage/`; `src`-layout |
 | `modules/sbom_generator/` | `sbom_generator` pip package — generates the application SBOMs from the DD and the application chart; used by `scripts/effective_set/` |
@@ -180,6 +180,13 @@ The stage order and its gates are defined in the `envgene-orchestration` skill. 
   stage too: `design: skipped, no contract change` or `design: skipped, harness mode`).
 - The component design (`openspec/changes/<id>/component-design.md`) is the one design artifact the component writes. An upstream `design.md` is read-only input. The component design defines every contract ID it lists, and the plan covers each of them.
 
+## Changing agent instructions
+
+Before you change a skill, an agent or an `AGENTS.md`, load the `agent-instruction-authoring` skill. A changed rule is
+then reviewed by a fresh agent that does not know why it changed. In the change flow the `instructions` axis of
+`envgene-review` does it. Outside the flow, dispatch one agent with that axis of
+`.claude/skills/envgene-review/references/axes.md` and the diff. A fix of spelling, wrapping or a path needs no review.
+
 ## Code review
 
 Before any code review in this repository, load the `envgene-code-review` skill
@@ -219,7 +226,7 @@ done
 (cd modules/sbom_generator && python -m pytest)
 ```
 
-The single-job pipeline scripts under `scripts/` (including `git_commit.py`/`report.py`, formerly under `build_envgene/scripts/`) are tested from the repository root the same way:
+The single-job pipeline scripts under `scripts/` are tested from the repository root the same way:
 
 ```bash
 PYTHONPATH=".:./scripts" python -m pytest scripts/tests/
@@ -264,6 +271,13 @@ docker run --rm -e RUN_LOCAL=true --env-file .github/super-linter.env -v "$(pwd)
 ```
 
 Not run in every environment: without Docker, record `lint: not run: no docker` in the ledger.
+
+The skills, the agents and the `AGENTS.md` files are checked separately, because super-linter excludes `.apm/`. A path
+that an instruction names on purpose without having it goes into `.github/skill-paths-allow.txt` with its reason:
+
+```bash
+python .github/scripts/check_skills.py
+```
 
 The import layers of the `envgene` package are checked separately, from the repository root, after the local
 distributions are installed:
