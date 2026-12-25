@@ -17,9 +17,9 @@
 | 2026-11-12 10:00 | propose | `openspec validate <id> --strict --no-interactive` | 0 | valid @ 3f2a9c1 |
 | 2026-11-12 14:30 | propose | - | - | gate: proposal approved by <owner> on MR !n @ 3f2a9c1 |
 | 2026-11-12 15:00 | design | - | - | gate: approach B accepted by <developer> (component-design.md @ 9b0e4d2) |
-| 2026-11-12 15:20 | implement | `python -m pytest modules/envgene/envgenehelper -k X` | 1 | red: 2 failures, function missing |
-| 2026-11-12 15:41 | implement | `python -m pytest modules/envgene/envgenehelper -k X` | 0 | green: 2 tests @ 9b0e4d2 |
-| 2026-11-12 17:10 | verify | `cd modules/envgene/envgenehelper && python -m pytest` | 0 | 412 passed, baseline 405 @ 7c01d2e |
+| 2026-11-12 15:20 | implement | `python -m pytest modules/envgene-yaml/tests -k X` | 1 | red: 2 failures, function missing |
+| 2026-11-12 15:41 | implement | `python -m pytest modules/envgene-yaml/tests -k X` | 0 | green: 2 tests @ 9b0e4d2 |
+| 2026-11-12 17:10 | verify | `cd modules/envgene-yaml && python -m pytest tests` | 0 | 412 passed, baseline 405 @ 7c01d2e |
 ```
 
 | column | what goes in |

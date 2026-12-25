@@ -42,8 +42,7 @@ The Instance pipeline has two jobs (`docs/envgene-pipelines.md`). `env-prepare` 
 | Directory | Purpose |
 | ----------- | --------- |
 | `scripts/` | The steps of the `env-prepare` job: `pipeline/` (orchestrator + params), `build_env/`, `cloud_passport/`, `creds_rotation/`, `effective_set/`, `bg_manage/`, `inventory/`, `sd/`, `build_template/`, `utils/`, `tests/`, `git_commit/` (`git_commit.py`); also `report.py` (moved here from `build_envgene/scripts/`) |
-| `modules/envgene/` | `envgenehelper` pip package — core Python library shared by all modules |
-| `modules/envgene-shared/` | `envgene_shared` pip package — credential discovery, encryption and decryption, and common utilities; every other Python module depends on it |
+| `modules/envgene-*/` | The `envgene` package, split into distributions — see [Python module layout](#python-module-layout) |
 | `modules/dpg/` | `deploy-plan-generator` pip package, package `dpg`, console script `dpg` — computes the deployment plan; used by `scripts/deployment_plan/` and `scripts/bg_manage/`; `src`-layout |
 | `modules/sbom_generator/` | `sbom_generator` pip package — generates the application SBOMs from the DD and the application chart; used by `scripts/effective_set/` |
 | `modules/artifact-searcher/` | `artifact_searcher` pip package — async Maven artifact URL resolver (multi-cloud auth) |
@@ -54,38 +53,34 @@ The Instance pipeline has two jobs (`docs/envgene-pipelines.md`). `env-prepare` 
 | `schemas/` | JSON schemas for all EnvGene objects (validated at runtime) |
 | `docs/` | Comprehensive documentation — start with `docs/envgene-objects.md` and `docs/envgene-configs.md` |
 
-**Removed from `main` in this branch** (no directory exists here for these; superseded by the single-job consolidation): the standalone `base_modules/`, top-level `creds_rotation/`, and `python/integration/` modules were dissolved into `envgenehelper`/`scripts/utils/`/`scripts/cloud_passport/` (credential rotation moved to `scripts/creds_rotation/` — see `scripts/AGENTS.md`); `python/jschon-sort/` is now an external pip dependency (`jschon-tools`), not local source (see `modules/envgene/AGENTS.md`). `python/` (main's name for the directory below) was renamed to `modules/` in this branch — same pip packages as before, just a clearer top-level name.
-
 ### Python module layout
 
 The `envgene` package is split into distributions under `modules/`, one per set of external dependencies:
-`envgene-common` (`envgene.common`, `envgene.core.enums`, `envgene.core.paths`, `envgene.core.constants`,
-`envgene.files`, `envgene.plugins`, no external dependencies), `envgene-git` (`envgene.git`, GitPython and pydantic),
-`envgene-yaml` (`envgene.yaml`, `envgene.yaml.config`, ruyaml and the JSON schema libraries), and `envgene-api`
-(`envgene.http`, `envgene.gitlab`, requests). `envgene` and `envgene.core` are namespace packages (PEP 420): their
-directories have no `__init__.py`. Every other package directory has an `__init__.py` with a docstring only. Import
-layers are checked by `lint-imports` with the root `.importlinter`. `envgenehelper` and `envgene_shared` still hold the
-code that has not moved yet. Where code moved, the old module only re-exports the names from `envgene.*`. The package
-`__init__.py` files of `envgenehelper` and `envgene_shared` re-export lazily (PEP 562): a name is imported on first
-access. New code imports from `envgene.*` by the full module name.
+
+| Distribution | Import packages | Holds |
+| --- | --- | --- |
+| `envgene-common` | `envgene.common`, `envgene.core.enums`, `envgene.core.paths`, `envgene.core.constants`, `envgene.files`, `envgene.plugins` | logging, environment variables, errors, paths, file operations; no external dependencies |
+| `envgene-git` | `envgene.git` | local Git repository operations |
+| `envgene-api` | `envgene.http`, `envgene.gitlab` | HTTP and GitLab API clients |
+| `envgene-yaml` | `envgene.yaml` | YAML reading and writing, JSON schema validation, EnvGene config |
+| `envgene-models` | `envgene.core.models` | pydantic models of EnvGene objects |
+| `envgene-crypto` | `envgene.crypto` | credential file encryption (SOPS, Fernet), cred store, crypto CLI |
+| `envgene-creds` | `envgene.creds` | credential macros and external credentials |
+| `envgene-instance` | `envgene.instance` | environments of the Instance repository, SD, deploy plan, deployer |
+
+`envgene` and `envgene.core` are namespace packages (PEP 420): their directories have no `__init__.py`. Every other
+package directory has an `__init__.py` with a docstring only. Import layers are checked by `lint-imports` with the
+root `.importlinter`. Code imports from `envgene.*` by the full module name.
 
 All local distributions are installed with one `pip install` command, because the internal dependencies
 (`envgene-common`) have no version and must resolve to the local directories, not to a package index. Editable
 installs use `--config-settings editable_mode=compat`, so the namespace package resolves across distributions.
 
-`modules/envgene`, `modules/envgene-shared`, `modules/envgene-common`, `modules/envgene-git`, `modules/envgene-yaml`,
-`modules/envgene-api`, `modules/artifact-searcher`, `modules/external-cred-provision`, `modules/dpg` and
-`modules/sbom_generator` are ordinary pip packages (`pyproject.toml` + `[build-system]`), installed editable
-(`pip install -e`) in dev/CI and plain (`pip install`) in the Docker image — see each `pyproject.toml`'s
-`[project] version`, which is a required-by-setuptools formality, not a tracked release version. None of them are ever
-published anywhere (no PyPI, no internal registry) — `pip install -e`/`pip install <dir>` only registers the package
-into the local `site-packages`, nothing leaves the machine. `scripts/` itself is not a package; it's resolved purely via
-`PYTHONPATH` (see `scripts/AGENTS.md`). Directory-vs-package-name note: `modules/envgene` contains package
-`envgenehelper`; `modules/envgene-shared` contains package `envgene_shared`; `modules/envgene-common`,
-`modules/envgene-git`, `modules/envgene-yaml`, and `modules/envgene-api` contain parts of package `envgene`;
-`modules/artifact-searcher` contains package `artifact_searcher`; `modules/external-cred-provision/src` contains
-package `external_cred_provision`; `modules/dpg/src` contains package `dpg`; `modules/sbom_generator` contains
-package `sbom_generator`.
+Every directory under `modules/` is an ordinary pip package (`pyproject.toml` + `[build-system]`), installed editable
+in dev/CI and plain in the Docker image. Only `modules/external-cred-provision` is published
+(`.github/workflows/external-cred-provision-pypi-publish.yaml`). For the others the `[project] version` is a
+formality setuptools requires, not a tracked release version. `scripts/` is not a package: it is resolved through
+`PYTHONPATH` (see `scripts/AGENTS.md`).
 
 ### Core Concepts
 
@@ -121,9 +116,8 @@ All credential files (matching `*credentials*.yml`, `*creds*.yml` in `Credential
 When a word has several meanings, check its senses in the glossary: @docs/glossary.md
 
 Each module keeps its own `AGENTS.md` with the rules for that module. It loads when you work in the module: `scripts/`,
-`scripts/creds_rotation/`, `modules/envgene/`, `modules/envgene-shared/`, `modules/envgene-common/`,
-`modules/envgene-git/`, `modules/envgene-yaml/`, `modules/envgene-api/`, `modules/artifact-searcher/`, `schemas/`,
-`build_envgene/`, `build_effective_set_generator/`.
+`scripts/creds_rotation/`, `modules/envgene-common/`, `modules/envgene-git/`, `modules/envgene-yaml/`,
+`modules/envgene-api/`, `modules/artifact-searcher/`, `schemas/`, `build_envgene/`, `build_effective_set_generator/`.
 
 ## Architecture: boundaries and invariants
 
@@ -208,20 +202,21 @@ document type plus the cross-type rules for document structure, mechanics, conte
 
 ### Tests
 
-Each Python module has its own pytest suite, installed editable first (`pip install -e "modules/envgene[dev]"`, etc. — see `.github/actions/run-tests/action.yml`), then run from its own directory:
+Each Python module has its own pytest suite, run from its own directory after one editable install of all of them.
+CI does the same in `.github/actions/run-tests/action.yml`, and the two change together:
 
 ```bash
-pip install --config-settings editable_mode=compat -e "modules/envgene-common[dev]" -e "modules/envgene-git[dev]" \
-  -e "modules/envgene-yaml[dev]" -e "modules/envgene-api[dev]" -e "modules/envgene-shared[dev]" \
-  -e "modules/envgene[dev]" -e "modules/artifact-searcher[dev]" \
-  -e "modules/external-cred-provision"
-(cd modules/envgene-common && python -m pytest tests)
-(cd modules/envgene-git && python -m pytest tests)
-(cd modules/envgene-yaml && python -m pytest tests)
-cd modules/envgene-shared && python -m pytest envgene_shared/tests/
-cd modules/envgene/envgenehelper && python -m pytest
-cd modules/artifact-searcher/artifact_searcher && python -m pytest
-cd modules/external-cred-provision && python -m pytest
+pip install --config-settings editable_mode=compat \
+  -e "modules/envgene-common[dev]" -e "modules/envgene-git[dev]" -e "modules/envgene-yaml[dev]" \
+  -e "modules/envgene-api[dev]" -e "modules/envgene-models[dev]" -e "modules/envgene-crypto[dev]" \
+  -e "modules/envgene-creds[dev]" -e "modules/envgene-instance[dev]" -e "modules/artifact-searcher[dev]" \
+  -e "modules/external-cred-provision" -e "modules/dpg" -e "modules/sbom_generator[dev]"
+for m in common git yaml api models crypto creds instance; do
+  (cd "modules/envgene-$m" && python -m pytest tests)
+done
+(cd modules/artifact-searcher/artifact_searcher && python -m pytest)
+(cd modules/external-cred-provision && python -m pytest)
+(cd modules/sbom_generator && python -m pytest)
 ```
 
 The single-job pipeline scripts under `scripts/` (including `git_commit.py`/`report.py`, formerly under `build_envgene/scripts/`) are tested from the repository root the same way:
@@ -328,8 +323,8 @@ Tests and linters run on every PR regardless of commit type.
 
 ### Pull request description for docs-only changes
 
-Documentation PRs omit the "Test plan" section by default. The doc-quality gates (super-linter,
-textlint, link-checker, markdownlint) cover correctness. Include a Test plan section only when
+Documentation PRs omit the "Test plan" section by default. The doc-quality gates (super-linter
+with markdownlint, link-checker) cover correctness. Include a Test plan section only when
 explicitly requested or when the change has runtime implications beyond text.
 
 ### Commit granularity
