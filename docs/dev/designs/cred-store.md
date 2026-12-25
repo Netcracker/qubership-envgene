@@ -157,9 +157,9 @@ run_single_env_pipeline
   call `validate_yaml_by_scheme_or_fail` explicitly.
 - **A header is passed with `put`.** Only discovery creds have a header. The cred store writes it as text
   at the top of the file after encryption, as `addHeaderToYaml` did before.
-- **`sortYaml` and `make_quotes_for_strings` move to `envgene_shared`.** The cred store lives there and
-  cannot import `envgenehelper`. `envgenehelper` reexports them. `envgene-shared` gets `jschon` and
-  `jschon-sort` as dependencies.
+- **`sortYaml` and `make_quotes_for_strings` live in `envgene-yaml`.** They are in `envgene.yaml.schema` and
+  `envgene.yaml.io`. The cred store is in `envgene-crypto`, which depends on `envgene-yaml`. `envgene-yaml`
+  holds the `jschon` and `jschon-sort` dependencies.
 
 ## Cred store sources
 

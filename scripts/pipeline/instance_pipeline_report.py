@@ -2,7 +2,7 @@
 
 The report lives in one state file that the jobs of a pipeline share. Each job hook loads it, updates its own
 stage, saves it, and sends it. This module must import only the standard library, `pipeline.metrics_collector_activity`,
-and `pipeline.parameter_names`, because the client runs in the sync image without envgenehelper.
+and `pipeline.parameter_names`, because the client runs in the sync image without the envgene packages.
 """
 from __future__ import annotations
 

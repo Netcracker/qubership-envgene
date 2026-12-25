@@ -3,7 +3,7 @@
 Canonical code:
 - scripts/build_env/main.py :: prepare_folders_for_rendering
 - scripts/build_env/build_env.py :: sort_paramsets_with_same_name
-- modules/envgene/envgenehelper/collections_helper.py :: dict_merge
+- modules/envgene-common/envgene/common/collections.py :: dict_merge
 """
 
 from __future__ import annotations

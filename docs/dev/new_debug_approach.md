@@ -23,8 +23,8 @@ debugging.
 1. Create `devtest/wdebug_plugin/main.py` file with this content
 
     ```Python
-    from envgenehelper.plugin_engine import PluginCore
-    from envgenehelper import logger
+    from envgene.plugins.contract import PluginCore
+    from envgene.common.logging import logger
 
     class EffectiveSetJobPlugin(PluginCore):
         def __init__(self, *args, **kwargs) -> None:
