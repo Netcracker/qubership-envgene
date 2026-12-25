@@ -62,18 +62,19 @@ Feature: CLEAN sub-flows
     And the pipeline log contains "Namespace 'test-env-controller' is absent from deploy-plan.yml"
     And the deploy plan contains 3 entries
 
-  Scenario: CLEAN rejects an unknown namespace before changing the plan
+  Scenario: CLEAN warns for an unknown namespace and cleans the known one
     Given the environment has deployed namespaces
     And the pipeline parameter "NAMESPACE_NAMES" is set to "test-env-core;does-not-exist"
     When the unified pipeline orchestrator runs
-    Then the pipeline fails
-    And the pipeline step "cleanup" has status "FAILED"
+    Then the orchestrator completes successfully
+    And the pipeline step "cleanup" has status "SUCCESS"
     And the pipeline log contains "Namespace 'does-not-exist' is absent from the environment instance"
     And the existing effective set is unchanged
-    And the deploy plan contains 3 entries
+    And the deploy plan contains 2 entries
+    And the deploy plan does not contain an entry for namespace "test-env-core"
 
   # Regression: an image before #2012 never committed namespace-map.yml, so CLEAN failed with
-  # "Namespace '<name>' is absent from namespace-map.yml". CLEAN validates NAMESPACE_NAMES against the
+  # "Namespace '<name>' is absent from namespace-map.yml". CLEAN compares NAMESPACE_NAMES with the
   # environment instance of the last deploy and does not use the namespace map at all.
   Scenario: CLEAN of an environment without a committed namespace map cleans the selected namespace
     Given the environment has deployed namespaces
@@ -104,14 +105,14 @@ Feature: CLEAN sub-flows
     And the deploy plan contains 3 entries
     And the deploy plan does not contain an entry for namespace "test-env-legacy"
 
-  Scenario: CLEAN rejects a namespace of an environment with no deployed namespaces
+  Scenario: CLEAN of an environment without namespace definitions cleans the deploy plan
     Given the environment has no namespace definitions
     And the pipeline parameter "NAMESPACE_NAMES" is set to "test-env-core"
     When the unified pipeline orchestrator runs
-    Then the pipeline fails
-    And the pipeline step "cleanup" has status "FAILED"
+    Then the orchestrator completes successfully
+    And the pipeline step "cleanup" has status "SUCCESS"
     And the pipeline log contains "Namespace 'test-env-core' is absent from the environment instance"
-    And the deploy plan contains 3 entries
+    And the deploy plan contains 2 entries
 
   Scenario: CLEAN a whole environment without a Blue-Green Domain
     Given the workspace is initialized with test data from "e2e/uc_clean_deploy_no_bgd"

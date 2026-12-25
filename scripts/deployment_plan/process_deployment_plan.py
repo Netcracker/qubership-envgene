@@ -100,14 +100,13 @@ def reduce_deployment_plan(ctx: PipelineParametersHandler) -> None:
     namespace_names = split_multi_value_param(ctx.params.get("NAMESPACE_NAMES") or "")
 
     if namespace_names:
-        # CLEAN runs after a deploy, so the environment instance it committed lists what can be cleaned.
         known_namespaces = {namespace.name for namespace in get_namespaces()}
-        for namespace in namespace_names:
-            if namespace not in known_namespaces:
-                raise ValueError(f"Namespace '{namespace}' is absent from the environment instance")
         deployed_namespaces = {entry.namespace for entry in ctx.deploy_plan.entities}
         for namespace in namespace_names:
-            if namespace not in deployed_namespaces:
+            if namespace not in known_namespaces:
+                logger.warning(f"Namespace '{namespace}' is absent from the environment instance: the Environment "
+                               f"Template removed it, or the name is mistyped")
+            elif namespace not in deployed_namespaces:
                 logger.warning(f"Namespace '{namespace}' is absent from deploy-plan.yml")
 
         reduced_deploy_plan = DeploymentPlanGeneratorCommand.filter(
