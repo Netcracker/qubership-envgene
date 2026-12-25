@@ -5,7 +5,6 @@ from dpg.v1.cmd import DeploymentPlanGeneratorCommand
 from dpg.v1.internal.deployment_plan.models import DeployPlan, DeployPlanEntity, \
     GenerationType  # noqa: F401 - re-exported
 
-from envgene.common.errors import ReferenceError
 from envgene.common.logging import logger
 from envgene.core.paths import INVENTORY_DIR_NAME
 from envgene.instance.environment import (
@@ -61,8 +60,7 @@ def resolve_namespace_entry(namespace_entry, bg_ns_target, deploy_postfix: str):
 
 
 def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = SD_FILE_NAME,
-                            output_path: Path = None,
-                            skip_unrendered: bool = False) -> EnvgeneDeployPlan:
+                            output_path: Path = None) -> EnvgeneDeployPlan:
     sd_path = get_sd_dir().joinpath(file_name)
     sd_data = openYaml(sd_path, safe_load=True, allow_default=True, default_yaml=dict) or {}
     apps = sd_data.get("applications", [])
@@ -78,13 +76,10 @@ def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = 
     for app in apps:
         deploy_postfix = app.get("deployPostfix")
         namespace = namespace_by_deploy_postfix.get(deploy_postfix)
-        if namespace is None and skip_unrendered:
+        if namespace is None:
             logger.warning(f"deployPostfix '{deploy_postfix}' is not rendered by the Environment Template: the template "
                            f"removed it, or the name is mistyped - skipping '{app.get('version')}' of {file_name}")
             continue
-        if namespace is None:
-            raise ReferenceError(
-                f"No namespace found for deployPostfix '{deploy_postfix}' in the committed environment instance")
         namespace = resolve_namespace_entry(namespace, bg_ns_target, deploy_postfix)
         entities.append(DeployPlanEntity(version=app.get("version"), deployPostfix=deploy_postfix, namespace=namespace))
 

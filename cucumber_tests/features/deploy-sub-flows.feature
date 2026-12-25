@@ -118,6 +118,20 @@ Feature: Deploy sub-flows - deploy.md
     And the committed Solution Descriptor lists only "app1:1.0"
     And the effective set cleanup mapping contains namespace "test-env-core"
 
+  Scenario: LEGACY run with an incoming SD that names a deployPostfix the template does not render
+    Given the workspace is initialized with test data from "e2e/uc_deploy_legacy_sd"
+    And the committed environment instance has namespace "test-env-core" for deployPostfix "core"
+    And the committed Solution Descriptor has "app1:1.0" for deployPostfix "core"
+    And the pipeline parameter "ENV_BUILDER" is set to "true"
+    And the pipeline parameter "GENERATE_EFFECTIVE_SET" is set to "true"
+    And the pipeline parameter "SD_DATA" is set to a Solution Descriptor with deployPostfix "legacy" for "legacy-app:1.0"
+    When the unified pipeline orchestrator runs
+    Then the orchestrator completes successfully
+    And the pipeline step "process_sd" has status "SUCCESS"
+    And the pipeline step "reconcile_deploy_plan" has status "SUCCESS"
+    And the committed Solution Descriptor lists only "app1:1.0"
+    And the deploy plan contains an entry for namespace "test-env-core" with version "app1:1.0"
+
   Scenario: GITLAB_DEPLOY run after a namespace is removed
     Given the workspace is initialized with test data from "e2e/uc_deploy"
     And the committed environment instance has namespace "test-env-legacy" for deployPostfix "legacy"

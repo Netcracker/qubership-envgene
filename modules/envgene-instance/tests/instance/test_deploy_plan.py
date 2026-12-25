@@ -3,7 +3,6 @@ import logging
 import pytest
 
 from envgene.instance.deploy_plan import EnvgeneDeployPlan, adapt_sd_to_deploy_plan, reconcile_deploy_plan
-from envgene.common.errors import ReferenceError
 from envgene.yaml.io import openYaml
 from envgene.yaml.io import write_yaml_file
 
@@ -40,14 +39,6 @@ class TestAdaptSdToDeployPlan:
         )
 
         assert deploy_plan.entities[0].namespace == "dev-bss-origin"
-
-    @pytest.mark.unit
-    def test_raises_when_deploy_postfix_not_in_namespace_map(self, env_dir):
-        sd_path = env_dir / "Inventory" / "solution-descriptor" / "sd.yaml"
-        write_yaml_file(sd_path, {"applications": [{"version": "App:1.0", "deployPostfix": "bss"}]})
-
-        with pytest.raises(ReferenceError, match="bss"):
-            adapt_sd_to_deploy_plan({"other-postfix": "dev-other"})
 
     @pytest.mark.unit
     def test_writes_deploy_plan_to_disk(self, env_dir):
@@ -111,11 +102,11 @@ class TestEnvgeneDeployPlanDpPath:
 
 class TestAdaptUnrenderedPostfix:
     @pytest.mark.unit
-    def test_skips_unrendered_postfix_with_warning_when_asked(self, env_dir, captured_warnings):
+    def test_skips_unrendered_postfix_with_warning(self, env_dir, captured_warnings):
         write_yaml_file(env_dir / "Inventory" / "solution-descriptor" / "sd.yaml", {"applications": [
             {"version": "billing:1.0", "deployPostfix": "billing"}, {"version": "core-app:1.0", "deployPostfix": "core"}]})
 
-        plan = adapt_sd_to_deploy_plan({"core": "env-core"}, skip_unrendered=True)
+        plan = adapt_sd_to_deploy_plan({"core": "env-core"})
 
         assert _entries(plan) == [("core-app:1.0", "core", "env-core")]
         assert _warning_count(captured_warnings) == 1

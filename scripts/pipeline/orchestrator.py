@@ -25,8 +25,7 @@ from envgene.instance.store import open_current_env_instance_store
 from envgene.plugins.engine import PluginEngine
 from envgene.instance.effective_set import (GenerationMode, resolve_partial_merge_mode, is_committed_sd_enabled,
                                             apply_no_sd_mode, ES_DIR_NAME)
-from envgene.instance.sd import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir, calculate_merge_mode, MergeType, \
-    remove_unrendered_applications
+from envgene.instance.sd import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir, remove_unrendered_applications
 
 from bg_manage.bg_manage import run_change_bg_state, run_warmup
 from build_env.appregdef_render import run_appregdef_render
@@ -55,7 +54,7 @@ from publish_artifacts.publish_artifacts import (
     write_env_prepare_report,
 )
 from envgene.instance.deploy_plan import adapt_sd_to_deploy_plan, reconcile_deploy_plan, EnvgeneDeployPlan
-from sd.process_sd import handle_sd, calculate_sd_delta
+from sd.process_sd import handle_sd
 
 
 class StepStatus(StrEnum):
@@ -199,14 +198,10 @@ class MigrateSdToDeployPlanStep(PipelineStep):
     def execute(self, ctx: PipelineParametersHandler) -> None:
         if OperationType(ctx.params.get('OPERATION_TYPE')) != OperationType.DEPLOY:
             ctx.namespace_by_deploy_postfix = get_namespace_map_from_instance()
-        is_exclusion = ctx.has_sd_input() and calculate_merge_mode(
-            ctx.params.get("SD_REPO_MERGE_MODE"), calculate_sd_delta(ctx.params.get("SD_DELTA"))
-        ) == MergeType.BASIC_EXCLUSION
 
-        ctx.deploy_plan_delta = adapt_sd_to_deploy_plan(
-            ctx.namespace_by_deploy_postfix, DELTA_SD_FILE_NAME, output_path=EnvgeneDeployPlan.delta_path(),
-            skip_unrendered=is_exclusion)
         ctx.deploy_plan = adapt_sd_to_deploy_plan(ctx.namespace_by_deploy_postfix, SD_FILE_NAME)
+        ctx.deploy_plan_delta = adapt_sd_to_deploy_plan(
+            ctx.namespace_by_deploy_postfix, DELTA_SD_FILE_NAME, output_path=EnvgeneDeployPlan.delta_path())
 
 
 class SetTemplateVersionStep(PipelineStep):
@@ -461,8 +456,8 @@ def run_single_env_pipeline(inputs: dict[str, str] | None = None) -> None:
         AppregdefRenderStep(),
         RegdefV2AdapterStep(),
         DeployPostfixNamespaceMapStep(),
-        ReconcileDeployPlanStep(),
         ProcessSdStep(),
+        ReconcileDeployPlanStep(),
         MigrateSdToDeployPlanStep(),
         ProcessDeploymentPlanStep(),
         EnvBuildStep(),

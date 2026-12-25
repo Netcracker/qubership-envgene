@@ -8,12 +8,11 @@ from envgene.crypto.cred_store import open_cred_store
 from pipeline import orchestrator
 from pipeline.pipeline_parameters import PipelineParametersHandler
 from envgene.instance.deploy_plan import EnvgeneDeployPlan
-from envgene.common.errors import ReferenceError
 
 CLUSTER = "cluster-01"
 ENV = "env-01"
 
-SD_STEPS = ["DeployPostfixNamespaceMapStep", "ReconcileDeployPlanStep", "ProcessSdStep", "MigrateSdToDeployPlanStep",
+SD_STEPS = ["DeployPostfixNamespaceMapStep", "ProcessSdStep", "ReconcileDeployPlanStep", "MigrateSdToDeployPlanStep",
             "ProcessDeploymentPlanStep"]
 
 _PIPELINE_ENV = ("PIPELINE_TYPE", "OPERATION_TYPE", "ENV_BUILDER", "GENERATE_EFFECTIVE_SET", "SD_DATA",
@@ -390,33 +389,44 @@ class TestIncomingSd:
         assert ctx.deploy_plan_delta.entities == []
 
     @pytest.mark.unit
-    def test_basic_merge_typo_fails(self, monkeypatch, instance, fake_template_render):
-        instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
+    @pytest.mark.parametrize("merge_mode, expected", [
+        ("basic-merge", ["core-app:1.0", "new-app:1.0"]),
+        ("replace", ["new-app:1.0"]),
+    ])
+    def test_unrendered_postfix_of_incoming_sd_is_skipped(
+            self, monkeypatch, instance, fake_template_render, merge_mode, expected):
+        instance.namespaces({"core": "env-01-core"})
         instance.sd([("core-app:1.0", "core")])
         fake_template_render["map"] = {"core": "env-01-core"}
-        ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="basic-merge",
-                   SD_DATA=json.dumps(_sd([("billing:2.0", "billing")])))
+        ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE=merge_mode,
+                   SD_DATA=json.dumps(_sd([("billing:2.0", "billing"), ("new-app:1.0", "core")])))
 
-        with pytest.raises(ReferenceError, match="'billing'"):
-            _run(ctx, SD_STEPS)
+        _run(ctx, SD_STEPS)
+
+        assert sorted(instance.read_sd_versions()) == expected
+        assert sorted(version for version, _, _ in instance.read_plan()) == expected
 
     @pytest.mark.unit
-    def test_first_sd_typo_fails(self, monkeypatch, instance, fake_template_render):
-        instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
+    def test_unrendered_postfix_of_first_sd_is_skipped(self, monkeypatch, instance, fake_template_render):
+        instance.namespaces({"core": "env-01-core"})
         fake_template_render["map"] = {"core": "env-01-core"}
         ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="basic-merge",
-                   SD_DATA=json.dumps(_sd([("billing:1.0", "billing")])))
+                   SD_DATA=json.dumps(_sd([("billing:1.0", "billing"), ("core-app:1.0", "core")])))
 
-        with pytest.raises(ReferenceError, match="'billing'"):
-            _run(ctx, SD_STEPS)
+        _run(ctx, SD_STEPS)
+
+        assert instance.read_sd_versions() == ["core-app:1.0"]
+        assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
 
     @pytest.mark.unit
-    def test_replace_typo_fails(self, monkeypatch, instance, fake_template_render):
-        instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
+    def test_replace_with_no_rendered_postfix_leaves_an_empty_plan(self, monkeypatch, instance, fake_template_render):
+        instance.namespaces({"core": "env-01-core"})
         instance.sd([("core-app:1.0", "core")])
         fake_template_render["map"] = {"core": "env-01-core"}
         ctx = _ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="replace",
                    SD_DATA=json.dumps(_sd([("billing:1.0", "billing")])))
 
-        with pytest.raises(ReferenceError, match="'billing'"):
-            _run(ctx, SD_STEPS)
+        _run(ctx, SD_STEPS)
+
+        assert instance.read_sd_versions() == []
+        assert instance.read_plan() == []
