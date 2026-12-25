@@ -7,7 +7,7 @@ for minor. The code was merged with main in 1917cb81 after the review; the line 
 ## Important, confirmed
 
 | ID | Finding | Proposed fix |
-|---|---|---|
+| --- | --- | --- |
 | F-1 | LEGACY run with `OPERATION_TYPE` `CLEAN` or `BGD`, a committed `sd.yaml` and no `deploy-plan.yml`: `MigrateSdToDeployPlanStep` runs with an empty map, because `deploy_postfix_namespace_map` runs for `DEPLOY` only, and `adapt_sd_to_deploy_plan` raises "No namespaces map found". At base the migrate step built the map itself. Downgraded from critical: a narrow case | Migrate reads the map from the committed instance when the map is empty and the run is not `DEPLOY`; a test for the case |
 | F-5 | `spec.md` and `proposal.md` say the map and reconcile steps run for every `LEGACY` run except `CLEAN`; the code and `test_step_gating.py` run them for `OPERATION_TYPE: DEPLOY` only | Say `OPERATION_TYPE: DEPLOY` in the spec and the proposal; reopens the propose gate |
 | F-6 | New comments and docstrings, against section 5 of `envgene-code-review`: `business_helper.py:418-419`; `deploy_plan_adapter.py:94-99, 111, 160, 178`; `orchestrator.py:202-203, 275-276, 282, 302`; `pipeline_parameters.py:41`; `test_deploy_plan_adapter.py:167, 171, 194, 214, 256, 275`; `test_namespace_reconcile.py:16-17, 27` and the fixture and class docstrings | Delete them |

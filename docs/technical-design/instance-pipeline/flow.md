@@ -379,6 +379,7 @@ Functions:
     - actions:
       - remove the applications whose `deployPostfix` the map no longer has, so that `sd.yaml` and
         `deploy-plan.yml` list the same applications
+      - leave the applications of a Blue-Green pair unchanged
 
 #### 1.13 step `process_sd`
 
