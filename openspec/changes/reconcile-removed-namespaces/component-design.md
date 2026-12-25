@@ -16,8 +16,8 @@
 ## Approaches
 
 **A. Function in `envgene.instance`, thin steps in the orchestrator (recommended).**
-`reconcile_deploy_plan` stays in `deploy_plan.py`. The step passes the committed BG Domain and says whether a
-renamed entry is kept. `deploy_postfix_namespace_map` also puts into the context the
+`reconcile_deploy_plan` stays in `deploy_plan.py`. The step passes the committed BG Domain and says whether to
+add the entries of a renamed namespace. `deploy_postfix_namespace_map` also puts into the context the
 set `removed_postfixes`: the `deployPostfix` values of the committed Environment Instance, of the saved plan
 and of the committed `sd.yaml` (read before `process_sd` merges into it) that the new map lacks. `sd.yaml` is in
 the set because an earlier run may already have removed the namespace from the instance and the plan; a typo
@@ -39,7 +39,7 @@ Dropped in the discussion:
 
 - Trim `sd.yaml` (PR #2058): spreads the fix over the SD; the plan is the only reader of the content.
 - Rebuild the plan from `sd.yaml` after a rename in a `LEGACY` run without an incoming SD (updated design of
-  December 25, 2026): the change works with the Deploy Plan only. Renaming the saved entry gives the same plan.
+  December 25, 2026): the change works with the Deploy Plan only. Adding the new entry from the dropped one gives the same plan.
 
 ## Decision
 
@@ -51,8 +51,8 @@ Revised on December 25, 2026 by the updated design, "solution A", and miyamuraga
 
 - An entry is matched by its `namespace`, and the entries to drop go through the exclude mode of the plan filter
   that `CLEAN` uses.
-- **Deviation from the updated design:** it never carries an entry over to the new name. Here a `LEGACY` run
-  renames it, so the application stays in the plan without reading `sd.yaml`.
+- A rename is a removal plus a creation, as in the updated design. **Deviation:** in a `LEGACY` run without an
+  incoming SD, the new entry comes from the dropped one, not from `sd.yaml`.
 - Blue-Green is out of scope. The side logic of the first version is removed.
 - The plan filter logs each removed entry. The updated design assumed it already does.
 - `CLEAN` warns for an absent namespace. A mistyped name is not told apart from a removed namespace.
@@ -67,8 +67,8 @@ Dropped variants of the skip rule: a predicate argument (harder to read), `None`
   `SUCCESS` instead of `SKIPPED` in a `LEGACY` run. The schema does not change: a step name is a free string.
 - C-2 | provides | `Inventory/deploy-plan.yml` | same layout and keys; entries reconciled as the specs say.
 - C-3 | provides | `envgene.instance.deploy_plan.reconcile_deploy_plan(plan, namespace_map, committed_bgd,
-  keep_renamed)` | returns the reconciled plan, raises `ValueError` on an empty map with saved entries.
-  `keep_renamed` is `True` for `LEGACY`.
+  add_renamed)` | returns the reconciled plan, raises `ValueError` on an empty map with saved entries.
+  `add_renamed` is `True` for `LEGACY`.
 - C-4 | provides | `envgene.instance.deploy_plan.adapt_sd_to_deploy_plan(..., removed_postfixes=frozenset())` |
   keyword argument; a `deployPostfix` in it is skipped with a warning, the default keeps today's `ReferenceError`.
 - C-7 | provides | `PipelineParametersHandler.removed_postfixes` | set of `deployPostfix` values removed by the

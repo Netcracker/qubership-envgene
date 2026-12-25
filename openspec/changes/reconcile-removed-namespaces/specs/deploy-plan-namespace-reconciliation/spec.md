@@ -141,12 +141,11 @@ the Environment Template no longer renders it.
   `deploy-plan.yml` has a namespace and a `deployPostfix` the Environment Template no longer renders
 - **THEN** the merged `deploy-plan.yml` no longer has that entry
 
-### Requirement: A renamed namespace is dropped in GITLAB_DEPLOY and renamed in LEGACY
+### Requirement: A renamed namespace is a removed namespace and a new one
 
 When the `deployPostfix` of a saved entry is rendered under a new namespace name, the reconciliation SHALL drop
-the entry in `GITLAB_DEPLOY`, where the entry in the new namespace appears when the application is deployed, and
-SHALL give the entry the new namespace name in `LEGACY`, where a run without an incoming SD deploys the whole
-environment from the saved plan. In both cases it SHALL log a warning that names the old and the new namespace.
+the entry in the old namespace in both `GITLAB_DEPLOY` and `LEGACY`, and SHALL log a warning that names the old and
+the new namespace. In `GITLAB_DEPLOY` the entry in the new namespace appears when the application is deployed.
 
 #### Scenario: GITLAB_DEPLOY run after a rename, application not deployed
 
@@ -161,12 +160,18 @@ environment from the saved plan. In both cases it SHALL log a warning that names
   `deployPostfix` of a saved entry under a new namespace name, and `APPLICATION_VERSIONS` lists its application
 - **THEN** the merged `deploy-plan.yml` has the entry of this run in the new namespace, and no entry in the old one
 
+### Requirement: A LEGACY run adds the entries of the new namespace at once
+
+A `LEGACY` run without an incoming SD deploys the whole environment, so for a renamed namespace the reconciliation
+SHALL add an entry in the new namespace with the application version of the dropped one, unless the saved plan
+already has the application in the new namespace.
+
 #### Scenario: LEGACY run without an incoming SD after a namespace is renamed
 
 - **WHEN** a `LEGACY` run with `ENV_BUILDER: true` has no incoming SD, and the Environment Template renders the
   `deployPostfix` of an entry of `deploy-plan.yml` under a new namespace name
-- **THEN** that entry of `deploy-plan.yml` has the new namespace name, `sd.yaml` is not read to restore it, and
-  the Effective Set is generated for it
+- **THEN** `deploy-plan.yml` has no entry in the old namespace and has the entry of the same application version in
+  the new one, `sd.yaml` is not read for it, and the Effective Set is generated for the new namespace
 
 #### Scenario: LEGACY environment that already has both entries
 

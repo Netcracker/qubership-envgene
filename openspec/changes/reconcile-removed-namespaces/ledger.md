@@ -89,3 +89,6 @@
 | 2026-12-25 09:52 | propose | - | - | decision: Blue-Green is out of scope, entries stay as on main; the dpg plan filter logs each removed entry (miyamuraga, chat) |
 | 2026-12-25 09:52 | propose | - | - | decision: CLEAN warns for a namespace absent from the instance and cleans the others; a typo is not told apart from a removed namespace, known and accepted, to be stated in the docs (miyamuraga, chat) |
 | 2026-12-25 09:52 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 12 requirements, 34 scenarios, uncommitted (on 4eb73c2f): proposal.md, spec.md, component-design.md, tasks.md |
+| 2026-12-25 09:56 | propose | - | - | decision: a rename is a removal of the old namespace plus a creation of the new one, in both pipeline types; spec wording of LEGACY corrected (miyamuraga, chat) |
+| 2026-12-25 09:56 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 1 | valid, uncommitted (on 84f312a5): proposal.md, spec.md, component-design.md, tasks.md |
+| 2026-12-25 09:56 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | 13 requirements, 34 scenarios, the rename requirement split in two, uncommitted (on 84f312a5): spec.md |

@@ -15,8 +15,8 @@ the Deploy Plan only.
 Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 
 - [ ] 2.1 `reconcile_deploy_plan` compares entries by `namespace`: drops the entries of a removed namespace through
-  the plan filter of `dpg`, drops the entries of a renamed one in `GITLAB_DEPLOY`, renames them in `LEGACY`, and drops
-  a renamed entry whose application is already in the new namespace. Verified by unit tests in
+  the plan filter of `dpg`, does the same for a renamed one, and in `LEGACY` adds the entries in the new
+  namespace, unless the application is already there. Verified by unit tests in
   `modules/envgene-instance/tests/instance/test_deploy_plan.py`, one per scenario, red first.
 - [ ] 2.2 Remove the Blue-Green side logic and its tests. A Blue-Green entry stays unchanged. Verified by one unit
   test per scenario of the Blue-Green requirement, red first.

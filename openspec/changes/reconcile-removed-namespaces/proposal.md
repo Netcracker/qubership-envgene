@@ -28,9 +28,9 @@ Deploy Plan, both pipeline types:
   not an SD comes in this run.
 - The entries of a removed namespace are dropped with a warning, by the same plan filter that `CLEAN` uses.
 - A renamed namespace is a removal plus a creation. In `GITLAB_DEPLOY` its entries are dropped, and an entry in the
-  new namespace appears when the application is deployed. In `LEGACY` the entries get the new name, because a run
-  without an incoming SD deploys the whole environment from the saved plan, and a dropped entry would remove the
-  application from the Effective Set.
+  new namespace appears when the application is deployed. In `LEGACY` the old entries are dropped too, and the
+  entries in the new namespace are added at once, because a run without an incoming SD deploys the whole
+  environment from the saved plan.
 - Blue-Green entries are left as they are on `main`. Their reconciliation is out of scope.
 - The plan filter of the deployment plan generator (DPG) logs every entry it removes.
 
