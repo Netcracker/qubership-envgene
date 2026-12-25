@@ -1219,20 +1219,21 @@ BILLING_ENABLED: true
 
 ### TPL-14 - Resolve a namespace by deploy-postfix, do not rebuild it (SHOULD)
 
-Under TPL-11, when a value must contain the current namespace's name or a neighbor's, look it up by its
-deploy-postfix rather than rebuilding it by concatenation or carrying it in an
-`additionalTemplateVariables` key. The target is a late-resolving calculator macro keyed by
-deploy-postfix (see TPL-15), which resolves after every namespace is rendered and so never sees a
-neighbor as Null. That macro is not yet available, so until it ships resolve a neighbor through the
-documented Jinja path `current_env.solution_structure['<app>']['<deploy-postfix>'].namespace`, which
-returns Null when the neighbor is not yet rendered. The host suffix stays under TPL-7.
+Under TPL-11, when a value must contain a namespace's name, look it up by its deploy-postfix rather than
+rebuilding it by concatenation or carrying it in an `additionalTemplateVariables` key. Resolve it through
+`namespace_by_deploy_postfix['<deploy-postfix>']`, a build-time variable EnvGene fills with every namespace of the
+environment before it renders ParameterSets, so a neighbor is never seen as Null, see
+[`namespace_by_deploy_postfix`](/docs/template-macros.md#namespace_by_deploy_postfix). The same value, keyed by
+application, is `current_env.solution_structure['<app>']['<deploy-postfix>'].namespace`. No `${...}` macro exposes a
+neighbor's namespace, so a Jinja expression is the only option here. For a deploy-postfix of a BG Domain the lookup
+gives a map of the two sides (`origin`, `peer`) rather than a single name, so select a side.
 
 ```yaml
 # Not OK - a neighbor namespace name rebuilt by hand
 OSS_NAMESPACE: "{{ current_env.name }}-oss"
-# OK (target) - a late-resolving macro keyed by deploy-postfix, exact syntax to be finalized
-OSS_NAMESPACE: "${namespace_map('oss')}"
-# OK (today) - documented Jinja interim, keyed by application then deploy-postfix
+# OK - looked up by deploy-postfix, filled before ParameterSets render
+OSS_NAMESPACE: "{{ namespace_by_deploy_postfix['oss'] }}"
+# OK - the same value keyed by application, when you already read solution_structure
 OSS_NAMESPACE: "{{ current_env.solution_structure['oss-app']['oss'].namespace }}"
 ```
 
