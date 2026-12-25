@@ -1,5 +1,7 @@
 """Tests for the deploy-plan filter feature, including negation (!) support."""
 
+import logging
+
 import pytest
 
 from dpg.v1.cmd.cmd import Filter, _parse_filter, _matches_filter, DeploymentPlanGeneratorCommand
@@ -184,3 +186,20 @@ class TestFilterCommand:
         )
         assert len(result.entities) == 1
         assert result.entities[0].version.startswith("App-A")
+
+
+def test_filter_logs_every_removed_entry(tmp_path, caplog):
+    plan = make_plan(
+        make_entity("app-a", namespace="env-core", deploy_postfix="core"),
+        make_entity("app-b", namespace="env-core", deploy_postfix="core"),
+        make_entity("app-c", namespace="env-bss", deploy_postfix="bss"),
+    )
+
+    with caplog.at_level(logging.INFO):
+        DeploymentPlanGeneratorCommand.filter(
+            deploy_plan=plan, namespace_filter="!env-core", output_file=tmp_path / "plan.yml")
+
+    removed = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Removed by filter")]
+    assert len(removed) == 2
+    assert all(name in message and "env-core" in message and "'core'" in message
+               for name, message in zip(("app-a:1.0", "app-b:1.0"), removed))

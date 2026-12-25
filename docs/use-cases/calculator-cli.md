@@ -126,19 +126,20 @@ Instance pipeline (GitLab or GitHub) is started with parameters:
 
 **Steps:**
 
-1. The `generate_effective_set` step runs in the pipeline:
+1. The `reconcile_deploy_plan` step runs in the pipeline, before the Effective Set is generated:
    1. Reads SD and extracts `deployPostfix` values from application elements
    2. For each `deployPostfix` value from SD:
       1. Attempts exact match: searches for a Namespace folder whose name exactly matches the `deployPostfix` value
       2. No exact match is found
       3. No matching Namespace folder is found for the `deployPostfix` value
-   3. Effective Set generation fails with an error
+   3. Removes the applications with this `deployPostfix` value from the SD and the Deploy Plan and goes on
+2. The `generate_effective_set` step runs for the other applications
 
 **Results:**
 
 1. No Namespace folder is matched to the `deployPostfix` value from SD
 2. Applications from SD with this `deployPostfix` value are not associated with any Namespace folder in Effective Set
-3. Effective Set generation fails with an error indicating that no matching Namespace folder was found in Environment Instance for the `deployPostfix` value from SD (e.g., `Error: Cannot find Namespace folder in Environment Instance for deployPostfix: "<deployPostfix>"`)
+3. The run logs a warning that names every skipped application or its namespace, and the Effective Set is generated for the other applications
 
 ### UC-CC-DP-4: No BG Domain Match Found
 
@@ -162,7 +163,7 @@ Instance pipeline (GitLab or GitHub) is started with parameters:
 
 **Steps:**
 
-1. The `generate_effective_set` step runs in the pipeline:
+1. The `reconcile_deploy_plan` step runs in the pipeline, before the Effective Set is generated:
    1. Reads SD and extracts `deployPostfix` values from application elements
    2. For each `deployPostfix` value from SD:
       1. Attempts exact match: searches for a Namespace folder whose name exactly matches the `deployPostfix` value
@@ -172,13 +173,14 @@ Instance pipeline (GitLab or GitHub) is started with parameters:
          2. Searches for a Namespace folder with role `peer` (from BG Domain object) whose name equals `deployPostfix` + `-peer`
       4. No matching BG Domain namespace folder is found
    3. No matching Namespace folder is found for the `deployPostfix` value
-   4. Effective Set generation fails with an error
+   4. Removes the applications with this `deployPostfix` value from the SD and the Deploy Plan and goes on
+2. The `generate_effective_set` step runs for the other applications
 
 **Results:**
 
 1. No Namespace folder is matched to the `deployPostfix` value from SD
 2. Applications from SD with this `deployPostfix` value are not associated with any Namespace folder in Effective Set
-3. Effective Set generation fails with an error indicating that no matching Namespace folder was found in Environment Instance for the `deployPostfix` value(s) from SD. The error message lists all `deployPostfix` values that could not be matched (e.g., `Cannot find Namespace folder in Environment Instance for deployPostfix: "<deployPostfix>", "<deployPostfix>"`)
+3. The run logs a warning that names every skipped application or its namespace, and the Effective Set is generated for the other applications
 
 ## Parameter Type Preservation in Macro Resolution
 
