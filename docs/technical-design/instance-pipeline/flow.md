@@ -400,7 +400,7 @@ Runs after `process_sd` merged the SD and before the deploy plan is built from i
 
 Triggers:
 
-- `OPERATION_TYPE: DEPLOY`
+- `OPERATION_TYPE: DEPLOY`, except a `LEGACY` run without an incoming SD and with `use_committed_sd: false`
 
 Functions:
 

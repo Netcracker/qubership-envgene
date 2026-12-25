@@ -63,6 +63,9 @@ Revised again on December 25, 2026 by the next version of the updated design and
 - `CLEAN` stays as on `main`: it fails on a name that is absent from the Environment Instance. This is a known
   limitation, described in the documentation of `CLEAN`.
 
+Added by the re-review: a `LEGACY` run without an incoming SD and with `use_committed_sd: false` does not reconcile. It
+uses neither `sd.yaml` nor `deploy-plan.yml`, and `main` changes neither.
+
 ## Deploy cases
 
 "Before" is the behavior on `main`, "After" is the behavior with this change. Every case here changes.
@@ -97,7 +100,8 @@ Revised again on December 25, 2026 by the next version of the updated design and
 - The reconciliation runs before `env_build`: it needs the committed `Namespaces/` and `bg_domain.yml`.
 - One template render for the map per run; no other step calls `compute_namespace_map`.
 - An empty namespace map never empties `sd.yaml`.
-- Warnings name the application, the namespace and the `deployPostfix`; no credential value is logged.
+- A warning names what it is about: a dropped namespace, or a skipped application with its `deployPostfix`. No
+  credential value is logged.
 - `DeploymentPlanGeneratorCommand.filter` writes `deploy-plan.yaml` to the working directory by default. Every call
   passes `output_file`.
 - An entry whose namespace name is still rendered, but under another `deployPostfix`, is kept: the match is by

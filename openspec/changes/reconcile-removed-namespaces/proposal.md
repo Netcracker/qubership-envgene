@@ -23,7 +23,8 @@ Namespace map, both pipeline types:
 Deploy Plan, both pipeline types:
 
 - A new step `reconcile_deploy_plan`, after `process_sd`, compares the namespaces of the saved `deploy-plan.yml` with
-  that namespace map. It runs before the Deploy Plan is built or merged, whether or not an SD comes in this run.
+  that namespace map. It runs before the Deploy Plan is built or merged, whether or not an SD comes in this run. A
+  `LEGACY` run that ignores the committed SD (`use_committed_sd: false`, no incoming SD) skips it.
 - The entries of a removed namespace are dropped with a warning, by the same plan filter that `CLEAN` uses.
 - A renamed namespace is a removal plus a creation. In `GITLAB_DEPLOY` its entries are dropped, and an entry in the
   new namespace appears when the application is deployed. In `LEGACY` the old entries are dropped too, and the

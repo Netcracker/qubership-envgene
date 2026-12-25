@@ -26,6 +26,8 @@ plan (commit `4eb73c2f`).
 - New code has no comments and no docstrings. Tests do not check the text of a log message, except the one test of
   the filter log, whose requirement is the content of the log.
 
+The status of a task is in `tasks.md`. The boxes of the steps below are not updated.
+
 ## Contracts
 
 - C-1: `EnvPrepareReport` steps, done; covered in step 2.5
@@ -71,8 +73,8 @@ plan (commit `4eb73c2f`).
 migrates the committed SD"
 
 - [ ] 1. Write `test_gitlab_deploy_drops_renamed_entry_of_application_not_deployed`,
-  `test_deploy_to_renamed_side_keeps_old_entry`, `test_legacy_not_deploy_migrates_with_instance_map`; run them; expect
-  FAIL: the entry moves to the new name, and the migration raises "No namespaces map found".
+  `test_deploy_to_renamed_side_leaves_the_old_entry`,
+  `test_run_that_is_not_a_deploy_migrates_with_the_instance_map`; run them; expect FAIL: the entry moves to the new name, and the migration raises "No namespaces map found".
 - [ ] 2. Pass `add_renamed` by the pipeline type; read the instance map in `MigrateSdToDeployPlanStep` when the
   operation is not `DEPLOY`.
 - [ ] 3. Run all scripts tests; no new failure against the baseline.
@@ -86,8 +88,8 @@ migrates the committed SD"
 **Scenario:** the scenarios of the two `sd.yaml` requirements and of the incoming SD requirement
 
 - [ ] 1. Turn the tests that expect `sd.yaml` unchanged in `LEGACY`; replace `TestRemovedPostfixes` and
-  `test_exclusion_of_never_existing_postfix_fails` with `test_exclusion_of_unknown_postfix_warns`; add
-  `test_unbuilt_environment_keeps_sd_yaml` and `test_blue_green_application_stays_in_sd_yaml`; run them; expect FAIL.
+  `test_exclusion_of_never_existing_postfix_fails` with `test_exclusion_after_earlier_rebuild_succeeds`; add
+  `test_unbuilt_environment_keeps_sd_yaml` and `test_blue_green_application_stays_in_both_files`; run them; expect FAIL.
 - [ ] 2. Remove the applications in `ReconcileDeployPlanStep` for `LEGACY`; delete `removed_postfixes`; add
   `skip_unrendered`.
 - [ ] 3. Run the tests of both modules; no new failure against the baseline.

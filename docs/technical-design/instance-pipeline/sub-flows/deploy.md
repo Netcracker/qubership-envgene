@@ -47,7 +47,7 @@ Flow:
 ```text
 1.1 preprocess -> (1.2 get_passport, 1.3 credential_rotation, 1.6 env_inventory_generation, 1.8 set_template_version - if requested)
               -> 1.9 process_env_template -> 1.10 appregdef_render -> 1.11 deploy_postfix_namespace_map
-              -> 1.13 generate_deployment_plan -> 1.14 env_build -> 1.15 generate_effective_set
+              -> reconcile_deploy_plan -> 1.13 generate_deployment_plan -> 1.14 env_build -> 1.15 generate_effective_set
               -> 1.16 git_commit -> 1.17 generate_argocd_repo -> 1.20 postprocess
               -> [job 2] sync
 ```
@@ -97,7 +97,7 @@ Flow:
 
 ```text
 1.1 preprocess -> 1.9 process_env_template -> 1.10 appregdef_render -> 1.11 deploy_postfix_namespace_map
-              -> 1.12 process_sd -> 1.14 env_build -> 1.15 generate_effective_set
+              -> 1.12 process_sd -> reconcile_deploy_plan -> 1.14 env_build -> 1.15 generate_effective_set
               -> 1.16 git_commit -> 1.20 postprocess
 ```
 

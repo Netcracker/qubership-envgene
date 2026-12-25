@@ -210,7 +210,12 @@ renders in this run, otherwise the ones in the committed Environment Instance.
 | Namespace renamed, the `deployPostfix` is the same | Not changed                  | Old entries are removed, the same applications are added in the new namespace |
 | Both the name and the `deployPostfix` changed      | Old applications are removed | Old entries are removed, new ones come with the next SD                       |
 
-Each removal is logged as a warning once, in the run that removes it. Blue-Green namespaces are not reconciled.
+Each removed namespace and each removed application is logged as a warning, in the run that removes it. Blue-Green
+namespaces are not reconciled.
+
+With an incoming SD, EnvGene builds `deploy-plan.yml` anew from the merged `sd.yaml`. Without an incoming SD and with
+`use_committed_sd: false` in [`config.yml`](/docs/envgene-configs.md#configyml), neither file is used, so neither is
+changed.
 
 The same rule covers the applications of the incoming SD, in every merge mode. An application whose `deployPostfix` the
 Environment Template does not render gets into neither file.

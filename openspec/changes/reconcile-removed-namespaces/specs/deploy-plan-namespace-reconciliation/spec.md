@@ -10,9 +10,9 @@ keeps stale or duplicate entries.
 
 ### Requirement: The namespace map is computed once per run by one step
 
-The step `deploy_postfix_namespace_map` SHALL be the only step that computes the namespace map of a run, every
-later step SHALL read the map it computed, and it SHALL run for `OPERATION_TYPE: DEPLOY` in both `GITLAB_DEPLOY`
-and `LEGACY`, and SHALL NOT run for `OPERATION_TYPE: CLEAN` or `BGD`.
+The step `deploy_postfix_namespace_map` SHALL be the only step that renders the Environment Template for the namespace
+map, and in a `DEPLOY` run the later steps SHALL take the namespaces of this run from its map. It SHALL run for
+`OPERATION_TYPE: DEPLOY` in both `GITLAB_DEPLOY` and `LEGACY`, and SHALL NOT run for `OPERATION_TYPE: CLEAN` or `BGD`.
 
 #### Scenario: LEGACY run with ENV_BUILDER
 
@@ -76,8 +76,8 @@ the new name.
 
 In a `LEGACY` run with `OPERATION_TYPE: DEPLOY`, the step `reconcile_deploy_plan` SHALL remove from the committed
 `sd.yaml` every application whose `deployPostfix` is not in the namespace map of this run, with a warning that
-names the application and the `deployPostfix`, after the incoming SD is merged into it. `sd.yaml` and
-`deploy-plan.yml` then list the same applications.
+names the application and the `deployPostfix`, after the incoming SD is merged into it, unless the map is empty.
+`sd.yaml` and `deploy-plan.yml` then list the same applications.
 
 #### Scenario: LEGACY run without an incoming SD
 
@@ -116,6 +116,17 @@ A `GITLAB_DEPLOY` run SHALL NOT change the committed `sd.yaml`, because it does 
 - **WHEN** a `GITLAB_DEPLOY` run with `OPERATION_TYPE: DEPLOY` starts after a namespace is removed, and the
   committed `sd.yaml` has an application of that namespace
 - **THEN** the committed `sd.yaml` is the same as before the run
+
+### Requirement: A run that ignores the committed SD is not reconciled
+
+A `LEGACY` run without an incoming SD and with `use_committed_sd: false` SHALL skip the step `reconcile_deploy_plan`,
+because it uses neither `sd.yaml` nor `deploy-plan.yml`.
+
+#### Scenario: LEGACY run that ignores the committed SD
+
+- **WHEN** a `LEGACY` run has no incoming SD, `use_committed_sd` is `false`, and the namespace of an application of
+  `sd.yaml` and `deploy-plan.yml` is removed from the Environment Template
+- **THEN** the step `reconcile_deploy_plan` has status `SKIPPED`, and both files are the same as before the run
 
 ### Requirement: The saved Deploy Plan is reconciled with the rendered namespaces on every deploy run
 
@@ -226,7 +237,7 @@ already has the application in the new namespace.
   `env-core`, both with `deployPostfix: core`, and a `LEGACY` run without an incoming SD renders `core` as
   `env-core`
 - **THEN** `deploy-plan.yml` has one entry of `app`, `app:2.0` in `env-core`, and the run logs a warning that
-  names the dropped entry
+  names the old and the new namespace
 
 ### Requirement: Blue-Green entries are not reconciled
 

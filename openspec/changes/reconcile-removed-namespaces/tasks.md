@@ -1,7 +1,7 @@
 # Tasks
 
-The change starts from PR #2058 (commit `d7a35001`). Its Solution Descriptor trim is reverted: the fix lives in
-the Deploy Plan only.
+The change starts from PR #2058 (commit `d7a35001`). Its Solution Descriptor trim is replaced by the
+step `reconcile_deploy_plan`, which updates `deploy-plan.yml`, and in `LEGACY` also `sd.yaml`.
 
 ## 1. Revert the Solution Descriptor trim
 
@@ -57,8 +57,11 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 
 ## 6. Review findings
 
-- [x] 6.1 Close F-6, F-7, F-8, F-14, F-15, and M-3 to M-7 of `review.md` in the code that stays. Verified by the
+- [ ] 6.1 Close F-6, F-7, F-8, F-14, F-15, and M-3 to M-7 of `review.md` in the code that stays. Verified by the
   re-review.
+
+- [x] 6.2 A `LEGACY` run without an incoming SD and with `use_committed_sd: false` skips `reconcile_deploy_plan`.
+  Verified by tests in `scripts/tests/pipeline/test_namespace_reconcile.py`, red first.
 
 ## 7. Documentation
 

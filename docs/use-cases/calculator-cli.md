@@ -126,13 +126,14 @@ Instance pipeline (GitLab or GitHub) is started with parameters:
 
 **Steps:**
 
-1. The `generate_effective_set` step runs in the pipeline:
+1. The `reconcile_deploy_plan` step runs in the pipeline, before the Effective Set is generated:
    1. Reads SD and extracts `deployPostfix` values from application elements
    2. For each `deployPostfix` value from SD:
       1. Attempts exact match: searches for a Namespace folder whose name exactly matches the `deployPostfix` value
       2. No exact match is found
       3. No matching Namespace folder is found for the `deployPostfix` value
-   3. Skips the applications with this `deployPostfix` value and goes on
+   3. Removes the applications with this `deployPostfix` value from the SD and the Deploy Plan and goes on
+2. The `generate_effective_set` step runs for the other applications
 
 **Results:**
 
@@ -162,7 +163,7 @@ Instance pipeline (GitLab or GitHub) is started with parameters:
 
 **Steps:**
 
-1. The `generate_effective_set` step runs in the pipeline:
+1. The `reconcile_deploy_plan` step runs in the pipeline, before the Effective Set is generated:
    1. Reads SD and extracts `deployPostfix` values from application elements
    2. For each `deployPostfix` value from SD:
       1. Attempts exact match: searches for a Namespace folder whose name exactly matches the `deployPostfix` value
@@ -172,7 +173,8 @@ Instance pipeline (GitLab or GitHub) is started with parameters:
          2. Searches for a Namespace folder with role `peer` (from BG Domain object) whose name equals `deployPostfix` + `-peer`
       4. No matching BG Domain namespace folder is found
    3. No matching Namespace folder is found for the `deployPostfix` value
-   4. Skips the applications with this `deployPostfix` value and goes on
+   4. Removes the applications with this `deployPostfix` value from the SD and the Deploy Plan and goes on
+2. The `generate_effective_set` step runs for the other applications
 
 **Results:**
 
