@@ -111,3 +111,4 @@
 | 2026-12-25 10:33 | propose | - | - | permission: push the documents of the change to fix/unused-namespace-reconcile, the code stays local (miyamuraga, chat) |
 | 2026-12-25 10:35 | implement | `pytest scripts/tests; pytest modules/envgene-instance/tests; pytest modules/dpg/tests; lint-imports` | 1 | green 2.1, 2.2, 2.5-2.7, 3.3, 3.4, 4.1 @ c07e5272: no new failure against the baseline (scripts 69 = 69 failures, before the test fixtures were renamed; envgene-instance 1 and dpg 4, as in the baseline); import contracts kept |
 | 2026-12-25 10:35 | implement | `pytest cucumber_tests/step_defs` | 1 | green 5.2, 5.3 @ c07e5272: 227 passed, 4 failed (test_cred_store uccses5, test_calculator_cli ucccdp4, uccccp7, ucccsc3); the same 4 fail @ 4eb73c2f |
+| 2026-12-25 10:40 | propose | - | - | permission: push the code and docs/ to fix/unused-namespace-reconcile (miyamuraga, chat) |
