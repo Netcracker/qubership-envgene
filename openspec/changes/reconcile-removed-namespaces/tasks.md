@@ -57,7 +57,7 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 
 ## 6. Review findings
 
-- [ ] 6.1 Close F-6, F-7, F-8, F-14, F-15, and M-3 to M-7 of `review.md` in the code that stays. Verified by the
+- [x] 6.1 Close F-6, F-7, F-8, F-14, F-15, and M-3 to M-7 of `review.md` in the code that stays. Verified by the
   re-review.
 
 ## 7. Documentation
