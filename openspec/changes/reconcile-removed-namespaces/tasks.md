@@ -5,10 +5,7 @@ the Deploy Plan only.
 
 ## 1. Revert the Solution Descriptor trim
 
-- [x] 1.1 Remove `trim_committed_solution_descriptor` from `sd_helper.py`, `__init__.py`, `process_sd.py` and
-  `MigrateSdToDeployPlanStep`, with `test_sd_helper.py`. Verified by tests in `scripts/tests/` for the three
-  scenarios of the requirement that the Deploy Plan is reconciled and the Solution Descriptor is not: `sd.yaml`
-  unchanged, red first on the PR code.
+- [x] 1.1 Remove the trim of PR #2058. Superseded by 3.3, which brings it back inside the reconcile step.
 
 ## 2. Reconcile the saved Deploy Plan
 
@@ -30,22 +27,21 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
   `scripts/tests/pipeline/test_namespace_reconcile.py`, red first.
 - [ ] 2.6 A `LEGACY` run that is not a deploy migrates `sd.yaml` with the map of the committed instance (review
   finding F-1). Verified by a test in `scripts/tests/pipeline/`, red first.
-- [ ] 2.7 The plan filter of `dpg` logs every entry it removes. Verified by a test in `modules/dpg`, red first.
+- [x] 2.7 The plan filter of `dpg` logs every entry it removes. Verified by a test in `modules/dpg`, red first.
 
-## 3. Build the Deploy Plan from the Solution Descriptor
+## 3. Solution Descriptor in `LEGACY`
 
-- [x] 3.1 `deploy_postfix_namespace_map` puts `removed_postfixes` into the context; `adapt_sd_to_deploy_plan`
-  skips an application whose `deployPostfix` is in its `removed_postfixes` argument with a warning, and raises as
-  today otherwise. Verified by unit tests for skip and raise, red first.
-- [x] 3.2 `MigrateSdToDeployPlanStep` asks to skip for the committed `sd.yaml` unless the incoming SD is the
-  whole `sd.yaml` (`replace`, or the first SD), and for `delta_sd.yaml` only with `basic-exclusion-merge` and
-  only for a `deployPostfix` that exists in the committed Environment Instance, in the saved
-  `deploy-plan.yml` or in the committed `sd.yaml` before `process_sd`; any other unrendered `deployPostfix` fails the run.
-  Verified by tests in `scripts/tests/` for each scenario of the last two requirements, red first.
+- [x] 3.1 `adapt_sd_to_deploy_plan` skips by `removed_postfixes`. Superseded by 3.4.
+- [x] 3.2 `MigrateSdToDeployPlanStep` passes `removed_postfixes` by the merge mode. Superseded by 3.4.
+- [ ] 3.3 `reconcile_deploy_plan` removes from the committed `sd.yaml` the applications of a removed namespace, in
+  `LEGACY` only. Verified by unit tests in `modules/envgene-instance/tests/instance/` and by pipeline tests, one per
+  scenario, red first.
+- [ ] 3.4 `removed_postfixes` goes. `adapt_sd_to_deploy_plan` skips an unrendered `deployPostfix` only for
+  `basic-exclusion-merge`. Verified by tests in `scripts/tests/pipeline/`, one per scenario, red first.
 
 ## 4. CLEAN of an absent namespace
 
-- [ ] 4.1 `reduce_deployment_plan` logs a warning for a name absent from the Environment Instance and goes on.
+- [x] 4.1 `reduce_deployment_plan` logs a warning for a name absent from the Environment Instance and goes on.
   Verified by unit tests in `scripts/tests/pipeline/test_cleanup.py`, one per scenario, red first. The two tests that
   expect a failure change to the new behavior.
 

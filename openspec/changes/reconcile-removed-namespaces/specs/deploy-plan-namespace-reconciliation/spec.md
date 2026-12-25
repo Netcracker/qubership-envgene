@@ -72,32 +72,50 @@ the new name.
   `test-env-core`
 - **THEN** `namespace-map.yml` maps `core` to `test-env-core-new`
 
-### Requirement: The Deploy Plan is reconciled, the Solution Descriptor is not
+### Requirement: In LEGACY the committed Solution Descriptor follows the removed namespaces
 
-When a namespace is removed or renamed in the Environment Template, the Instance pipeline SHALL reconcile only
-`deploy-plan.yml`, SHALL NOT change the committed `sd.yaml` for it, and SHALL generate the Effective Set from the
-reconciled `deploy-plan.yml`.
+In a `LEGACY` run with `OPERATION_TYPE: DEPLOY`, the step `reconcile_deploy_plan` SHALL remove from the committed
+`sd.yaml` every application whose `deployPostfix` is not in the namespace map of this run, with a warning that
+names the application and the `deployPostfix`, before the incoming SD is processed. `sd.yaml` and `deploy-plan.yml`
+then list the same applications.
 
-#### Scenario: LEGACY run without an incoming SD keeps sd.yaml
+#### Scenario: LEGACY run without an incoming SD
 
-- **WHEN** a `LEGACY` run with `ENV_BUILDER: true` and no incoming SD starts, the committed `sd.yaml` has an
-  application whose `deployPostfix` is no longer rendered, and `deploy-plan.yml` exists
-- **THEN** the committed `sd.yaml` is the same as before the run, `deploy-plan.yml` has no entry of that
-  application, and the Effective Set has no folder for it
+- **WHEN** a `LEGACY` run with `ENV_BUILDER: true` and no incoming SD starts, `deploy-plan.yml` exists, and the
+  namespace of `billing:1.0` is removed from the Environment Template
+- **THEN** neither `sd.yaml` nor `deploy-plan.yml` has `billing:1.0`
 
-#### Scenario: LEGACY run with an incoming SD keeps the stale application in sd.yaml
+#### Scenario: LEGACY run with an incoming SD
 
-- **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-merge` brings `app2:1.0` for `deployPostfix` `core`,
-  and the committed `sd.yaml` also has `app1:1.0` for `deployPostfix` `billing`, which is no longer rendered
-- **THEN** `sd.yaml` lists `app1:1.0` and `app2:1.0`, `deploy-plan.yml` lists only `app2:1.0`, and the Effective
-  Set is generated for `app2` only
+- **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-merge` brings `app2:1.0` for `deployPostfix` `core`, and the
+  committed `sd.yaml` has `app1:1.0` for `deployPostfix` `billing`, which is no longer rendered
+- **THEN** the run succeeds, and both `sd.yaml` and `deploy-plan.yml` list only `app2:1.0`
 
-#### Scenario: GITLAB_DEPLOY run keeps sd.yaml
+#### Scenario: Migration of the committed SD
+
+- **WHEN** a `LEGACY` run without an incoming SD finds `sd.yaml` and no `deploy-plan.yml`, and `sd.yaml` has an
+  application whose `deployPostfix` is no longer rendered
+- **THEN** the run succeeds, and neither `sd.yaml` nor the new `deploy-plan.yml` has that application
+
+#### Scenario: Renamed namespace
+
+- **WHEN** a namespace is renamed and its `deployPostfix` stays
+- **THEN** `sd.yaml` is unchanged, because it holds the `deployPostfix` and not the namespace name
+
+#### Scenario: Environment not built yet
+
+- **WHEN** a `LEGACY` run with `ENV_BUILDER: false` has an empty namespace map, and `sd.yaml` has applications
+- **THEN** `sd.yaml` is unchanged
+
+### Requirement: GITLAB_DEPLOY does not change the Solution Descriptor
+
+A `GITLAB_DEPLOY` run SHALL NOT change the committed `sd.yaml`, because it does not build the Deploy Plan from it.
+
+#### Scenario: GITLAB_DEPLOY run after a namespace is removed keeps sd.yaml
 
 - **WHEN** a `GITLAB_DEPLOY` run with `OPERATION_TYPE: DEPLOY` starts after a namespace is removed, and the
   committed `sd.yaml` has an application of that namespace
-- **THEN** the committed `sd.yaml` is the same as before the run, and the merged `deploy-plan.yml` has no entry
-  of that namespace
+- **THEN** the committed `sd.yaml` is the same as before the run
 
 ### Requirement: The saved Deploy Plan is reconciled with the rendered namespaces on every deploy run
 
@@ -185,7 +203,8 @@ already has the application in the new namespace.
 
 The reconciliation SHALL leave a saved entry unchanged when its namespace is the origin or the peer of the
 committed BG Domain (`bg_domain.yml`), or when the Environment Template renders its `deployPostfix` as an origin
-and peer pair.
+and peer pair. It SHALL leave an application of `sd.yaml` unchanged when the committed Environment Instance has its
+`deployPostfix` as an origin and peer pair.
 
 #### Scenario: Peer renamed
 
@@ -238,59 +257,25 @@ Template removed. This is known and accepted behavior.
   `deploy-plan.yml` has an entry in `env-core`
 - **THEN** the run succeeds, the entry is removed, and the run logs a warning that names `env-core`
 
-### Requirement: The Deploy Plan built from the committed SD skips a removed namespace
+### Requirement: An unrendered deployPostfix in the incoming SD fails the run, except for an exclusion
 
-When the Deploy Plan is built from the committed `sd.yaml`, an application whose `deployPostfix` the
-Environment Template no longer renders SHALL be skipped with a warning, and `sd.yaml` SHALL NOT be changed.
-
-#### Scenario: LEGACY run with an incoming SD after a namespace is removed
-
-- **WHEN** a `LEGACY` run with an incoming SD and `basic-merge` builds the Deploy Plan, and the committed
-  `sd.yaml` has an application whose `deployPostfix` is no longer rendered
-- **THEN** the run succeeds, `deploy-plan.yml` has no entry of that application, `sd.yaml` still lists it, and
-  the run logs a warning that names the application and its `deployPostfix`
-
-#### Scenario: Later run with an incoming SD after the environment was rebuilt without the namespace
-
-- **WHEN** an earlier run with `ENV_BUILDER: true` removed the namespace of `deployPostfix` `billing` from the
-  Environment Instance and from `deploy-plan.yml`, the committed `sd.yaml` still lists `billing:1.0`, and a
-  `LEGACY` run with `ENV_BUILDER: false` and `basic-merge` brings an SD for another application
-- **THEN** the run succeeds, `deploy-plan.yml` has no entry of `billing`, and the run logs a warning that names it
-
-#### Scenario: Migration of the committed SD after a namespace is removed
-
-- **WHEN** a `LEGACY` run without an incoming SD finds `sd.yaml` and no `deploy-plan.yml`, and `sd.yaml` has an
-  application whose `deployPostfix` is no longer rendered
-- **THEN** the run succeeds and `deploy-plan.yml` is written without that application
-
-### Requirement: An incoming SD application with an unrendered deployPostfix fails unless the template removed it
-
-An application of the incoming SD whose `deployPostfix` the Environment Template does not render SHALL fail
-the run with `basic-merge` and `replace`. With `basic-exclusion-merge` it SHALL be skipped with a warning when
-the `deployPostfix` exists in the committed Environment Instance, in the saved `deploy-plan.yml` or in the
-committed `sd.yaml` as it was before this run, and SHALL fail the run when it exists in none of them.
+An application of the incoming SD whose `deployPostfix` is not in the namespace map SHALL fail the run with
+`basic-merge` and `replace`. With `basic-exclusion-merge` into an existing `sd.yaml` it SHALL be skipped with a
+warning, because there is nothing left to exclude. A mistyped `deployPostfix` gets the same warning. This is known
+and accepted behavior, as for `CLEAN`.
 
 #### Scenario: Exclusion of an application of a removed namespace
 
-- **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes an application whose
-  `deployPostfix` is no longer rendered, and the committed Environment Instance still has the namespace of that
-  `deployPostfix`
-- **THEN** the run succeeds, the application is excluded from `sd.yaml`, the delta Deploy Plan has no entry of
-  it, and the run logs a warning that names it
+- **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes `billing:1.0`, and the namespace
+  of `billing` is no longer rendered
+- **THEN** the run succeeds, neither `sd.yaml` nor the Deploy Plan has `billing:1.0`, the delta Deploy Plan has no
+  entry of it, and the run logs a warning that names it
 
-#### Scenario: Exclusion after an earlier run already rebuilt the environment without the namespace
+#### Scenario: Exclusion after an earlier run already removed the application
 
-- **WHEN** an earlier run with `ENV_BUILDER: true` removed the namespace of `deployPostfix` `billing` from the
-  Environment Instance and from `deploy-plan.yml`, the committed `sd.yaml` still lists `billing:1.0` for
-  `billing`, and a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes `billing:1.0`
-- **THEN** the run succeeds, `billing:1.0` is excluded from `sd.yaml`, and the run logs a warning that names it
-
-#### Scenario: Exclusion with a deployPostfix that never existed
-
-- **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes an application whose
-  `deployPostfix` is neither rendered, nor in the committed Environment Instance, nor in the saved
-  `deploy-plan.yml`, nor in the committed `sd.yaml`
-- **THEN** the run fails with an error that names that `deployPostfix`
+- **WHEN** an earlier run removed `billing:1.0` from the Environment Instance, `deploy-plan.yml`, and `sd.yaml`, and a
+  run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes `billing:1.0`
+- **THEN** the run succeeds and logs a warning that names it
 
 #### Scenario: Mistyped deployPostfix with basic-merge
 
@@ -300,8 +285,8 @@ committed `sd.yaml` as it was before this run, and SHALL fail the run when it ex
 
 #### Scenario: Mistyped deployPostfix in the first SD of an environment
 
-- **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-merge` brings the first SD of an environment that has
-  no `sd.yaml` yet, and an application of it has a `deployPostfix` the Environment Template does not render
+- **WHEN** a `LEGACY` run brings the first SD of an environment that has no `sd.yaml` yet, and an application of it
+  has a `deployPostfix` the Environment Template does not render
 - **THEN** the run fails with an error that names that `deployPostfix`
 
 #### Scenario: Mistyped deployPostfix with replace

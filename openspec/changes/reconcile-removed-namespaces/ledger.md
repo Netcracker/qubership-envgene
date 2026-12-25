@@ -95,3 +95,11 @@
 | 2026-12-25 09:56 | propose | - | - | correction: the 09:56 validate row with exit 1 says valid; it was not valid, one requirement text was over 500 characters; fixed by the split in the next row |
 | 2026-12-25 09:57 | design | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | component-design.md: the CLEAN case table of the updated design added in English (miyamuraga, chat), uncommitted (on 0531e2c9) |
 | 2026-12-25 10:03 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | open question marked (*) in proposal.md and component-design.md, to confirm with the analyst: version source of the new entry in LEGACY without an SD (miyamuraga, chat), uncommitted (on 74a8a2c6) |
+| 2026-12-25 10:03 | propose | - | - | gate: proposal approved by miyamuraga on PR #2062 (chat) @ 2d954c1b |
+| 2026-12-25 10:03 | design | - | - | gate: approach A, revised, accepted by miyamuraga (component-design.md @ 2d954c1b) |
+| 2026-12-25 10:05 | plan | - | - | gate: plan.md rewritten for the revised design, contracts 9/9 covered, uncommitted (on 2d954c1b) |
+| 2026-12-25 10:18 | implement | `pytest modules/envgene-instance/tests; pytest modules/dpg/tests; pytest scripts/tests/` | 1 | baseline: 135 passed 1 failed; 60 passed 4 failed; 786 passed 61 failed 2 errors @ 2d954c1b, container reconcile-062 |
+| 2026-12-25 10:18 | implement | `pytest tests/test_filter.py; pytest scripts/tests/pipeline/test_cleanup.py` | 1 | red 2.7 and 4.1: test_filter_logs_every_removed_entry (no line per entry), 3 CLEAN tests (ValueError on an absent namespace) |
+| 2026-12-25 10:18 | implement | `pytest modules/dpg/tests; pytest scripts/tests/pipeline/test_cleanup.py` | 1 | green 2.7 and 4.1: dpg 61 passed, 4 failed as in the baseline; test_cleanup 14 passed, uncommitted (on 2d954c1b) |
+| 2026-12-25 10:18 | propose | - | - | decision: in LEGACY sd.yaml and deploy-plan.yml are kept in sync, the applications of a removed namespace leave both; an unknown deployPostfix of an exclusion warns, as for CLEAN (miyamuraga, chat). Reverses the decision of 2026-12-23 11:03 |
+| 2026-12-25 10:18 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 13 requirements, 33 scenarios, uncommitted (on 2d954c1b): proposal.md, spec.md, component-design.md, tasks.md, plan.md |

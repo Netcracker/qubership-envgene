@@ -10,23 +10,20 @@
 | Step before `process_sd` | reconcile requirement / 2.4, 2.5 | `orchestrator.py::ReconcileDeployPlanStep` | tracked | done, passes no pipeline type yet |
 | Migration outside a deploy | map requirement / 2.6 | `orchestrator.py::MigrateSdToDeployPlanStep` | tracked | empty map raises today, F-1 |
 | Filter logs removed entries | filter requirement / 2.7 | `modules/dpg/src/dpg/v1/cmd/cmd.py::DeploymentPlanGeneratorCommand.filter` | tracked | logs the input plan and the counts only |
-| Skip an unrendered `deployPostfix` of the SD | SD requirements / 3.1, 3.2 | `deploy_plan.py::adapt_sd_to_deploy_plan`, `MigrateSdToDeployPlanStep` | tracked | done |
+| Remove the applications of a removed namespace from `sd.yaml` | `LEGACY` SD requirement / 3.3 | `modules/envgene-instance/envgene/instance/sd.py`, `ReconcileDeployPlanStep` | tracked | PR #2058 had it at `d7a35001` |
+| Skip an unrendered `deployPostfix` of an exclusion | incoming SD requirement / 3.4 | `deploy_plan.py::adapt_sd_to_deploy_plan`, `MigrateSdToDeployPlanStep` | tracked | skips by `removed_postfixes` today |
 | CLEAN warns for an absent namespace | CLEAN requirement / 4.1 | `scripts/deployment_plan/process_deployment_plan.py::reduce_deployment_plan` | tracked | raises `ValueError` today |
 
 ## Approaches
 
 **A. Function in `envgene.instance`, thin steps in the orchestrator (recommended).**
 `reconcile_deploy_plan` stays in `deploy_plan.py`. The step passes the committed BG Domain and says whether to
-add the entries of a renamed namespace. `deploy_postfix_namespace_map` also puts into the context the
-set `removed_postfixes`: the `deployPostfix` values of the committed Environment Instance, of the saved plan
-and of the committed `sd.yaml` (read before `process_sd` merges into it) that the new map lacks. `sd.yaml` is in
-the set because an earlier run may already have removed the namespace from the instance and the plan; a typo
-cannot be in it, because an incoming SD is checked strictly when it arrives. `adapt_sd_to_deploy_plan` gets one keyword argument, `removed_postfixes`, default empty,
-so today's callers keep raising: a `deployPostfix` in the set is skipped with a warning, any other unrendered one
-raises `ReferenceError`. `MigrateSdToDeployPlanStep` passes `ctx.removed_postfixes` for `sd.yaml` unless the
-incoming SD is the whole `sd.yaml`, and for `delta_sd.yaml` only with `basic-exclusion-merge`; otherwise it passes
-nothing. One rule for the whole change: skip only what the template removed. Cost: the merge-mode rule sits in
-the orchestrator, next to the other step conditions. Gain: every rule of the specs is unit-testable without a pipeline, and `dpg` does not learn Blue-Green.
+add the entries of a renamed namespace.
+
+In `LEGACY` the same step also removes the applications of a removed namespace from the committed `sd.yaml`, before
+`process_sd` merges the incoming SD into it. Every `deployPostfix` left in `sd.yaml` is rendered, so an unrendered one
+can only come from the incoming SD. `adapt_sd_to_deploy_plan` raises on it, and skips it with a warning when the caller
+passes `skip_unrendered=True`, which `MigrateSdToDeployPlanStep` does for `delta_sd.yaml` with `basic-exclusion-merge`.
 
 **B. Reconciliation as a method of `dpg` `DeploymentPlanCalculator`.** One place for every plan operation, next to
 `merge`. Rejected: `dpg` is a generic plan library; the BG Domain and the namespace map are EnvGene objects, and
@@ -37,15 +34,15 @@ report and the log should show the reconciliation as its own step.
 
 Dropped in the discussion:
 
-- Trim `sd.yaml` (PR #2058): spreads the fix over the SD; the plan is the only reader of the content.
+- Keep `sd.yaml` unchanged and skip its stale applications through a set of removed `deployPostfix` values (first
+  version): `sd.yaml` and the plan diverge, and the warning repeats in every run that builds the plan.
 - Rebuild the plan from `sd.yaml` after a rename in a `LEGACY` run without an incoming SD (updated design of
-  December 25, 2026): the change works with the Deploy Plan only. Adding the new entry from the dropped one gives the same plan.
+  December 25, 2026): adding the new entry from the dropped one gives the same
+  plan without a second source.
 
 ## Decision
 
-Approach A, chosen by miyamuraga (chat): logic in `envgene.instance`; `removed_postfixes` computed once by
-`deploy_postfix_namespace_map`, kept in the context and passed to the adapter as an argument (the library does
-not see the pipeline context); one commit per task group.
+Approach A, chosen by miyamuraga (chat): logic in `envgene.instance`, one commit per task group.
 
 Revised on December 25, 2026 by the updated design, "solution A", and miyamuraga (chat):
 
@@ -56,13 +53,12 @@ Revised on December 25, 2026 by the updated design, "solution A", and miyamuraga
 - Blue-Green is out of scope. The side logic of the first version is removed.
 - The plan filter logs each removed entry. The updated design assumed it already does.
 - `CLEAN` warns for an absent namespace. A mistyped name is not told apart from a removed namespace.
+- In `LEGACY` `sd.yaml` follows the plan: the applications of a removed namespace leave both files (\*\*).
 
 (\*) To confirm with the analyst: the application version of the new entry is taken from the dropped entry with the same
 `deployPostfix`.
 
-Dropped variants of the skip rule: a predicate argument (harder to read), `None` values in the namespace map
-(changes the `namespace-map.yml` format, C-6), the whole context as an argument (`envgenehelper` would depend on
-`scripts/`).
+(\*\*) To confirm with the analyst: the updated design says that `sd.yaml` is not changed.
 
 ## CLEAN cases
 
@@ -93,10 +89,9 @@ the `CLEAN`. **Changed** marks a case that behaves differently from `main`.
 - C-3 | provides | `envgene.instance.deploy_plan.reconcile_deploy_plan(plan, namespace_map, committed_bgd,
   add_renamed)` | returns the reconciled plan, raises `ValueError` on an empty map with saved entries.
   `add_renamed` is `True` for `LEGACY`.
-- C-4 | provides | `envgene.instance.deploy_plan.adapt_sd_to_deploy_plan(..., removed_postfixes=frozenset())` |
-  keyword argument; a `deployPostfix` in it is skipped with a warning, the default keeps today's `ReferenceError`.
-- C-7 | provides | `PipelineParametersHandler.removed_postfixes` | set of `deployPostfix` values removed by the
-  template, filled by `deploy_postfix_namespace_map` from the instance, the saved plan and the committed `sd.yaml`.
+- C-4 | provides | `envgene.instance.deploy_plan.adapt_sd_to_deploy_plan(..., skip_unrendered=False)` | keyword
+  argument. With `True` an unrendered `deployPostfix` is skipped with a warning, the default raises `ReferenceError`.
+- C-7 | provides | committed `sd.yaml` | in `LEGACY`, without the applications of a removed namespace. Same layout.
 - C-5 | consumes | committed `bg_domain.yml` through `get_bgd_object` | read before `env_build` rewrites it.
 - C-6 | provides | `Inventory/namespace-map.yml` | written by `deploy_postfix_namespace_map` when it renders the
   Environment Template.
@@ -108,7 +103,7 @@ the `CLEAN`. **Changed** marks a case that behaves differently from `main`.
 
 - The reconciliation runs before `env_build`: it needs the committed `Namespaces/` and `bg_domain.yml`.
 - One template render for the map per run; no other step calls `compute_namespace_map`.
-- `trim_committed_solution_descriptor` never reached `main`; removing it breaks no caller.
+- An empty namespace map never empties `sd.yaml`.
 - Warnings name the application, the namespace and the `deployPostfix`; no credential value is logged.
 - `DeploymentPlanGeneratorCommand.filter` writes `deploy-plan.yaml` to the working directory by default. Every call
   passes `output_file`.

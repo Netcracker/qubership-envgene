@@ -46,23 +46,20 @@ Deploy Plan, both pipeline types:
   change `NAMESPACE_NAMES: env-core;env-typo` failed and changed nothing. Now it cleans `env-core` and warns about
   `env-typo`. The documentation of `CLEAN` states it.
 
-Deploy Plan built from the Solution Descriptor, `LEGACY`:
+Solution Descriptor, `LEGACY`:
 
-- An application of the committed `sd.yaml` whose `deployPostfix` is no longer rendered is skipped with a
-  warning instead of failing the run.
-- With `basic-exclusion-merge`, an application of the incoming SD whose `deployPostfix` is no longer rendered
-  is skipped with a warning when the `deployPostfix` exists in the committed Environment Instance, in the
-  saved Deploy Plan or in the committed `sd.yaml` as it was before the run: the template removed the namespace,
-  and there is nothing left to exclude the application from. A `deployPostfix` found in none of them is wrong
-  input and fails the run. This separates a template change
-  from a mistake in the incoming SD.
-- With `basic-merge` and `replace`, an application of the incoming SD whose `deployPostfix` is not rendered
-  still fails the run, so a mistyped `deployPostfix` is not dropped in silence.
+- The same step removes from the committed `sd.yaml` the applications whose `deployPostfix` is no longer rendered,
+  with a warning, so `sd.yaml` and `deploy-plan.yml` do not diverge (\*\*). The Deploy Plan is then built from
+  `sd.yaml` without a failure.
+- With `basic-exclusion-merge`, an application of the incoming SD whose `deployPostfix` is not rendered is skipped
+  with a warning. A mistyped `deployPostfix` gets the same warning. Known and accepted, as for `CLEAN`.
+- With `basic-merge` and `replace` it still fails the run, so a mistyped `deployPostfix` is not dropped in silence.
+- `GITLAB_DEPLOY` does not change `sd.yaml`, because it does not build the Deploy Plan from it.
 
-The committed `sd.yaml` is not edited: its content is read only when the Deploy Plan is built from it, and the
-skip above covers that read. The cost is that an application of a removed namespace stays in `sd.yaml` and
-logs a warning on each run that builds the plan from it, until an SD with `replace` arrives or a person removes
-it.
+The cost is that the pipeline edits `sd.yaml` itself. When a namespace is removed by mistake and comes back to the
+template, its applications must be passed in an SD again.
+
+(\*\*) To confirm with the analyst: the updated design says that `sd.yaml` is not changed.
 
 No parameter name or default, configuration key, schema, or Effective Set path changes. The Deploy Plan part applies
 to all three deployment architectures. The `CLEAN` part applies to `GITLAB_DEPLOY` only.
@@ -95,8 +92,8 @@ Out of scope:
 - Module `dpg`: the plan filter logs the entries it removes. Its result does not change.
 - Report: the status of `deploy_postfix_namespace_map` in a `LEGACY` run, and the new step
   `reconcile_deploy_plan`, in the `EnvPrepareReport`.
-- Objects: `deploy-plan.yml` in the Instance Repository is changed; the committed `bg_domain.yml` and
-  `sd.yaml` are read, not changed.
+- Objects: `deploy-plan.yml` and, in `LEGACY`, `sd.yaml` in the Instance Repository are changed. The committed
+  `bg_domain.yml` is read, not changed.
 - Docs: the Instance pipeline flow, the step designs of the namespace map, the reconciliation, and the Deploy Plan,
   the `CLEAN` sub-flow and feature doc, `NAMESPACE_NAMES` in the pipeline parameters, the SD processing feature doc.
 - Behavior detail: the delta spec under [specs/](specs/deploy-plan-namespace-reconciliation/spec.md).
