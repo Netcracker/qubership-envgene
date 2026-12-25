@@ -18,7 +18,7 @@
 ## Contracts
 
 <!-- One line per interface the change exposes or consumes, with an id: C-1 | provides | <what> | <shape>.
-     Derived from proposal.md, the specs and the ADR. Every id is covered by the plan. -->
+     Derived from proposal.md and the specs. Every id is covered by the plan. -->
 
 ## Order and Dependencies
 

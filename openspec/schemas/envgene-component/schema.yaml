@@ -21,8 +21,10 @@ artifacts:
         under openspec/specs/, left empty if no requirement changes).
       - **Impact**: affected objects, parameters, pipeline steps, and docs.
 
-      Keep it to one or two pages. References point to the change's own siblings - the delta specs under
-      specs/ and the ADR under docs/adr/ - not to an external design doc. Acceptance conditions do NOT go
+      Keep it to one or two pages. State the rationale of the decision here: the chosen approach, its
+      cost, and the rejected alternatives. References point to the change's own siblings, the delta specs under
+      specs/, not to an external design doc. A decision taken in another repository is named by its repository
+      and ADR id. Acceptance conditions do NOT go
       here, they live in the specs as scenarios. Honor the `writing-style` voice and the analyst voice.
     requires: []
 
@@ -69,19 +71,19 @@ artifacts:
 
   - id: design
     generates: component-design.md
-    description: The one design artifact - approaches, the chosen one, contracts, constraints. Written after the propose gate and before plan, from the proposal, the specs and the ADR.
+    description: The one design artifact - approaches, the chosen one, contracts, constraints. Written after the propose gate and before plan, from the proposal and the specs.
     template: design.md
     instruction: |
       Create the design: the component team's decision on HOW this change is implemented. It is the
       only design artifact of the change. It is written after the propose gate, so the owner has already
-      approved WHAT is changed. Render it from proposal.md, the delta specs and the ADR under docs/adr/.
+      approved WHAT is changed. Render it from proposal.md, the delta specs and any ADR the proposal names.
 
       Sections:
       - **Work map**: one row per requirement or spec scenario, with its file or function in this repository,
         its status (`tracked`, `new-in-repo` or `not-in-repo`) and evidence from the repository. A
         `not-in-repo` row is a scope finding and blocks the design until the work is moved to the owning
         component or scoped out.
-      - **Approaches**: 2-3 approaches with trade-offs and a recommendation. Component-level; the ADR
+      - **Approaches**: 2-3 approaches with trade-offs and a recommendation. Component-level; the proposal
         holds the system-level options and is not re-argued here.
       - **Decision**: The chosen approach and who accepted it (the ledger row of the design gate).
       - **Contracts**: One line per interface the change exposes or consumes, with an id (C-1, C-2, ...).
