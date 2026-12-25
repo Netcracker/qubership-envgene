@@ -48,23 +48,11 @@ default settings (line length 80) which produces many false positives unrelated 
 rules and may hide real issues like `MD009` (trailing spaces) or `MD040` (fenced block missing
 language).
 
-**Natural-language terminology (`textlint` with `textlint-rule-terminology`):**
+The natural-language and spelling linters are off in `.github/super-linter.env`, so CI does not check
+wording. The `writing-style` rules are checked by the author and the reviewer.
 
-CI runs textlint on prose to flag terminology preferences (for example, em dashes should be
-hyphens, `repo` should be `repository`, `READMEs` should be `readmes`, `Blank line` should be
-`Empty line`). The textlint config lives in the shared `netcracker/.github` repository and is
-pulled in at CI time. There is no local config file to reference. To preview locally:
-
-```bash
-npx --yes textlint --rule terminology <changed-files>
-```
-
-This runs the default terminology rule set. CI may flag a few additional terms layered on top
-by the shared config. Treat the CI report as authoritative.
-
-**Why:** The CI super-linter runs both linters. Running locally gives a true preview of the CI
-result, catches real issues, and avoids distraction from false positives that arise when
-running linters with default (non-project) settings.
+**Why:** A local run with the project config previews the CI result without the false positives of the
+default settings.
 
 ---
 

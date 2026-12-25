@@ -129,7 +129,6 @@ cucumber_tests/
 │   └── <feature-name>.feature
 ├── step_defs/                           # pytest-bdd step implementations + test runners
 │   ├── __init__.py
-│   ├── common_steps.py                  # Re-exports shared_steps/common_steps
 │   ├── <feature>_steps.py              # Feature-specific step definitions
 │   └── test_<feature>.py               # Test runner (wires scenarios to pytest)
 ├── shared_steps/                        # Steps reusable across all features
@@ -207,8 +206,10 @@ Feature: <Title> - <use-case-doc-name>.md
    every scenario in the file (e.g., `Given the pipeline has ENV_BUILD set to "false"`).
 5. **Always add validation steps** beyond "pipeline succeeds". Check file
    state, log messages, or generated content from the UC Results section.
-6. **Use `@xfail` tag** for known gaps — scenarios that document expected
-   behavior that is not yet implemented.
+6. **Tag a known gap with its own xfail tag** — a scenario that documents expected
+   behavior that is not yet implemented. Each tag needs an entry with its reason in
+   `_XFAIL_REASONS` of `cucumber_tests/conftest.py`. The bare `@xfail` tag carries the
+   reason of one specific gap, so do not reuse it for another.
 
 ---
 
@@ -270,36 +271,17 @@ uc_<prefix>_<n>/
 | `step_defs/<feature>_steps.py` | Feature-specific steps |
 | `shared_steps/common_steps.py` | Generic assertions (golden compare, log check, pipeline params) |
 | `shared_steps/unified_pipeline_steps.py` | Workspace init, pipeline execution, common orchestrator steps |
-| `step_defs/common_steps.py` | Reexports from `shared_steps/common_steps` |
 
-### Available Shared Steps (no need to re-implement)
+### Reuse Existing Steps
 
-**From `shared_steps/unified_pipeline_steps.py`:**
+List the existing steps before you write one, and reuse the step whose text and effect fit:
 
-```gherkin
-Given the workspace is initialized with test data from "<e2e/uc_xyz>"
-Given the pipeline parameter "<PARAM>" is set to "<value>"
-Given the config parameter "<param>" is set to <value>
-Given a deploy parameter "<param>" is set to "<value>" in the environment instance
-Given a credential "<cred_id>" has "<value>" for username in the environment instance
-When the unified pipeline orchestrator runs
-Then the orchestrator completes successfully
-Then the orchestrator fails
-Then the orchestrator fails with return code <N>
-Then the pipeline log contains "<message>"
+```bash
+grep -rnE -A1 '^@(given|when|then)\(' cucumber_tests/shared_steps cucumber_tests/step_defs
 ```
 
-**From `shared_steps/common_steps.py`:**
-
-```gherkin
-Given the pipeline has <PARAM> set to "<value>"
-Then the pipeline fails
-Then the effective set is generated successfully
-Then the pipeline log shows "<message>"
-Then the environment instance "<cluster>/<env>" matches the reference "<ref-path>"
-Then the workspace matches the reference "<ref-path>"
-Then the generated definitions match the reference "<ref-path>"
-```
+A runner sees only the steps of the modules it imports, so add the module of a reused step to
+the runner (section 6).
 
 ### Writing Feature-Specific Steps
 
@@ -446,7 +428,7 @@ cucumber_tests/features/<feature-name>.feature
 ```
 
 Write one `Scenario:` per UC entry. Use grouping comments that match the
-document sections. Mark unimplemented behavior with `@xfail`.
+document sections. Tag unimplemented behavior as section 3, rule 6 says.
 
 ### Step 3 — Create test data directories
 
@@ -461,13 +443,14 @@ from the "empty workspace" baseline.
 
 ### Step 4 — Identify missing steps
 
-Run the feature file with pytest-bdd to get `StepDefinitionNotFoundError`
-for each unimplemented step:
+Create the test runner first (section 6), then list the steps that have no definition:
 
 ```bash
-pytest cucumber_tests/step_defs/ -c cucumber_tests/pytest.ini \
-  --collect-only 2>&1 | grep "StepDefinitionNotFoundError"
+pytest cucumber_tests/step_defs/test_<feature>.py -c cucumber_tests/pytest.ini \
+  --generate-missing --feature cucumber_tests/features/<feature-name>.feature
 ```
+
+`--collect-only` does not report them: a missing step fails only when its scenario runs.
 
 ### Step 5 — Implement feature-specific steps
 
@@ -609,12 +592,13 @@ feature file. Always verify with `--collect-only` that scenarios are discovered.
 
 ### Pitfall: Duplicate Step Definitions
 
-Importing `*` from multiple step modules can cause `AmbiguousSteDefinition`
-errors if the same step text is defined in more than one module. Always check
-shared_steps before implementing a new step.
+When two step modules imported with `*` define the same step text, pytest-bdd reports
+nothing: the module imported last wins, and the scenario runs a step you did not mean.
+Search `shared_steps/` and `step_defs/` for the text before you implement a new step.
 
 ### Pitfall: Credential Files with Non-Deterministic Encryption
 
-Files encrypted with Fernet (non-deterministic keys) cannot be compared via
-golden references. Pass `ignore_patterns=['Credentials']` to
-`compare_directories()`.
+SOPS writes a different ciphertext on every encryption, so an encrypted file cannot be
+compared via golden references. Pass `ignore_patterns=['Credentials']` to
+`compare_directories()`, and check the values with the decrypting steps of
+`shared_steps/cred_file_steps.py`.

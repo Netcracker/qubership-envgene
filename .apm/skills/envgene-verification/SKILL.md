@@ -19,8 +19,6 @@ Run every command of `AGENTS.md`, section Commands (Tests, BDD End-to-End Tests,
 
 - Run the BDD suite only when the change touches the pipeline, scripts or the step definitions, and only where
   Docker or the local Python environment for it is available. If it cannot run here, record `not run: <reason>`.
-- A textlint error in `AGENTS.md` or in `docs/` fails the pipeline, so fix it in the same change (for example
-  `ID`, not `id`, in a terminology list).
 
 ## Steps
 
