@@ -11,11 +11,11 @@ the Deploy Plan only.
 
 Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 
-- [ ] 2.1 `reconcile_deploy_plan` compares entries by `namespace`: drops the entries of a removed namespace through
+- [x] 2.1 `reconcile_deploy_plan` compares entries by `namespace`: drops the entries of a removed namespace through
   the plan filter of `dpg`, does the same for a renamed one, and in `LEGACY` adds the entries in the new
   namespace, unless the application is already there. Verified by unit tests in
   `modules/envgene-instance/tests/instance/test_deploy_plan.py`, one per scenario, red first.
-- [ ] 2.2 Remove the Blue-Green side logic and its tests. A Blue-Green entry stays unchanged. Verified by one unit
+- [x] 2.2 Remove the Blue-Green side logic and its tests. A Blue-Green entry stays unchanged. Verified by one unit
   test per scenario of the Blue-Green requirement, red first.
 - [x] 2.3 `deploy_postfix_namespace_map` runs for `OPERATION_TYPE: DEPLOY` in both pipeline types and is the only
   step that computes the map. `migrate_sd_to_deploy_plan` and `process_sd` read it from the context. Verified by
@@ -23,35 +23,35 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 - [x] 2.4 A new step `reconcile_deploy_plan` right after it reconciles `deploy-plan.yml` with that map and
   writes it, not for `CLEAN`. Verified by tests in `scripts/tests/` for the step condition and the step result,
   red first.
-- [ ] 2.5 Update the pipeline tests of 2.4 to the new rename and Blue-Green rules. Verified by
+- [x] 2.5 Update the pipeline tests of 2.4 to the new rename and Blue-Green rules. Verified by
   `scripts/tests/pipeline/test_namespace_reconcile.py`, red first.
-- [ ] 2.6 A `LEGACY` run that is not a deploy migrates `sd.yaml` with the map of the committed instance (review
+- [x] 2.6 A `LEGACY` run that is not a deploy migrates `sd.yaml` with the map of the committed instance (review
   finding F-1). Verified by a test in `scripts/tests/pipeline/`, red first.
-- [ ] 2.7 The plan filter of `dpg` logs every entry it removes. Verified by a test in `modules/dpg`, red first.
+- [x] 2.7 The plan filter of `dpg` logs every entry it removes. Verified by a test in `modules/dpg`, red first.
 
 ## 3. Solution Descriptor in `LEGACY`
 
 - [x] 3.1 `adapt_sd_to_deploy_plan` skips by `removed_postfixes`. Superseded by 3.4.
 - [x] 3.2 `MigrateSdToDeployPlanStep` passes `removed_postfixes` by the merge mode. Superseded by 3.4.
-- [ ] 3.3 `reconcile_deploy_plan` removes from the committed `sd.yaml` the applications of a removed namespace, in
+- [x] 3.3 `reconcile_deploy_plan` removes from the committed `sd.yaml` the applications of a removed namespace, in
   `LEGACY` only. Verified by unit tests in `modules/envgene-instance/tests/instance/` and by pipeline tests, one per
   scenario, red first.
-- [ ] 3.4 `removed_postfixes` goes. `adapt_sd_to_deploy_plan` skips an unrendered `deployPostfix` only for
+- [x] 3.4 `removed_postfixes` goes. `adapt_sd_to_deploy_plan` skips an unrendered `deployPostfix` only for
   `basic-exclusion-merge`. Verified by tests in `scripts/tests/pipeline/`, one per scenario, red first.
 
 ## 4. CLEAN of an absent namespace
 
-- [ ] 4.1 `reduce_deployment_plan` logs a warning for a name absent from the Environment Instance and goes on.
+- [x] 4.1 `reduce_deployment_plan` logs a warning for a name absent from the Environment Instance and goes on.
   Verified by unit tests in `scripts/tests/pipeline/test_cleanup.py`, one per scenario, red first. The two tests that
   expect a failure change to the new behavior.
 
 ## 5. BDD
 
 - [x] 5.1 Cucumber scenarios for the namespace map of a removed and a renamed namespace, asserted in the runs of 5.2.
-- [ ] 5.2 Cucumber scenarios for a removed and a renamed namespace in `LEGACY` without an incoming SD, with an
+- [x] 5.2 Cucumber scenarios for a removed and a renamed namespace in `LEGACY` without an incoming SD, with an
   Effective Set assertion, and in `GITLAB_DEPLOY`, where a renamed entry is now dropped. The scenario of a renamed
   Blue-Green peer goes. Verified by the BDD suite.
-- [ ] 5.3 In `clean-sub-flows.feature`, the scenarios of an unknown namespace and of an environment without
+- [x] 5.3 In `clean-sub-flows.feature`, the scenarios of an unknown namespace and of an environment without
   namespaces expect success with a warning. Verified by the BDD suite.
 
 ## 6. Review findings
