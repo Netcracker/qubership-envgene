@@ -501,7 +501,7 @@ the use cases and every combination of the matrix is judged by `envgene-bdd-revi
 - [ ] **Log assertions present**: Key log messages from UC Results are verified
 - [ ] **File state assertions present**: Post-pipeline file counts/existence checked
 - [ ] **Payload/content assertions present**: YAML content verified where applicable
-- [ ] **Golden reference exists**: `test_data/golden/` has expected data (if used)
+- [ ] **Golden reference exists**: `cucumber_tests/test_data/golden/` has expected data (if used)
 - [ ] **Test runner exists**: `step_defs/test_<feature>.py` wires the feature
 - [ ] **No shared step re-implementation**: Feature steps do not duplicate shared steps
 
