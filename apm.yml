@@ -20,5 +20,7 @@ targets:
   - agent-skills
 
 dependencies:
-  apm: []
+  apm:
+    # The review axis `instructions` and AGENTS.md load this skill. No release tag holds it yet.
+    - Netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring#f9a93bc82c9c63f0d750ef70d2093e46027f9f13
   mcp: []
