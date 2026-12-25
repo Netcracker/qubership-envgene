@@ -37,18 +37,16 @@ Deploy Plan, both pipeline types:
 
 Solution Descriptor, `LEGACY`:
 
-- The same step removes from `sd.yaml` the applications whose `deployPostfix` is not rendered, with a warning, so
-  `sd.yaml` and `deploy-plan.yml` do not diverge. The Deploy Plan is then built from `sd.yaml` without a failure.
+- `sd.yaml` is not reconciled, as in the updated design. When the Deploy Plan is built from it, an application whose
+  `deployPostfix` is not rendered is skipped with a warning, in every such run while it stays in `sd.yaml`.
 - The rule is the same for the applications of the incoming SD, in every merge mode.
 - Known and accepted: the pipeline cannot tell a mistyped `deployPostfix` from a namespace the template removed. Before
   this change such an application failed the run. Now the run succeeds without it, and only a warning in the log names
   it. With `replace` and an SD in which every `deployPostfix` is wrong, the Deploy Plan becomes empty.
-- `GITLAB_DEPLOY` does not change `sd.yaml`, because it does not build the Deploy Plan from it.
 
-The cost is that the pipeline edits `sd.yaml` itself. When a namespace is removed by mistake and comes back to the
-template, its applications must be passed in an SD again.
-
-This deviates from the updated design, which skips such an application in every run and keeps it in `sd.yaml`.
+The cost is that `sd.yaml` keeps the applications of a removed namespace until an SD removes them, and lists more than
+`deploy-plan.yml`. In return, when a namespace is removed by mistake and comes back to the template, its applications
+return with the next run that builds the plan from an SD.
 
 No parameter name or default, configuration key, schema, or Effective Set path changes. The change
 applies to all three deployment architectures.
@@ -84,8 +82,7 @@ Out of scope:
 - Module `dpg`: the plan filter logs the entries it removes. Its result does not change.
 - Report: the status of `deploy_postfix_namespace_map` in a `LEGACY` run, and the new step
   `reconcile_deploy_plan`, in the `EnvPrepareReport`.
-- Objects: `deploy-plan.yml` and, in `LEGACY`, `sd.yaml` in the Instance Repository are changed. The committed
-  `bg_domain.yml` is read, not changed.
+- Objects: `deploy-plan.yml` in the Instance Repository is changed. The committed `bg_domain.yml` is read, not changed.
 - Docs: the Instance pipeline flow, the step designs of the namespace map, the reconciliation, and the Deploy Plan,
   the `CLEAN` sub-flow and feature doc, `NAMESPACE_NAMES` in the pipeline parameters, the SD processing feature doc.
 - Behavior detail: the delta spec under [specs/](specs/deploy-plan-namespace-reconciliation/spec.md).

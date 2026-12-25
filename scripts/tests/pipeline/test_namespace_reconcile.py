@@ -130,17 +130,18 @@ def _run(ctx: PipelineParametersHandler, step_names: list[str]) -> list[str]:
     return ran
 
 
-class TestSolutionDescriptorFollowsRemovedNamespaces:
+class TestSolutionDescriptorStaysUnchanged:
     @pytest.mark.unit
-    def test_legacy_without_sd_drops_application_from_both_files(self, monkeypatch, instance, fake_template_render):
+    def test_legacy_without_sd_keeps_removed_application_in_sd_yaml(self, monkeypatch, instance, fake_template_render):
         instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
         instance.sd([("core-app:1.0", "core"), ("billing:1.0", "billing")])
         instance.plan([("core-app:1.0", "core", "env-01-core"), ("billing:1.0", "billing", "env-01-billing")])
+        sd_before = instance.sd_path.read_bytes()
         fake_template_render["map"] = {"core": "env-01-core"}
 
         _run(_ctx(monkeypatch, ENV_BUILDER=True), SD_STEPS)
 
-        assert instance.read_sd_versions() == ["core-app:1.0"]
+        assert instance.sd_path.read_bytes() == sd_before
         assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
 
     @pytest.mark.unit
@@ -179,7 +180,7 @@ class TestSolutionDescriptorFollowsRemovedNamespaces:
         assert instance.read_plan() == [("bss-app:1.0", "bss", "env-01-bss-origin")]
 
     @pytest.mark.unit
-    def test_legacy_basic_merge_drops_stale_application_from_both_files(self, monkeypatch, instance, fake_template_render):
+    def test_legacy_basic_merge_skips_stale_application(self, monkeypatch, instance, fake_template_render):
         instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
         instance.sd([("app1:1.0", "billing")])
         fake_template_render["map"] = {"core": "env-01-core"}
@@ -188,7 +189,7 @@ class TestSolutionDescriptorFollowsRemovedNamespaces:
 
         _run(ctx, SD_STEPS)
 
-        assert instance.read_sd_versions() == ["app2:1.0"]
+        assert sorted(instance.read_sd_versions()) == ["app1:1.0", "app2:1.0"]
         assert instance.read_plan() == [("app2:1.0", "core", "env-01-core")]
 
     @pytest.mark.unit
@@ -363,7 +364,7 @@ class TestReconcileDeployPlanStep:
 
 class TestIncomingSd:
     @pytest.mark.unit
-    def test_migration_drops_stale_application_from_both_files(self, monkeypatch, instance, fake_template_render):
+    def test_migration_skips_stale_application(self, monkeypatch, instance, fake_template_render):
         instance.namespaces({"core": "env-01-core", "billing": "env-01-billing"})
         instance.sd([("billing:1.0", "billing"), ("core-app:1.0", "core")])
         fake_template_render["map"] = {"core": "env-01-core"}
@@ -371,7 +372,7 @@ class TestIncomingSd:
         ran = _run(_ctx(monkeypatch, ENV_BUILDER=True), SD_STEPS)
 
         assert "migrate_sd_to_deploy_plan" in ran
-        assert instance.read_sd_versions() == ["core-app:1.0"]
+        assert instance.read_sd_versions() == ["billing:1.0", "core-app:1.0"]
         assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
 
     @pytest.mark.unit
@@ -404,12 +405,12 @@ class TestIncomingSd:
         assert ctx.deploy_plan_delta.entities == []
 
     @pytest.mark.unit
-    @pytest.mark.parametrize("merge_mode, expected", [
-        ("basic-merge", ["core-app:1.0", "new-app:1.0"]),
-        ("replace", ["new-app:1.0"]),
+    @pytest.mark.parametrize("merge_mode, expected_sd, expected_plan", [
+        ("basic-merge", ["billing:2.0", "core-app:1.0", "new-app:1.0"], ["core-app:1.0", "new-app:1.0"]),
+        ("replace", ["billing:2.0", "new-app:1.0"], ["new-app:1.0"]),
     ])
     def test_unrendered_postfix_of_incoming_sd_is_skipped(
-            self, monkeypatch, instance, fake_template_render, merge_mode, expected):
+            self, monkeypatch, instance, fake_template_render, merge_mode, expected_sd, expected_plan):
         instance.namespaces({"core": "env-01-core"})
         instance.sd([("core-app:1.0", "core")])
         fake_template_render["map"] = {"core": "env-01-core"}
@@ -418,8 +419,8 @@ class TestIncomingSd:
 
         _run(ctx, SD_STEPS)
 
-        assert sorted(instance.read_sd_versions()) == expected
-        assert sorted(version for version, _, _ in instance.read_plan()) == expected
+        assert sorted(instance.read_sd_versions()) == expected_sd
+        assert sorted(version for version, _, _ in instance.read_plan()) == expected_plan
 
     @pytest.mark.unit
     def test_unrendered_postfix_of_first_sd_is_skipped(self, monkeypatch, instance, fake_template_render):
@@ -430,7 +431,7 @@ class TestIncomingSd:
 
         _run(ctx, SD_STEPS)
 
-        assert instance.read_sd_versions() == ["core-app:1.0"]
+        assert instance.read_sd_versions() == ["billing:1.0", "core-app:1.0"]
         assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
 
     @pytest.mark.unit
@@ -443,5 +444,5 @@ class TestIncomingSd:
 
         _run(ctx, SD_STEPS)
 
-        assert instance.read_sd_versions() == []
+        assert instance.read_sd_versions() == ["billing:1.0"]
         assert instance.read_plan() == []

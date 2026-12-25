@@ -99,7 +99,7 @@ Feature: Deploy sub-flows - deploy.md
     And the namespace map does not contain "legacy"
     And the deploy plan has no entry for namespace "test-env-legacy"
     And the deploy plan contains an entry for namespace "test-env-core" with version "app1:1.0"
-    And the committed Solution Descriptor lists only "app1:1.0"
+    And the committed Solution Descriptor lists only "app1:1.0, legacy-app:1.0"
     And the effective set cleanup mapping contains namespace "test-env-core"
     And the effective set folder "deployment/core/app1/values" contains file "deployment-parameters.yaml"
 
@@ -131,7 +131,7 @@ Feature: Deploy sub-flows - deploy.md
     Then the orchestrator completes successfully
     And the pipeline step "process_sd" has status "SUCCESS"
     And the pipeline step "reconcile_deploy_plan" has status "SUCCESS"
-    And the committed Solution Descriptor lists only "app1:1.0"
+    And the committed Solution Descriptor lists only "app1:1.0, legacy-app:1.0"
     And the deploy plan contains an entry for namespace "test-env-core" with version "app1:1.0"
 
   Scenario: GITLAB_DEPLOY run after a namespace is removed

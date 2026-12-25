@@ -33,13 +33,13 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 
 - [x] 3.1 `adapt_sd_to_deploy_plan` skips by `removed_postfixes`. Superseded by 3.4.
 - [x] 3.2 `MigrateSdToDeployPlanStep` passes `removed_postfixes` by the merge mode. Superseded by 3.4.
-- [x] 3.3 `reconcile_deploy_plan` removes from the committed `sd.yaml` the applications of a removed namespace, in
-  `LEGACY` only. Verified by unit tests in `modules/envgene-instance/tests/instance/` and by pipeline tests, one per
-  scenario, red first.
+- [x] 3.3 `reconcile_deploy_plan` removes from `sd.yaml` the applications of a removed namespace. Withdrawn by 3.6.
 - [x] 3.4 `removed_postfixes` goes. Superseded in part by 3.5.
 - [x] 3.5 `adapt_sd_to_deploy_plan` skips an unrendered `deployPostfix` in every merge mode, and
   `reconcile_deploy_plan` runs after `process_sd`. Verified by tests in `scripts/tests/pipeline/`, one per scenario,
   red first.
+- [x] 3.6 `sd.yaml` is not reconciled, as in the updated design. Verified by tests in `scripts/tests/pipeline/`, red
+  first, and by the BDD suite.
 
 ## 4. CLEAN of an absent namespace
 

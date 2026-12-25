@@ -72,44 +72,30 @@ the new name.
   `test-env-core`
 - **THEN** `namespace-map.yml` maps `core` to `test-env-core-new`
 
-### Requirement: In LEGACY the committed Solution Descriptor follows the removed namespaces
+### Requirement: The Solution Descriptor is not reconciled
 
-In a `LEGACY` run with `OPERATION_TYPE: DEPLOY`, the step `reconcile_deploy_plan` SHALL remove from the committed
-`sd.yaml` every application whose `deployPostfix` is not in the namespace map of this run, with a warning that
-names the application and the `deployPostfix`, after the incoming SD is merged into it. `sd.yaml` and
-`deploy-plan.yml` then list the same applications.
+The reconciliation SHALL NOT change the committed `sd.yaml`, in `LEGACY` and in `GITLAB_DEPLOY`. When a `LEGACY` run
+builds the Deploy Plan from an SD, it SHALL skip every application whose `deployPostfix` is not in the namespace map of
+this run, with a warning that names the application and the `deployPostfix`. The warning repeats in every such run
+while the application stays in `sd.yaml`.
 
 #### Scenario: LEGACY run without an incoming SD
 
 - **WHEN** a `LEGACY` run with `ENV_BUILDER: true` and no incoming SD starts, `deploy-plan.yml` exists, and the
   namespace of `billing:1.0` is removed from the Environment Template
-- **THEN** neither `sd.yaml` nor `deploy-plan.yml` has `billing:1.0`
+- **THEN** `deploy-plan.yml` has no `billing:1.0`, and `sd.yaml` is unchanged
 
 #### Scenario: LEGACY run with an incoming SD
 
 - **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-merge` brings `app2:1.0` for `deployPostfix` `core`, and the
   committed `sd.yaml` has `app1:1.0` for `deployPostfix` `billing`, which is no longer rendered
-- **THEN** the run succeeds, and both `sd.yaml` and `deploy-plan.yml` list only `app2:1.0`
+- **THEN** the run succeeds, `deploy-plan.yml` lists only `app2:1.0`, and `sd.yaml` lists both applications
 
 #### Scenario: Migration of the committed SD
 
 - **WHEN** a `LEGACY` run without an incoming SD finds `sd.yaml` and no `deploy-plan.yml`, and `sd.yaml` has an
   application whose `deployPostfix` is no longer rendered
-- **THEN** the run succeeds, and neither `sd.yaml` nor the new `deploy-plan.yml` has that application
-
-#### Scenario: Renamed namespace
-
-- **WHEN** a namespace is renamed and its `deployPostfix` stays
-- **THEN** `sd.yaml` is unchanged, because it holds the `deployPostfix` and not the namespace name
-
-#### Scenario: Environment not built yet
-
-- **WHEN** a `LEGACY` run with `ENV_BUILDER: false` has an empty namespace map, and `sd.yaml` has applications
-- **THEN** `sd.yaml` is unchanged
-
-### Requirement: GITLAB_DEPLOY does not change the Solution Descriptor
-
-A `GITLAB_DEPLOY` run SHALL NOT change the committed `sd.yaml`, because it does not build the Deploy Plan from it.
+- **THEN** the run succeeds, the new `deploy-plan.yml` does not have that application, and `sd.yaml` is unchanged
 
 #### Scenario: GITLAB_DEPLOY run after a namespace is removed keeps sd.yaml
 
@@ -232,8 +218,7 @@ already has the application in the new namespace.
 
 The reconciliation SHALL leave a saved entry unchanged when its namespace is the origin or the peer of the
 committed BG Domain (`bg_domain.yml`), or when the Environment Template renders its `deployPostfix` as an origin
-and peer pair. It SHALL leave an application of `sd.yaml` unchanged when the committed Environment Instance has its
-`deployPostfix` as an origin and peer pair.
+and peer pair.
 
 #### Scenario: Peer renamed
 
@@ -261,7 +246,7 @@ version, the namespace, and the `deployPostfix`.
 ### Requirement: An unrendered deployPostfix in the incoming SD is skipped
 
 An application of the incoming SD whose `deployPostfix` is not in the namespace map SHALL be skipped with a warning
-in every merge mode, and SHALL be neither in `sd.yaml` nor in the Deploy Plan after the run. A mistyped
+in every merge mode, and SHALL NOT be in the Deploy Plan after the run. A mistyped
 `deployPostfix` gets the same warning, because the pipeline cannot tell it from a namespace that the Environment
 Template removed. This is known and accepted behavior.
 
@@ -274,7 +259,7 @@ Template removed. This is known and accepted behavior.
 
 #### Scenario: Exclusion after an earlier run already removed the application
 
-- **WHEN** an earlier run removed `billing:1.0` from the Environment Instance, `deploy-plan.yml`, and `sd.yaml`, and a
+- **WHEN** an earlier run removed `billing:1.0` from the Environment Instance and `deploy-plan.yml`, `sd.yaml` does not have it, and a
   run with `SD_REPO_MERGE_MODE: basic-exclusion-merge` excludes `billing:1.0`
 - **THEN** the run succeeds and logs a warning that names it
 
@@ -282,17 +267,17 @@ Template removed. This is known and accepted behavior.
 
 - **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: basic-merge` brings an application with a `deployPostfix`
   the Environment Template does not render, and the committed `sd.yaml` has `app1:1.0` for a rendered one
-- **THEN** the run succeeds, both `sd.yaml` and `deploy-plan.yml` list only `app1:1.0`, and the run logs a warning
+- **THEN** the run succeeds, `deploy-plan.yml` lists only `app1:1.0`, and the run logs a warning
   that names the skipped application
 
 #### Scenario: Unrendered deployPostfix in the first SD of an environment
 
 - **WHEN** a `LEGACY` run brings the first SD of an environment that has no `sd.yaml` yet, and one of its two
   applications has a `deployPostfix` the Environment Template does not render
-- **THEN** the run succeeds, and both `sd.yaml` and `deploy-plan.yml` list only the other application
+- **THEN** the run succeeds, `deploy-plan.yml` lists only the other application, and `sd.yaml` lists both
 
 #### Scenario: No rendered deployPostfix with replace
 
 - **WHEN** a `LEGACY` run with `SD_REPO_MERGE_MODE: replace` brings an SD in which no `deployPostfix` is rendered
-- **THEN** the run succeeds, `sd.yaml` and `deploy-plan.yml` have no application, and the run logs a warning that
+- **THEN** the run succeeds, `deploy-plan.yml` has no application, and the run logs a warning that
   names every skipped one

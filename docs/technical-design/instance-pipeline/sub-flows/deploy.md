@@ -111,7 +111,7 @@ SD_VERSION: <sd version>   # or SD_DATA
 ```
 
 Actions: `process_sd` merges the Solution Descriptor. `reconcile_deploy_plan` removes the namespaces that the
-Environment Template no longer renders from `sd.yaml` and `deploy-plan.yml`, see [Removed and renamed
+Environment Template no longer renders from `deploy-plan.yml`, see [Removed and renamed
 namespaces](/docs/features/sd-processing.md#removed-and-renamed-namespaces). The Solution Descriptor is then adapted to
 the deploy plan through `namespace-map.yml` (produced by `deploy_postfix_namespace_map`). `env_build` renders
 the env instance, `generate_effective_set` produces the effective set, and `git_commit` commits both to the instance

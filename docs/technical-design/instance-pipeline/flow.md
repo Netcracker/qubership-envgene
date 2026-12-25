@@ -418,18 +418,6 @@ Functions:
         they appear when they are deployed again
       - leave Blue-Green entries unchanged
       - fail if the map is empty while the plan has entries
-2. `remove_unrendered_applications`
-    - triggers:
-      - `PIPELINE_TYPE: LEGACY`
-    - input:
-      - `sd.yaml` after the merge of `process_sd`
-      - the namespace map
-    - output:
-      - updated `sd.yaml`, only when an application is removed
-    - actions:
-      - remove the applications whose `deployPostfix` the map no longer has, so that `sd.yaml` and
-        `deploy-plan.yml` list the same applications
-      - leave the applications of a Blue-Green pair unchanged
 
 #### 1.14 step `generate_deployment_plan`
 
