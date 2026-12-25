@@ -59,27 +59,16 @@ def test_reduce_plan_preserves_only_unselected_namespaces(cleanup_context, names
     assert not Path("deploy-plan.yaml").exists()
 
 
-def test_unknown_namespace_warns_and_the_listed_one_is_cleaned(cleanup_context, monkeypatch):
+def test_unknown_namespace_fails_before_any_plan_is_changed(cleanup_context):
     cleanup_context.params["NAMESPACE_NAMES"] = "env-core;does-not-exist"
-    warnings = []
-    monkeypatch.setattr(logger, "warning", warnings.append)
-
-    reduce_deployment_plan(cleanup_context)
-
-    assert [entry["namespace"] for entry in openYaml(EnvgeneDeployPlan.path())] == ["env-origin", "env-peer"]
-    assert len(warnings) == 1
-
-
-def test_clean_of_namespace_removed_by_a_deploy_keeps_the_plan(cleanup_context, monkeypatch):
-    cleanup_context.params["NAMESPACE_NAMES"] = "env-removed"
+    initial_plan = EnvgeneDeployPlan.path().read_bytes()
     initial_entities = cleanup_context.deploy_plan.to_dict()
-    warnings = []
-    monkeypatch.setattr(logger, "warning", warnings.append)
 
-    reduce_deployment_plan(cleanup_context)
+    with pytest.raises(ValueError, match="does-not-exist.*environment instance"):
+        reduce_deployment_plan(cleanup_context)
 
-    assert openYaml(EnvgeneDeployPlan.path()) == initial_entities
-    assert len(warnings) == 1
+    assert EnvgeneDeployPlan.path().read_bytes() == initial_plan
+    assert cleanup_context.deploy_plan.to_dict() == initial_entities
 
 
 def test_namespace_without_plan_entry_warns_and_preserves_plan(cleanup_context, monkeypatch):
@@ -120,16 +109,16 @@ def test_namespace_removed_from_template_but_deployed_can_be_cleaned(cleanup_con
     assert [entry["namespace"] for entry in openYaml(EnvgeneDeployPlan.path())] == ["env-core", "env-origin", "env-peer"]
 
 
-def test_environment_without_namespaces_cleans_the_plan_and_warns(cleanup_context, monkeypatch):
+def test_environment_without_namespaces_rejects_the_requested_namespace(cleanup_context):
+    # CLEAN is run after a deploy, so an environment without rendered namespaces has nothing to clean.
     shutil.rmtree(_env_dir() / "Namespaces")
     cleanup_context.params["NAMESPACE_NAMES"] = "env-core"
-    warnings = []
-    monkeypatch.setattr(logger, "warning", warnings.append)
+    initial_plan = EnvgeneDeployPlan.path().read_bytes()
 
-    reduce_deployment_plan(cleanup_context)
+    with pytest.raises(ValueError, match="env-core.*environment instance"):
+        reduce_deployment_plan(cleanup_context)
 
-    assert [entry["namespace"] for entry in openYaml(EnvgeneDeployPlan.path())] == ["env-origin", "env-peer"]
-    assert len(warnings) == 1
+    assert EnvgeneDeployPlan.path().read_bytes() == initial_plan
 
 
 def test_validation_does_not_create_a_namespace_map(cleanup_context):
