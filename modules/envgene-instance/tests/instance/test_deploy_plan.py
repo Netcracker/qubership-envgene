@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import pytest
 
 from envgene.instance.deploy_plan import EnvgeneDeployPlan, adapt_sd_to_deploy_plan, reconcile_deploy_plan
@@ -148,11 +150,16 @@ class TestReconcileDeployPlan:
         assert warning_count() == 1
 
     @pytest.mark.unit
-    @pytest.mark.parametrize("unique_for", [
-        {"generationType": "UniqForVersion"}, {"generationType": "UniqForRun"}], ids=["version", "run"])
-    def test_removed_namespace_loses_several_entries_of_one_application(self, unique_for):
-        saved = _plan(("app:1.0", "gone", "env-gone"), ("app:2.0", "gone", "env-gone"), ("app:1.0", "core", "env-core"),
-                      **unique_for)
+    @pytest.mark.parametrize("several", [
+        [{"version": "app:1.0", "generationType": "UniqForVersion"},
+         {"version": "app:2.0", "generationType": "UniqForVersion"}],
+        [{"version": "app:1.0", "generationType": "UniqForRun", "generationId": str(UUID(int=1))},
+         {"version": "app:1.0", "generationType": "UniqForRun", "generationId": str(UUID(int=2))}],
+    ], ids=["version", "run"])
+    def test_removed_namespace_loses_several_entries_of_one_application(self, several):
+        saved = EnvgeneDeployPlan.from_dict(
+            [{**entry, "deployPostfix": "gone", "namespace": "env-gone"} for entry in several]
+            + [{"version": "app:1.0", "deployPostfix": "core", "namespace": "env-core"}])
 
         reconciled = reconcile_deploy_plan(saved, {"core": "env-core"}, {}, add_renamed=True)
 

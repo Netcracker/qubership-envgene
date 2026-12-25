@@ -239,15 +239,18 @@ class TestNamespaceMapStep:
             "core": "env-01-core", "bss": {"origin": "env-01-bss-origin", "peer": "env-01-bss-peer"}}
 
     @pytest.mark.unit
-    @pytest.mark.parametrize("saved", [[], [("core-app:1.0", "core", "env-01-core")]], ids=["no-plan", "saved-plan"])
-    def test_map_without_env_builder_and_no_namespace_fails(self, monkeypatch, instance, fake_template_render, saved):
+    @pytest.mark.parametrize("saved, error", [
+        ([], RuntimeError), ([("core-app:1.0", "core", "env-01-core")], ValueError)], ids=["no-plan", "saved-plan"])
+    def test_map_without_env_builder_and_no_namespace_fails(
+            self, monkeypatch, instance, fake_template_render, saved, error):
         instance.plan(saved)
         ctx = _ctx(monkeypatch, ENV_BUILDER=False, SD_REPO_MERGE_MODE="basic-merge",
                    SD_DATA=json.dumps(_sd([("app2:1.0", "core")])))
 
-        with pytest.raises((RuntimeError, ValueError), match="ENV_BUILDER=true"):
+        with pytest.raises(error, match="ENV_BUILDER=true"):
             _run(ctx, SD_STEPS)
 
+        assert instance.read_plan() == saved
         assert fake_template_render["renders"] == 0
 
     @pytest.mark.unit
