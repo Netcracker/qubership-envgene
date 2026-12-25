@@ -25,8 +25,8 @@ auth parameters are retired.
 EnvGene has two artifact download paths with different auth models, so the step feeds each in the form its
 library consumes:
 
-- The artifact-searcher path (Solution Descriptor in `process_sd`, application in `get_sboms`) already
-  consumes a RegDef v2 `authConfig`.
+- The artifact resolver path (`envgene.instance.artifact_resolver`: Solution Descriptor in `process_sd`, application in
+  `get_sboms`) already consumes a RegDef v2 `authConfig`.
 - The dpg path (`generate_deployment_plan`) reads registry auth parameters.
 
 The decision behind this step is recorded in
@@ -56,7 +56,7 @@ flowchart TD
     adapter --> cred2
 
     dpg[["run_generate_deployment_plan"]]
-    as[["artifact-searcher<br/>process_sd, get_sboms"]]
+    as[["artifact resolver<br/>process_sd, get_sboms"]]
 
     file --> dpg
     regv2 --> as
@@ -99,7 +99,7 @@ The step sets `LOCAL_PUBREG_FILE` itself to the transient path where it writes t
    to the path in `LOCAL_PUBREG_FILE` environment variable. The file is a flat YAML map, one key per parameter with a
    string value (see [Parameter file](#parameter-file)). The file is transient and kept out of the commit.
 
-4. **Synthesize RegDef v2 for artifact-searcher**
+4. **Synthesize RegDef v2 for the artifact resolver**
 
    When `MAVEN_PROVIDER` is `aws` or `gcp`, the step synthesizes a RegDef v2 for each Maven registry whose
    rendered RegDef is still v1. It builds the v2 from the existing v1 RegDef, copying the v1 `mavenConfig`
@@ -143,7 +143,7 @@ For a public cloud registry the step builds the RegDef v2 `authConfig` from the 
 | `gcpRegSAEmail`    | `PUB_REG_SA_EMAIL` (`gcp`)                                                                |
 
 The following `authConfig` fields are part of the target mapping but are not synthesized yet. They belong to
-the auth methods the artifact-searcher resolver does not implement (`aws` `assume_role`, `gcp` `federation`,
+the auth methods the artifact resolver does not implement (`aws` `assume_role`, `gcp` `federation`,
 `azure` `oauth2`):
 
 | `authConfig` field     | source                       |
@@ -166,7 +166,7 @@ fields and sets no `type`. The resolver reads the `data` fields by method:
 | `gcp` with `service_account` | `secret` from `PUB_REG_SECRET`                                  |
 
 The other public cloud methods (`aws` `assume_role`, `gcp` `federation`, `azure` `oauth2`) are planned. The
-artifact-searcher resolver does not implement them yet. This credential is held in memory for the run and is
+artifact resolver does not implement them yet. This credential is held in memory for the run and is
 not written into the committed credential store.
 
 ## Parameter file
@@ -219,7 +219,7 @@ The complete parameter list:
 1. The dpg path authenticates to public cloud and non-public registries using the resolved registry auth
    parameters.
 
-2. The artifact-searcher path authenticates to public cloud registries using the synthesized RegDef v2, and
+2. The artifact resolver path authenticates to public cloud registries using the synthesized RegDef v2, and
    to non-public registries using the existing RegDef v1.
 
 3. The parameter file and the RegDef v2 are transient files outside the committed instance repository, and

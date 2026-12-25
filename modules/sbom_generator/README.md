@@ -10,9 +10,9 @@
 
 ## Performance environment variables
 
-| name                   | default | description                                                                                          |
-|------------------------|---------|------------------------------------------------------------------------------------------------------|
-| `TCP_CONNECTION_LIMIT` | `100`   | Number of TCP connections which can be opened simultaneously for downloading artifacts from registry |
+| name                   | default | description                                                                                      |
+|------------------------|---------|--------------------------------------------------------------------------------------------------|
+| `TCP_CONNECTION_LIMIT` | `3`     | Number of artifacts resolved or downloaded at once, and so the registry connections held at once |
 
 ## FAQ
 

@@ -1,16 +1,16 @@
+import base64
+import json
+import re
+import shutil
 from os import environ, getenv
 from pathlib import Path
-from inspect import signature
-from unittest.mock import Mock
 
-import aioresponses.core as aioresponses_core
-from aiohttp import ClientResponse
 from scripts.tests.base_test import BaseTest
 
 import pytest
 import responses
-from aioresponses import aioresponses
 from build_env.env_template.process_env_template import process_env_template
+from envgene.instance.environment import NamespaceRole
 from envgene.crypto.cred_store import open_cred_store
 from tests.test_helpers import TestHelpers
 
@@ -43,14 +43,6 @@ ARTIFACT_NAME = f"{ARTIFACT_ID}-{SNAPSHOT_VERSION}"
 METADATA_URL = f"{SNAPSHOT_BASE}/{BASE_PATH}/maven-metadata.xml"
 DD_URL = f"{SNAPSHOT_BASE}/{BASE_PATH}/{ARTIFACT_NAME}.json"
 ZIP_URL = f"{SNAPSHOT_BASE}/{BASE_PATH}/{ARTIFACT_NAME}.zip"
-EXACT_DD_URL = (
-    f"{SNAPSHOT_BASE}/{GROUP_PATH}/{ARTIFACT_ID}/{SNAPSHOT_VERSION}/"
-    f"{ARTIFACT_NAME}.json"
-)
-EXACT_TMPL_ZIP_URL = (
-    f"{TMPL_SNAPSHOT_BASE}/{GROUP_PATH}/{ARTIFACT_ID}/{SNAPSHOT_VERSION}/"
-    f"{ARTIFACT_NAME}.zip"
-)
 
 STAGING_ZIP_URL = (
     f"{STAGING_BASE}/{PROJECT_GROUP_PATH}/"
@@ -69,20 +61,6 @@ TMPL_ZIP_URL = (
     f"{ARTIFACT_ZIP_ID}/{ZIP_VERSION}/"
     f"{ARTIFACT_ZIP_ID}-{ZIP_VERSION}.zip"
 )
-
-
-@pytest.fixture
-def mock_aio_response(monkeypatch):
-    if "stream_writer" in signature(ClientResponse).parameters:
-        class ClientResponseWithStreamWriter(ClientResponse):
-            def __init__(self, *args, **kwargs):
-                kwargs.setdefault("stream_writer", Mock(output_size=0))
-                super().__init__(*args, **kwargs)
-
-        monkeypatch.setattr(aioresponses_core, "ClientResponse", ClientResponseWithStreamWriter)
-
-    with aioresponses() as m:
-        yield m
 
 
 metadata_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -138,38 +116,55 @@ def set_env(name: str):
     environ["FULL_ENV_NAME"] = f"{getenv("CLUSTER_NAME")}/{getenv("ENVIRONMENT_NAME")}"
 
 
-def mock_metadata(aio_mock, url=METADATA_URL, repeat=1):
-    aio_mock.get(url, body=metadata_xml, content_type="application/xml", status=200, repeat=repeat)
+REGISTRY = {}
 
 
-def mock_dd_exists(aio_mock=None, exists=True):
-    status = 200 if exists else 404
+def serve(request):
+    url = request.url
+    for pattern, (status, body) in REGISTRY.items():
+        if isinstance(pattern, re.Pattern) and pattern.fullmatch(url):
+            return status, {}, b"" if request.method == "HEAD" else body
+    if "/api/search/gavc" in url:
+        return 200, {}, '{"results": []}'
+    status, body = REGISTRY.get(url, (404, b""))
+    return status, {}, b"" if request.method == "HEAD" else body
 
-    if aio_mock:
-        aio_mock.head(DD_URL, payload="", status=status)
-    else:
-        responses.add(responses.HEAD, DD_URL, status=status)
+
+@pytest.fixture(autouse=True)
+def registry():
+    REGISTRY.clear()
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
+        for method in (responses.GET, responses.HEAD):
+            mock.add_callback(method, re.compile(".*"), callback=serve)
+        yield mock
 
 
-def mock_dd_response():
-    responses.add(responses.GET, DD_URL, json=dd_json, status=200)
+def mock_snapshot(base=SNAPSHOT_BASE, json_exists=True, zip_exists=True):
+    REGISTRY[f"{base}/{BASE_PATH}/maven-metadata.xml"] = (200, metadata_xml.encode())
+    if json_exists:
+        mock_file(f"{base}/{BASE_PATH}/{ARTIFACT_NAME}.json", json_body=dd_json)
+    if zip_exists:
+        mock_zip(f"{base}/{BASE_PATH}/{ARTIFACT_NAME}.zip")
 
-def mock_dd_response_without_mvn_repo():
-    responses.add(responses.GET, DD_URL, json=dd_json_without_mvn_repo, status=200)
+
+def mock_file(url, json_body=None, status=200):
+    REGISTRY[url] = (status, json.dumps(json_body).encode())
+
 
 def mock_zip(url):
-    responses.add(
-        responses.GET,
-        url,
-        body=TestHelpers.create_fake_zip(),
-        content_type="application/zip",
-        status=200,
-    )
-    responses.add(
-        responses.HEAD,
-        url,
-        status=200,
-    )
+    REGISTRY[url] = (200, TestHelpers.create_fake_zip({"template.txt": url}))
+
+
+def mock_status(pattern, status):
+    REGISTRY[re.compile(pattern)] = (status, b"")
+
+
+def downloaded_urls(mock):
+    return [call.request.url for call in mock.calls if call.request.method == "GET"]
+
+
+def unpacked_template():
+    return (Path(environ["CI_PROJECT_DIR"]) / "tmp" / "template.txt").read_text(encoding="utf-8")
 
 
 class TestEnvTemplate:
@@ -188,92 +183,128 @@ class TestEnvTemplate:
         environ.pop("ENVIRONMENT_NAME", None)
         environ.pop("FULL_ENV_NAME", None)
 
-    @responses.activate
-    def test_new_logic_with_dd(self, mock_aio_response):
-        set_env("env-01")
+    @pytest.fixture(autouse=True)
+    def clean_unpack_dir(self):
+        shutil.rmtree(Path(environ["CI_PROJECT_DIR"]) / "tmp", ignore_errors=True)
 
-        mock_metadata(mock_aio_response)
-        mock_dd_exists(mock_aio_response, exists=True)
-        mock_dd_response()
+    def test_new_logic_with_dd(self, registry):
+        set_env("env-01")
+        mock_snapshot(zip_exists=False)
         mock_zip(STAGING_ZIP_URL)
 
         with open_cred_store():
-            process_env_template()
+            resolved = process_env_template()
 
-        assert len(responses.calls) == 3
-        assert responses.calls[0].request.url == DD_URL
-        assert responses.calls[1].request.url == STAGING_ZIP_URL
+        assert resolved == {NamespaceRole.COMMON: SNAPSHOT_VERSION}
+        assert STAGING_ZIP_URL in downloaded_urls(registry)
+        assert unpacked_template() == STAGING_ZIP_URL
 
-    @responses.activate
-    def test_new_logic_with_dd_without_mvn_repo(self, mock_aio_response):
+    def test_new_logic_with_dd_without_mvn_repo(self, registry):
         set_env("env-01")
-
-        mock_metadata(mock_aio_response)
-        mock_dd_exists(mock_aio_response, exists=True)
-        mock_dd_response_without_mvn_repo()
+        REGISTRY[METADATA_URL] = (200, metadata_xml.encode())
+        mock_file(DD_URL, json_body=dd_json_without_mvn_repo)
         mock_zip(SNAPSHOT_ZIP_URL)
 
         with open_cred_store():
-            process_env_template()
+            resolved = process_env_template()
 
-        assert len(responses.calls) == 3
-        assert responses.calls[0].request.url == DD_URL
-        assert responses.calls[1].request.url == SNAPSHOT_ZIP_URL
+        assert resolved == {NamespaceRole.COMMON: SNAPSHOT_VERSION}
+        assert SNAPSHOT_ZIP_URL in downloaded_urls(registry)
+        assert unpacked_template() == SNAPSHOT_ZIP_URL
 
-    @responses.activate
-    def test_new_logic_with_zip(self, mock_aio_response):
+    def test_new_logic_with_zip(self, registry):
         set_env("env-01")
-
-        mock_metadata(mock_aio_response, repeat=2)
-        mock_dd_exists(mock_aio_response, exists=False)
-
-        mock_aio_response.head(ZIP_URL, payload="", status=200)
-        mock_zip(ZIP_URL)
+        mock_snapshot(json_exists=False)
 
         with open_cred_store():
+            resolved = process_env_template()
+
+        assert resolved == {NamespaceRole.COMMON: SNAPSHOT_VERSION}
+        assert ZIP_URL in downloaded_urls(registry)
+        assert unpacked_template() == ZIP_URL
+
+    def test_new_logic_registry_failing_dd_lookup_falls_back_to_zip(self, registry):
+        set_env("env-01")
+        REGISTRY[METADATA_URL] = (200, metadata_xml.encode())
+        mock_zip(ZIP_URL)
+        mock_status(r".*\.json$", 500)
+        mock_status(r".*/api/search/gavc.*", 500)
+
+        with open_cred_store():
+            resolved = process_env_template()
+
+        assert resolved == {NamespaceRole.COMMON: SNAPSHOT_VERSION}
+        assert unpacked_template() == ZIP_URL
+
+    def test_new_logic_template_found_nowhere_fails_naming_the_application_version(self, registry):
+        set_env("env-01")
+        REGISTRY[METADATA_URL] = (200, metadata_xml.encode())
+
+        with open_cred_store(), pytest.raises(
+                ValueError, match="deployment-configuration-env-templates:master-SNAPSHOT"):
             process_env_template()
 
-        assert len(responses.calls) == 1
-        assert responses.calls[0].request.url == ZIP_URL
-
-    @responses.activate
-    def test_old_logic_with_dd(self):
+    def test_old_logic_with_dd(self, registry):
         set_env("env-02")
-
-        responses.add(responses.GET, METADATA_URL, body=metadata_xml, content_type="application/xml", status=200)
-        mock_dd_exists(exists=True)
-        responses.add(responses.HEAD, EXACT_DD_URL, status=404)
-        responses.add(responses.GET, DD_URL, json=dd_json, status=200)
+        mock_snapshot(zip_exists=False)
         mock_zip(TMPL_ZIP_URL)
 
         with open_cred_store():
-            process_env_template()
+            resolved = process_env_template()
 
-        called_urls = [call.request.url for call in responses.calls]
+        assert resolved == {NamespaceRole.COMMON: SNAPSHOT_VERSION}
+        assert TMPL_ZIP_URL in downloaded_urls(registry)
+        assert unpacked_template() == TMPL_ZIP_URL
 
-        assert len(responses.calls) == 6
-        assert DD_URL in called_urls
-        assert EXACT_DD_URL in called_urls
-        assert TMPL_ZIP_URL in called_urls
-
-    @responses.activate
-    def test_old_logic_with_zip(self):
+    def test_old_logic_with_zip(self, registry):
         set_env("env-02")
-
-        tmpl_metadata_url = f"{TMPL_SNAPSHOT_BASE}/{BASE_PATH}/maven-metadata.xml"
+        mock_snapshot(base=TMPL_SNAPSHOT_BASE, json_exists=False)
         tmpl_zip_url = f"{TMPL_SNAPSHOT_BASE}/{BASE_PATH}/{ARTIFACT_NAME}.zip"
 
-        responses.add(responses.GET, METADATA_URL, body=metadata_xml, content_type="application/xml", status=404)
-        responses.add(responses.GET, tmpl_metadata_url, body=metadata_xml, content_type="application/xml", status=200)
-        responses.add(responses.HEAD, EXACT_TMPL_ZIP_URL, status=404)
+        with open_cred_store():
+            resolved = process_env_template()
 
-        mock_zip(tmpl_zip_url)
+        assert resolved == {NamespaceRole.COMMON: SNAPSHOT_VERSION}
+        assert tmpl_zip_url in downloaded_urls(registry)
+        assert unpacked_template() == tmpl_zip_url
+
+    def test_old_logic_registry_failing_dd_lookup_falls_back_to_zip(self, registry):
+        set_env("env-02")
+        mock_snapshot(base=TMPL_SNAPSHOT_BASE, json_exists=False)
+        mock_status(r".*\.json$", 500)
+        mock_status(r".*/api/search/gavc.*", 500)
+        tmpl_zip_url = f"{TMPL_SNAPSHOT_BASE}/{BASE_PATH}/{ARTIFACT_NAME}.zip"
+
+        with open_cred_store():
+            resolved = process_env_template()
+
+        assert resolved == {NamespaceRole.COMMON: SNAPSHOT_VERSION}
+        assert unpacked_template() == tmpl_zip_url
+
+    def test_old_logic_sends_the_registry_yml_credentials(self, registry):
+        set_env("env-02")
+        mock_snapshot(base=TMPL_SNAPSHOT_BASE, json_exists=False)
 
         with open_cred_store():
             process_env_template()
 
-        called_urls = [call.request.url for call in responses.calls]
+        expected = "Basic " + base64.b64encode(f"{environ['GITHUB_USER_NAME']}:{environ['GITHUB_TOKEN']}".encode()).decode()
+        assert {call.request.headers.get("Authorization") for call in registry.calls} == {expected}
 
-        assert len(responses.calls) == 5
-        assert EXACT_TMPL_ZIP_URL in called_urls
-        assert tmpl_zip_url in called_urls
+    def test_old_logic_without_a_password_goes_anonymous(self, registry, monkeypatch):
+        monkeypatch.setenv("GITHUB_TOKEN", "")
+        set_env("env-02")
+        mock_snapshot(base=TMPL_SNAPSHOT_BASE, json_exists=False)
+
+        with open_cred_store():
+            process_env_template()
+
+        assert {call.request.headers.get("Authorization") for call in registry.calls} == {None}
+
+    def test_new_logic_dd_without_template_coordinates_fails_naming_the_dd(self, registry):
+        set_env("env-01")
+        REGISTRY[METADATA_URL] = (200, metadata_xml.encode())
+        mock_file(DD_URL, json_body={"configurations": [{"artifacts": [{"id": "org.qubership::"}]}]})
+
+        with open_cred_store(), pytest.raises(ValueError, match=re.escape(DD_URL)):
+            process_env_template()

@@ -2257,14 +2257,13 @@ registry:
       # `gcp`: `federation`, `service_account` or `anonymous`
       # `azure`: `oauth2` or `anonymous`
       authMethod: enum [ secret, assume_role, federation, service_account, oauth2, user_pass, anonymous ]
-      # Optional
+      # Mandatory with `provider: aws` AND `authMethod: secret`, optional otherwise
       # Region of the AWS cloud
       # Used with `provider: aws` only
       awsRegion: string
-      # Optional
-      # Domain of the AWS cloud
+      # Mandatory with `provider: aws` AND `authMethod: secret`, optional otherwise
+      # Name of the AWS CodeArtifact domain, such as `my-domain`, not a host name
       # Used with `provider: aws` only
-      # Required for CodeArtifact
       awsDomain: string
       # Optional
       # Amazon Resource Name (ARN) of the role to assume
@@ -2390,12 +2389,12 @@ registry:
       authMethod: assume_role
       credentialsId: "aws-key-secret"
       awsRegion: "eu-west-1"
-      awsDomain: "codeartifact.eu-west-1.amazonaws.com"
+      awsDomain: "my-domain"
       awsRoleARN: "arn:aws:iam::123456789012:role/CodeArtifactRole"
       awsRoleSessionPrefix: "envgene-session"
   mavenConfig:
     authConfig: aws-maven
-    repositoryDomainName: "https://codeartifact.eu-west-1.amazonaws.com/maven/app"
+    repositoryDomainName: "https://my-domain-123456789012.d.codeartifact.eu-west-1.amazonaws.com/maven/app"
 ```
 
 **Example with GCP Artifact Registry:**
@@ -2466,8 +2465,8 @@ The `authConfig` section has complex dependencies between attributes. The follow
 | `authMethod`             | Always                                              | **REQUIRED** |
 | `credentialsId`          | `authMethod != "anonymous"`                         | **REQUIRED** |
 | `authType`               | `provider IN ["aws", "azure", "gcp"]`               | OPTIONAL     |
-| `awsRegion`              | `provider == "aws"`                                 | OPTIONAL     |
-| `awsDomain`              | `provider == "aws"` (needed for CodeArtifact)       | OPTIONAL     |
+| `awsRegion`              | `provider == "aws" AND authMethod == "secret"`      | **REQUIRED** |
+| `awsDomain`              | `provider == "aws" AND authMethod == "secret"`      | **REQUIRED** |
 | `awsRoleARN`             | `provider == "aws" AND authMethod == "assume_role"` | **REQUIRED** |
 | `awsRoleSessionPrefix`   | `provider == "aws" AND authMethod == "assume_role"` | OPTIONAL     |
 | `gcpOIDC`                | `provider == "gcp" AND authMethod == "federation"`  | **REQUIRED** |
@@ -2699,14 +2698,13 @@ authConfig:
     # `gcp`: `federation`, `service_account` or `anonymous`
     # `azure`: `oauth2` or `anonymous`
     authMethod: enum [ secret, assume_role, federation, service_account, oauth2, user_pass, anonymous ]
-    # Optional
+    # Mandatory with `provider: aws` AND `authMethod: secret`, optional otherwise
     # Region of the AWS cloud
     # Used with `provider: aws` only
     awsRegion: string
-    # Optional
-    # Domain of the AWS cloud
+    # Mandatory with `provider: aws` AND `authMethod: secret`, optional otherwise
+    # Name of the AWS CodeArtifact domain, such as `my-domain`, not a host name
     # Used with `provider: aws` only
-    # Required for CodeArtifact
     awsDomain: string
     # Optional
     # Amazon Resource Name (ARN) of the role to assume
@@ -2918,8 +2916,8 @@ The `authConfig` section has complex dependencies between attributes. The follow
 | `authMethod`             | Always                                              | **REQUIRED** |
 | `credentialsId`          | `authMethod != "anonymous"`                         | **REQUIRED** |
 | `authType`               | `provider IN ["aws", "azure", "gcp"]`               | OPTIONAL     |
-| `awsRegion`              | `provider == "aws"`                                 | OPTIONAL     |
-| `awsDomain`              | `provider == "aws"` (needed for CodeArtifact)       | OPTIONAL     |
+| `awsRegion`              | `provider == "aws" AND authMethod == "secret"`      | **REQUIRED** |
+| `awsDomain`              | `provider == "aws" AND authMethod == "secret"`      | **REQUIRED** |
 | `awsRoleARN`             | `provider == "aws" AND authMethod == "assume_role"` | **REQUIRED** |
 | `awsRoleSessionPrefix`   | `provider == "aws" AND authMethod == "assume_role"` | OPTIONAL     |
 | `gcpOIDC`                | `provider == "gcp" AND authMethod == "federation"`  | **REQUIRED** |
@@ -3021,7 +3019,7 @@ authConfig:
     authMethod: assume_role
     credentialsId: role-aws
     awsRegion: eu-west-1
-    awsDomain: codeartifact.eu-west-1.amazonaws.com
+    awsDomain: my-domain
     awsRoleARN: arn:aws:iam::123456789012:role/YourRole
   helm:
     authType: longLived
@@ -3033,7 +3031,7 @@ authConfig:
     authMethod: anonymous
 mavenConfig:
   authConfig: aws
-  repositoryDomainName: https://codeartifact.eu-west-1.amazonaws.com/maven/app
+  repositoryDomainName: https://my-domain-123456789012.d.codeartifact.eu-west-1.amazonaws.com/maven/app
 dockerConfig:
   authConfig: aws
   snapshotUri: 123456789.dkr.ecr.eu-west-1.amazonaws.com:18080

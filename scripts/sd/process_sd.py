@@ -1,4 +1,3 @@
-import asyncio
 from os import path, getenv
 from pathlib import Path
 
@@ -6,8 +5,8 @@ from envgene.instance.sd import basic_exclusion_merge, basic_merge
 from envgene.files.ops import check_dir_exist_and_create, check_file_exists, deleteFile
 from envgene.creds.macros import get_cred_config
 from envgene.yaml.io import openYaml
-from artifact_searcher import artifact
-from artifact_searcher.utils import models as artifact_models
+from envgene.instance import registry_models
+from envgene.instance.artifact_resolver import ArtifactNotFoundError, read_json_application
 from build_env.namespace_render import compute_namespace_map
 from envgene.instance.environment import get_version
 from envgene.common.params import split_multi_value_param
@@ -209,16 +208,14 @@ def download_sd_by_appver(app_name: str, version: str, plugins: PluginEngine, ct
     app_def = get_appdef_for_app(f"{app_name}:{version}", plugins, ctx)
 
     env_creds = get_cred_config()
-    auth_headers = app_def.registry.resolve_auth(env_creds)
-
-    artifact_info = asyncio.run(
-        artifact.check_artifact_async(app_def, artifact.FileExtension.JSON, version, auth_headers=auth_headers))
-    if not artifact_info:
-        raise ValueError(f'Solution descriptor content was not received for {app_name}:{version}')
-    return artifact.download_json_content(artifact_info.source_url, auth_headers=auth_headers)
+    try:
+        return read_json_application(app_def, version, extension=registry_models.FileExtension.JSON.value,
+                                     env_creds=env_creds)
+    except ArtifactNotFoundError as e:
+        raise ArtifactNotFoundError(f"Solution descriptor was not found for {app_name}:{version}: {e}") from e
 
 
-def get_appdef_for_app(appver: str, plugins: PluginEngine, ctx) -> artifact_models.Application:
+def get_appdef_for_app(appver: str, plugins: PluginEngine, ctx) -> registry_models.Application:
     app_name, _ = get_version(appver)
     results = plugins.run(appver=appver, ctx=ctx)
     for result in results:
@@ -229,6 +226,6 @@ def get_appdef_for_app(appver: str, plugins: PluginEngine, ctx) -> artifact_mode
     app_def_path = identify_yaml_extension(f"{app_defs_path}/{app_name}")
     app_dict = openYaml(app_def_path, safe_load=True)
     reg_def_path = identify_yaml_extension(f"{reg_defs_path}/{app_dict['registryName']}")
-    app_dict['registry'] = artifact_models.parse_registry(openYaml(reg_def_path, safe_load=True))
-    app_def = artifact_models.Application.model_validate(app_dict)
+    app_dict['registry'] = registry_models.parse_registry(openYaml(reg_def_path, safe_load=True))
+    app_def = registry_models.Application.model_validate(app_dict)
     return app_def

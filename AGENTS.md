@@ -42,11 +42,10 @@ The Instance pipeline has two jobs (`docs/envgene-pipelines.md`). `env-prepare` 
 | Directory | Purpose |
 | ----------- | --------- |
 | `scripts/` | The steps of the `env-prepare` job: `pipeline/` (orchestrator + params), `build_env/`, `cloud_passport/`, `creds_rotation/`, `effective_set/`, `bg_manage/`, `inventory/`, `sd/`, `build_template/`, `utils/`, `tests/`, `git_commit/` (`git_commit.py`); also `report.py` (moved here from `build_envgene/scripts/`) |
-| `modules/envgene/` | `envgenehelper` pip package — core Python library shared by all modules |
+| `modules/envgene/` | `envgenehelper` pip package — core Python library shared by all modules; `artifact_resolver.py` resolves and downloads Maven artifacts through `qubership-pipelines-common-library` |
 | `modules/envgene-shared/` | `envgene_shared` pip package — credential discovery, encryption and decryption, and common utilities; every other Python module depends on it |
 | `modules/dpg/` | `deploy-plan-generator` pip package, package `dpg`, console script `dpg` — computes the deployment plan; used by `scripts/deployment_plan/` and `scripts/bg_manage/`; `src`-layout |
 | `modules/sbom_generator/` | `sbom_generator` pip package — generates the application SBOMs from the DD and the application chart; used by `scripts/effective_set/` |
-| `modules/artifact-searcher/` | `artifact_searcher` pip package — async Maven artifact URL resolver (multi-cloud auth) |
 | `modules/external-cred-provision/` | `external-cred-provision` pip package — provisions external credentials into secret stores; `src`-layout, console script `external-cred-provision` |
 | `supplementary-tools/envgene-linter/` | `qubership-envgene-linter` package, kept apart from the pipeline modules |
 | `build_effective_set_generator/` | Java/Maven multi-module project (Quarkus CLI) — the Effective Set generator engine, invoked from `scripts/effective_set/` via `scripts/utils/run_effective_set_cli.sh` |
@@ -73,8 +72,12 @@ All local distributions are installed with one `pip install` command, because th
 (`envgene-common`) have no version and must resolve to the local directories, not to a package index. Editable
 installs use `--config-settings editable_mode=compat`, so the namespace package resolves across distributions.
 
+`modules/envgene-instance` (`envgene.instance`) holds the instance-repository objects and the Maven artifact
+resolution: `artifact_resolver.py`, `registry_auth.py` and `registry_models.py` resolve and download artifacts
+through `qubership-pipelines-common-library`.
+
 `modules/envgene`, `modules/envgene-shared`, `modules/envgene-common`, `modules/envgene-git`, `modules/envgene-yaml`,
-`modules/envgene-api`, `modules/artifact-searcher`, `modules/external-cred-provision`, `modules/dpg` and
+`modules/envgene-api`, `modules/external-cred-provision`, `modules/dpg` and
 `modules/sbom_generator` are ordinary pip packages (`pyproject.toml` + `[build-system]`), installed editable
 (`pip install -e`) in dev/CI and plain (`pip install`) in the Docker image — see each `pyproject.toml`'s
 `[project] version`, which is a required-by-setuptools formality, not a tracked release version. None of them are ever
@@ -83,7 +86,7 @@ into the local `site-packages`, nothing leaves the machine. `scripts/` itself is
 `PYTHONPATH` (see `scripts/AGENTS.md`). Directory-vs-package-name note: `modules/envgene` contains package
 `envgenehelper`; `modules/envgene-shared` contains package `envgene_shared`; `modules/envgene-common`,
 `modules/envgene-git`, `modules/envgene-yaml`, and `modules/envgene-api` contain parts of package `envgene`;
-`modules/artifact-searcher` contains package `artifact_searcher`; `modules/external-cred-provision/src` contains
+`modules/external-cred-provision/src` contains
 package `external_cred_provision`; `modules/dpg/src` contains package `dpg`; `modules/sbom_generator` contains
 package `sbom_generator`.
 
@@ -122,7 +125,7 @@ When a word has several meanings, check its senses in the glossary: @docs/glossa
 
 Each module keeps its own `AGENTS.md` with the rules for that module. It loads when you work in the module: `scripts/`,
 `scripts/creds_rotation/`, `modules/envgene/`, `modules/envgene-shared/`, `modules/envgene-common/`,
-`modules/envgene-git/`, `modules/envgene-yaml/`, `modules/envgene-api/`, `modules/artifact-searcher/`, `schemas/`,
+`modules/envgene-git/`, `modules/envgene-yaml/`, `modules/envgene-api/`, `schemas/`,
 `build_envgene/`, `build_effective_set_generator/`.
 
 ## Architecture: boundaries and invariants
@@ -213,14 +216,13 @@ Each Python module has its own pytest suite, installed editable first (`pip inst
 ```bash
 pip install --config-settings editable_mode=compat -e "modules/envgene-common[dev]" -e "modules/envgene-git[dev]" \
   -e "modules/envgene-yaml[dev]" -e "modules/envgene-api[dev]" -e "modules/envgene-shared[dev]" \
-  -e "modules/envgene[dev]" -e "modules/artifact-searcher[dev]" \
+  -e "modules/envgene[dev]" \
   -e "modules/external-cred-provision"
 (cd modules/envgene-common && python -m pytest tests)
 (cd modules/envgene-git && python -m pytest tests)
 (cd modules/envgene-yaml && python -m pytest tests)
 cd modules/envgene-shared && python -m pytest envgene_shared/tests/
 cd modules/envgene/envgenehelper && python -m pytest
-cd modules/artifact-searcher/artifact_searcher && python -m pytest
 cd modules/external-cred-provision && python -m pytest
 ```
 

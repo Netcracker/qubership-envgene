@@ -20,7 +20,6 @@ run_pytest_suite() {
 }
 
 run_pytest_suite pipegene build_pipegene/scripts
-run_pytest_suite artifact_searcher modules/artifact-searcher/artifact_searcher
 run_pytest_suite bg_manage scripts/bg_manage
 run_pytest_suite build_env scripts/build_env
 run_pytest_suite cred_rotation creds_rotation/scripts

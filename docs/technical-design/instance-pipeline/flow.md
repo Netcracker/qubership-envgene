@@ -422,7 +422,8 @@ Functions:
           value names the namespace (scalar, or `origin`/`peer` of a per-side entry), `BG_NS_TARGET`-independent. No
           match fails naming the namespace
       - filter DP, plan filter (filter vars)
-    - AI[techDebt-P1]: use [`artifact-searcher`](https://github.com/Netcracker/qubership-envgene/tree/main/modules/artifact-searcher) lib to download SD to support public registries (Artem)
+    - the SD artifact is resolved and read through `envgene.instance.artifact_resolver`, on
+      `qubership-pipelines-common-library`, so public cloud registries are supported
 2. `resolve_warmup_delta`
     - triggers:
       - `OPERATION_TYPE: BGD` and `BGD_OPERATION: warmup`
