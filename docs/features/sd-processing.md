@@ -20,6 +20,7 @@
         - [`basic-exclusion-merge` SD Merge Mode Terms](#basic-exclusion-merge-sd-merge-mode-terms)
         - [`basic-exclusion-merge` SD Merge Mode Assumptions](#basic-exclusion-merge-sd-merge-mode-assumptions)
         - [`basic-exclusion-merge` SD Merge Mode Rules](#basic-exclusion-merge-sd-merge-mode-rules)
+    - [Removed and renamed namespaces](#removed-and-renamed-namespaces)
   - [`useDeployPostfixAsNamespace` Handling](#usedeploypostfixasnamespace-handling)
   - [Use Cases](#use-cases)
   - [Invalid Input Combinations](#invalid-input-combinations)
@@ -196,6 +197,26 @@ The same as for [`basic-merge`](#basic-merge-sd-merge-mode-assumptions)
 3. For each Duplicating Application, remove Application
 4. Resulting SD must not contain any attributes other than `application`
 5. Application in the Resulting SD may contain `alias`
+
+### Removed and renamed namespaces
+
+On a `DEPLOY` run in `LEGACY`, before the incoming SD is merged, EnvGene compares `sd.yaml` and `deploy-plan.yml` with
+the namespaces of the environment. With `ENV_BUILDER: true` these are the namespaces that the Environment Template
+renders in this run, otherwise the ones in the committed Environment Instance.
+
+| Change in the Environment Template                 | `sd.yaml`                    | `deploy-plan.yml`                                                             |
+|----------------------------------------------------|------------------------------|-------------------------------------------------------------------------------|
+| Namespace removed                                  | Its applications are removed | Its entries are removed                                                       |
+| Namespace renamed, the `deployPostfix` is the same | Not changed                  | Old entries are removed, the same applications are added in the new namespace |
+| Both the name and the `deployPostfix` changed      | Old applications are removed | Old entries are removed, new ones come with the next SD                       |
+
+Each removal is logged as a warning once, in the run that removes it. Blue-Green namespaces are not reconciled.
+
+An application of the incoming SD whose `deployPostfix` the Environment Template does not render fails the run. In
+`basic-exclusion-merge` such an application is skipped with a warning, because it is being removed.
+
+In `GITLAB_DEPLOY`, `sd.yaml` is not read and not changed. Only `deploy-plan.yml` is reconciled, and the entries of a
+renamed namespace appear when its applications are deployed again.
 
 ## `useDeployPostfixAsNamespace` Handling
 

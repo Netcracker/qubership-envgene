@@ -20,7 +20,12 @@ subsequent `DEPLOY` restores the marked namespaces. The two sub-flows differ onl
 (`PIPELINE_TYPE: GITLAB_DEPLOY`).
 
 `CLEAN` runs after a `DEPLOY` of the environment. It checks each name in `NAMESPACE_NAMES` against the
-`Namespaces/*/namespace.yml` that the last `DEPLOY` committed, and fails if a name matches none of them.
+`Namespaces/*/namespace.yml` that the last `DEPLOY` committed. If a name matches none of them, `CLEAN` logs a
+warning, and the run cleans the other listed namespaces and succeeds.
+
+> [!NOTE]
+> `CLEAN` does not tell a mistyped name from a namespace that the Environment Template removed. Both give the same
+> warning, and the run succeeds although nothing was cleaned for that name. Check the log for the warning.
 
 For what cleanup is across both deployment architectures, and the output each one produces, see
 [Cleanup](/docs/features/clean.md).

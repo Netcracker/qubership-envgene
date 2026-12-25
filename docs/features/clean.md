@@ -79,7 +79,9 @@ In No-CMDB v2, a cleanup is a `CLEAN` operation launched with:
 - [`OPERATION_TYPE: CLEAN`](/docs/instance-pipeline-parameters.md#operation_type)
 - [`PIPELINE_TYPE: GITLAB_DEPLOY`](/docs/instance-pipeline-parameters.md#pipeline_type)
 - [`NAMESPACE_NAMES`](/docs/instance-pipeline-parameters.md#namespace_names) sets the scope: a list cleans the named
-  namespaces, and an empty value cleans the whole environment.
+  namespaces, and an empty value cleans the whole environment. A name that is absent from the Environment Instance
+  only gives a warning, and the other namespaces are cleaned. A mistyped name is not told apart from a namespace that
+  the Environment Template removed.
 
 The step-by-step behavior is in [CLEAN sub-flows](/docs/technical-design/instance-pipeline/sub-flows/clean.md).
 

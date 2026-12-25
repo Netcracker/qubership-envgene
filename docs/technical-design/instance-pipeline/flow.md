@@ -335,6 +335,8 @@ Triggers:
 Functions:
 
 1. `compute_namespace_map`
+    - triggers:
+      - `PIPELINE_TYPE: GITLAB_DEPLOY` or `ENV_BUILDER: true`
     - input:
       - `FULL_ENV_NAME`
       - rendered namespace in env instance
@@ -345,6 +347,38 @@ Functions:
       - read rendered namespace name + deployPostfix + BG role for each env namespace (both BG sides)
       - build the map keyed by deployPostfix: non-BG postfix -> namespace name, BG postfix -> per-side entry with
         both `origin` and `peer` namespace names (side from the rendered BG domain)
+2. `get_namespace_map_from_instance`
+    - triggers:
+      - `PIPELINE_TYPE: LEGACY` without `ENV_BUILDER: true`
+    - input:
+      - `Namespaces/*/namespace.yml` and `bg_domain.yml` from repository
+    - output:
+      - the same map, in memory only
+3. `reconcile_deploy_plan`, run as a separate step right after the map
+    - input:
+      - `deploy-plan.yml` from repository
+      - the namespace map
+      - `bg_domain.yml` from repository
+    - output:
+      - updated `deploy-plan.yml`, only when an entry changes
+    - actions:
+      - drop the entries of a namespace that the map no longer has, through the plan filter in exclude mode
+      - a renamed namespace (same `deployPostfix`, new name) is a removed namespace and a new one: the old entries
+        are dropped. In `LEGACY` the same applications are added in the new namespace at once. In `GITLAB_DEPLOY`
+        they appear when they are deployed again
+      - leave Blue-Green entries unchanged
+      - fail if the map is empty while the plan has entries
+4. `remove_unrendered_applications`, in the same step
+    - triggers:
+      - `PIPELINE_TYPE: LEGACY`
+    - input:
+      - `sd.yaml` from repository
+      - the namespace map
+    - output:
+      - updated `sd.yaml`, only when an application is removed
+    - actions:
+      - remove the applications whose `deployPostfix` the map no longer has, so that `sd.yaml` and
+        `deploy-plan.yml` list the same applications
 
 #### 1.13 step `process_sd`
 
@@ -380,7 +414,8 @@ Functions:
     - actions:
       - generate dp based on sd
       - resolve each entry namespace name from `namespace-map.yml` (deployPostfix -> namespace name)
-      - fail if a deployPostfix has no matching namespace in `namespace-map.yml`
+      - fail if a deployPostfix has no matching namespace in `namespace-map.yml`. An application that
+        `basic-exclusion-merge` excludes is skipped with a warning instead
       - non-BG only
     - [phase1] add the function
 
@@ -458,8 +493,8 @@ Functions:
     - output:
       - updated `deploy-plan.yml`
     - actions:
-      - fail if a namespace in `NAMESPACE_NAMES` matches the `name` of no `namespace.yml`; `namespace-map.yml` is not
-        used
+      - log a warning for a namespace in `NAMESPACE_NAMES` that matches the `name` of no `namespace.yml`, and go on.
+        A removed namespace and a mistyped name give the same warning. `namespace-map.yml` is not used
       - log a warning for a namespace in `NAMESPACE_NAMES` that has no entry in `deploy-plan.yml`
       - run the plan filter in exclude mode, passing each namespace in `NAMESPACE_NAMES` as a `!<namespace>` token
       - writes the repository plan minus the cleaned namespaces (no delta, no plan passed to the calculator)
@@ -554,7 +589,7 @@ Functions:
     - output:
       - namespaces with `cleaned: true`
     - actions:
-      - set `cleaned: true` on `NAMESPACE_NAMES` namespaces (all if empty. error if a namespace is not found)
+      - set `cleaned: true` on `NAMESPACE_NAMES` namespaces (all if empty)
     - AI[techDebt-LOGS]: extract from `run_build_environment`
 
 #### 1.16 step `generate_effective_set`
