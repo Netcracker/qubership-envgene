@@ -49,8 +49,8 @@ Revised on December 25, 2026 by the updated design, "solution A", and miyamuraga
 - A rename is a removal plus a creation, as in the updated design. **Deviation:** in a `LEGACY` run without an
   incoming SD, the new entry comes from the dropped one, not from `sd.yaml`.
   It takes the application version of the dropped entry with the same `deployPostfix`.
-  **Open question:** case 8 of the updated design drops the old
-  entry and adds no new one. miyamuraga decides which of the two stays.
+  Case 8 of the updated design drops the old entry and adds no new one. miyamuraga keeps the deviation: otherwise the
+  application is missing from the plan and the Effective Set until the next run with an SD.
 - Blue-Green is out of scope. The side logic of the first version is removed.
 - The plan filter logs each removed entry. The updated design assumed it already does.
 - In `LEGACY` `sd.yaml` follows the plan: the applications of a removed namespace leave both files.
