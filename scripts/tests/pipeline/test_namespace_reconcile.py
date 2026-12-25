@@ -55,6 +55,11 @@ class Instance:
             [{"version": v, "deployPostfix": p, "namespace": n} for v, p, n in entries]))
         return self
 
+    def ignore_committed_sd(self) -> None:
+        config = self.root / "configuration" / "config.yml"
+        config.parent.mkdir()
+        config.write_text(yaml.safe_dump({"use_committed_sd": False}))
+
     def read_plan(self) -> list[tuple[str, str, str]]:
         raw = yaml.safe_load(self.plan_path.read_text()) or []
         return [(e["version"], e["deployPostfix"], e["namespace"]) for e in raw]
@@ -234,11 +239,13 @@ class TestNamespaceMapStep:
             "core": "env-01-core", "bss": {"origin": "env-01-bss-origin", "peer": "env-01-bss-peer"}}
 
     @pytest.mark.unit
-    def test_map_without_env_builder_and_no_namespace_fails(self, monkeypatch, instance, fake_template_render):
+    @pytest.mark.parametrize("saved", [[], [("core-app:1.0", "core", "env-01-core")]], ids=["no-plan", "saved-plan"])
+    def test_map_without_env_builder_and_no_namespace_fails(self, monkeypatch, instance, fake_template_render, saved):
+        instance.plan(saved)
         ctx = _ctx(monkeypatch, ENV_BUILDER=False, SD_REPO_MERGE_MODE="basic-merge",
                    SD_DATA=json.dumps(_sd([("app2:1.0", "core")])))
 
-        with pytest.raises(RuntimeError, match="ENV_BUILDER=true"):
+        with pytest.raises((RuntimeError, ValueError), match="ENV_BUILDER=true"):
             _run(ctx, SD_STEPS)
 
         assert fake_template_render["renders"] == 0
@@ -317,6 +324,44 @@ class TestReconcileDeployPlanStep:
         _run(_gitlab_deploy(monkeypatch, fake_dpg_calculate, [("other:1.0", "core")]), SD_STEPS)
 
         assert instance.read_plan() == [("other:1.0", "core", "env-01-core")]
+
+    @pytest.mark.unit
+    def test_legacy_without_sd_keeps_both_files_when_the_committed_sd_is_ignored(
+            self, monkeypatch, instance, fake_template_render):
+        instance.ignore_committed_sd()
+        instance.sd([("billing:1.0", "billing")])
+        instance.plan([("billing:1.0", "billing", "env-01-billing")])
+        fake_template_render["map"] = {"core": "env-01-core"}
+
+        ran = _run(_ctx(monkeypatch, ENV_BUILDER=True), SD_STEPS)
+
+        assert ran == ["deploy_postfix_namespace_map"]
+        assert instance.read_sd_versions() == ["billing:1.0"]
+        assert instance.read_plan() == [("billing:1.0", "billing", "env-01-billing")]
+
+    @pytest.mark.unit
+    def test_legacy_with_sd_reconciles_when_the_committed_sd_is_ignored(
+            self, monkeypatch, instance, fake_template_render):
+        instance.ignore_committed_sd()
+        instance.sd([("billing:1.0", "billing")])
+        fake_template_render["map"] = {"core": "env-01-core"}
+
+        _run(_ctx(monkeypatch, ENV_BUILDER=True, SD_REPO_MERGE_MODE="basic-merge",
+                  SD_DATA=json.dumps(_sd([("core-app:1.0", "core")]))), SD_STEPS)
+
+        assert instance.read_sd_versions() == ["core-app:1.0"]
+        assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
+
+    @pytest.mark.unit
+    def test_gitlab_deploy_reconciles_when_the_committed_sd_is_ignored(
+            self, monkeypatch, instance, fake_template_render, fake_dpg_calculate):
+        instance.ignore_committed_sd()
+        instance.plan([("billing:1.0", "billing", "env-01-billing")])
+        fake_template_render["map"] = {"core": "env-01-core"}
+
+        _run(_gitlab_deploy(monkeypatch, fake_dpg_calculate, [("core-app:1.0", "core")]), SD_STEPS)
+
+        assert instance.read_plan() == [("core-app:1.0", "core", "env-01-core")]
 
     @pytest.mark.unit
     def test_clean_does_not_reconcile(self, monkeypatch, instance, fake_template_render):

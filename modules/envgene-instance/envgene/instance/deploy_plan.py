@@ -97,7 +97,7 @@ def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict, co
         raise ValueError(
             "The rendered namespace set is empty while the saved Deploy Plan still references "
             "namespaces - refusing to treat every namespace as removed. Check the Environment "
-            "Template rendering."
+            "Template rendering, or set ENV_BUILDER=true if the environment has not been built yet."
         )
 
     rendered_names = set()

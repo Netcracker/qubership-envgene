@@ -19,21 +19,23 @@ def _versions(path):
 
 
 @pytest.mark.unit
-def test_removes_only_unrendered_applications(sd_path):
+def test_removes_only_unrendered_applications(sd_path, warning_count):
     remove_unrendered_applications({"core": "env-core"}, kept_postfixes={"bss"})
 
     assert _versions(sd_path) == ["core-app:1.0", "bss-app:1.0"]
     assert openYaml(sd_path)["version"] == "2.1"
+    assert warning_count() == 1
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("namespace_map", [{}, {"billing": "b", "core": "c", "bss": "s"}], ids=["empty", "all-rendered"])
-def test_file_is_untouched_when_nothing_can_be_removed(sd_path, namespace_map):
+def test_file_is_untouched_when_nothing_can_be_removed(sd_path, namespace_map, warning_count):
     before = sd_path.read_bytes()
 
     remove_unrendered_applications(namespace_map, kept_postfixes=set())
 
     assert sd_path.read_bytes() == before
+    assert warning_count() == 0
 
 
 @pytest.mark.unit

@@ -256,6 +256,8 @@ class DeployPostfixNamespaceMapStep(PipelineStep):
         return "deploy_postfix_namespace_map"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
+        # CLEAN does not render namespaces, so it keeps the namespace-map.yml already in the
+        # instance repository and validates NAMESPACE_NAMES against it.
         return OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
@@ -271,7 +273,9 @@ class ReconcileDeployPlanStep(PipelineStep):
         return "reconcile_deploy_plan"
 
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
-        return OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
+        if OperationType(ctx.params.get('OPERATION_TYPE')) != OperationType.DEPLOY:
+            return False
+        return ctx.is_gitlab_deploy() or ctx.has_sd_input() or is_committed_sd_enabled()
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
         is_legacy = not ctx.is_gitlab_deploy()
