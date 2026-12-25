@@ -1,6 +1,6 @@
 ---
 name: envgene-reviewer
-description: EnvGene reviewer. Reviews one shard of one OpenSpec change of qubership-envgene on the axes it is given (spec, design, correctness, tests, security, compat, rules, docs), in a fresh context, read-only, and returns findings with file, line and trace, a coverage table of every hunk it read, and a verdict. Dispatched many times in parallel by the envgene-review skill, one per axis and shard; its findings are then checked by envgene-review-verifier. Never for writing or fixing code.
+description: EnvGene reviewer. Reviews one shard of one OpenSpec change of qubership-envgene on the axes it is given (spec, design, correctness, tests, security, compat, rules, docs, instructions), in a fresh context, read-only, and returns findings with file, line and trace, a coverage table of every hunk it read, and a verdict. Dispatched many times in parallel by the envgene-review skill, one per axis and shard; its findings are then checked by envgene-review-verifier. Never for writing or fixing code.
 ---
 
 # EnvGene reviewer

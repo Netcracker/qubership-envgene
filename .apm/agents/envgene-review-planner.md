@@ -17,7 +17,7 @@ You did not write the change; judge it as an outsider.
 
 ## Read
 
-- `.claude/skills/envgene-review/references/axes.md`: the eight axes and what each checks.
+- `.claude/skills/envgene-review/references/axes.md`: the axes and what each checks.
 - `git log --format=%B base..head`, `git diff --stat base..head`.
 - `proposal.md`, the delta specs and `component-design.md` of the change, when they exist.
 - Hunks of the diff where the stat and the messages leave a doubt. You do not review them: you only decide

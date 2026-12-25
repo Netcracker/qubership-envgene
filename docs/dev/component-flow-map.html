@@ -3355,7 +3355,7 @@
             },
             {
               t: "review_plan.py → minimum axes",
-              b: "Scores the 8 axes from the diff: volume per file kind (code, tests, contracts, docs), scenarios and contracts of the change; risk signals (removed JSON/YAML keys, required changed, CLI args or env vars → force compat; changed error handling → correctness); intent from commits, branch and the Why of proposal.md (a security fix puts security first). Main = forced, or score ≥ 40 and ≥ 25% of the top. One to eight axes.",
+              b: "Scores the axes from the diff: volume per file kind (code, tests, contracts, docs, instructions), scenarios and contracts of the change; risk signals (removed JSON/YAML keys, required changed, CLI args or env vars → force compat; a changed skill, agent or AGENTS.md → force instructions; changed error handling → correctness); intent from commits, branch and the Why of proposal.md (a security fix puts security first). Main = forced, or score ≥ 40 and ≥ 25% of the top.",
               tier: "script",
             },
             {
@@ -3420,6 +3420,10 @@
             [
               "docs",
               "Are docs, glossary, tasks and ledger true for the change?",
+            ],
+            [
+              "instructions",
+              "Does a changed skill, agent or AGENTS.md direct an agent correctly in every situation it applies to?",
             ],
           ],
           models: [
@@ -3701,7 +3705,7 @@
               .join("")}</div>`;
           if (id === "review") {
             h += `<details open><summary>The review pipeline, step by step</summary><ol class="steps">${RV.flow.map((s) => `<li><b>${esc(s.t)}${s.tier ? `<span class="tier ${s.tier}">${s.tier}</span>` : ""}</b><span>${cd(s.b)}</span></li>`).join("")}</ol></details>`;
-            h += `<details><summary>The 8 axes</summary><div class="axes">${RV.axes.map(([a, q]) => `<code>${a}</code><span>${cd(q)}</span>`).join("")}</div></details>`;
+            h += `<details><summary>The axes</summary><div class="axes">${RV.axes.map(([a, q]) => `<code>${a}</code><span>${cd(q)}</span>`).join("")}</div></details>`;
             h += `<details><summary>Models and what happens when one runs out</summary><div class="axes">${RV.models.map(([a, q]) => `<b>${esc(a)}</b><span>${esc(q)}</span>`).join("")}</div></details>`;
           }
           if (out.length || inn.length)
