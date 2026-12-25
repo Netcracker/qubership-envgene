@@ -34,6 +34,7 @@ plan (commit `4eb73c2f`).
 - C-4: `adapt_sd_to_deploy_plan(...)` skips an unrendered `deployPostfix`; covered in step 3.5
 - C-5: committed `bg_domain.yml` read before `env_build`; covered in step 2.2
 - C-6: `namespace-map.yml`, done; its tests stay green in step 2.6
+- C-7: committed `sd.yaml` without the applications of a removed namespace; covered in step 3.3
 - C-8: `dpg` filter logs one line per removed entry; covered in step 2.7
 
 ## Review focus
@@ -90,15 +91,6 @@ migrates the committed SD"
 - [ ] 2. Remove the applications in `ReconcileDeployPlanStep` for `LEGACY`; delete `removed_postfixes`; add
   `skip_unrendered`.
 - [ ] 3. Run the tests of both modules; no new failure against the baseline.
-
-## Task 3.6: `sd.yaml` stays unchanged
-
-**Files:** modify `modules/envgene-instance/envgene/instance/sd.py`, `scripts/pipeline/orchestrator.py`; test
-`scripts/tests/pipeline/test_namespace_reconcile.py`, `cucumber_tests/features/deploy-sub-flows.feature`
-**Scenario:** the scenarios of the requirement that the Solution Descriptor is not reconciled
-
-- [x] 1. Turn the tests to an unchanged `sd.yaml`; run them; expect FAIL.
-- [x] 2. Remove `remove_unrendered_applications` and its call; run the tests of both modules; expect PASS.
 
 ## Task 3.5: one rule for an unrendered `deployPostfix`
 

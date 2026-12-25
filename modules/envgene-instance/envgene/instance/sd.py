@@ -6,6 +6,7 @@ from envgene.common.env import to_bool
 from envgene.common.logging import logger
 from envgene.core.paths import INVENTORY_DIR_NAME
 from envgene.instance.environment import get_current_env_dir_from_env_vars, get_env_dir_by_env_cluster_name
+from envgene.yaml.io import openYaml, write_yaml_file
 
 
 SD_FILE_NAME = "sd.yaml"
@@ -168,3 +169,23 @@ def get_sd_dir() -> Path:
 def get_sd_dir_by_env_cluster_name(cluster_name, environment_name) -> Path:
     instance_dir = get_env_dir_by_env_cluster_name(cluster_name, environment_name)
     return Path(f'{instance_dir}/{INVENTORY_DIR_NAME}/solution-descriptor/')
+
+
+def remove_unrendered_applications(namespace_map: dict, kept_postfixes: set[str]) -> None:
+    sd_path = get_sd_dir() / SD_FILE_NAME
+    solution_descriptor = openYaml(sd_path, allow_default=True, default_yaml=dict) or {}
+    applications = solution_descriptor.get("applications") or []
+    if not namespace_map or not applications:
+        return
+
+    known_postfixes = set(namespace_map) | kept_postfixes
+    rendered_applications = [app for app in applications if app.get("deployPostfix") in known_postfixes]
+    if len(rendered_applications) == len(applications):
+        return
+
+    for app in applications:
+        if app.get("deployPostfix") not in known_postfixes:
+            logger.warning(f"deployPostfix '{app.get('deployPostfix')}' is not rendered by the Environment Template - "
+                           f"removing '{app.get('version')}' from {SD_FILE_NAME}")
+    solution_descriptor["applications"] = rendered_applications
+    write_yaml_file(sd_path, solution_descriptor)

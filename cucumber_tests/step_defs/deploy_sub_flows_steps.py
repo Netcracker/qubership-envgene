@@ -112,11 +112,11 @@ def given_committed_sd_application(workspace: EnvGeneWorkspace, version: str, de
     sd_path.write_text(yaml.safe_dump(solution_descriptor, sort_keys=False), encoding="utf-8")
 
 
-@then(parsers.parse('the committed Solution Descriptor lists only "{versions}"'))
-def then_committed_sd_lists_only(workspace: EnvGeneWorkspace, versions: str):
+@then(parsers.parse('the committed Solution Descriptor lists only "{version}"'))
+def then_committed_sd_lists_only(workspace: EnvGeneWorkspace, version: str):
     solution_descriptor = yaml.safe_load(_solution_descriptor_path(workspace).read_text(encoding="utf-8"))
-    committed = sorted(app["version"] for app in solution_descriptor["applications"])
-    assert committed == sorted(versions.split(", ")), f"Expected only '{versions}' in sd.yaml, got {committed}"
+    versions = [app["version"] for app in solution_descriptor["applications"]]
+    assert versions == [version], f"Expected only '{version}' in sd.yaml, got {versions}"
 
 
 @given(parsers.parse(

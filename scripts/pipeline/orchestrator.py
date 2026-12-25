@@ -25,7 +25,7 @@ from envgene.instance.store import open_current_env_instance_store
 from envgene.plugins.engine import PluginEngine
 from envgene.instance.effective_set import (GenerationMode, resolve_partial_merge_mode, is_committed_sd_enabled,
                                             apply_no_sd_mode, ES_DIR_NAME)
-from envgene.instance.sd import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir
+from envgene.instance.sd import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir, remove_unrendered_applications
 
 from bg_manage.bg_manage import run_change_bg_state, run_warmup
 from build_env.appregdef_render import run_appregdef_render
@@ -274,11 +274,17 @@ class ReconcileDeployPlanStep(PipelineStep):
         return OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
+        is_legacy = not ctx.is_gitlab_deploy()
         reconciled_plan = reconcile_deploy_plan(
-            ctx.deploy_plan, ctx.namespace_by_deploy_postfix, get_bgd_object(), add_renamed=not ctx.is_gitlab_deploy())
+            ctx.deploy_plan, ctx.namespace_by_deploy_postfix, get_bgd_object(), add_renamed=is_legacy)
         if reconciled_plan is not ctx.deploy_plan:
             ctx.deploy_plan = reconciled_plan
             ctx.deploy_plan.write()
+        if is_legacy:
+            blue_green_postfixes = {
+                postfix for postfix, namespace in get_namespace_map_from_instance().items()
+                if isinstance(namespace, dict)}
+            remove_unrendered_applications(ctx.namespace_by_deploy_postfix, blue_green_postfixes)
 
 
 class ProcessDeploymentPlanStep(PipelineStep):
