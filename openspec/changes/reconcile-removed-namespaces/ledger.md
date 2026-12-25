@@ -84,3 +84,8 @@
 | 2026-12-24 04:32 | verify | `PYTHONPATH=.:./scripts pytest scripts/tests/pipeline` | 0 | 276 passed after the merge |
 | 2026-12-24 04:32 | verify | `lint-imports` | 0 | 2 contracts kept |
 | 2026-12-24 04:33 | review | - | - | findings recorded in review.md, fixes to be chosen by the developer |
+| 2026-12-25 09:52 | propose | - | - | decision: requirements changed by the updated design "solution A" (reconcile-solution-a.ru.md, handed over by miyamuraga, chat); reopens the propose, design and plan gates; plan.md is stale until the plan stage |
+| 2026-12-25 09:52 | propose | - | - | decision: only deploy-plan.yml is worked with, no rebuild from sd.yaml; a renamed entry is dropped in GITLAB_DEPLOY and renamed in LEGACY, a deviation from the updated design (miyamuraga, chat) |
+| 2026-12-25 09:52 | propose | - | - | decision: Blue-Green is out of scope, entries stay as on main; the dpg plan filter logs each removed entry (miyamuraga, chat) |
+| 2026-12-25 09:52 | propose | - | - | decision: CLEAN warns for a namespace absent from the instance and cleans the others; a typo is not told apart from a removed namespace, known and accepted, to be stated in the docs (miyamuraga, chat) |
+| 2026-12-25 09:52 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | valid, 12 requirements, 34 scenarios, uncommitted (on 4eb73c2f): proposal.md, spec.md, component-design.md, tasks.md |

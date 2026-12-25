@@ -4,21 +4,28 @@
 
 This capability defines how the saved Deploy Plan and the Deploy Plan built from the Solution Descriptor follow
 a namespace that is removed or renamed in the Environment Template, so the Instance pipeline neither fails nor
-keeps stale or duplicate entries.
+keeps stale or duplicate entries. It also defines how `CLEAN` treats a namespace the template already removed.
 
 ## ADDED Requirements
 
 ### Requirement: The namespace map is computed once per run by one step
 
 The step `deploy_postfix_namespace_map` SHALL be the only step that computes the namespace map of a run, every
-later step SHALL read the map it computed, and it SHALL run for `GITLAB_DEPLOY` with `OPERATION_TYPE: DEPLOY`
-and for every `LEGACY` run, and SHALL NOT run for `OPERATION_TYPE: CLEAN`.
+later step SHALL read the map it computed, and it SHALL run for `OPERATION_TYPE: DEPLOY` in both `GITLAB_DEPLOY`
+and `LEGACY`, and SHALL NOT run for `OPERATION_TYPE: CLEAN` or `BGD`.
 
 #### Scenario: LEGACY run with ENV_BUILDER
 
 - **WHEN** a `LEGACY` run with `ENV_BUILDER: true` and an incoming SD starts
 - **THEN** the step `deploy_postfix_namespace_map` has status `SUCCESS` in the `EnvPrepareReport`, and the
   Environment Template is rendered for the namespace map once in the run
+
+#### Scenario: LEGACY run that is not a deploy migrates the committed SD
+
+- **WHEN** a `LEGACY` run with `OPERATION_TYPE: BGD` finds `sd.yaml` and no `deploy-plan.yml`, and the committed
+  Environment Instance has namespaces
+- **THEN** the step `deploy_postfix_namespace_map` has status `SKIPPED`, and `deploy-plan.yml` is built from
+  `sd.yaml` with the namespaces of the committed Environment Instance
 
 #### Scenario: CLEAN run keeps the committed namespace map
 
@@ -85,44 +92,24 @@ reconciled `deploy-plan.yml`.
 - **THEN** `sd.yaml` lists `app1:1.0` and `app2:1.0`, `deploy-plan.yml` lists only `app2:1.0`, and the Effective
   Set is generated for `app2` only
 
-#### Scenario: GITLAB_DEPLOY run does not read sd.yaml
+#### Scenario: GITLAB_DEPLOY run keeps sd.yaml
 
 - **WHEN** a `GITLAB_DEPLOY` run with `OPERATION_TYPE: DEPLOY` starts after a namespace is removed, and the
   committed `sd.yaml` has an application of that namespace
 - **THEN** the committed `sd.yaml` is the same as before the run, and the merged `deploy-plan.yml` has no entry
   of that namespace
 
-### Requirement: The saved Deploy Plan is reconciled with the rendered namespaces on every run
+### Requirement: The saved Deploy Plan is reconciled with the rendered namespaces on every deploy run
 
 In the step `reconcile_deploy_plan`, right after `deploy_postfix_namespace_map` and before the Solution
-Descriptor is processed, the Instance pipeline SHALL reconcile the saved `deploy-plan.yml` with the namespace
-map of this run, whether or not an SD comes in this run, for
-both `LEGACY` and `GITLAB_DEPLOY`, and SHALL NOT reconcile it for `OPERATION_TYPE: CLEAN`.
+Descriptor is processed, the Instance pipeline SHALL compare the `namespace` of every saved entry of
+`deploy-plan.yml` with the namespace names in the namespace map of this run, whether or not an SD comes in this
+run, and SHALL do it for `OPERATION_TYPE: DEPLOY` only, in both `LEGACY` and `GITLAB_DEPLOY`.
 
-#### Scenario: LEGACY run without an incoming SD after a namespace is removed
+#### Scenario: Every namespace is still rendered
 
-- **WHEN** a `LEGACY` run with `ENV_BUILDER: true` has no `SD_DATA` and no `SD_VERSION`, `deploy-plan.yml`
-  exists, and one of its entries has a `deployPostfix` the Environment Template no longer renders
-- **THEN** the run succeeds, `deploy-plan.yml` no longer has that entry, and the Effective Set is generated
-  without it
-
-#### Scenario: LEGACY run without an incoming SD after a namespace is renamed
-
-- **WHEN** a `LEGACY` run with `ENV_BUILDER: true` has no incoming SD, and the Environment Template renders the
-  `deployPostfix` of an entry of `deploy-plan.yml` under a new namespace name
-- **THEN** that entry of `deploy-plan.yml` has the new namespace name and the Effective Set is generated for it
-
-#### Scenario: GITLAB_DEPLOY run after a namespace is removed
-
-- **WHEN** a `GITLAB_DEPLOY` run with `OPERATION_TYPE: DEPLOY` starts, and an entry of the saved
-  `deploy-plan.yml` has a `deployPostfix` the Environment Template no longer renders
-- **THEN** the merged `deploy-plan.yml` no longer has that entry
-
-#### Scenario: GITLAB_DEPLOY run after a namespace is renamed
-
-- **WHEN** a `GITLAB_DEPLOY` run with `OPERATION_TYPE: DEPLOY` starts, and the Environment Template renders the
-  `deployPostfix` of a saved entry under a new namespace name
-- **THEN** the merged `deploy-plan.yml` has one entry of that application, in the new namespace
+- **WHEN** the namespace map of the run has the namespace of every saved entry
+- **THEN** the entries of `deploy-plan.yml` stay as they are
 
 #### Scenario: CLEAN run
 
@@ -135,145 +122,116 @@ both `LEGACY` and `GITLAB_DEPLOY`, and SHALL NOT reconcile it for `OPERATION_TYP
 - **WHEN** the Environment Template renders no namespace and the saved `deploy-plan.yml` has entries
 - **THEN** the run fails with an error that names the empty namespace set, and `deploy-plan.yml` is unchanged
 
-### Requirement: A renamed entry does not duplicate an entry already in the new namespace
+### Requirement: The entries of a removed namespace are dropped
 
-When the saved Deploy Plan has an entry of an application in the old namespace of a renamed `deployPostfix`
-and an entry of the same application in the new namespace, the reconciliation SHALL keep the entry already in
-the new namespace and SHALL drop the renamed one, with a warning.
+When neither the namespace nor the `deployPostfix` of a saved entry is rendered, the reconciliation SHALL drop
+the entry in both `LEGACY` and `GITLAB_DEPLOY`, and SHALL log a warning that names the namespace and says that
+the Environment Template no longer renders it.
 
-#### Scenario: Environment already affected by the duplicate
+#### Scenario: LEGACY run without an incoming SD after a namespace is removed
+
+- **WHEN** a `LEGACY` run with `ENV_BUILDER: true` has no `SD_DATA` and no `SD_VERSION`, `deploy-plan.yml`
+  exists, and one of its entries has a namespace and a `deployPostfix` the Environment Template no longer renders
+- **THEN** the run succeeds, `deploy-plan.yml` no longer has that entry, and the Effective Set is generated
+  without it
+
+#### Scenario: GITLAB_DEPLOY run after a namespace is removed
+
+- **WHEN** a `GITLAB_DEPLOY` run with `OPERATION_TYPE: DEPLOY` starts, and an entry of the saved
+  `deploy-plan.yml` has a namespace and a `deployPostfix` the Environment Template no longer renders
+- **THEN** the merged `deploy-plan.yml` no longer has that entry
+
+### Requirement: A renamed namespace is dropped in GITLAB_DEPLOY and renamed in LEGACY
+
+When the `deployPostfix` of a saved entry is rendered under a new namespace name, the reconciliation SHALL drop
+the entry in `GITLAB_DEPLOY`, where the entry in the new namespace appears when the application is deployed, and
+SHALL give the entry the new namespace name in `LEGACY`, where a run without an incoming SD deploys the whole
+environment from the saved plan. In both cases it SHALL log a warning that names the old and the new namespace.
+
+#### Scenario: GITLAB_DEPLOY run after a rename, application not deployed
+
+- **WHEN** a `GITLAB_DEPLOY` run with `OPERATION_TYPE: DEPLOY` starts, the Environment Template renders the
+  `deployPostfix` of a saved entry under a new namespace name, and `APPLICATION_VERSIONS` does not list its
+  application
+- **THEN** the merged `deploy-plan.yml` has no entry of that application
+
+#### Scenario: GITLAB_DEPLOY run after a rename, application deployed
+
+- **WHEN** a `GITLAB_DEPLOY` run with `OPERATION_TYPE: DEPLOY` starts, the Environment Template renders the
+  `deployPostfix` of a saved entry under a new namespace name, and `APPLICATION_VERSIONS` lists its application
+- **THEN** the merged `deploy-plan.yml` has the entry of this run in the new namespace, and no entry in the old one
+
+#### Scenario: LEGACY run without an incoming SD after a namespace is renamed
+
+- **WHEN** a `LEGACY` run with `ENV_BUILDER: true` has no incoming SD, and the Environment Template renders the
+  `deployPostfix` of an entry of `deploy-plan.yml` under a new namespace name
+- **THEN** that entry of `deploy-plan.yml` has the new namespace name, `sd.yaml` is not read to restore it, and
+  the Effective Set is generated for it
+
+#### Scenario: LEGACY environment that already has both entries
 
 - **WHEN** the saved `deploy-plan.yml` has `app:1.0` in namespace `env-core-old` and `app:2.0` in namespace
-  `env-core`, both with `deployPostfix: core`, and the Environment Template renders `core` as `env-core`
+  `env-core`, both with `deployPostfix: core`, and a `LEGACY` run without an incoming SD renders `core` as
+  `env-core`
 - **THEN** `deploy-plan.yml` has one entry of `app`, `app:2.0` in `env-core`, and the run logs a warning that
   names the dropped entry
 
-### Requirement: A Blue-Green entry stays on its side
+### Requirement: Blue-Green entries are not reconciled
 
-For a `deployPostfix` the Environment Template renders as an origin and peer pair, the reconciliation SHALL keep
-an entry whose namespace is the new origin or the new peer, and SHALL NOT choose the side of a saved entry by
-`BG_NS_TARGET`, which names the side of the deploy of this run, not of the saved entry.
-
-#### Scenario: Blue-Green pair unchanged
-
-- **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-bss-origin` and `app:1.1` in `env-bss-peer`, both
-  with `deployPostfix: bss`, and the Environment Template renders `bss` as origin `env-bss-origin` and peer
-  `env-bss-peer`
-- **THEN** both entries stay as they are
-
-#### Scenario: Deploy to one side leaves the saved entry of the other side
-
-- **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-bss-origin`, the pair is unchanged, and a
-  `GITLAB_DEPLOY` run with `BG_NS_TARGET: PEER` deploys `app:1.1`
-- **THEN** `deploy-plan.yml` has `app:1.0` in `env-bss-origin` and `app:1.1` in `env-bss-peer`
-
-### Requirement: A renamed Blue-Green side keeps its entries on the same side
-
-When the Environment Template renames the origin or the peer namespace of a `deployPostfix`, the reconciliation
-SHALL find the side of a saved entry by its namespace in the BG Domain (`bg_domain.yml`) committed by the
-previous run, and SHALL give the entry the new name of that side, with a warning.
+The reconciliation SHALL leave a saved entry unchanged when its namespace is the origin or the peer of the
+committed BG Domain (`bg_domain.yml`), or when the Environment Template renders its `deployPostfix` as an origin
+and peer pair.
 
 #### Scenario: Peer renamed
 
-- **WHEN** the committed `bg_domain.yml` has origin `env-bss-origin` and peer `env-bss-peer`, the saved
-  `deploy-plan.yml` has `app:1.0` in `env-bss-peer`, and the Environment Template renders peer as
-  `env-bss-peer-new`
-- **THEN** the entry is `app:1.0` in `env-bss-peer-new`, and the run logs a warning that names the old and the
-  new namespace
-
-#### Scenario: Origin renamed
-
-- **WHEN** the committed `bg_domain.yml` has origin `env-bss-origin` and peer `env-bss-peer`, the saved
-  `deploy-plan.yml` has `app:1.0` in `env-bss-origin`, and the Environment Template renders origin as
-  `env-bss-origin-new`
-- **THEN** the entry is `app:1.0` in `env-bss-origin-new`
-
-#### Scenario: Both sides renamed
-
-- **WHEN** the committed `bg_domain.yml` has origin `env-bss-origin` and peer `env-bss-peer`, the saved
-  `deploy-plan.yml` has `app:1.0` in `env-bss-origin` and `app:1.1` in `env-bss-peer`, and the Environment
-  Template renders origin as `env-bss-blue` and peer as `env-bss-green`
-- **THEN** `deploy-plan.yml` has `app:1.0` in `env-bss-blue` and `app:1.1` in `env-bss-green`
-
-#### Scenario: Deploy to the renamed side after the rename
-
-- **WHEN** peer is renamed from `env-bss-peer` to `env-bss-peer-new`, the saved `deploy-plan.yml` has `app:1.0`
-  in `env-bss-peer`, and a `GITLAB_DEPLOY` run with `BG_NS_TARGET: PEER` deploys `app:1.1`
-- **THEN** `deploy-plan.yml` has one entry of `app` on peer, `app:1.1` in `env-bss-peer-new`
-
-### Requirement: A renamed Blue-Green entry does not duplicate an entry already on the new side
-
-When the saved Deploy Plan has an entry of an application in the old namespace of a renamed side and an entry
-of the same application in the new namespace of that side, the reconciliation SHALL keep the entry already in
-the new namespace and SHALL drop the renamed one, with a warning.
-
-#### Scenario: Environment already affected by the duplicate on peer
-
 - **WHEN** the committed `bg_domain.yml` has peer `env-bss-peer`, the saved `deploy-plan.yml` has `app:1.0` in
-  `env-bss-peer-old` and `app:1.0` in `env-bss-peer`, and the Environment Template renders peer as
-  `env-bss-peer`
-- **THEN** `deploy-plan.yml` has one entry of `app` on peer, in `env-bss-peer`, and the run logs a warning that
-  names the dropped entry
-
-### Requirement: A Blue-Green entry whose side cannot be found is dropped
-
-When the namespace of a saved entry is neither the new origin nor the new peer of its `deployPostfix`, and the
-committed `bg_domain.yml` names it neither as origin nor as peer, the reconciliation SHALL drop the entry with
-a warning that names the application, the namespace and the `deployPostfix`.
-
-#### Scenario: Common namespace turned into a Blue-Green pair
-
-- **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-bss` with `deployPostfix: bss`, the committed
-  Environment Instance has no `bg_domain.yml`, and the Environment Template now renders `bss` as origin
-  `env-bss-origin` and peer `env-bss-peer`
-- **THEN** `deploy-plan.yml` has no entry of `app`, and the run logs a warning that names `app:1.0`, `env-bss`
-  and `bss`
-
-#### Scenario: Saved entry older than the committed BG Domain
-
-- **WHEN** the committed `bg_domain.yml` has peer `env-bss-peer-v2`, the saved `deploy-plan.yml` has `app:1.0`
-  in `env-bss-peer-v1`, and the Environment Template renders peer as `env-bss-peer`
-- **THEN** `deploy-plan.yml` has no entry of `app` in `env-bss-peer-v1`, and the run logs a warning that names
-  it
-
-### Requirement: A Blue-Green pair turned into a common namespace drops conflicting entries
-
-When the Environment Template renders a `deployPostfix` that was an origin and peer pair as one namespace, the
-reconciliation SHALL move an application that has an entry on one side only to that namespace, and SHALL drop
-the entries of an application that has an entry on both sides, with a warning that asks to deploy it again,
-because the saved Deploy Plan does not tell which of its versions is current.
-
-#### Scenario: Pair turned into a common namespace, application on both sides
-
-- **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-bss-origin` and `app:1.1` in `env-bss-peer`, both
-  with `deployPostfix: bss`, a `GITLAB_DEPLOY` run does not deploy `app`, and the Environment Template now
-  renders `bss` as `env-bss`
-- **THEN** `deploy-plan.yml` has no entry of `app`, and the run logs a warning that names both dropped entries
-  and asks to pass `app` in `APPLICATION_VERSIONS`
-
-#### Scenario: Pair turned into a common namespace, application deployed in the same run
-
-- **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-bss-origin` and `app:1.1` in `env-bss-peer`, the
-  Environment Template now renders `bss` as `env-bss`, and a `GITLAB_DEPLOY` run deploys `app:1.2`
-- **THEN** `deploy-plan.yml` has one entry of `app`, `app:1.2` in `env-bss`
-
-#### Scenario: Pair turned into a common namespace, application on one side
-
-- **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-bss-origin` only, and the Environment Template
-  now renders `bss` as `env-bss`
-- **THEN** `deploy-plan.yml` has `app:1.0` in `env-bss`
-
-### Requirement: A removed Blue-Green deployPostfix drops the entries of both sides
-
-When the Environment Template no longer renders a `deployPostfix` that was an origin and peer pair, the
-reconciliation SHALL drop the saved entries of both sides, with a warning per entry.
+  `env-bss-peer`, and the Environment Template renders peer as `env-bss-peer-new`
+- **THEN** the entry stays `app:1.0` in `env-bss-peer`
 
 #### Scenario: Blue-Green namespace removed from the Template Descriptor
 
-- **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-bss-origin` and `app:1.1` in `env-bss-peer`, both
-  with `deployPostfix: bss`, and the Template Descriptor no longer lists `bss`
-- **THEN** `deploy-plan.yml` has no entry with `deployPostfix: bss`, and the run logs one warning per dropped
-  entry
+- **WHEN** the saved `deploy-plan.yml` has entries in the origin and the peer of the committed `bg_domain.yml`,
+  and the Template Descriptor no longer lists their `deployPostfix`
+- **THEN** both entries stay as they are
+
+### Requirement: The plan filter logs every entry it removes
+
+The plan filter of the deployment plan generator (DPG) SHALL log every entry it removes, with the application
+version, the namespace, and the `deployPostfix`.
+
+#### Scenario: Entries excluded by namespace
+
+- **WHEN** the filter runs with the namespace filter `!env-core` on a plan with two entries in `env-core` and one
+  in `env-bss`
+- **THEN** the log names the two entries of `env-core` and does not report the entry of `env-bss` as removed
+
+### Requirement: CLEAN accepts a namespace that is absent from the Environment Instance
+
+For `OPERATION_TYPE: CLEAN`, a name in `NAMESPACE_NAMES` that matches no namespace of the committed Environment
+Instance SHALL NOT fail the run. The pipeline SHALL log a warning that names it, SHALL clean the other listed
+namespaces, and SHALL remove the entries of the absent namespace from `deploy-plan.yml` when there are any.
+A mistyped name gets the same warning, because the pipeline cannot tell it from a namespace that the Environment
+Template removed. This is known and accepted behavior.
+
+#### Scenario: CLEAN of a namespace the template removed
+
+- **WHEN** a deploy run already removed the namespace `env-bss` from the Environment Instance and from
+  `deploy-plan.yml`, and a `CLEAN` run has `NAMESPACE_NAMES: env-bss`
+- **THEN** the run succeeds, the step `cleanup` has status `SUCCESS`, `deploy-plan.yml` is unchanged, and the run
+  logs a warning that names `env-bss`
+
+#### Scenario: CLEAN of a known and a mistyped namespace
+
+- **WHEN** a `CLEAN` run has `NAMESPACE_NAMES: env-core;env-typo`, the Environment Instance has `env-core`, and it
+  has no `env-typo`
+- **THEN** the run succeeds, `deploy-plan.yml` has no entry of `env-core`, and the run logs a warning that names
+  `env-typo`
+
+#### Scenario: CLEAN of an environment without namespaces
+
+- **WHEN** a `CLEAN` run has `NAMESPACE_NAMES: env-core`, the Environment Instance has no namespace, and the saved
+  `deploy-plan.yml` has an entry in `env-core`
+- **THEN** the run succeeds, the entry is removed, and the run logs a warning that names `env-core`
 
 ### Requirement: The Deploy Plan built from the committed SD skips a removed namespace
 
