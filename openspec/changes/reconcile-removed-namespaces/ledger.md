@@ -93,3 +93,4 @@
 | 2026-12-25 09:56 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 1 | valid, uncommitted (on 84f312a5): proposal.md, spec.md, component-design.md, tasks.md |
 | 2026-12-25 09:56 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | 13 requirements, 34 scenarios, the rename requirement split in two, uncommitted (on 84f312a5): spec.md |
 | 2026-12-25 09:56 | propose | - | - | correction: the 09:56 validate row with exit 1 says valid; it was not valid, one requirement text was over 500 characters; fixed by the split in the next row |
+| 2026-12-25 09:57 | design | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | 0 | component-design.md: the CLEAN case table of the updated design added in English (miyamuraga, chat), uncommitted (on 0531e2c9) |

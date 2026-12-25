@@ -61,6 +61,27 @@ Dropped variants of the skip rule: a predicate argument (harder to read), `None`
 (changes the `namespace-map.yml` format, C-6), the whole context as an argument (`envgenehelper` would depend on
 `scripts/`).
 
+## CLEAN cases
+
+`GITLAB_DEPLOY` only. `ns1` and `ns2` are deployed. The steps, the run status, and the state of `ns2` describe run 2,
+the `CLEAN`. **Changed** marks a case that behaves differently from `main`.
+
+| Case | Run 1, before | Run 2 | Step 1. EnvGene (`reduce_deployment_plan`) | Step 2. `argocd-dpg cleanup structure` (1) | Run 2 status | `ns2` in the cluster after run 2 (1) |
+| --- | --- | --- | --- | --- | --- | --- |
+| **A** | Deploy of `ns2` or of everything | CLEAN `ns2` | The `ns2` folder exists: goes on, removes the `ns2` entries from the Deploy Plan | Finds `ns2` in `mapping.yaml`, cleans its folder in the Effective Set | Green | Removed |
+| **B** | Deploy of **`ns1` only**, `ns2` is in the template | CLEAN `ns2` | Same as A | `ns2` is not in `mapping.yaml`: **cleans nothing** | Does not fail (2) | **Keeps running** |
+| **C, changed** | `ns2` **removed from the template**, then deploy of `ns1` | CLEAN `ns2` | **Before:** fails, no `ns2` folder<br>**After:** warns, goes on | **Before:** does not start<br>**After:** `ns2` is not in `mapping.yaml`, **cleans nothing** | **Before:** red<br>**After:** does not fail (2) | **Keeps running** |
+| **D1, changed** | `ns2` **renamed**, then deploy to the new namespace | CLEAN of the **old** name | **Before:** fails, no folder with the old name<br>**After:** warns, goes on | **Before:** does not start<br>**After:** the old name is not in `mapping.yaml`, **cleans nothing** | **Before:** red<br>**After:** does not fail (2) | **The old one keeps running**, the new one too |
+| **D2** | `ns2` **renamed**, then deploy to the new namespace | CLEAN of the **new** name | The folder with the new name exists: goes on, removes its entries from the Deploy Plan | Finds the new name in `mapping.yaml`, cleans its folder in the Effective Set | Green | The new one is removed, **the old one keeps running** |
+| **E, changed** | Any deploy | CLEAN with a **mistyped** name | **Before:** fails, no such folder<br>**After:** warns, the Deploy Plan does not change | **Before:** does not start<br>**After:** the name is not in `mapping.yaml`, cleans nothing | **Before:** red<br>**After:** does not fail (2) | Keeps running, it was not the target |
+| **F** | CLEAN `ns2`, as in case A | CLEAN `ns2` **again** | The folder exists, the Deploy Plan has no entries: warns, goes on | Finds `ns2`, its folder is already empty | Does not fail (2) | Already removed |
+
+"Fails" is the error `Namespace '...' is absent from the environment instance`. Step 2 does not start after it.
+
+1. From reading the `argocd-dpg` code, not confirmed by a real run: it finds the folder of a namespace through
+   `mapping.yaml` in the Effective Set repository, and a deploy replaces that file with its own delta.
+2. From reading the `argocd-dpg` code, not confirmed by a real run: it logs a warning when there is nothing to clean.
+
 ## Contracts
 
 - C-1 | provides | `EnvPrepareReport` steps | new step `reconcile_deploy_plan`; `deploy_postfix_namespace_map` is
