@@ -84,7 +84,7 @@ description avoids.
 ## Define every term
 
 **Every domain term a document uses is defined. A term used in one document is defined in that document. A term
-used across documents is defined once in the glossary, and each document links to it.**
+used across documents is defined once, in the document that owns it, and the glossary links to that definition.**
 
 Three rules govern terminology. This rule governs whether a definition exists and where it lives.
 [Use existing vocabulary](#use-existing-vocabulary) governs which term to pick.
@@ -96,23 +96,24 @@ such as Environment or Effective Set.
 
 - **Single-document term.** Define it on first use in that document, as a sentence, a parenthetical, or a short
   definitions list.
-- **Cross-document term.** Add or reuse a glossary entry, then link to it from each document instead of
-  restating the definition.
-- **Promotion.** When a term defined in one document starts appearing in a second, write a glossary entry for
-  it and replace the inline definition in both documents with a link.
+- **Cross-document term.** Define it in the document that owns it, add a glossary entry that links there, and link
+  to the definition from the other documents instead of restating it.
+- **Promotion.** When a term defined in one document starts appearing in a second, keep the definition in the
+  document that owns the term, link to it from the other one, and add the glossary entry.
 
 ❌ **INCORRECT:**
 
 - Using a shared term such as Deploy Postfix with a fresh inline definition in each document that mentions it.
-- Introducing a term with no definition in the document or the glossary, leaving the reader to infer it.
+- Introducing a term with no definition in the document and no link to one, leaving the reader to infer it.
 
 ✅ **CORRECT:**
 
 - A term local to one how-to guide is defined in that guide.
 - A term shared by [calculator-cli.md](/docs/features/calculator-cli.md) and
-  [envgene-objects.md](/docs/envgene-objects.md) has one glossary entry that both documents link to.
+  [envgene-objects.md](/docs/envgene-objects.md) is defined in one of them, and the other one and the glossary link
+  to that definition.
 
-**Scope:** Applies to **new and modified content only**. Existing multi-document terms are back-filled into the
+**Scope:** Existing multi-document terms are back-filled into the
 glossary only when the surrounding lines are edited for other reasons.
 
 **Why:** An undefined term forces the reader to guess or search. A term defined once and linked keeps every

@@ -40,29 +40,22 @@ human gates - not a restatement of the contract or the crafts.
 
 ## Build-alongside boundary
 
-The analyst phase and the developer flow share one schema - `envgene-component` - because a change carries
-one schema across its whole lifecycle. Under the agreed consolidation with the component owner, the analyst
-authors the proposal and the specs, and their per-artifact instructions in `envgene-component` are the
-shared authoring contract this phase renders from. Editing those two instruction fields was a coordinated
-change, so no separate analyst schema exists any more.
+The analyst phase and the developer flow share one schema, `envgene-component`. The analyst authors the proposal,
+the specs, and the tasks from its per-artifact instructions.
 
-What this phase must not touch: the developer-side artifacts of `envgene-component` - the `design` artifact and its
-instruction - and the developer-side skills (`envgene-propose`,
-`envgene-design`, `envgene-plan`, `envgene-implementation`, `envgene-verification`, `envgene-review`,
-`envgene-documentation`, `envgene-finish`, `envgene-orchestration`). `envgene-propose` is now
-gate-and-review only - it no longer authors the proposal or the specs, the analyst does, agreed with the
-component owner. This phase produces a change folder plus a hand-off pull request that the developer-side
-propose stage later gates and reviews - propose already has an entry for the team's own change. Name
-propose only by its role at the boundary, and do not reach into how it works.
+This phase does not touch the developer side: the `design` artifact and its instruction, and the skills
+`envgene-propose`, `envgene-design`, `envgene-plan`, `envgene-implementation`, `envgene-verification`,
+`envgene-review`, `envgene-documentation`, `envgene-finish`, and `envgene-orchestration`. The propose stage gates and
+reviews the hand-off. It does not author any part of it.
 
 ## Invoke versus apply
 
 This phase works across two layers, and treats each deliberately.
 
-- Read the contract from the schema through the tool. For the OpenSpec artifacts - the proposal and the
-  specs - run `openspec instructions <artifact> --change <id>` to get the enriched instruction, after
+- Read the contract from the schema through the tool. For the OpenSpec artifacts - the proposal, the
+  specs, and the tasks - run `openspec instructions <artifact> --change <id>` to get the enriched instruction, after
   scaffolding with `openspec new change <id>` (the schema comes from `openspec/config.yaml`, which is
-  `envgene-component`). The schema is where the proposal and spec contracts live, including the pointer to
+  `envgene-component`). The schema is where their contracts live, including the pointer to
   the voice and grounding crafts, so this phase does not restate those crafts.
 - Invoke `envgene-explore` for stage 1. Its own brief-settled gate is the one this phase wants, so
   re-implementing it would duplicate a gate that already exists.
@@ -105,7 +98,7 @@ settled - every stage below trusts it as settled, so an unconfirmed brief silent
 The change id and the capability names are set here, not inherited. This phase claims the change id and
 scaffolds the change by running `openspec new change <id>`, which creates `openspec/changes/<id>/` under the
 schema named in `openspec/config.yaml` (envgene-component) - each artifact's template arrives with its
-instruction in stages 2 and 3 - and the brief's Intended-behavior cases name the capabilities the delta
+instruction in stages 2 to 4 - and the brief's Intended-behavior cases name the capabilities the delta
 specs live under in stage 3. The authoring stages below use `<id>`
 and `<capability>` as givens. The brief itself stays a working note, not a committed file - it feeds these
 stages but is not part of the change folder.
@@ -129,7 +122,13 @@ the grounding - every outcome observable, each independent failure its own scena
 precondition in the WHEN - so do not restate them here. The result is a requirement and scenario pair per
 case that `openspec validate --strict` can check and that can later become one test.
 
-### 4. Decision record - optional, and not a hand-off artifact
+### 4. Tasks - run openspec instructions and author per the result
+
+Get the contract by running `openspec instructions tasks --change <id>`, and author `openspec/changes/<id>/tasks.md`
+from the delta specs of stage 3. Every task names how it is verified, and every task group carries its own tests and
+docs. `envgene-propose` reviews this file and never writes it, so a folder without it is not a hand-off.
+
+### 5. Decision record - optional, and not a hand-off artifact
 
 The chosen approach, the force that drove it and the alternatives rejected are already carried by the proposal, and the
 developer phase reads them from there. Nothing in this phase waits on a written decision record and no gate checks for
@@ -138,7 +137,7 @@ fills that craft's MADR skeleton and writes the result under `docs/adr/`, one de
 rejected alternatives and the cost it accepts. The craft is a practice of its own, not a stage of the flow - a change
 with no such file is complete, and do not manufacture a record for a change that had no alternatives.
 
-### 5. Assemble and check
+### 6. Assemble and check
 
 Place the artifacts and confirm the folder is propose-ready - the file-completeness checklist below,
 resting on the brief the analyst settled at stage 1. The checklist:
@@ -149,7 +148,7 @@ resting on the brief the analyst settled at stage 1. The checklist:
 
 This is a completeness check, not a second review. The crafts already own the quality of each artifact.
 
-### 6. Commit and hand-off pull request - on an explicit go-ahead only
+### 7. Commit and hand-off pull request - on an explicit go-ahead only
 
 Do nothing in this stage without the analyst saying so. The standing repo rule holds: never commit, push,
 or open a pull request unless the person asks. On the explicit human go-ahead, run the hand-off against
@@ -180,7 +179,7 @@ concern. Make each one legible on its own:
 ## Human gates are real
 
 Two stages are hard checkpoints, and the rendering in between trusts both. The brief-settled gate at
-stage 1 and the commit-and-pull-request gate at stage 6 are the only two places this phase waits for a
+stage 1 and the commit-and-pull-request gate at stage 7 are the only two places this phase waits for a
 person. Never self-certify either. An unconfirmed brief feeds gaps into every artifact, and an
 un-asked-for commit or pull request breaks the standing repo rule.
 
@@ -193,21 +192,12 @@ answer on its own, because a silent answer leaks the brief's authority into code
 
 ## Open seams
 
-The consolidation settled two seams that used to live here, agreed with the component owner: the analyst
-and the developer share the one `envgene-component` schema, and proposal and spec authoring has moved out
-of `envgene-propose` into this phase - propose is now gate-and-review only. The remaining seams:
-
-- The decision record is not an artifact of the flow: `writing-adrs` and `docs/adr/` stay a documentation practice of
-  their own, and no hand-off is expected to carry one. A change whose decision was taken in another repository names
-  that ADR in `proposal.md` by its repository and its id.
-- `tasks.md` is authored here, from the schema's tasks template and `openspec instructions tasks`: the tracked tasks,
-  each naming its verification. `envgene-propose` reviews it and never writes it, so a hand-off without `tasks.md` is
-  not a hand-off. The set this phase hands off scales with the class of the change: `proposal.md`, `specs/` and
-  `tasks.md` always, `design.md` with a feature whose HLD lives in this workspace.
-- `component-design.md` is not produced here. The design phase writes it after the propose gate, from the proposal, the
-  specs and the upstream `design.md`, and it defines the cross-component contracts itself. Whether a cross-component change needs
-  anything from above before the design phase is an open seam. The parent-and-child decomposition case is out of
-  scope for this phase.
+- A change whose decision was taken in another repository names that ADR in `proposal.md` by its repository and its
+  id.
+- An upstream `design.md` belongs to the hand-off only for a feature whose HLD lives in this workspace.
+  `component-design.md` is never produced here: the design stage writes it after the propose gate.
+- Whether a cross-component change needs anything from above before the design stage is open. The parent-and-child
+  decomposition case is out of scope for this phase.
 
 ## House style
 

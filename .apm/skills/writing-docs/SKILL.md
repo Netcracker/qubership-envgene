@@ -84,7 +84,7 @@ write to that shape.
 | Parameter catalog        | List pipeline or config parameters with values and effect         | `references/parameter-catalog.md`        |
 | Macro catalog            | List template macros with their inputs and output                 | `references/macro-catalog.md`            |
 | Policy/architecture note | State a standing policy or classify a small architecture domain   | `references/policy-architecture-note.md` |
-| Glossary                 | Define the repository's cross-document terms in one place         | `references/glossary.md`                 |
+| Glossary                 | Link each cross-document term to the document that defines it     | `references/glossary.md`                 |
 
 ## How to use this skill
 

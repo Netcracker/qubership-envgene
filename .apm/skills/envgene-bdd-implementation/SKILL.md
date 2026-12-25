@@ -295,7 +295,6 @@ from pathlib import Path
 
 @given(parsers.parse('the <entity> file "{name}" does not exist at "{scope}" scope'))
 def target_entity_not_exist(workspace: EnvGeneWorkspace, entity: str, name: str, scope: str):
-    """Ensure entity file is absent before test."""
     path = _entity_dir(workspace, entity, scope) / f"{name}.yml"
     if path.exists():
         path.unlink()
@@ -339,9 +338,9 @@ Each feature file needs a corresponding `test_<name>.py` in `step_defs/`:
 ```python
 # cucumber_tests/step_defs/test_<feature-name>.py
 from pytest_bdd import scenarios
-from cucumber_tests.step_defs.<feature>_steps import *  # noqa: F401,F403
-from cucumber_tests.shared_steps.common_steps import *   # noqa: F401,F403
-from cucumber_tests.shared_steps.unified_pipeline_steps import *  # noqa: F401,F403
+from cucumber_tests.step_defs.<feature>_steps import *
+from cucumber_tests.shared_steps.common_steps import *
+from cucumber_tests.shared_steps.unified_pipeline_steps import *
 
 scenarios('../features/<feature-name>.feature')
 ```

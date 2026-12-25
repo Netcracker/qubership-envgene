@@ -100,13 +100,9 @@ report for the commit under review, say so.
 - **Name things by what they are.** A name says what the thing is without a look at its type.
   `namespace_paths`, not `items`.
 - **No comments in new code.** No comments, no docstrings, and no `# noqa` or other pragmas. Tests
-  included.
+  included. The docstring of a package `__init__.py` stays: `AGENTS.md`, Python module layout, asks for it.
 - **No wrapper that only composes.** Do not add a function that only calls an existing function. Put
   the expression at the call sites.
 - **No extra enum members.** Do not add `_missing_` or a sentinel member when a plain `==` against one
   value already gives the right default.
 - **No assertions on log text.** A test checks that a warning fired. It never checks the message text.
-
----
-
-**These rules are working if:** fewer unnecessary changes in diffs and fewer rewrites due to overcomplication.

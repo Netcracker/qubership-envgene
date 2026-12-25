@@ -17,7 +17,7 @@ lists, link text, tables, and block-style YAML - live in the `writing-style` ski
 
 **When to add ToC:**
 
-- Documents with **3 or more headings** (`#`, `##`, `###`, etc.)
+- Documents with **10 or more headings** (`#`, `##`, `###`, etc.)
 - Place ToC immediately after the main document title (H1)
 - ToC is a plain list WITHOUT a heading (no `## Table of Contents`)
 - Description/overview section comes AFTER the ToC
@@ -96,7 +96,8 @@ Bold-text variants are plain blockquotes.
 
 ## Heading numbering
 
-**Do not number headings unless they enumerate alternative workflows.**
+**Number headings only where the number carries meaning: alternative workflows, the ordered steps of a
+procedure, or the jobs and steps of a flow doc.**
 
 Visual hierarchy (`#` → `##` → `###`) and the document's table of contents already convey
 structure. Adding numeric prefixes (`## 1. Overview`, `### 2.1 Step one`) duplicates that
@@ -133,9 +134,8 @@ reordered.
 affected by this rule unless the surrounding lines are being edited for other reasons.
 
 **Why:** Numbered headings duplicate the structure already shown by heading level and the TOC.
-They make in-text references (`see section 3.2`) fragile under reorganization, and they are not
-the convention in this repository (only 2 of ~36 docs use numbering, and only for enumerated
-alternative workflows). Modern dev-doc style guides (Google, Microsoft, Mozilla, GitHub Docs)
+They make in-text references (`see section 3.2`) fragile under reorganization, and
+they suggest an order that topic sections do not have. Modern dev-doc style guides (Google, Microsoft, Mozilla, GitHub Docs)
 do not number headings in user-facing documentation.
 
 ---

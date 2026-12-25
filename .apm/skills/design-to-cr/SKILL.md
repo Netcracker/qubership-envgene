@@ -187,8 +187,8 @@ deletion of its source branch. This rule holds for every source.
   alphanumeric character except `-`.
 - Never emit branch-pinned URLs (`.../blob/<branch-name>/...`) - they break on branch deletion.
 - If the design doc is not yet committed, do not invent a SHA. Emit `<add permalink after
-  committing>` as a placeholder and warn the user. Repo-relative links like `/docs/...#anchor` are
-  acceptable only for docs guaranteed to land on the default branch.
+  committing>` as a placeholder and warn the user. Never emit a repo-relative link such as
+  `/docs/...#anchor`: GitHub renders it as a dead path in an issue body.
 - If an in-scope item has no matching design section (a derived change such as a test or refactor),
   append `<!-- TODO: link to specific design section -->`, link to the file-level permalink, and warn
   rather than blocking. The user decides whether to add an addressable section or accept the placeholder.
