@@ -52,10 +52,13 @@ Revised on December 25, 2026 by the updated design, "solution A", and miyamuraga
 - An entry is matched by its `namespace`, and the entries to drop go through the exclude mode of the plan filter
   that `CLEAN` uses.
 - A rename is a removal plus a creation, as in the updated design. **Deviation:** in a `LEGACY` run without an
-  incoming SD, the new entry comes from the dropped one, not from `sd.yaml`.
+  incoming SD, the new entry comes from the dropped one, not from `sd.yaml` (\*).
 - Blue-Green is out of scope. The side logic of the first version is removed.
 - The plan filter logs each removed entry. The updated design assumed it already does.
 - `CLEAN` warns for an absent namespace. A mistyped name is not told apart from a removed namespace.
+
+(\*) To confirm with the analyst: the application version of the new entry is taken from the dropped entry with the same
+`deployPostfix`.
 
 Dropped variants of the skip rule: a predicate argument (harder to read), `None` values in the namespace map
 (changes the `namespace-map.yml` format, C-6), the whole context as an argument (`envgenehelper` would depend on
