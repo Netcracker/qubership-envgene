@@ -95,15 +95,6 @@ below that fit the document-level job.
 | Task                                                                       | Read                                     |
 | -------------------------------------------------------------------------- | ---------------------------------------- |
 | Structure a document or shape its sections - Diataxis type, section value  | `references/doc-structure.md`            |
-| Write a feature doc under `docs/features/`                                 | `references/feature.md`                  |
-| Write a how-to guide under `docs/how-to/`                                  | `references/how-to.md`                   |
-| Write a tutorial under `docs/tutorials/`                                   | `references/tutorial.md`                 |
-| Write a technical-design doc under `docs/technical-design/`                | `references/technical-design.md`         |
-| Define EnvGene objects or config files as an annotated-field register      | `references/object-model-reference.md`   |
-| List pipeline or repository parameters with values and effect              | `references/parameter-catalog.md`        |
-| List template macros with their resolution scope and usage                 | `references/macro-catalog.md`            |
-| State a standing policy or classify a small architecture domain            | `references/policy-architecture-note.md` |
-| Define the repository's cross-document terms in one place                  | `references/glossary.md`                 |
 | Add document mechanics - table of contents, callouts, heading numbering    | `references/markdown.md`                 |
 | Keep docs truthful - internal-analysis wording, pre-flight linters, checks | `references/content-integrity.md`        |
 | Write a YAML or JSON object example, or build a `docs/samples/` set        | `references/examples-and-samples.md`     |
@@ -119,34 +110,3 @@ Almost every rule applies to new and modified content only. When you edit an exi
 the rules to the lines you add or rewrite. Do not reflow or restyle surrounding prose that you are not
 otherwise changing - that produces large, noisy diffs unrelated to the task. Each reference file marks
 the few rules that differ from this default.
-
-## Reference files
-
-- `references/doc-structure.md` - the Diataxis document types, the cross-type voice and structure rules
-  that keep each section carrying only what it uniquely contributes, and keeping the index readmes current.
-- `references/feature.md` - the feature-doc type under `docs/features/`: its canonical prose shape,
-  validation-rule and observable-behavior rules, and the border against a technical-design doc.
-- `references/how-to.md` - the how-to type under `docs/how-to/`: its canonical step shape, the heading
-  variants, the multi-approach pattern, and the borders against a tutorial and a feature doc.
-- `references/tutorial.md` - the tutorial type under `docs/tutorials/`: its canonical worked-example shape
-  and the border against a how-to.
-- `references/technical-design.md` - the technical-design type under `docs/technical-design/`: the step,
-  flow, and sub-flow sub-shapes, and the border against a feature doc.
-- `references/object-model-reference.md` - the object-model reference type (`envgene-objects.md`,
-  `envgene-configs.md`): the annotated-YAML field dictionary, the mandatory/optional/deprecated markers, and
-  the prose rule subsections.
-- `references/parameter-catalog.md` - the parameter-catalog type (`instance-pipeline-parameters.md`,
-  `envgene-repository-variables.md`): the recognised-parameters callout, the per-entry template, deprecated
-  parameters, and the group-by-repository variant.
-- `references/macro-catalog.md` - the macro-catalog type (`template-macros.md`): the resolution-scope
-  preamble, the two macro families, and the per-entry template.
-- `references/policy-architecture-note.md` - the lightest reference type (`credential-value-policy.md`,
-  `deployment-architecture.md`): a standing policy or a small-domain classification with a decision table.
-- `references/glossary.md` - the glossary (`docs/glossary.md`): one cross-linked definition per term and the
-  tie to the define-every-term rule.
-- `references/markdown.md` - document mechanics: tables of contents, callouts, heading numbering, heading
-  renames and cross-links, and documentation file naming.
-- `references/content-integrity.md` - keep internal-analysis wording out of user-facing docs, and run the
-  pre-flight linters and final checks before a doc change is done.
-- `references/examples-and-samples.md` - validated object examples inside docs, and copyable sample
-  file sets under `docs/samples/`.

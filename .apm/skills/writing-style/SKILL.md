@@ -49,13 +49,3 @@ Almost every rule applies to new and modified content only. When you edit an exi
 the rules to the lines you add or rewrite. Do not reflow or restyle surrounding prose that you are not
 otherwise changing - that produces large, noisy diffs unrelated to the task. Each reference file marks
 the few rules that differ from this default.
-
-## Reference files
-
-- `references/prose-style.md` - dialect, dashes, semicolons, Oxford comma, heading case, compound
-  modifiers, vocabulary, sentence craft, pronouns and modifiers, voice and tense, hedging, AI tells. The
-  general voice layer for any text, including issue, CR, PR, ADR, proposal, and spec bodies.
-- `references/formatting.md` - line length, lists (empty lines around), link text, tables (alignment and
-  delimiter row style), and block-style YAML in examples. The universal Markdown and YAML layout rules.
-- `references/integrity.md` - verify identifiers before stating them, use existing vocabulary, define
-  every term once, do not re-gloss, and link in-repo with repo-root paths.

@@ -25,8 +25,6 @@ not the evidence or the internal plumbing behind it.
 
 - State the observable rule, and leave the corpus or scan evidence in the design or technical-design doc.
 
-**Scope:** Applies to **new and modified content only**.
-
 **Why:** Internal-analysis wording leaks detail that ages out and means nothing to a user, who only sees
 observable behavior.
 

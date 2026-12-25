@@ -37,8 +37,6 @@ spelling consistently.**
 
 The Oxford serial comma stays in both dialects - see [Oxford comma](#oxford-comma).
 
-**Scope:** Applies to **new and modified content only**.
-
 **Why:** Consistent dialect within a file removes friction. Defaulting to one dialect prevents docs
 from drifting into mixed spelling.
 
@@ -103,8 +101,6 @@ The pipeline reads `A`, `B` and `C`.
 The pipeline reads `A`, `B`, and `C`.
 ```
 
-**Scope:** Applies to **new and modified content only**.
-
 **Why:** The serial comma removes parsing ambiguity in lists with conjunctions inside list items
 and matches the OUP, Google, and Microsoft style guides.
 
@@ -168,8 +164,6 @@ A well-known parameter.
 
 Compound modifiers that appear **after** the noun do not need a hyphen: "The parameter is well
 known."
-
-**Scope:** Applies to **new and modified content only**.
 
 **Why:** Hyphenation signals "treat these words as one unit". Without it, readers parse
 adjective-noun-noun and stumble on the boundary.
@@ -259,8 +253,6 @@ expanded on first use spare readers a hunt for the definition.
 - Restart node
 ```
 
-**Scope:** Applies to **new and modified content only**.
-
 **Why:** Short, active, parallel sentences read at a steady pace. Parsing speed matters most
 when the reader's first language is not English.
 
@@ -293,8 +285,6 @@ The validator reads the config, applies the rules, and reports findings.
 The hook runs only on changed files.
 When you configure the cluster, set the region.
 ```
-
-**Scope:** Applies to **new and modified content only**.
 
 **Why:** Ambiguous pronouns, misplaced modifiers, and headless gerund clauses are translation
 traps. They force re-reading even when each word is familiar.
@@ -337,8 +327,6 @@ Set replicas to 3.
 The validator supports YAML.
 ```
 
-**Scope:** Applies to **new and modified content only**.
-
 **Why:** Second person and BLUF cut reading time. Present tense names the system's behavior as
 observable now. Future tense describes change events. Mixing them confuses readers.
 
@@ -363,8 +351,6 @@ It may possibly sometimes fail under unusual conditions.
 ```markdown
 It fails when the input exceeds 256 MB.
 ```
-
-**Scope:** Applies to **new and modified content only**.
 
 **Why:** Stacked hedges make rules sound suggestive when they are mandatory. Readers cannot tell
 from "may possibly sometimes" whether an action is required, optional, or unreliable.
@@ -392,8 +378,6 @@ Common AI tells to avoid:
 - Bullet lists where every item starts with a bold inline header plus colon used to format
   ordinary prose. Fine for genuine term-definition pairs. An AI tell when applied to all
   bullets by default.
-
-**Scope:** Applies to **new and modified content only**.
 
 **Why:** AI-generated text leans on these patterns heavily. Their absence makes documentation
 feel more direct and trustworthy. Read sentences aloud. If it sounds like a press release or a

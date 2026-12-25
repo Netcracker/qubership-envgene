@@ -32,8 +32,6 @@ For object schemas and example fields, see also the object-examples rules in the
 - Grep or read the source code to confirm the identifier before stating it.
 - Mark the identifier as an open question until verifiable.
 
-**Scope:** Applies to **new and modified content only**.
-
 **Why:** Text in this repository is consumed as authoritative. A fabricated detail propagates into tickets,
 validation rules, and tooling assumptions.
 
@@ -72,8 +70,6 @@ when the description is too clumsy to repeat, and then define it once.
 
 - Reuse the product's established term, found by searching docs, schemas, and code.
 - Describe the concept plainly when no term exists, and coin only as a last resort with a definition.
-
-**Scope:** Applies to **new and modified content only**.
 
 **Why:** Parallel or colliding vocabulary forces readers to maintain two mental glossaries and produces
 ambiguous cross-references. A coinage the reader must learn is a cost that a reused term or a plain
@@ -169,8 +165,6 @@ are checked before output.
   is a filter, not a redefinition of "external".
 - **Taxonomy tables** that explicitly map terms to bindings, like a Components or Glossary table.
 - **Operational instructions** where the reader copies the exact path or value to act on it.
-
-**Scope:** Applies to **new and modified content only**.
 
 **Why:** Each repetition of a binding is a maintenance liability - when a type renames, an enum value
 is added, or a path moves, every parenthetical or location must be updated. Established vocabulary

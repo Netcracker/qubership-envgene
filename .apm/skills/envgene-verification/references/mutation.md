@@ -73,9 +73,6 @@ In a module without JBoss LogManager the minion logs a `ClassNotFoundException` 
 On Windows the worktree path must be ASCII. With other characters in the path the PIT minion cannot load the classes
 (`ClassNotFoundException` in the log) and runs 0 tests.
 
-Measured on JDK 25 with PIT 1.30.2: all of `org.qubership.cloud.devops.commons.*` (281 mutants, 193 tests) takes 57 s
-for the whole command, the PIT step of one class with one changed line (18 mutants) 7 s.
-
 `CmdbCliTest` and `ValsReferenceCliTest` are excluded: they are `@QuarkusTest` and start the whole application,
 which PIT cannot mutate in place and which would run once per mutant. A mutant they alone would reach is reported
 `NO_COVERAGE`. Handle it like a survivor: a unit test that reaches the line, or an `accepted` row that names

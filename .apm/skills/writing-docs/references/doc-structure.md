@@ -92,8 +92,6 @@ their canonical location, not restated.
 - Link to the canonical definition for the concept.
 - Add only the new facts unique to the current section.
 
-**Scope:** Applies to **new and modified content only**.
-
 **Why:** Restated information ages out of sync with the canonical copy. Readers wonder which copy is
 authoritative. Lengthens reviews without adding value.
 
@@ -122,8 +120,6 @@ sections covering each context.
 The dispatching rule is derivable from sibling sections. Drop the subsection. Cross-link from the catalog
 table only if an explicit pointer is needed.
 
-**Scope:** Applies to **new and modified content only**.
-
 **Why:** Sections without unique content fragment the doc and add maintenance burden. Restated content drifts
 from its canonical source. Apply this audit during refactors, not only when first writing a section, because
 content accumulates restated facts as the doc evolves.
@@ -145,8 +141,6 @@ as an open question and write the section against the current spec.
 
 - Write to the current spec, accepting any awkwardness in the section.
 - File the proposed extension as an open question, separately.
-
-**Scope:** Applies to **new and modified content only**.
 
 **Why:** Spec changes propagate to validation rules, schemas, tooling, and migration. They deserve
 explicit decisions, not implicit drafting assumptions.
@@ -235,8 +229,6 @@ Change-narration reads the same way - state the result, not the move. For exampl
 **Exception:** Migration documents and changelogs are explicitly about transitions. They describe how to
 move from state X to state Y and are not subject to this rule.
 
-**Scope:** Applies to **new and modified content only**.
-
 **Why:** Docs are looked up to learn what something IS. Mixed transitional content makes them brittle -
 phrases like "new", "AS IS", or "formerly merged into" age poorly as the system evolves, and force readers to
 mentally filter what is current from what is historical.
@@ -260,8 +252,6 @@ the document already defines, not invented labels.
 - One identifier per row.
 - Column labels reuse the document's existing vocabulary.
 - Alternatives appear as separate rows or in prose below the table.
-
-**Scope:** Applies to **new and modified content only**.
 
 **Why:** Tables in documentation are dense lookups. Composite cells and free-text columns reduce their
 lookup value.
@@ -331,8 +321,6 @@ to consume or verify the result is not an authoring step, and it reads wrong whe
   task document rather than inlined into it.
 - A reference doc that states what an object is and links to the how-to that configures it, rather than
   absorbing the procedure.
-
-**Scope:** Applies to **new and modified content only**.
 
 **Why:** A reader arrives with one job. A document scoped to that job is shorter, is easier to keep correct,
 and does not force the reader to work out which steps are theirs. Fused jobs also drift: a change made for

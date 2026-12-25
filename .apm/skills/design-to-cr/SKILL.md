@@ -98,11 +98,16 @@ most of the weight:
   or instead of an error, confirm against the code that the case fails today rather than passing silently,
   because the phrase instead of X misstates the baseline when X does not actually happen.
 
+Do not frame the CR as catching the code up to the docs ("the design docs are ahead of the code"). State the
+contract and how to verify it, and nothing about the gap.
+
 State only settled behavior. If the design has not decided something (an extra warning, a side effect),
 leave it out or raise it as an open question - do not write it into In scope or Acceptance as fact.
 For Acceptance, when a condition has a sibling case (a mode set versus absent, a file present versus
 missing), put the discriminating precondition in the Given so the outcome cannot be read as applying to
 the sibling.
+
+### In-scope items
 
 Make the In scope changes read as a developer work-map. When the slice touches several components or
 pipeline steps, group the items under the component or step they touch, or lead each item with that
@@ -128,6 +133,12 @@ unchanged` or `X still works as today` in In scope is the tell - move it to Out 
 Do not list test coverage as an in-scope item. Tests for the change are implied and ship with the
 implementation, so a `Tests: cover ...` item is noise. The one exception is a ticket whose primary
 deliverable is the tests themselves - a test-only CR - where the tests are the change.
+
+An in-scope item never modifies a file that ships in the design-reference PR: the docs, the ADR, the schemas, and
+the samples committed there. That PR delivers them, and the CR carries only the code that consumes the settled
+contract. Drop such an item, or restate it as the code work behind the file.
+
+### Implementation notes
 
 Carry the design-time seam into Implementation notes. When the design settled a load-bearing implementation
 insight - where the change attaches and how - record it as guidance, because the developer who implements
@@ -168,7 +179,7 @@ Example:
 The design-reference link, and each in-scope item's link, must survive the design PR's merge and the
 deletion of its source branch. This rule holds for every source.
 
-- In the `Design reference` section, use a PR reference like `#1198` (GitHub auto-links it and it
+- In the `Design reference` section, use a PR reference like `#NNNN` (GitHub auto-links it and it
   stays after merge) and/or a commit-SHA permalink to the design doc, for example
   `https://github.com/Netcracker/qubership-envgene/blob/<sha>/docs/<path>.md`. Get the SHA from the
   PR head (`mcp__github__pull_request_read` method `get`, field `head.sha`), the merge commit, or
@@ -216,42 +227,16 @@ pre-file gate below before the `issue_write` call.
 
 ### Pre-file gate
 
-Right before the `issue_write` call, re-read the final body and check it mechanically. Each item below
-is a miss that has actually shipped in a filed CR, so treat them as blocking rather than advisory:
+Right before the `issue_write` call, re-read the final body and check it against the sections above. A failed check
+blocks filing:
 
-- Code references: no source file paths or modules (`python/...`, `scripts/...`, `src/...`, `*.py`,
-  `*.java`, `*.ts`) and no private function or method names (`snake_case(`, `CamelCase(`). Documented
-  product locations are fine (`cloud-passport/`, `configuration/credentials/`) - the test is whether a
-  reader can look the name up in the docs, not whether it contains a slash.
-- Undocumented identifiers: for every backticked object, field, or macro, confirm it appears in the
-  docs. If it does not, replace it with the observable outcome.
-- Links: no repo-relative `/docs/...` links in the issue body - GitHub renders them as dead paths.
-  Use commit-SHA permalinks, pinned to the doc PR head commit when the doc has not merged yet.
-- House rules: the body obeys the `writing-style` house voice (see House-rule compliance above).
-- No doc-ahead-of-code meta line: strip any sentence that frames the CR as catching code up to docs,
-  for example "the design docs are ahead of the code" or "this CR wires the described behavior". It is
-  noise, not guidance - the reader is the developer who will write the code, and the code's current
-  state is theirs to change. State the behavior contract and how to verify it, nothing about the gap.
-- Design-reference boundary: no `In scope changes` item modifies a file that already ships in the
-  design-reference PR - the docs text, the schemas, and the samples committed alongside the docs.
-  That PR delivers those, and the CR carries only the code slice that consumes the settled contract.
-  This catches the common case of a documentation item in scope (a feature or explanation doc, an
-  ADR, a use case, or any file under `docs/`), and it catches schema or sample items too when those
-  files ship in the design PR - for example an item like "Update `docs/features/X.md` section Y" or
-  "Add `foo` to the enum in `schemas/X.json`" fails the gate when either file is already committed
-  to the design-reference PR. If a drafted item names such a file, drop it, or if it names real
-  code work behind that file, restate it as that code work.
-- Component visibility: each `In scope changes` item leads with or is grouped under the component or
-  pipeline step it touches, so the slice scans as a work-map. An item that buries the component mid-prose
-  in a flat list fails this check.
-- In-scope item is a task, not a spec: no item re-derives the behavior's sequence or validation rules inline.
-  It states the change (add, stop, remove) and links the design section that specifies how the behavior works.
-  An item that reads like a step-by-step of how the behavior works belongs in the design doc, not the ticket.
-- In-scope non-change: no item asserts that something stays as it is (`keep`, `unchanged`, `still`, `as today`).
-  A non-change is an Out-of-scope boundary, not an in-scope change - move it there or drop it.
-- In-scope tests: no item is a bare test-coverage task (`Tests: cover ...`, `Add tests for ...`). Test
-  coverage is implied and ships with the implementation - drop it, unless the ticket's primary deliverable
-  is the tests themselves.
+- **Analyst voice.** Search the body for source paths and modules (`scripts/...`, `src/...`, `*.py`, `*.java`) and
+  for function or method names (`snake_case(`, `CamelCase(`). A documented product location such as
+  `configuration/credentials/` passes. Confirm that every backticked object, field, and macro appears in the docs.
+- **In-scope items.** Each one leads with its component, is a change, links its design section, and is neither a
+  test-coverage task nor a file of the design-reference PR.
+- **Design reference link rigor.** No repo-relative and no branch-pinned link is left.
+- **House-rule compliance.** The body is in English and follows `writing-style`.
 
 ### File the issue
 
@@ -269,7 +254,6 @@ On the go-ahead, re-present the final draft, ask one confirmation question, and 
 
 ## Guardrails
 
-- Confirm once before creating the issue. Never create without an explicit go-ahead.
 - Issue types for this org are org-level. Always query `list_issue_types` with owner only.
 - Use the GitHub MCP tools, not the `gh` CLI, for reads and writes.
 
@@ -277,8 +261,6 @@ On the go-ahead, re-present the final draft, ask one confirmation question, and 
 
 - **No design reference.** The work is not ready for a CR. Say so and stop - a link-less CR cannot be
   scoped or reviewed.
-- **Repository other than `Netcracker/qubership-envgene`.** Fail loud. The skill is hardcoded for this
-  repository.
 - Source-specific failure modes (a doc PR with no feature doc, multiple feature docs, a missing
   Acceptance section, an ambiguous draft path) live in the source references.
 

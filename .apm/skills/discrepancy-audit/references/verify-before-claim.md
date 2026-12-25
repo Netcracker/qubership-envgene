@@ -1,8 +1,7 @@
 # Verify before claim
 
 These are the truth-location rules for phase 3 of the audit harness. They apply in every mode
-(topic, PR/diff, single-file). Each rule exists because breaking it once produced a false claim
-in a real audit pass.
+(topic, PR/diff, single-file).
 
 EnvGene runs all pipeline jobs as one consolidated job, dispatched by `scripts/pipeline/orchestrator.py::dispatch`.
 The orchestrator fans out to parallel child processes via `multi_env_runner.fan_out()` for multi-environment
@@ -11,9 +10,7 @@ invoked as a separate orchestrator phase, not inlined.
 
 ## The rules
 
-1. **Verify on the current HEAD.** Directories move between branches. The `python/` directory was
-   renamed to `modules/` in this branch, which made earlier greps silently blind and produced a
-   false "not implemented" claim. Always confirm the path exists before quoting it. A grep that
+1. **Verify on the current HEAD.** Directories move between branches. Always confirm the path exists before quoting it. A grep that
    returns nothing may be pointing at a path that no longer exists.
 
 2. **For an artifact claim, locate both the writer and the reader.** A claim about a file or
@@ -40,9 +37,7 @@ invoked as a separate orchestrator phase, not inlined.
 
 6. **Anchor a claim in the component that implements the behavior, across engines and scope boundaries.**
    A claim about how a value is resolved, selected, or applied is verified in the component that actually
-   does it, not in the docs or an upstream component that only prepares the input. EnvGene resolves the
-   resource profile baseline in the Java effective set calculator, so "the baseline is not used" could not
-   be settled from the Python environment build step or the docs, and asserting it from them produced a
-   false claim that a later read of the calculator reversed. When the implementing component sits outside
+   does it, not in the docs or an upstream component that only prepares the input. For example, the Java
+   Effective Set generator resolves parameters that the Python environment build step only prepares. When the implementing component sits outside
    the audited corpus, mark the claim unverified and name the component to read, rather than resolving it
    from a sibling component or the docs.

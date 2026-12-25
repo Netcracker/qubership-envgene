@@ -107,8 +107,6 @@ note. The pattern:
 - Cross-link to the object definition for field semantics.
 - Subsections per phase ("During X generation", "During Y import").
 
-**Scope:** Applies to new and modified content only.
-
 **Why:** Declarative invariants are easier to scan and harder to misinterpret than procedural
 descriptions of validator behavior. Phase grouping helps readers locate rules relevant to the operation
 they care about. Shared failure semantics factored out reduces noise and prevents inconsistencies between
@@ -134,8 +132,6 @@ alone may carry the message.
 
 - Stating the observable outcome (the value is available to downstream consumer Y).
 - Documenting mechanism only when it is part of the commitment (timing, atomicity, ordering).
-
-**Scope:** Applies to new and modified content only.
 
 **Why:** Implementation choices evolve faster than the observables they deliver. Documenting mechanism
 that is not load-bearing forces stale doc updates with every implementation change.
