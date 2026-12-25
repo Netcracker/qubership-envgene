@@ -20,7 +20,7 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 - [x] 2.3 `deploy_postfix_namespace_map` runs for `OPERATION_TYPE: DEPLOY` in both pipeline types and is the only
   step that computes the map. `migrate_sd_to_deploy_plan` and `process_sd` read it from the context. Verified by
   tests in `scripts/tests/` for the step condition and the map source, red first.
-- [x] 2.4 A new step `reconcile_deploy_plan` right after it reconciles `deploy-plan.yml` with that map and
+- [x] 2.4 A new step `reconcile_deploy_plan` (after `process_sd`, see 3.5) reconciles `deploy-plan.yml` with that map and
   writes it, not for `CLEAN`. Verified by tests in `scripts/tests/` for the step condition and the step result,
   red first.
 - [x] 2.5 Update the pipeline tests of 2.4 to the new rename and Blue-Green rules. Verified by
@@ -57,7 +57,7 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 
 ## 6. Review findings
 
-- [ ] 6.1 Close F-6, F-7, F-8, F-14, F-15, and M-3 to M-7 of `review.md` in the code that stays. Verified by the
+- [x] 6.1 Close F-6, F-7, F-8, F-14, F-15, and M-3 to M-7 of `review.md` in the code that stays. Verified by the
   re-review.
 
 - [x] 6.2 A `LEGACY` run without an incoming SD and with `use_committed_sd: false` skips `reconcile_deploy_plan`.

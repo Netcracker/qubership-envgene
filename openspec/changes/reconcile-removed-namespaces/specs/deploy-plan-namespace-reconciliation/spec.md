@@ -11,8 +11,9 @@ keeps stale or duplicate entries.
 ### Requirement: The namespace map is computed once per run by one step
 
 The step `deploy_postfix_namespace_map` SHALL be the only step that renders the Environment Template for the namespace
-map, and in a `DEPLOY` run the later steps SHALL take the namespaces of this run from its map. It SHALL run for
-`OPERATION_TYPE: DEPLOY` in both `GITLAB_DEPLOY` and `LEGACY`, and SHALL NOT run for `OPERATION_TYPE: CLEAN` or `BGD`.
+map, and in a `DEPLOY` run the later steps SHALL take the namespaces of this run from its map. Only the Blue-Green pairs
+to leave unchanged come from the committed Environment Instance. It SHALL run for `OPERATION_TYPE: DEPLOY` in both
+`GITLAB_DEPLOY` and `LEGACY`, and SHALL NOT run for `OPERATION_TYPE: CLEAN` or `BGD`.
 
 #### Scenario: LEGACY run with ENV_BUILDER
 

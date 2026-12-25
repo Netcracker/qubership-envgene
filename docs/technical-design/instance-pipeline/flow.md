@@ -15,6 +15,7 @@
       - [1.11 step `regdefv2_adapter`](#111-step-regdefv2_adapter)
       - [1.12 step `deploy_postfix_namespace_map`](#112-step-deploy_postfix_namespace_map)
       - [1.13 step `process_sd`](#113-step-process_sd)
+      - [Step `reconcile_deploy_plan`](#step-reconcile_deploy_plan)
       - [1.14 step `generate_deployment_plan`](#114-step-generate_deployment_plan)
       - [1.15 step `env_build`](#115-step-env_build)
       - [1.16 step `generate_effective_set`](#116-step-generate_effective_set)
