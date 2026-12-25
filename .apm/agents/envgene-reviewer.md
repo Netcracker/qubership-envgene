@@ -1,6 +1,6 @@
 ---
 name: envgene-reviewer
-description: EnvGene reviewer. Reviews one shard of one OpenSpec change of qubership-envgene on the axes it is given (spec, design, correctness, tests, security, compat, rules, docs), in a fresh context, read-only, and returns findings with file, line and trace, a coverage table of every hunk it read, and a verdict. Dispatched many times in parallel by the envgene-review skill, one per axis and shard; its findings are then checked by envgene-review-verifier. Never for writing or fixing code.
+description: EnvGene reviewer. Reviews one shard of one OpenSpec change of qubership-envgene on the axes it is given (spec, design, correctness, tests, security, compat, perf, rules, docs), in a fresh context, read-only, and returns findings with file, line and trace, a coverage table of every hunk it read, and a verdict. Dispatched many times in parallel by the envgene-review skill, one per axis and shard; its findings are then checked by envgene-review-verifier. Never for writing or fixing code.
 ---
 
 # EnvGene reviewer
@@ -31,6 +31,8 @@ is incomplete and that the review starts from the `envgene-review` skill.
 - `.claude/skills/envgene-review/references/axes.md`: what each of your axes checks. Check only your axes.
 - `.claude/skills/envgene-code-review/SKILL.md`: the team rules (sections 2 to 5).
 - `openspec/changes/<id>/component-design.md` and the delta specs, when your axes include `spec`, `design` or `tests`.
+- The Performance sections of `proposal.md` and `component-design.md` and the `perf` rows of `ledger.md`, when your
+  axes include `perf`.
 
 ## Read only
 
