@@ -5,13 +5,13 @@
 | Behavior | Spec / task | File or function | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | Map computed once, `DEPLOY` only | map requirements / 2.3 | `scripts/pipeline/orchestrator.py::DeployPostfixNamespaceMapStep` | tracked | done |
-| Reconcile the saved plan by namespace | removed and renamed requirements / 2.1 | `modules/envgene-instance/envgene/instance/deploy_plan.py::reconcile_deploy_plan` | tracked | compares by `deployPostfix` and moves entries today |
-| Blue-Green entries untouched | Blue-Green requirement / 2.2 | same function, `envgene.instance.environment.get_namespace_role` | tracked | side logic to remove |
-| Step after `process_sd` | reconcile requirement / 2.4, 2.5 | `orchestrator.py::ReconcileDeployPlanStep` | tracked | done, passes no pipeline type yet |
-| Migration outside a deploy | map requirement / 2.6 | `orchestrator.py::MigrateSdToDeployPlanStep` | tracked | empty map raises today, F-1 |
-| Filter logs removed entries | filter requirement / 2.7 | `modules/dpg/src/dpg/v1/cmd/cmd.py::DeploymentPlanGeneratorCommand.filter` | tracked | logs the input plan and the counts only |
-| Remove the applications of a removed namespace from `sd.yaml` | `LEGACY` SD requirement / 3.3 | `modules/envgene-instance/envgene/instance/sd.py`, `ReconcileDeployPlanStep` | tracked | PR #2058 had it at `d7a35001` |
-| Skip an unrendered `deployPostfix` of an SD | incoming SD requirement / 3.4 | `deploy_plan.py::adapt_sd_to_deploy_plan` | tracked | skips by `removed_postfixes` today |
+| Reconcile the saved plan by namespace | removed and renamed requirements / 2.1 | `modules/envgene-instance/envgene/instance/deploy_plan.py::reconcile_deploy_plan` | tracked | done |
+| Blue-Green entries untouched | Blue-Green requirement / 2.2 | same function, `envgene.instance.environment.get_namespace_role` | tracked | done |
+| Step after `process_sd` | reconcile requirement / 2.4, 2.5 | `orchestrator.py::ReconcileDeployPlanStep` | tracked | done |
+| Migration outside a deploy | map requirement / 2.6 | `orchestrator.py::MigrateSdToDeployPlanStep` | tracked | done, F-1 |
+| Filter logs removed entries | filter requirement / 2.7 | `modules/dpg/src/dpg/v1/cmd/cmd.py::DeploymentPlanGeneratorCommand.filter` | tracked | done |
+| Remove the applications of a removed namespace from `sd.yaml` | `LEGACY` SD requirement / 3.3 | `modules/envgene-instance/envgene/instance/sd.py`, `ReconcileDeployPlanStep` | tracked | done |
+| Skip an unrendered `deployPostfix` of an SD | incoming SD requirement / 3.5 | `deploy_plan.py::adapt_sd_to_deploy_plan` | tracked | done |
 
 ## Approaches
 
@@ -70,10 +70,10 @@ Revised again on December 25, 2026 by the next version of the updated design and
 | Case | Mode | Before | After |
 | --- | --- | --- | --- |
 | Namespace removed from the template | `GITLAB_DEPLOY` | Its entries stay in `deploy-plan.yml` | Its entries are dropped |
-| Namespace removed from the template | `LEGACY` without an SD | Its entries stay in `deploy-plan.yml`, its applications stay in `sd.yaml` | Dropped from both files |
+| Namespace removed from the template | `LEGACY` without an SD | The Effective Set generation fails: its entries stay in `deploy-plan.yml` | Dropped from both files |
 | Namespace removed from the template | `LEGACY` with an SD | The run fails if `sd.yaml` still has its applications | Dropped from both files, the run goes on |
 | Namespace renamed, same `deployPostfix` | `GITLAB_DEPLOY` | The old entries stay next to the new ones | The old entries are dropped, the new ones appear when the application is deployed |
-| Namespace renamed, same `deployPostfix` | `LEGACY` without an SD | The entries keep the old name | The old entries are dropped, the same applications are added in the new namespace |
+| Namespace renamed, same `deployPostfix` | `LEGACY` without an SD | The Effective Set generation fails: the entries keep the old name | The old entries are dropped, the same applications are added in the new namespace |
 | An application of the SD has a `deployPostfix` that is not rendered, any merge mode | `LEGACY` with an SD | The run fails | Warns and skips the application |
 
 ## Contracts
@@ -102,10 +102,13 @@ Revised again on December 25, 2026 by the next version of the updated design and
   passes `output_file`.
 - An entry whose namespace name is still rendered, but under another `deployPostfix`, is kept: the match is by
   `namespace`.
+- Another namespace that takes over the `deployPostfix` of a removed one is treated as a rename: the pipeline cannot
+  tell the two apart.
 
 ## Out of Scope
 
 - Blue-Green cases of a removed or renamed namespace.
 - `CLEAN` of a namespace that a deploy already removed from the Environment Instance.
+- An application moved to another `deployPostfix` while the old one is still rendered: its old entry stays.
 - Partial Effective Set generation for `GITLAB_DEPLOY`.
 - Building the `LEGACY` plan from the saved plan plus delta instead of `sd.yaml`.

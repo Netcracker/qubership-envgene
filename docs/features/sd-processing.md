@@ -220,6 +220,9 @@ Environment Template does not render gets into neither file.
 > deployed, and only a warning in the log names it. With `replace` and an SD in which every `deployPostfix` is wrong,
 > `sd.yaml` and `deploy-plan.yml` become empty.
 
+EnvGene also does not tell a rename from another namespace that takes over the `deployPostfix` of a removed one. It treats
+both as a rename.
+
 An SD with `useDeployPostfixAsNamespace` is different: a namespace name that no `deployPostfix` matches fails the run.
 
 In `GITLAB_DEPLOY`, `sd.yaml` is not read and not changed. Only `deploy-plan.yml` is reconciled, and the entries of a

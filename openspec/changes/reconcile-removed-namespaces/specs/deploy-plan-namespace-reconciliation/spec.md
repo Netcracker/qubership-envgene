@@ -159,11 +159,29 @@ the Environment Template no longer renders it.
   `deploy-plan.yml` has a namespace and a `deployPostfix` the Environment Template no longer renders
 - **THEN** the merged `deploy-plan.yml` no longer has that entry
 
+#### Scenario: Several entries of one application
+
+- **WHEN** the saved `deploy-plan.yml` has several entries of one application, by version or by run, in a namespace
+  that is removed or renamed
+- **THEN** every one of these entries is dropped
+
+#### Scenario: Application moved to another rendered deployPostfix
+
+- **WHEN** an application is moved to another `deployPostfix`, and the namespace of its saved entry is still rendered
+- **THEN** the reconciliation keeps the saved entry
+
 ### Requirement: A renamed namespace is a removed namespace and a new one
 
 When the `deployPostfix` of a saved entry is rendered under a new namespace name, the reconciliation SHALL drop
 the entry in the old namespace in both `GITLAB_DEPLOY` and `LEGACY`, and SHALL log a warning that names the old and
 the new namespace. In `GITLAB_DEPLOY` the entry in the new namespace appears when the application is deployed.
+
+#### Scenario: LEGACY run with an incoming SD after a rename
+
+- **WHEN** a `LEGACY` run with `ENV_BUILDER: true` brings an SD, and the Environment Template renders the
+  `deployPostfix` of the applications of `sd.yaml` under a new namespace name
+- **THEN** `deploy-plan.yml` has these applications only in the new namespace, with the versions of the merged
+  `sd.yaml`, whether or not the incoming SD lists them
 
 #### Scenario: GITLAB_DEPLOY run after a rename, application not deployed
 
@@ -177,6 +195,17 @@ the new namespace. In `GITLAB_DEPLOY` the entry in the new namespace appears whe
 - **WHEN** a `GITLAB_DEPLOY` run with `OPERATION_TYPE: DEPLOY` starts, the Environment Template renders the
   `deployPostfix` of a saved entry under a new namespace name, and `APPLICATION_VERSIONS` lists its application
 - **THEN** the merged `deploy-plan.yml` has the entry of this run in the new namespace, and no entry in the old one
+
+### Requirement: A reused deployPostfix is treated as a rename
+
+Another namespace that takes over the `deployPostfix` of a removed one SHALL be treated as a rename, because the
+pipeline cannot tell the two apart. This is known and accepted behavior.
+
+#### Scenario: Another namespace takes over the deployPostfix
+
+- **WHEN** the namespace of a saved entry is removed, and the Environment Template renders another namespace under the
+  same `deployPostfix`
+- **THEN** the entry in the old namespace is dropped, and the warning names both namespaces
 
 ### Requirement: A LEGACY run adds the entries of the new namespace at once
 

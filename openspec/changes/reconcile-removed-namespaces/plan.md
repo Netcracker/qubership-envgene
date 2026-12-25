@@ -111,6 +111,14 @@ migrates the committed SD"
 - [ ] 1. Update the scenarios; run the changed ones; expect PASS. The unit tests of the same scenarios are red first.
 - [ ] 2. Remove the scenario of the renamed Blue-Green peer and the step only it uses.
 
+## Task 5.4: the real generator in the `LEGACY` scenarios
+
+**Files:** modify `cucumber_tests/step_defs/test_deploy_sub_flows.py`, `cucumber_tests/features/deploy-sub-flows.feature`;
+add content to `app1-1.0.sbom.json` of `uc_deploy_legacy_sd`
+
+- [x] 1. Drop the wrapper that hides `--deploy-plan-path`; run the scenarios on `main`; expect FAIL in the generator.
+- [x] 2. Run them on the branch; expect PASS.
+
 ## Task 6.1: review findings
 
 - [ ] 1. Close the findings named in `tasks.md` in the code that stays; run the tests of the touched modules.
