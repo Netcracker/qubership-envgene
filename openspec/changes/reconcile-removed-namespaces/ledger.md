@@ -145,3 +145,5 @@
 | 2026-12-26 00:03 | docs | - | - | coverage: 12 rows (1 to write, 7 already updated, 0 not here, 4 no doc needed), range e14a7eb1..de6a1d9f |
 | 2026-12-26 00:03 | docs | - | - | 1 file updated, coverage 12/12 rows closed; reviewing-docs: pass; discrepancy-audit: no contradiction @ de6a1d9f |
 | 2026-12-26 00:03 | docs | - | - | no page of its own for reconcile_deploy_plan: flow.md describes it, as it does process_sd, which has no page either |
+| 2026-12-27 14:15 | verify | GitHub Actions runs 51833533863, 51833540002, 51833539944 | 0 | lint, link check and unit tests green @ 431f4967 |
+| 2026-12-27 14:15 | docs | - | - | gate: docs check passes @ 431f4967 |
