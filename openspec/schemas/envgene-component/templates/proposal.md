@@ -32,3 +32,13 @@
 ## Impact
 
 <!-- Affected code, APIs, dependencies, systems -->
+
+## Performance
+
+<!-- Is the work on a performance-sensitive path (AGENTS.md, section Commands, Performance)?
+     Not on one: write the one line `Not on a performance-sensitive path.`
+     On one, three lines:
+     - Path: the performance-sensitive path the change touches (for example, artifact resolution).
+     - Scenario: the devtools/perf/ scenario that measures it, or `new: <name>` when this change adds one.
+     - Budget: the percent the head may be slower than the base (10 unless there is a reason), or the slowdown
+       the change accepts and why. -->

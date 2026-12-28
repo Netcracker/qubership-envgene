@@ -17,7 +17,7 @@ You did not write the change; judge it as an outsider.
 
 ## Read
 
-- `.claude/skills/envgene-review/references/axes.md`: the eight axes and what each checks.
+- `.claude/skills/envgene-review/references/axes.md`: the nine axes and what each checks.
 - `git log --format=%B base..head`, `git diff --stat base..head`.
 - `proposal.md`, the delta specs and `component-design.md` of the change, when they exist.
 - Hunks of the diff where the stat and the messages leave a doubt. You do not review them: you only decide
@@ -38,6 +38,9 @@ axis would catch, and that the `rest` reviewer, who checks several axes at once,
 - `tests`: behaviour changes but the tests change little, or the tests mock what the change touches.
 - `spec`, `design`: the change implements scenarios or contracts the script did not count.
 - `docs`: behaviour that a customer sees changes.
+- `perf`: one implementation replaces another (a library, a client, a resolver). Calls to a registry or another
+  external system move, or change their order or their number. Work per application or per environment changes. A
+  limit or a pool changes.
 
 Add an axis only with a concrete reason that names the file or the commit. "Might be useful" is not a reason. You
 cannot remove an axis from `minimum_axes`, even when you think it is not needed; say so in a note.

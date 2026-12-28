@@ -20,6 +20,11 @@ artifacts:
         behavior not the work in this change, kebab-case) and Modified Capabilities (exact existing paths
         under openspec/specs/, left empty if no requirement changes).
       - **Impact**: affected objects, parameters, pipeline steps, and docs.
+      - **Performance**: whether the work is on a performance-sensitive path (AGENTS.md, section Commands,
+        Performance). Not on one: the line `Not on a performance-sensitive path.` On one: the path, the
+        devtools/perf/ scenario that measures it (or `new: <name>` when the change adds one) and the budget in
+        percent, or the slowdown the change accepts and why. A replacement of one implementation by another
+        (a library, a client, a resolver) is on such a path whenever the replaced code calls an external system.
 
       Keep it to one or two pages. References point to the change's own siblings - the delta specs under
       specs/ and the ADR under docs/adr/ - not to an external design doc. Acceptance conditions do NOT go
@@ -89,6 +94,10 @@ artifacts:
       - **Constraints**: Constraints specific to this change (limits, formats, compatibility, values the
         code must keep), one line each. The team rules of envgene-code-review apply to every change and
         are not copied here.
+      - **Performance**: on a performance-sensitive path, the Base line (how the replaced code runs: what runs
+        in parallel, its limits and their settings, the external requests per item, each with its file:line),
+        the Decision line (the same for the chosen approach, with any accepted trade-off) and the Check line
+        (the devtools/perf/ scenario and the budget of proposal.md). Otherwise `Not on a performance-sensitive path.`
       - **Out of scope**: What is deliberately not done.
       - **Open Questions**: Only items that do not change the specs, the approach or the tasks.
         If an open question would change them, resolve it with the developer first.
