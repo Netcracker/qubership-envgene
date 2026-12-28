@@ -69,7 +69,8 @@ inventory:
   cloudPassport: string
   # Optional
   # Reference to external CMDB system where the Environment Instance can be imported
-  # Used by EnvGene extensions (not part of EnvGene Core) that implement integration with various CMDB systems
+  # Used by EnvGene extensions (not part of EnvGene Core) that implement integration with various
+  # CMDB systems
   # Should be listed in configuration/deployer.yml
   deployer: string
   # Optional. Default value - `v1`
@@ -81,7 +82,8 @@ inventory:
   noCmdbVersion: string
   # Optional
   # Environment description
-  # This attribute's value is available for template rendering via the `current_env.description` variable
+  # This attribute's value is available for template rendering via the `current_env.description`
+  # variable
   description: string
   # Optional
   # Environment owners
@@ -98,7 +100,8 @@ inventory:
     # <tenant-name>-<cloud-name>-<env-name>-<RPO-name>
     updateRPOverrideNameWithEnvName: boolean
     # Optional. Default value - `true`
-    # If `true`, environment-specific Resource Profile Overrides defined in envTemplate.envSpecificResourceProfiles
+    # If `true`, environment-specific Resource Profile Overrides defined in
+    # envTemplate.envSpecificResourceProfiles
     # are merged with Resource Profile Overrides from the Environment Template
     # If `false`, they completely replace the Environment Template's Resource Profile Overrides
     mergeEnvSpecificResourceProfiles: boolean
@@ -109,13 +112,15 @@ envTemplate:
   name: string
   # Mandatory
   # Template artifact in application:version notation
-  # Renders all Environment Instance objects. For the origin and peer Namespaces of a BG Domain it is
+  # Renders all Environment Instance objects. For the origin and peer Namespaces of a BG Domain it
+  # is
   # the fallback, used when bgNsArtifacts or that side is not specified
   artifact: string
   # Optional
   # Per-side template artifact overrides for the origin and peer Namespaces of a BG Domain
   # bgNsArtifacts and artifact are NOT mutually exclusive:
-  # - When specified, bgNsArtifacts renders the origin and peer Namespaces and artifact renders everything else
+  # - When specified, bgNsArtifacts renders the origin and peer Namespaces and artifact renders
+  # everything else
   # - When a side is not specified, that Namespace renders from artifact
   # The role of a Namespace (origin, peer, or controller) is determined through the BG Domain object
   bgNsArtifacts:
@@ -139,46 +144,61 @@ envTemplate:
   # Set of environment-specific deployment parameters
   # Keys are `cloud` or the namespace folder name under `Namespaces/` in the Environment Instance.
   # Any other key fails Environment Instance generation.
-  # See [Namespace folder name generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
-  # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green role suffixes.
-  # Values are the names of parameter set files without extension located in the `parameters` directory
+  # See [Namespace folder name
+  # generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
+  # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green
+  # role suffixes.
+  # Values are the names of parameter set files without extension located in the `parameters`
+  # directory
   envSpecificParamsets: hashmap
   # Optional
   # Environment specific pipeline (e2e) parameters set
   # Keys are `cloud` or the namespace folder name under `Namespaces/` in the Environment Instance.
   # Any other key fails Environment Instance generation.
-  # See [Namespace folder name generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
-  # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green role suffixes.
-  # Values are the names of parameter set files without extension located in the `parameters` directory
+  # See [Namespace folder name
+  # generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
+  # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green
+  # role suffixes.
+  # Values are the names of parameter set files without extension located in the `parameters`
+  # directory
   envSpecificE2EParamsets: hashmap
   # Optional
   # Environment specific runtime (technical) parameters set
   # Keys are `cloud` or the namespace folder name under `Namespaces/` in the Environment Instance.
   # Any other key fails Environment Instance generation.
-  # See [Namespace folder name generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
-  # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green role suffixes.
-  # Values are the names of parameter set files without extension located in the `parameters` directory
+  # See [Namespace folder name
+  # generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
+  # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green
+  # role suffixes.
+  # Values are the names of parameter set files without extension located in the `parameters`
+  # directory
   envSpecificTechnicalParamsets: hashmap
   # Optional
   # Environment specific resource profile overrides
   # Keys are `cloud` or the namespace folder name under `Namespaces/` in the Environment Instance.
   # Any other key fails Environment Instance generation.
-  # See [Namespace folder name generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
-  # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green role suffixes.
-  # Values are the names of resource profile files without extension located in the `resource_profiles` directory.
+  # See [Namespace folder name
+  # generation](/docs/features/environment-instance-generation.md#namespace-folder-name-generation)
+  # for how that folder name is derived from `deploy_postfix`, the template filename, and Blue-Green
+  # role suffixes.
+  # Values are the names of resource profile files without extension located in the
+  # `resource_profiles` directory.
   # A value is one name. A list matches no file, and the schema rejects it.
   envSpecificResourceProfiles: hashmap
   # Written by the env_build step of a run that sets PROFILE, not by the author of this file.
   # Keys are namespace folder names, values are the names of the overrides the run generated,
   # one per deploy postfix and named <deploy-postfix>-profile-override.
-  # Such an override is the last layer of its Namespace: it wins over the override of the Namespace and over
+  # Such an override is the last layer of its Namespace: it wins over the override of the Namespace
+  # and over
   # the template override, wherever those two keys sit in this file.
   generatedProfileDefaults: hashmap
   # Optional
-  # Array of filenames in a 'credentials' folder that will override generated and defined for instance credentials
+  # Array of filenames in a 'credentials' folder that will override generated and defined for
+  # instance credentials
   # File must contain a set of credential objects
   sharedMasterCredentialFiles: array
-  # Following parameters are automatically generated during job and display that application:version artifact
+  # Following parameters are automatically generated during job and display that application:version
+  # artifact
   # of template was used for last Environment generation
   generatedVersions: hashmap
 # Optional
@@ -376,37 +396,51 @@ crypt: boolean
 crypt_backend: enum [`SOPS`]
 # Optional. Default value - `auto`
 # Defines the auto-discovery mode for Artifact Definition of env template artifact
-# Used by EnvGene extensions (not part of EnvGene Core) that implement integration with various CMDB systems
+# Used by EnvGene extensions (not part of EnvGene Core) that implement integration with various CMDB
+# systems
 # `false` - Only repository-located Artifact Definitions are used for application:version resolution
-# `true` - Artifact Definition is discovered from a CMDB system (discovery procedure is not part of EnvGene Core). Discovery result is saved in repository
-# `auto` - Artifact Definitions are first searched in repository, if not found - discovered from CMDB. Discovery result is saved in repository
+# `true` - Artifact Definition is discovered from a CMDB system (discovery procedure is not part of
+# EnvGene Core). Discovery result is saved in repository
+# `auto` - Artifact Definitions are first searched in repository, if not found - discovered from
+# CMDB. Discovery result is saved in repository
 artifact_definitions_discovery_mode: enum [`auto`, `true`, `false`]
 # Optional. Default value - `auto`
-# Selects the source of truth for an application artifact coordinates (its Helm chart URL and its container image URL)
+# Selects the source of truth for an application artifact coordinates (its Helm chart URL and its
+# container image URL)
 # Used by both SBOM generation and the deploy side
-# `auto` - Use the Deployment Descriptor embedded chart/image coordinates when present. Reconstruct them from the Registry Definition only when the Deployment Descriptor was obfuscated at delivery
-# `regdef` - Always reconstruct the chart/image coordinates from the Registry Definition, ignoring the Deployment Descriptor embedded coordinates even when present
-# See /docs/features/sbom-generation.md#handling-dd-after-delivery for the canonical behavioral description
+# `auto` - Use the Deployment Descriptor embedded chart/image coordinates when present. Reconstruct
+# them from the Registry Definition only when the Deployment Descriptor was obfuscated at delivery
+# `regdef` - Always reconstruct the chart/image coordinates from the Registry Definition, ignoring
+# the Deployment Descriptor embedded coordinates even when present
+# See /docs/features/sbom-generation.md#handling-dd-after-delivery for the canonical behavioral
+# description
 artifact_coordinate_source: enum [`auto`, `regdef`]
 # Optional. Default value - `dual`
 # Controls where rendered Application and Registry Definitions are written
-# `dual` - written to both `/appdefs/`, `/regdefs/` AND per-environment compatibility folders `/environments/<cluster>/<env>/AppDefs|RegDefs/`
-# `root` - written only to `/appdefs/`, `/regdefs/`. Any pre-existing per-environment files are removed on each run
+# `dual` - written to both `/appdefs/`, `/regdefs/` AND per-environment compatibility folders
+# `/environments/<cluster>/<env>/AppDefs|RegDefs/`
+# `root` - written only to `/appdefs/`, `/regdefs/`. Any pre-existing per-environment files are
+# removed on each run
 # See /docs/features/app-reg-defs.md#placement-modes for details
 app_reg_defs_placement: enum [`dual`, `root`]
 # Optional
 # SBOM cache configuration
-# Governs whether SBOM generation stores its output as the `/sboms/` cache in the Instance Repository
+# Governs whether SBOM generation stores its output as the `/sboms/` cache in the Instance
+# Repository
 # See /docs/features/sbom.md#sbom-storage-and-retention for the behavioral description
 sbom_cache:
   # Optional. Default value - `true`
-  # `true` - SBOM generation reuses and persists the cache: an application's SBOM is regenerated only when its cached file is absent, and `/sboms/` is committed to the Instance Repository
-  # `false` - SBOM generation does not cache: every application in the deploy plan is regenerated on each run, the regenerated SBOMs feed Effective Set generation, and the entire `/sboms/` directory is removed from the Instance Repository. SBOM retention then has no effect
+  # `true` - SBOM generation reuses and persists the cache: an application's SBOM is regenerated
+  # only when its cached file is absent, and `/sboms/` is committed to the Instance Repository
+  # `false` - SBOM generation does not cache: every application in the deploy plan is regenerated on
+  # each run, the regenerated SBOMs feed Effective Set generation, and the entire `/sboms/`
+  # directory is removed from the Instance Repository. SBOM retention then has no effect
   enabled: boolean
 # Optional
 # SBOM retention configuration
 # Runs during Effective Set generation when enabled
-# Applies per-application SBOM retention to subdirectories of `/sboms/` when `keep_versions_per_app` is set
+# Applies per-application SBOM retention to subdirectories of `/sboms/` when `keep_versions_per_app`
+# is set
 # A total size limit step keeps only the single most recent file per application subdirectory
 # if the total size of `/sboms/` still exceeds 50 MB after per-application SBOM retention
 sbom_retention:
@@ -427,7 +461,8 @@ cache:
   # Optional. Default value - `true`
   # Set to `false` when `/.shared/` is not listed in the instance pipeline `cache:` paths,
   # otherwise the cache files end up in the repository
-  # The string values `"true"`, `"True"`, `"TRUE"`, `"false"`, `"False"`, and `"FALSE"` are also accepted
+  # The string values `"true"`, `"True"`, `"TRUE"`, `"false"`, `"False"`, and `"FALSE"` are also
+  # accepted
   enabled: boolean
 # Optional
 # Troubleshooting artifact configuration
@@ -436,16 +471,19 @@ save_artifacts:
   # Optional. Default value - `ALWAYS`
   # Controls whether the work directory is saved. Per-environment logs are always saved
   # `ALWAYS` - save the work directory on every run
-  # `NEVER` - save only the logs, unless overridden per-run by the `SAVE_ARTIFACTS_STRATEGY` CI/CD variable
+  # `NEVER` - save only the logs, unless overridden per-run by the `SAVE_ARTIFACTS_STRATEGY` CI/CD
+  # variable
   strategy: enum [`ALWAYS`, `NEVER`]
   # Optional. Default value - 800
   # Maximum uncompressed size, in MB, of the work directory. Above it the work directory is dropped,
-  # only the per-environment logs are kept, and a `NOT-PUBLISHED.txt` is published. The job does not fail
+  # only the per-environment logs are kept, and a `NOT-PUBLISHED.txt` is published. The job does not
+  # fail
   # on size. Per-environment logs are always saved
   size_limit_mb: integer
 # Optional. Default value - `partial`
 # Defines the Effective Set generation strategy used by `generate_effective_set`
-# `partial` - Partial Generation is enabled. Selected automatically when applicable, otherwise Full Generation is used
+# `partial` - Partial Generation is enabled. Selected automatically when applicable, otherwise Full
+# Generation is used
 # `full` - Partial Generation is disabled, only Full Generation is used
 # See [Partial Generation](/docs/features/effective-set-generation.md#partial-generation)
 # and [Full Generation](/docs/features/effective-set-generation.md#full-generation)
@@ -456,7 +494,8 @@ effective_set_generation_strategy: enum [`full`, `partial`]
 # `true` - the committed Full SD is used, so Full Generation or Partial Generation runs
 # `false` - the committed Full SD is ignored when no SD is passed, so No-SD Mode runs and only
 # `topology` and `pipeline` contexts are produced
-# Set to `false` to avoid failures when the committed Full SD references application versions that can no
+# Set to `false` to avoid failures when the committed Full SD references application versions that
+# can no
 # longer be downloaded from the registry
 # See [No-SD Mode](/docs/features/effective-set-generation.md#no-sd-mode)
 use_committed_sd: boolean

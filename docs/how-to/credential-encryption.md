@@ -11,8 +11,8 @@ This guide shows you how to protect sensitive credentials in your instance repos
     - [Step 2: Generate Encryption Keys](#step-2-generate-encryption-keys)
     - [Step 3: Configure Your Project](#step-3-configure-your-project)
     - [Step 4: Install Encryption Tools](#step-4-install-encryption-tools)
-    - [Step 5: Test the Setup](#step-5-test-the-setup)
-    - [Verify Your Encryption is Working](#verify-your-encryption-is-working)
+    - [Step 5: Make a Commit](#step-5-make-a-commit)
+    - [Step 6: Verify Your Encryption is Working](#step-6-verify-your-encryption-is-working)
     - [Let Argo CD decrypt the Effective Set](#let-argo-cd-decrypt-the-effective-set)
     - [Troubleshooting Common Issues](#troubleshooting-common-issues)
   - [How to Migrate from Fernet to SOPS](#how-to-migrate-from-fernet-to-sops)
@@ -41,13 +41,6 @@ Use this guide when you need to enable [Credential](/docs/envgene-objects.md#cre
 2. **Install age encryption tool**:
 
    ```bash
-   sudo apt update
-   sudo apt install age -y
-   ```
-
-   Or install manually:
-
-   ```bash
    curl -Lo age.tar.gz https://github.com/FiloSottile/age/releases/latest/download/age-v1.1.1-linux-amd64.tar.gz
    tar -xzf age.tar.gz
    sudo mv age/age /usr/local/bin/
@@ -71,7 +64,7 @@ Use this guide when you need to enable [Credential](/docs/envgene-objects.md#cre
 2. **Extract the public key**:
 
    ```bash
-   age-keygen -y -i private-age-key.txt > age_public_key.txt
+   age-keygen -y private-age-key.txt > age_public_key.txt
    ```
 
 3. **Store keys securely**:
@@ -82,7 +75,7 @@ Use this guide when you need to enable [Credential](/docs/envgene-objects.md#cre
 
 ### Step 3: Configure Your Project
 
-1. **Enable SOPS encryption** in `/configuration/config.yaml`:
+1. **Enable SOPS encryption** in `/configuration/config.yml`:
 
    ```yaml
    crypt: true
@@ -124,22 +117,26 @@ Use this guide when you need to enable [Credential](/docs/envgene-objects.md#cre
    deactivate
    ```
 
-### Step 5: Test the Setup
+### Step 5: Make a Commit
 
-1. **Make a test commit**:
+- Run `git add` and `git commit`.
+- Before the commit completes, the pre-commit hook encrypts the credential files with SOPS.
 
-   - Edit a credentials file
-   - Run `git add` and `git commit`
-   - The pre-commit hook should encrypt your files using SOPS
+> [!IMPORTANT]
+> The commit encrypts every credential file in the working tree, across all environments checked out locally,
+> regardless of which file you edited.
 
-2. **Verify encryption worked**:
+### Step 6: Verify Your Encryption is Working
 
-   - Check that Credentials in the repository are contain SOPS-encrypted content
-   - Your local files remain readable for development
+Confirm the commit encrypted the whole working tree:
 
-### Verify Your Encryption is Working
+- Confirm no credential file was left in plaintext. This command prints nothing when every file is covered:
 
-After setting up SOPS, test that everything works correctly:
+  ```bash
+  find . -path ./.git -prune -o -type f \( -name '*.yml' -o -name '*.yaml' \) -print \
+    | grep -E '/[Cc]redentials/|(credentials|creds|custom-params)(\.|-)' \
+    | while read -r f; do grep -q '^sops:' "$f" || echo "PLAINTEXT: $f"; done
+  ```
 
 ### Let Argo CD decrypt the Effective Set
 
@@ -170,7 +167,7 @@ or of the repository. If the key is absent, confirm you set it in the Cloud's `e
 
 **Files not getting encrypted:**
 
-- Check that `crypt: true` is set in `/configuration/config.yaml`
+- Check that `crypt` is not set to `false` in `/configuration/config.yml` (it defaults to `true`)
 - Verify the pre-commit hook is executable
 - Ensure your encryption keys are in the correct location
 
@@ -243,7 +240,7 @@ of the EnvGene version that the repository uses now, because a current version c
 
 ### Step 3: Update Configuration
 
-1. **Change encryption backend** in `/configuration/config.yaml`:
+1. **Change encryption backend** in `/configuration/config.yml`:
 
    ```yaml
    crypt: true  # Re-enable encryption
