@@ -131,11 +131,11 @@ Every agent may read any file of the repository for context. It answers for ever
 ## perf: performance
 
 - The `perf` rows of `envgene-verification` for `head` (`references/ledger.md` of `envgene-orchestration`, Gate rows).
-  A change on a performance-sensitive path (`AGENTS.md`, section Commands, Performance) without a `perf` row within
-  the budget of `proposal.md`, or with `not on a performance-sensitive path` while the diff is on one, is an
+  A change on a performance-sensitive path (`AGENTS.md`, section Commands, Performance) whose `perf` row does not
+  pass that gate, or says `not on a performance-sensitive path` while the diff is on one, is an important finding.
+- The Performance section of `component-design.md`, when the change has one (`harness` mode does not write it): the
+  code matches its Decision line. More parallelism or fewer requests claimed there than the code has is an
   important finding.
-- The Performance section of `component-design.md`: the code matches its Decision line. More parallelism or fewer
-  requests claimed there than the code has is an important finding.
 - External calls in a loop, one after another, where the base made them at the same time or the calls are
   independent: name the loop and the calls.
 - A new client, session, provider or connection pool per item, where one per registry or per run would do: the item

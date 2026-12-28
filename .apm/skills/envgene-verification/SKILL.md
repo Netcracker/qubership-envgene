@@ -52,7 +52,8 @@ there.
 8. **Gate.** For HEAD, every command has a `verify` row with exit 0 or no new failure against its baseline row
    (or `not run: <reason>`); every changed test fails on base or has its regression guard row; every smell and every
    changed golden file has its row; every mutation row has no survivor without its killed, equivalent or
-   accepted row; and the `perf` row is within the budget or says why the change is not on such a path.
+   accepted row; and the `perf` row passes the `perf` gate of
+   `envgene-orchestration/references/ledger.md`.
 
 ## Rules
 

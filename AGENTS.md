@@ -255,6 +255,7 @@ A change is on a **performance-sensitive path** when its diff changes one of the
 - A thread pool, a worker or connection limit, or another concurrency setting of such a call
 - The version of a client library that such a call goes through (`qubership-pipelines-common-library`, `aiohttp`,
   `requests`, `urllib3`, `httpx`, `boto3`)
+- The implementation behind such a call: a library, a client or a resolver replaced by another
 
 A path joins this list together with a `devtools/perf/` scenario that measures it, so every path on the list can be
 measured.
