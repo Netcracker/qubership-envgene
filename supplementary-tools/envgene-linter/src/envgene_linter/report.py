@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .model import ExecutionError, Finding, SkippedCheck
+from .model import Action, ExecutionError, Finding, SkippedCheck
 from .rulemeta import RULES
 
 JSON_REPORT_FILENAME = "envgene-linter-report.json"
@@ -14,6 +14,21 @@ RULE_ORDER = (
     "SEC-1", "SEC-3", "SEC-4", "SEC-5", "INT-2", "INT-3", "INT-4",
     "NAME-1", "NAME-2", "NAME-3", "NAME-4", "NAME-8", "VAL-4", "TPL-1",
     "TPL-4", "TPL-6", "TPL-11",
+)
+
+REVIEW_RULES = frozenset({
+    "PLACE-6", "PLACE-10", "PLACE-11", "PLACE-13", "SEC-3", "INT-5",
+    "VAL-1", "VAL-3", "VAL-4", "VAL-5", "VAL-6", "VAL-7", "VAL-8",
+    "VAL-9", "VAL-10", "TPL-1", "TPL-8", "TPL-9", "TPL-16",
+})
+
+REVIEW_IMPACT = (
+    "Changing these values affects Effective Set generation. "
+    "Study the findings and decide yourself whether to change them."
+)
+FIX_IMPACT = (
+    "These findings do not affect the Effective Set. "
+    "The suggested values can be changed automatically."
 )
 
 
@@ -31,6 +46,20 @@ def rule_sort_key(rule: str) -> tuple[int, int | str]:
     if rule in RULE_ORDER:
         return (0, RULE_ORDER.index(rule))
     return (1, rule)
+
+
+def json_action(finding: Finding) -> str:
+    if finding.key == "skipped":
+        return Action.REVIEW.value
+    if finding.rule in REVIEW_RULES:
+        return Action.REVIEW.value
+    return Action.FIX.value
+
+
+def rule_impact(rule: str) -> str:
+    if rule in REVIEW_RULES:
+        return REVIEW_IMPACT
+    return FIX_IMPACT
 
 
 def _execution_items(errors: list[ExecutionError]) -> list[dict[str, object]]:
@@ -71,7 +100,7 @@ def render_json(
                 for loc in finding.file_locations()
             ],
             "issue": finding.message,
-            "action": finding.action.value,
+            "action": json_action(finding),
             "fix_suggestion": finding.hint,
         })
     return json.dumps(items, ensure_ascii=False, indent=2) + "\n"

@@ -31,6 +31,7 @@ Cloud and Namespace parameter maps are outside its inputs.
 ## Result
 
 Warning / Fix at the parameter's original YAML position. The key includes its section, nested path and list indices. The message says that the runtime parameter contains a Credential reference. The hint recommends moving the secret to deployment parameters while retaining the reference.
+JSON writes `action` as `Review` for every SEC-3 finding.
 
 The report lists runtime parameters from the same file in one finding.
 The message names every parameter. The reference text stays out of the finding.

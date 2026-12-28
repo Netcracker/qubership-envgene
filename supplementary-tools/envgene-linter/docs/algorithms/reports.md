@@ -22,8 +22,24 @@ The CLI always writes `envgene-linter-report.html` and `envgene-linter-report.js
 Report rendering uses these records without rereading configuration files.
 
 HTML groups ordinary findings by rule and shows the repository folder name in the header.
-Each rule section stays collapsed. Its heading shows how many Fix findings and how many Review findings it holds.
-The finding cards stay inside the section.
+Below the heading, the page says that the report lists findings from a check of an EnvGene
+configuration repository and links to the EnvGene Configuration Standard
+<https://github.com/Netcracker/qubership-envgene/blob/main/docs/configuration-standard.md>.
+Each rule section stays collapsed. Its heading shows how many findings it holds.
+An open section then explains the rule in one to five sentences, under the rule name.
+The section then states the Effective Set effect of changing those findings.
+PLACE-6, PLACE-10, PLACE-13, SEC-3, VAL-4, and TPL-1 say that changing the values
+affects Effective Set generation, and that the reader should study the findings and decide.
+Every other implemented rule says the findings do not affect the Effective Set
+and that the suggested values can be changed automatically.
+The same Review sentence applies to PLACE-11, INT-5, VAL-1, VAL-3, VAL-5, VAL-6,
+VAL-7, VAL-8, VAL-9, VAL-10, TPL-8, TPL-9, and TPL-16 when those rules emit findings.
+An open section then starts with a header row for the FILE, ISSUE, and FIX SUGGESTION columns.
+Each finding is one row of those three columns. The page and the finding table use the viewport width.
+The HTML report does not show ACTION.
+JSON writes `action` as `Review` for the Review-list rules and `Fix` for every other rule.
+A skipped check and a rule that did not finish stay `Review`.
+Long paths, issues, and suggestions wrap inside their column. On a narrow screen the same fields stack for reading.
 Checks run and reports list rules in this order: PLACE-4, PLACE-13, PLACE-12, PLACE-6, PLACE-8, PLACE-10, then the remaining rules in their previous catalog order.
 JSON serializes each finding with its related locations, preserving the shared rule order.
 HTML preserves multiline recommendations in escaped, wrapping preformatted blocks.

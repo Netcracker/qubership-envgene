@@ -59,7 +59,7 @@ def test_mixed_repository_checks_both_trees(tmp_path):
 ])
 def test_template_file_location_is_outside_tpl1_scope(tmp_path, relative):
     (tmp_path / 'templates').mkdir()
-    write(tmp_path / relative, 'VALUE: safe\n')
+    write(tmp_path / relative, 'VALUE: "{{ current_env.name }}"\n')
     assert tpl1(tmp_path) == []
 
 

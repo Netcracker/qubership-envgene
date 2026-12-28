@@ -77,6 +77,7 @@ These are inputs to `check(index, connections=None)`, not additional CLI options
 
 The result is a list of `NAME-4` findings with `severity=information`,
 `issue_type=Information` and `action=Review`.
+JSON writes `action` as `Fix` for every NAME-4 finding.
 
 - Scope/ticket message: `ParameterSet {stem!r} bakes a cluster, environment, ticket or release into the name.`
 - Tail message: `ParameterSet {stem!r} must end with -{token} to match its env_definition binding ({scope}).`
@@ -84,7 +85,7 @@ The result is a list of `NAME-4` findings with `severity=information`,
 - Catalog description: `Bound ParameterSet stem is <subject>-<category>`.
 
 Console output includes the location, severity, message and hint; HTML shows the
-location and Information / Review chips. An empty block is `NAME-4` followed by
+location, issue, and suggestion. An empty block is `NAME-4` followed by
 `No findings`.
 
 ## Error handling
