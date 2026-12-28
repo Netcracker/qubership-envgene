@@ -1,7 +1,7 @@
 """Checks the agent instructions of the repository: .apm/skills, .apm/agents and every AGENTS.md.
 
-Fails on what can be decided without judgement: broken frontmatter, a path that does not exist, and a reference file
-no instruction routes to. The meaning of the text is reviewed on the `instructions` axis of envgene-review.
+Fails on what can be decided without judgement: broken frontmatter, a path that does not exist, a reference file
+no instruction routes to, and a skill dependency whose commit in apm.yml is not the one in apm.lock.yaml. The meaning of the text is reviewed on the `instructions` axis of envgene-review.
 """
 import re
 import subprocess
@@ -154,6 +154,25 @@ def check_orphans(texts, files):
     return errors
 
 
+def check_lock(root):
+    manifest = root / "apm.yml"
+    if not manifest.is_file():
+        return []
+    data = yaml.safe_load(manifest.read_text(encoding="utf-8")) or {}
+    lock = root / "apm.lock.yaml"
+    locked = (yaml.safe_load(lock.read_text(encoding="utf-8")) or {}) if lock.is_file() else {}
+    refs = {
+        f"{item.get('repo_url')}/{item.get('virtual_path')}".lower(): item.get("resolved_ref")
+        for item in locked.get("dependencies") or []
+    }
+    errors = []
+    for dependency in (data.get("dependencies") or {}).get("apm") or []:
+        path, _, ref = str(dependency).partition("#")
+        if ref and refs.get(path.lower()) != ref:
+            errors.append(("apm.yml", 1, f"apm.lock.yaml does not lock {path} at {ref}: run apm install"))
+    return errors
+
+
 def check(root):
     files, folders = tracked_paths(root)
     allowed = read_allowed(root)
@@ -162,7 +181,7 @@ def check(root):
     for name, text in texts.items():
         errors += check_frontmatter(name, text)
         errors += check_paths(name, text, files, folders, allowed)
-    return errors + check_orphans(texts, files), len(texts)
+    return errors + check_orphans(texts, files) + check_lock(root), len(texts)
 
 
 def main():

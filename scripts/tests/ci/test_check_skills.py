@@ -93,6 +93,19 @@ def test_moved_folder_fails_in_agents_md(repository):
     assert "AGENTS.md:1: path does not exist: modules/old/" in output
 
 
+@pytest.mark.parametrize("locked, code", [("a" * 40, 0), ("b" * 40, 1), (None, 1)])
+def test_lock_file_follows_the_pinned_commit(repository, locked, code):
+    files = {SKILL: skill(), "apm.yml": f"dependencies:\n  apm:\n    - Owner/repo/packages/demo#{'a' * 40}\n"}
+    if locked:
+        files["apm.lock.yaml"] = (f"dependencies:\n- repo_url: owner/repo\n  virtual_path: packages/demo\n"
+                                  f"  resolved_ref: {locked}\n")
+
+    result, output = run_checker(repository, files)
+
+    assert result == code, output
+    assert ("run apm install" in output) is bool(code)
+
+
 def test_repository_without_instructions_fails(repository):
     assert run_checker(repository, {"src/code.py": ""})[0] == 1
 
