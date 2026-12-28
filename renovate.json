@@ -5,9 +5,11 @@
   "separateMinorPatch": false,
   "prConcurrentLimit": 2,
   "branchConcurrentLimit": 2,
-  "dependencyDashboard": false,
+  "dependencyDashboard": {
+    "enabled": false,
+    "autoclose": true
+  },
   "dependencyDashboardApproval": false,
-  "dependencyDashboardAutoclose": true,
   "suppressNotifications": ["configErrorIssue"],
   "lockFileMaintenance": {
     "enabled": false
