@@ -113,7 +113,7 @@ the change makes wrong.
 Map each changed file to its documents with the Code to documentation section of `docs/internal/doc-map.md`.
 When the changed folder is not in the map, or the map names no document, search `docs/` for the identifiers of
 the change: the parameter, key, module, and script names, and for a CLI its command, options, and messages. For
-a shared helper in `modules/envgene/` or `modules/envgene-shared/`, search for its callers first and map the
+a shared helper in one of the `modules/envgene-*/` packages, search for its callers first and map the
 feature that uses it. Report what you found, and update the map entry in the same run.
 
 In the internal repository, the map lists its own folders. Until an entry exists, use these hints:

@@ -132,9 +132,9 @@ the whole entry of the same `credId`. The gap filler never replaces an entry of 
 
 | Module                                         | Change                                                                                         |
 |------------------------------------------------|------------------------------------------------------------------------------------------------|
-| `envgenehelper/external_credential_helper.py`  | `detect_credential_mode(base_dir)` stays here. It is the only reader of `secret-stores.yml`    |
-| `envgenehelper/current_env_instance_store.py`  | Store holds `credential_mode`, given when it opens. Default is local                           |
-| `envgenehelper/creds_helper.py`                | Macro guard, one compiled macro pattern, `validate_cred_types` takes the mode                  |
+| `envgene.creds.external`                       | `detect_credential_mode(base_dir)` stays here. It is the only reader of `secret-stores.yml`    |
+| `envgene.instance.store`                       | Store holds `credential_mode`, given when it opens. Default is local                           |
+| `envgene.creds.macros`                         | Macro guard, one compiled macro pattern, `validate_cred_types` takes the mode                  |
 | `scripts/pipeline/orchestrator.py`             | `EnvBuildStep` detects the mode and opens the store with it                                    |
 | `scripts/build_env/render_config_env.py`       | `generate_external_cred` reads the mode from the store. Returns the template                   |
 | `scripts/build_env/main.py`                    | Passes the template and Cloud Passport Credentials to `create_credentials`                     |

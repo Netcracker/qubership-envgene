@@ -52,6 +52,17 @@ def test_catalog_defaults_for_known_rules():
         assert RULES[rule_id].default_action is Action.FIX
 
 
+def test_each_rule_has_a_short_explanation():
+    import re
+
+    for rule_id, meta in RULES.items():
+        explanation = meta.explanation
+        assert explanation.endswith(".")
+        assert "ACTION" not in explanation
+        sentences = [part for part in re.split(r"(?<=[.!?])\s+", explanation) if part]
+        assert 1 <= len(sentences) <= 5, rule_id
+
+
 def test_defaults_for_returns_catalog_pair():
     assert defaults_for("PLACE-2") == (IssueType.WARNING, Action.FIX)
 

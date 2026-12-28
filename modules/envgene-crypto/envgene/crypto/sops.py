@@ -126,14 +126,19 @@ def _add_sops_age_recipients(file_path, current_recipients, missing):
 
 
 def _sops_subprocess_env(secret_key=None, **extra):
-    global ENVGENE_AGE_PRIVATE_KEY
     env = os.environ.copy()
     if secret_key:
         env['SOPS_AGE_KEY'] = secret_key
-    elif not env.get('SOPS_AGE_KEY'):
-        if ENVGENE_AGE_PRIVATE_KEY is None:
-            ENVGENE_AGE_PRIVATE_KEY = getenv_with_error("ENVGENE_AGE_PRIVATE_KEY", no_log=True)
-        env['SOPS_AGE_KEY'] = ENVGENE_AGE_PRIVATE_KEY
+    else:
+        envgene_key = ENVGENE_AGE_PRIVATE_KEY or os.environ.get("ENVGENE_AGE_PRIVATE_KEY")
+        if envgene_key:
+            inherited = env.get('SOPS_AGE_KEY')
+            if inherited and inherited != envgene_key:
+                logger.warning("A SOPS_AGE_KEY is set in the environment; decrypting with "
+                               "ENVGENE_AGE_PRIVATE_KEY instead of the inherited SOPS_AGE_KEY")
+            env['SOPS_AGE_KEY'] = envgene_key
+        elif not env.get('SOPS_AGE_KEY'):
+            env['SOPS_AGE_KEY'] = getenv_with_error("ENVGENE_AGE_PRIVATE_KEY", no_log=True)
     env.update(extra)
     return env
 

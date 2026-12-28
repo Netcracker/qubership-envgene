@@ -94,8 +94,6 @@ For setup steps, see the [setup how-to](/docs/how-to/setup.md).
 The [credential schema](/schemas/credential.schema.json) lists the required fields.
 ```
 
-**Scope:** Applies to **new and modified content only**.
-
 **Why:** Link text is read out of context by screen readers, search engines, and readers who
 scan. `Click here` carries no information when extracted. A destination-naming link tells the
 reader where they will land.
@@ -216,8 +214,6 @@ profile:
   name: dev-bss-override
   baseline: dev
 ```
-
-**Scope:** Applies to **new and modified content only**.
 
 **Why:** Block style matches how the repository writes YAML everywhere, reads top to bottom without
 mentally unpacking braces, and diffs one key per line. Inline flow maps pack several keys onto one line

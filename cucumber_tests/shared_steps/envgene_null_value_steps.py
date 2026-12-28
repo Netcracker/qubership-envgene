@@ -9,7 +9,7 @@ from pytest_bdd import given, parsers
 from cucumber_tests.framework.workspace import EnvGeneWorkspace
 
 # Secret material layout per credential type, as produced by
-# check_cred_value / create_credentials in envgenehelper.
+# envgene.creds.macros.check_cred_value and build_env.create_credentials.
 _CRED_TYPE_TO_NULL_DATA = {
     "usernamePassword": {"username": "envgeneNullValue", "password": "envgeneNullValue"},
     "secret": {"secret": "envgeneNullValue"},

@@ -223,6 +223,70 @@ def test_instance_template_passport_is_allowed_and_yaml_companion_is_checked(rep
     assert [item.path for item in findings(repo)] == [companion]
 
 
+@pytest.mark.parametrize('relative', [
+    'environments/parameters/service-deploy.yml.j2',
+    'environments/c/e/Inventory/parameters/service-deploy.yml.j2',
+])
+def test_instance_paramset_j2_with_current_env_is_silent(repo, relative):
+    repo.env('c', 'e', deploy={'cloud': ['service-deploy']})
+    write(repo.root / relative, 'name: service-deploy\nparameters:\n  VALUE: "{{ current_env.name }}"\n')
+    result = run_check(repo.root)
+    assert [item for item in result.findings if item.rule == 'TPL-1'] == []
+    assert not any('jinja' in note.lower() and 'skipped' in note.lower() for note in result.skipped)
+    html = render_html(result.findings, repo.root, skipped=result.skipped)
+    assert 'Incomplete checks' not in html
+    assert 'jinja ParameterSet skipped' not in html
+
+
+@pytest.mark.parametrize('relative', [
+    'environments/parameters/service-deploy.yml',
+    'environments/c/e/Inventory/parameters/service-deploy.yml',
+])
+def test_instance_paramset_yaml_with_current_env_is_reported(repo, relative):
+    repo.env('c', 'e', deploy={'cloud': ['service-deploy']})
+    path = write(repo.root / relative, 'name: service-deploy\nparameters:\n  VALUE: "{{ current_env.name }}"\n')
+    result = findings(repo)
+    assert [item.path for item in result] == [path]
+    assert (result[0].severity, result[0].action) == (Severity.WARNING, Action.FIX)
+    assert result[0].hint == "Rename the file to .yml.j2."
+
+
+def test_yaml_suffix_asks_to_rename_the_file_to_yaml_j2(repo):
+    repo.env('c', 'e', deploy={'cloud': ['service-deploy']})
+    path = write(
+        repo.root / 'environments/c/e/Inventory/parameters/service-deploy.yaml',
+        'name: service-deploy\nparameters:\n  VALUE: "{{ current_env.name }}"\n',
+    )
+    result = findings(repo)
+    assert [item.path for item in result] == [path]
+    assert result[0].hint == "Rename the file to .yaml.j2."
+
+
+@pytest.mark.parametrize('relative', [
+    'environments/c/cloud-passport/passport.yml',
+    'environments/c/cloud-passport/passport-creds.yml',
+    'environments/c/e/Inventory/credentials/inventory_generation_creds.yml',
+])
+def test_instance_passport_and_credential_yaml_with_jinja_is_reported(repo, relative):
+    repo.env('c', 'e', cloud_passport='passport')
+    repo.passport('passport', {'cloud': {'CLOUD_API_HOST': 'example.invalid'}}, cluster='c')
+    path = write(repo.root / relative, 'VALUE: "{{ current_env.name }}"\n')
+    assert [item.path for item in findings(repo)] == [path]
+
+
+@pytest.mark.parametrize('relative', [
+    'environments/c/cloud-passport/passport.yml.j2',
+    'environments/c/cloud-passport/passport-creds.yml.j2',
+    'environments/c/e/Inventory/credentials/inventory_generation_creds.yml.j2',
+])
+def test_instance_passport_and_credential_j2_with_jinja_is_silent(repo, relative):
+    repo.env('c', 'e', cloud_passport='passport')
+    write(repo.root / relative, 'VALUE: "{{ current_env.name }}"\n')
+    result = run_check(repo.root)
+    assert [item for item in result.findings if item.rule == 'TPL-1'] == []
+    assert not any('jinja' in note.lower() and 'skipped' in note.lower() for note in result.skipped)
+
+
 def test_disabled_rule_does_not_add_read_notes(repo, monkeypatch):
     from envgene_linter import rule_config
     path = parameter(repo, '')

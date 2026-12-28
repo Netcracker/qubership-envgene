@@ -16,11 +16,10 @@ After implement: every task in `tasks.md` is ticked and green. It runs again aft
 ## Commands
 
 Run every command of `AGENTS.md`, section Commands (Tests, BDD End-to-End Tests, Lint), as written there.
+Performance has its own step below.
 
 - Run the BDD suite only when the change touches the pipeline, scripts or the step definitions, and only where
   Docker or the local Python environment for it is available. If it cannot run here, record `not run: <reason>`.
-- A textlint error in `AGENTS.md` or in `docs/` fails the pipeline, so fix it in the same change (for example
-  `ID`, not `id`, in a terminology list).
 
 ## Steps
 
@@ -41,10 +40,21 @@ Run every command of `AGENTS.md`, section Commands (Tests, BDD End-to-End Tests,
    the affected module, as [references/mutation.md](references/mutation.md) says. Coverage says a changed line ran;
    a surviving mutant says no test notices when that line is wrong. Every survivor on a changed line is killed by a
    sharper test, or has an `equivalent` or `accepted` row.
-7. **Gate.** For HEAD, every command has a `verify` row with exit 0 or no new failure against its baseline row
+7. **Performance.** Decide from the diff whether the change is on a performance-sensitive path (`AGENTS.md`,
+   section Commands, Performance), whatever `proposal.md` says: a proposal that says it is not, while the diff is,
+   is a finding for review. On such a path, run
+   `python devtools/perf/compare.py --base <base-sha> --scenario <name> --budget <percent>` for each scenario that
+   covers the diff, with the budget of `proposal.md` (10 when it names none), and write its last line as the row
+   `| <time> | verify | <command> | <exit> | perf <scenario>: ... |`. A path that no scenario covers gets one in
+   this change, or the row `perf: not run: no scenario for <path>` and a decision row of the developer. Any other
+   change: `| <time> | verify | - | - | perf: not on a performance-sensitive path @ <sha> |`. Over the budget is
+   not a known issue: debug, then implement, or the developer accepts a higher budget in `proposal.md` (back
+   to propose).
+8. **Gate.** For HEAD, every command has a `verify` row with exit 0 or no new failure against its baseline row
    (or `not run: <reason>`); every changed test fails on base or has its regression guard row; every smell and every
-   changed golden file has its row; and every mutation row has no survivor without its killed, equivalent or
-   accepted row.
+   changed golden file has its row; every mutation row has no survivor without its killed, equivalent or
+   accepted row; and the `perf` row passes the `perf` gate of
+   `envgene-orchestration/references/ledger.md`.
 
 ## Rules
 

@@ -1,6 +1,6 @@
 # schemas — JSON Schemas for EnvGene Objects
 
-All JSON schemas used for runtime validation of EnvGene objects. Validated via `envgenehelper.yaml_helper.validate_yaml_by_scheme_or_fail()` and `envgenehelper.config_helper`.
+All JSON schemas used for runtime validation of EnvGene objects. Validated via `envgene.yaml.schema.validate_yaml_by_scheme_or_fail()`.
 
 ## Schema Index
 
@@ -17,6 +17,7 @@ All JSON schemas used for runtime validation of EnvGene objects. Validated via `
 | `cloud.schema.json` | `Cloud/cloud.yml` |
 | `tenant.schema.json` | `Tenant/tenant.yml` |
 | `composite-structure.schema.json` | `CompositeStructure/composite_structure.yml` |
+| `bg-domain.schema.json` | `bg_domain.yml` |
 | `paramset.schema.json` | ParameterSet files |
 | `resource-profile.schema.json` | ResourceProfile files |
 | `regdef.schema.json` | Registry Definition v1.0 |
@@ -32,6 +33,7 @@ All JSON schemas used for runtime validation of EnvGene objects. Validated via `
 | `application-manifest-v2.schema.json` | Application manifest v2 |
 | `env-template.sbom.schema.json` | Environment template SBOM |
 | `application.sbom.schema.json` | Application SBOM |
+| `solution-descriptor.schema.json` | Solution Descriptor. No code in this repository loads it |
 | `template-descriptor.schema.json` | Template Descriptor |
 | `custom-params.schema.json` | `CUSTOM_PARAMS` pipeline variable |
 | `env-inventory-content.schema.json` | `ENV_INVENTORY_CONTENT` pipeline variable |
@@ -44,4 +46,4 @@ The SBOM generator uses `generated-application.sbom.schema.json`, which preserve
 without serial numbers or timestamps. `application.sbom.schema.json` keeps its separate contract.
 `solution.sbom.schema.json` also lives in this directory.
 
-Schema files are loaded from this directory through `JSON_SCHEMAS_DIR`. Runtime images use `/schemas`. Validation is performed via `envgene_shared.utils.yaml_utils.validate_yaml_by_scheme_or_fail`.
+Schema files are loaded from this directory through `JSON_SCHEMAS_DIR`. Runtime images use `/schemas`.

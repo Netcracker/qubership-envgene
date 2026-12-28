@@ -10,7 +10,9 @@ See the [changelog](/supplementary-tools/envgene-linter/CHANGELOG.md) for releas
 Most instance rules check files selected by supported local references or known generator usage.
 INT-4 also examines recognized unconnected authored entities for review.
 TPL-1 checks Jinja in YAML under `templates/`, `environments/`, and `configuration/`, regardless of bindings.
-It ignores YAML comments and allows `.j2` files regardless of their directory.
+It ignores YAML comments and allows `.j2` files regardless of their directory, including under `environments/`.
+A `.j2` file with Jinja is not an incomplete check.
+Jinja in a `.yml` or `.yaml` file remains a finding. The hint asks to rename that file to `.yml.j2` or `.yaml.j2`.
 TPL-4 reviews missing presence protection. TPL-6 checks template statements and allows filters and raw blocks.
 TPL-6 also reviews unsupported or unconfirmed legacy-expression compatibility after modeling EnvGene processing.
 The linter does not generate environments, render Jinja templates, or automatically fix configuration files.
@@ -130,8 +132,14 @@ envgene-linter check -r TPL-11
 ```
 
 The second command uses the current directory.
-It still reports a repeated environment name and a copied cluster public host.
-The public-host hint is `Replace it with ${CLOUD_PUBLIC_HOST}, which contains **host**.`
+It still reports a copied cluster endpoint or service address.
+A whole ParameterSet value that equals this environment's name points at `{{ current_env.name }}`.
+A `.yml` or `.yaml` ParameterSet must become `.yml.j2` or `.yaml.j2` before that Jinja macro can render.
+A deploy value that contains a cluster or service macro value inside a longer string points at the
+same value with that part replaced by the macro.
+A copied cluster API port stays silent. TPL-11 does not suggest `${CLOUD_API_PORT}`.
+The hint names the macro and the value it contains, for example
+`Replace it with ${CLOUD_PUBLIC_HOST}, which contains **host**.`
 
 Every successful check writes both reports and adds their filenames to the checked repository's `.gitignore`.
 See [HTML reports](#html-reports) and [JSON reports](#json-reports) for details.
@@ -243,7 +251,12 @@ A template repository with no `environments/` still runs TPL-11.
 Without instance values, it reports a literal on a known parameter name.
 Omit `-t` to check only the instance.
 From the instance repository root, `envgene-linter check -r TPL-11` is enough.
-That run still reports a repeated environment name and a `deployParameters` copy of the cluster public host.
+That run still reports a copied cluster endpoint or service address
+in a ParameterSet named in `envSpecificParamsets`. A whole value that equals this environment's
+name points at `{{ current_env.name }}`. A `.yml` or `.yaml` ParameterSet must become `.yml.j2`
+or `.yaml.j2` before that Jinja macro can render. A macro value inside a longer deploy value is
+replaced in place with that macro. A copied cluster API port stays silent.
+The Cloud Passport stays outside that check.
 
 `PLACE-1`, `NAME-1`, `NAME-3`, and `NAME-4` are off in the current build.
 Naming one of them runs it for that command and does not change the build flags.
@@ -259,17 +272,23 @@ It does not establish that the corresponding standard rules are irrelevant to te
 
 Each finding contains one or more `path:line:column` locations, followed by its severity, a description and a suggested action. Line and column numbers start at 1. File-level checks use `1:1`, which does not mean that the first YAML key is invalid.
 
-| Action in HTML | Meaning |
-| --- | --- |
-| **Fix** | The rule identified a condition to correct. Read the suggestion and update the configuration manually. |
-| **Review** | Inspect the case before deciding whether a change is appropriate. For example, an empty connected file may be intentional. |
-
-`Fix` describes the recommended action; the tool does not perform it. Several locations in one finding identify the files involved in the same condition. Several rules may report independent issues on the same file.
+The JSON report records `action` as `Fix` or `Review` for the whole rule.
+`Review` is used for PLACE-6, PLACE-10, PLACE-13, SEC-3, VAL-4, and TPL-1.
+The same Review value applies to PLACE-11, INT-5, VAL-1, VAL-3, VAL-5, VAL-6,
+VAL-7, VAL-8, VAL-9, VAL-10, TPL-8, TPL-9, and TPL-16 when those rules emit findings.
+Every other rule writes `Fix`.
+A skipped check and a rule that did not finish stay `Review`.
+The HTML report does not show that field.
+Each open HTML rule card explains the rule under its name.
+The card then says whether changing the findings affects Effective Set generation.
+The tool does not perform the recommended change.
+Several locations in one finding identify the files involved in the same condition.
+Several rules may report independent issues on the same file.
 
 When several parameters share the same files, scope, and action, they appear in one finding.
 The issue names every parameter, and each file appears once.
 A PLACE-2 finding still names every repeated key, and each key remains a separate removal.
-A PLACE-1 move to a repository ParameterSet stays Review while PLACE-12 also names that key.
+A PLACE-1 move to a repository ParameterSet still waits while PLACE-12 also names that key.
 
 Discovery and parsing skip notes always go to **stderr**, even without `--console`.
 With `--console`, findings go to **stdout**. A skipped input may not have been checked fully.
@@ -282,8 +301,20 @@ It does not mean that every file in the repository was validated.
 
 Every successful check writes a self-contained HTML report, including runs with no findings.
 The header and browser tab title show the repository's root folder name, without its full local path.
+Below the heading, the page says that the report lists findings from a check of an EnvGene
+configuration repository and links to the EnvGene Configuration Standard
+<https://github.com/Netcracker/qubership-envgene/blob/main/docs/configuration-standard.md>.
 The page works offline and uses collapsible sections for rules with findings.
-Each finding lists its files, issue, action, and fix suggestion.
+Each open section shows FILE, ISSUE, and FIX SUGGESTION as columns.
+The collapsed heading shows how many findings the section holds.
+An open card then explains the rule in a few sentences, under the rule name.
+The card then states the Effective Set effect of changing those findings.
+PLACE-6, PLACE-10, PLACE-13, SEC-3, VAL-4, and TPL-1 say that changing the values
+affects Effective Set generation, and that you should study the findings and decide yourself.
+Every other implemented rule says the findings do not affect the Effective Set
+and that the suggested values can be changed automatically.
+The page uses the full window width. Long paths, issues, and suggestions wrap inside their column.
+On a narrow screen the same fields stack for reading.
 The HTML report does not display the finding type.
 A report with no findings displays `No findings` when no sources were skipped.
 Skipped checks appear in a visible `Incomplete checks` section. A skip-only report says
@@ -318,7 +349,7 @@ Messages are plain text, without HTML escaping. The file uses two-space indentat
 | `rule_title` | String | Rule title shown in the HTML heading, without the ID prefix. |
 | `files` | Array of strings | All affected locations as `path:line:column`. Paths inside the checked repository are relative, with `/` separators. |
 | `issue` | String | Description of the finding. |
-| `action` | String | Recommended action: `Fix` or `Review`. |
+| `action` | String | Rule action: `Fix` or `Review`. Skipped checks and unfinished rules stay `Review`. |
 | `fix_suggestion` | String | Recommendation for resolving or reviewing the finding. |
 
 The following example uses synthetic repository paths:
@@ -354,32 +385,32 @@ files.
 
 The table lists the 24 rules enabled by default. Each link opens the processing algorithm and its coverage limits.
 
-| Rule                                                                         | Checks                                                                                                                 | Severity / action                         |
+| Rule                                                                         | Checks                                                                                                                 | Severity / JSON action                    |
 |------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|-------------------------------------------|
-| [PLACE-2](/supplementary-tools/envgene-linter/docs/algorithms/place2.md)     | A repeated value can be removed while preserving all known local selected consumers                                    | Warning / Fix or Information / Review     |
+| [PLACE-2](/supplementary-tools/envgene-linter/docs/algorithms/place2.md)     | A repeated value can be removed while preserving all known local selected consumers                                    | Warning or Information / Fix              |
 | [PLACE-3](/supplementary-tools/envgene-linter/docs/algorithms/place3.md)     | A selected Cloud Passport is outside the cluster layer                                                                 | Warning / Fix                             |
 | [PLACE-4](/supplementary-tools/envgene-linter/docs/algorithms/place4.md)     | Cloud Passport contract keys occur in selected ParameterSets                                                           | Warning / Fix                             |
-| [PLACE-6](/supplementary-tools/envgene-linter/docs/algorithms/place6.md)     | Connected pipeline and end-to-end ParameterSets bind to a target other than Cloud                                      | Warning / Fix                             |
+| [PLACE-6](/supplementary-tools/envgene-linter/docs/algorithms/place6.md)     | Connected pipeline and end-to-end ParameterSets bind to a target other than Cloud                                      | Warning / Review                          |
 | [PLACE-7](/supplementary-tools/envgene-linter/docs/algorithms/place7.md)     | A connected ParameterSet reference is shared across deploy, end-to-end, or technical categories in an environment      | Warning / Fix                             |
-| [PLACE-8](/supplementary-tools/envgene-linter/docs/algorithms/place8.md)     | Connected or used ParameterSets, resource profiles or credentials are empty                                            | Information / Review                      |
+| [PLACE-8](/supplementary-tools/envgene-linter/docs/algorithms/place8.md)     | Connected or used ParameterSets, resource profiles or credentials are empty                                            | Information / Fix                         |
 | [PLACE-9](/supplementary-tools/envgene-linter/docs/algorithms/place9.md)     | Used passport ambiguity, multiple passports per cluster role, and passport/companion placement                         | Warning / Fix                             |
-| [PLACE-10](/supplementary-tools/envgene-linter/docs/algorithms/place10.md)   | Connected entities are outside their type's standard directory                                                         | Warning / Fix or Warning / Review         |
-| [PLACE-12](/supplementary-tools/envgene-linter/docs/algorithms/place12.md)   | Equal selected values across environments using one template identity, as candidates for template defaults             | Information / Review                      |
-| [PLACE-13](/supplementary-tools/envgene-linter/docs/algorithms/place13.md)   | A deploy parameter stays where every reached application accepts it                                                    | Warning / Fix or Warning / Review         |
+| [PLACE-10](/supplementary-tools/envgene-linter/docs/algorithms/place10.md)   | Connected entities are outside their type's standard directory                                                         | Warning / Review                          |
+| [PLACE-12](/supplementary-tools/envgene-linter/docs/algorithms/place12.md)   | Equal selected values across environments using one template identity, as candidates for template defaults             | Information / Fix                         |
+| [PLACE-13](/supplementary-tools/envgene-linter/docs/algorithms/place13.md)   | A deploy parameter stays where every reached application accepts it                                                    | Warning / Review                          |
 | [SEC-1](/supplementary-tools/envgene-linter/docs/algorithms/sec1.md)         | Literal values in secret-named parameters of connected ParameterSets and supported Cloud/Namespace objects             | Warning / Fix                             |
-| [SEC-3](/supplementary-tools/envgene-linter/docs/algorithms/sec3.md)         | Credential references in runtime parameters and ParameterSets selected through technical bindings                      | Warning / Fix                             |
-| [SEC-4](/supplementary-tools/envgene-linter/docs/algorithms/sec4.md)         | Named user/password pairs reference different Credential IDs                                                           | Information / Review                      |
-| [SEC-5](/supplementary-tools/envgene-linter/docs/algorithms/sec5.md)         | Protection of connected secret candidates, supported references, and selected Credential sources                       | Warning / Fix or Information / Review     |
-| [INT-2](/supplementary-tools/envgene-linter/docs/algorithms/int2.md)         | Every supported connected reference resolves to an object in its applicable context                                    | Warning / Fix or Information / Review     |
+| [SEC-3](/supplementary-tools/envgene-linter/docs/algorithms/sec3.md)         | Credential references in runtime parameters and ParameterSets selected through technical bindings                      | Warning / Review                          |
+| [SEC-4](/supplementary-tools/envgene-linter/docs/algorithms/sec4.md)         | Named user/password pairs reference different Credential IDs                                                           | Information / Fix                         |
+| [SEC-5](/supplementary-tools/envgene-linter/docs/algorithms/sec5.md)         | Protection of connected secret candidates, supported references, and selected Credential sources                       | Warning or Information / Fix              |
+| [INT-2](/supplementary-tools/envgene-linter/docs/algorithms/int2.md)         | Every supported connected reference resolves to an object in its applicable context                                    | Warning or Information / Fix              |
 | [INT-3](/supplementary-tools/envgene-linter/docs/algorithms/int3.md)         | A used reference name is defined at multiple environment, cluster, or repository scopes                                | Warning / Fix                             |
-| [INT-4](/supplementary-tools/envgene-linter/docs/algorithms/int4.md)         | No reference to a recognized authored entity was found in available local sources                                      | Information / Review                      |
-| [NAME-2](/supplementary-tools/envgene-linter/docs/algorithms/name2.md)       | A selected entity's filename stem differs from its `name` field                                                        | Warning / Fix                             |
+| [INT-4](/supplementary-tools/envgene-linter/docs/algorithms/int4.md)         | No reference to a recognized authored entity was found in available local sources                                      | Information / Fix                         |
+| [NAME-2](/supplementary-tools/envgene-linter/docs/algorithms/name2.md)       | A selected entity's filename stem differs from its `name` field                                                        | Warning or Information / Fix              |
 | [NAME-8](/supplementary-tools/envgene-linter/docs/algorithms/name8.md)       | A used default Cloud Passport or its selected companion has a noncanonical filename                                    | Warning / Fix                             |
 | [VAL-4](/supplementary-tools/envgene-linter/docs/algorithms/val4.md)         | Connected ParameterSet values contain JSON collections or YAML block collections encoded as strings                    | Warning / Review                          |
-| [TPL-1](/supplementary-tools/envgene-linter/docs/algorithms/tpl1.md)         | Jinja in active YAML outside supported descriptor fields, or ambiguous template syntax                                 | Warning / Fix or Information / Review     |
-| [TPL-4](/supplementary-tools/envgene-linter/docs/algorithms/tpl4.md)         | Potentially optional Jinja references without recognized presence protection                                           | Information / Review                      |
-| [TPL-6](/supplementary-tools/envgene-linter/docs/algorithms/tpl6.md)         | Prohibited Jinja statements and loop sources, with filters and raw blocks allowed                                      | Warning / Fix or Information / Review     |
-| [TPL-11](/supplementary-tools/envgene-linter/docs/algorithms/tpl11.md)       | A literal repeats a derived value, including a copied environment name or public host                                  | Warning / Fix                             |
+| [TPL-1](/supplementary-tools/envgene-linter/docs/algorithms/tpl1.md)         | Jinja in active YAML outside supported descriptor fields, or ambiguous template syntax                                 | Warning or Information / Review           |
+| [TPL-4](/supplementary-tools/envgene-linter/docs/algorithms/tpl4.md)         | Potentially optional Jinja references without recognized presence protection                                           | Information / Fix                         |
+| [TPL-6](/supplementary-tools/envgene-linter/docs/algorithms/tpl6.md)         | Prohibited Jinja statements and loop sources, with filters and raw blocks allowed                                      | Warning or Information / Fix              |
+| [TPL-11](/supplementary-tools/envgene-linter/docs/algorithms/tpl11.md)       | A literal repeats a derived value, including a copied cluster endpoint or service address                              | Warning / Fix                             |
 
 Four rules are implemented but disabled by default:
 [PLACE-1](/supplementary-tools/envgene-linter/docs/algorithms/place1.md),
@@ -399,7 +430,8 @@ Environments must use the same literal `envTemplate.name` and artifact name befo
 At least `N - floor(N/4)` bound consumers in the target/category scope must share the value. The recommendation
 names every other consumer and leaves its instance value in place. Two or three consumers must all agree.
 Application scopes stay separate. Whole-file relocation still requires every participant to agree.
-Candidates retain Review; a shared value does not prove that moving it preserves template consumers.
+JSON writes `action` as `Fix` for PLACE-12.
+A shared value still does not prove that moving it preserves template consumers.
 Selected-input uncertainty blocks candidates.
 
 One finding groups common values from the same selected ParameterSet sources and parameter scope.
@@ -538,7 +570,8 @@ Except for INT-4, TPL-1, TPL-4, TPL-6, and TPL-11, checks apply only to entities
 
 Except for INT-4, TPL-1, TPL-4, TPL-6, and TPL-11, unreferenced names do not produce findings.
 TPL-1 independently checks YAML under `templates/`, `environments/`, and `configuration/`.
-It ignores YAML comments and allows `.j2` files regardless of their directory.
+It ignores YAML comments and allows `.j2` files regardless of their directory, including under `environments/`.
+Jinja in a `.yml` or `.yaml` file remains a finding.
 It allows generator-rendered descriptor fields and marks ambiguous Helm or application placeholders for Review.
 See [TPL-1](/supplementary-tools/envgene-linter/docs/algorithms/tpl1.md) for the field exceptions and file scope.
 TPL-4 and TPL-6 inspect `.j2` files under `templates/` and generator-rendered descriptor fields without bindings.
@@ -546,12 +579,24 @@ TPL-4 reviews source protection without proving that an input is absent. TPL-6 d
 TPL-6 compatibility checks also inspect potential legacy expressions in configuration YAML.
 TPL-11 checks `templates/` and `configuration/` for a literal derived value.
 When the repository has environments, the literal must equal a `current_env` value from those environments.
-Inside `deployParameters`, a matching calculator macro is reported on that macro's own key.
+The match uses the value on any key. When the template folder matches an `envTemplate.artifact` name,
+only those environments supply the compared values. A ParameterSet name, an Application Definition name,
+a Resource Profile baseline, a Template Descriptor `parent`, and `deployPostfix` stay silent.
+Inside `deployParameters`, a matching calculator macro is reported on any key.
+A literal `CLOUD_API_PORT` in that block stays silent.
 Pass `--template-repo` to read the template from another repository.
-Instance objects are checked without that option.
-A repeated environment name and a `deployParameters` copy of the cluster public host are findings there.
-The public-host hint is `Replace it with ${CLOUD_PUBLIC_HOST}, which contains **host**.`
-A parameter set shared by clouds with different public hosts keeps the concrete host.
+On an instance repository, TPL-11 checks ParameterSets named in `envSpecificParamsets`
+without that option. The Cloud Passport stays a source of macro values and is not a finding target.
+A copied cluster endpoint or service address is a finding there.
+A whole ParameterSet value that equals this environment's name points at `{{ current_env.name }}`.
+A `.yml` or `.yaml` ParameterSet must become `.yml.j2` or `.yaml.j2` before that Jinja macro can render.
+A deploy value that contains a cluster or service macro value inside a longer string points at the
+same value with that part replaced by the macro.
+A copied cluster API port stays silent. TPL-11 does not suggest `${CLOUD_API_PORT}`.
+The hint names the macro and the value it contains, for example
+`Replace it with ${CLOUD_PUBLIC_HOST}, which contains **host**.`
+A parameter set shared by clouds with different values for a macro keeps the concrete literal.
+A ParameterSet shared by environments with different names keeps the concrete environment name.
 Use `-i`, or run the command from the instance repository root.
 A value that already reads the generation context stays silent.
 Root GSF/CI `description_template*.yml` or `.yaml` files are excluded.

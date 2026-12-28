@@ -74,7 +74,7 @@ Hint: `Use a separate ParameterSet for each category, even when the parameter va
 Console and HTML use catalog description `One category per ParameterSet`, after
 PLACE-6 and before PLACE-8. The empty block is `PLACE-7
 No findings`; HTML displays
-all locations with Warning / Fix chips. These warnings alone retain exit code 0.
+all locations, the issue, and the suggestion. These warnings alone retain exit code 0.
 Other rules may report the same reference independently. Configuration is unchanged.
 
 ## Error handling

@@ -43,6 +43,7 @@ retain their original tree. TPL-6 always receives the original tree.
 ## Output and limits
 
 Emit one Information / Review finding per physical file and line, at column 1.
+JSON writes `action` as `Fix` for every TPL-4 finding.
 For descriptors, identify the selected scalar opening line because YAML quoting and folding can change line counts.
 Messages do not include source names or values. The finding states that presence protection was not recognized,
 not that generation necessarily fails. Read, syntax, and analysis recursion failures produce located skip diagnostics

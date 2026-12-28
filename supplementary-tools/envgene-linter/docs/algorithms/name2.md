@@ -72,7 +72,8 @@ The result is a list of `NAME-2` findings with these exact diagnostic templates:
 
 `filename` is the basename including its extension. The catalog description is
 `Filename stem must equal the name field`. Console output includes the location,
-severity, message and hint; HTML shows that location and the finding's type/action.
+severity, message and hint; HTML shows that location, the issue, and the suggestion.
+JSON writes `action` as `Fix` for every NAME-2 finding.
 An empty block is `NAME-2` followed by `No findings`.
 
 ## Error handling

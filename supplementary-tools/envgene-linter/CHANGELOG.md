@@ -1,5 +1,6 @@
 # EnvGene Linter changelog
 
+- [1.2.10](#1210)
 - [1.2.9](#129)
 - [1.2.8](#128)
 - [1.2.7](#127)
@@ -22,6 +23,65 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.10
+
+- On an instance repository, TPL-11 checks ParameterSets named in
+  `envSpecificParamsets`.
+  The Cloud Passport stays a source of macro values and is not a finding target.
+  Generated Tenant, Cloud, Namespace, and Application objects stay outside
+  that instance check.
+  ParameterSets named in `envSpecificE2EParamsets` and
+  `envSpecificTechnicalParamsets` stay silent.
+  A whole ParameterSet value that equals this environment's name points at
+  `{{ current_env.name }}`. A `.yml` or `.yaml` file must become `.yml.j2` or
+  `.yaml.j2` before that Jinja macro can render.
+- On an instance repository, TPL-11 also points a copied cluster API host,
+  private host, or protocol at `${CLOUD_API_HOST}`,
+  `${CLOUD_PRIVATE_HOST}`, or `${CLOUD_PROTOCOL}`.
+  The hint names the value that macro contains.
+- TPL-11 does not suggest `${CLOUD_API_PORT}`.
+  A copied cluster API port stays as written, because the same port is
+  reused by other parameters.
+- TPL-11 skips a `clusterUrl` whose port is not a number and continues
+  with the rest of the repository.
+- On an instance repository, TPL-11 also replaces a cluster or service
+  macro value inside a longer deploy value with that macro.
+  The hint shows the rewritten value. The longest matching value wins.
+- On an instance repository, TPL-11 also points a copied DBaaS API or
+  aggregator address at `${API_DBAAS_ADDRESS}` or
+  `${DBAAS_AGGREGATOR_ADDRESS}` when the Cloud Passport has a `dbaas`
+  section. The hint names the value that macro contains.
+- On an instance repository, TPL-11 also points a copied MaaS, Vault, or
+  Consul address at `${MAAS_INTERNAL_ADDRESS}`, `${MAAS_EXTERNAL_ROUTE}`,
+  `${VAULT_ADDR}`, `${PUBLIC_VAULT_URL}`, `${CONSUL_URL}`, or
+  `${CONSUL_PUBLIC_URL}` when that integration is enabled. The hint names
+  the value that macro contains.
+- TPL-1 allows Jinja in a `.j2` file, including a `.j2` file in an instance
+  repository. A `.j2` ParameterSet, Cloud Passport, or named entity is not
+  reported as an incomplete check. Jinja in a `.yml` or `.yaml` file remains a
+  finding. The hint asks to rename that file to `.yml.j2` or `.yaml.j2`.
+- The HTML report shows FILE, ISSUE, and FIX SUGGESTION as columns.
+  The page uses the window width. On a narrow screen the same fields stack.
+  The HTML report does not show ACTION.
+  Each open rule card says whether changing those findings affects Effective Set generation.
+  An open rule card also explains the rule in a few sentences, under the rule name.
+  Below the heading, the page says that the report lists findings from a check of an
+  EnvGene configuration repository and links to the EnvGene Configuration Standard.
+- JSON writes `action` as `Review` for PLACE-6, PLACE-10, PLACE-13, SEC-3, VAL-4, and TPL-1.
+  The same Review action applies to PLACE-11, INT-5, VAL-1, VAL-3, VAL-5, VAL-6, VAL-7, VAL-8,
+  VAL-9, VAL-10, TPL-8, TPL-9, and TPL-16 when those rules later emit findings.
+  Every other rule writes `Fix`.
+  A skipped check and a rule that did not finish stay `Review`.
+- On a template, TPL-11 compares a derived literal on any key under `templates/`
+  and `configuration/`. The match uses the value, not the key name.
+  When the template folder matches an `envTemplate.artifact` name, only those
+  environments supply the compared values.
+  A ParameterSet name, an Application Definition name, a Resource Profile
+  baseline, a Template Descriptor `parent`, and `deployPostfix` stay silent.
+  A Cloud template `name` and a Tenant template `name` are findings when they
+  repeat the cloud name or the tenant name.
+  A cluster host inside a longer template value is replaced in place.
 
 ## 1.2.9
 
