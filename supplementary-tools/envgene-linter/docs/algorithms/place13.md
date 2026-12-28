@@ -84,7 +84,9 @@ Reports list it in that same place.
 
 ## Result
 
-Findings are Warning. The action is Fix when the suggestion names a destination, and Review when the reader must choose or confirm.
+Findings are Warning. The rule records Fix when the suggestion names a destination,
+and Review when the reader must choose or confirm.
+JSON writes `action` as `Review` for every PLACE-13 finding.
 
 The report keeps PLACE-13 after PLACE-4 and before PLACE-12.
 HTML and JSON use the same order.

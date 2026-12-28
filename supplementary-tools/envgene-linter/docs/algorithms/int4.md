@@ -8,7 +8,8 @@
 Design: [INT-4 specification](/supplementary-tools/envgene-linter/docs/superpowers/specs/2026-09-24-int4-design.md).
 
 INT-4 reports recognized authored entities for which no reference was found in available local sources.
-Every finding is Information / Review. The rule does not establish that removal is safe or delete anything.
+Every finding is Information / Review. JSON writes `action` as `Fix` for every INT-4 finding.
+The rule does not establish that removal is safe or delete anything.
 It runs after INT-3 and is enabled by default.
 
 ## Candidate scope

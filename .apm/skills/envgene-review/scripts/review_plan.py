@@ -5,8 +5,8 @@ import subprocess
 import sys
 from pathlib import PurePosixPath
 
-AXES = ["spec", "design", "correctness", "tests", "security", "compat", "rules", "docs"]
-TIE_ORDER = ["correctness", "spec", "tests", "security", "compat", "design", "rules", "docs"]
+AXES = ["spec", "design", "correctness", "tests", "security", "compat", "perf", "rules", "docs"]
+TIE_ORDER = ["correctness", "spec", "tests", "security", "compat", "perf", "design", "rules", "docs"]
 AXIS_KINDS = {
     "spec": {"code", "tests", "contracts"},
     "design": {"code", "tests", "contracts"},
@@ -14,6 +14,7 @@ AXIS_KINDS = {
     "tests": {"code", "tests"},
     "security": {"code", "tests", "contracts"},
     "compat": {"code", "contracts"},
+    "perf": {"code", "contracts"},
     "rules": {"code", "tests"},
     "docs": {"docs", "openspec"},
 }
@@ -26,10 +27,30 @@ INTENT_KEYWORDS = {
     "compat": r"schema|migrat|backward|breaking|deprecat|upgrade|\bbump",
     "correctness": r"\bbug|crash|regress|incorrect|wrong",
     "tests": r"flaky|hermetic|coverage",
+    "perf": r"\bperf\b|performance|latency|throughput|\bslow(er|down|ness)?\b|\bfaster\b|concurrency",
 }
-INTENT_PREFIXES = {"fix": "correctness", "feat": "spec", "test": "tests", "docs": "docs", "refactor": "rules"}
+INTENT_PREFIXES = {
+    "fix": "correctness", "feat": "spec", "test": "tests", "docs": "docs", "refactor": "rules", "perf": "perf",
+}
 ERROR_HANDLING_RE = re.compile(r"\bexcept\b|\bcatch\s*\(|\braise\b|\bthrow\b|sys\.exit\(|\bfinally\b")
 INTERFACE_RE = re.compile(r"add_argument\(|@Option\(|@Parameter\(|getenv\(|environ\[|environ\.get\(")
+ENV_NAME_RE = re.compile(r"""(?:getenv\(|environ\[|environ\.get\()\s*["']([A-Z][A-Z0-9_]+)["']""")
+# Calls to a registry or another external system, and the sessions and clients that make them.
+NETWORK_RE = re.compile(
+    r"\brequests\.|\.(get|head|post|put)\(\s*(url|resource_url|f?[\"']https?)|requests\.Session\(|ClientSession\(|"
+    r"aiohttp|urlopen|iter_content|\b(response|resp)\.(content|read)\b|build_provider|ArtifactFinder|"
+    r"download_artifact|search_artifacts|boto3\.client"
+)
+CONCURRENCY_RE = re.compile(
+    r"ThreadPoolExecutor|ProcessPoolExecutor|max_workers|asyncio\.gather|TaskGroup|TCPConnector|Semaphore|"
+    r"limit_per_host|pool_maxsize|max_connections|"
+    r"\b[A-Z][A-Z0-9_]*(_WORKERS|_CONCURRENCY|_POOL_SIZE|CONNECTION_LIMIT|CONNECTIONS_LIMIT|_PARALLELISM)\b"
+)
+CLIENT_LIBRARY_RE = re.compile(
+    r"qubership-pipelines-common-library|\brequests\b|aiohttp|urllib3|httpx|boto3|google-cloud", re.IGNORECASE
+)
+CODE_GLOBS = ["*.py", "*.java", "*.groovy", "*.sh"]
+DOC_GLOBS = ["*.md"]
 JSON_KEY_RE = re.compile(r'^\s*"([^"]+)"\s*:')
 YAML_KEY_RE = re.compile(r"^\s*-?\s*([\w.$-]+)\s*:")
 DEPENDENCY_FILES = {"requirements.txt", "pyproject.toml", "pom.xml", "package.json", "Dockerfile"}
@@ -89,8 +110,49 @@ def removed_keys(lines, key_re):
     return sorted(removed - added)
 
 
-def risk_signals(files, base, head):
+def env_read_re(name):
+    """A read of the environment variable `name`: getenv or environ in Python and Java, env.NAME in Groovy,
+    $NAME or ${NAME} in shell."""
+    quoted = rf"""(?:getenv\(|environ\[|environ\.get\()\s*["']{name}["']"""
+    return re.compile(rf"{quoted}|\benv\.{name}\b|\$\{{?{name}\b")
+
+
+def mentioned_in(name, head, globs):
+    """Files of `head` matching `globs` that name `name`, as a whole word."""
+    out = subprocess.run(["git", "grep", "-l", "-w", "-e", name, head, "--", *globs],
+                         capture_output=True, text=True, check=False).stdout
+    return sorted({line.split(":", 1)[1] for line in out.splitlines() if ":" in line})
+
+
+def read_in(name, head, globs):
+    """Files of `head` matching `globs` that read the environment variable `name`. A constant, a comment or a test
+    that only names it does not count: `TCP_CONNECTION_LIMIT = 100` is not a read."""
+    pattern = env_read_re(name)
+    return [path for path in mentioned_in(name, head, globs)
+            if pattern.search(subprocess.run(["git", "show", f"{head}:{path}"], capture_output=True, text=True,
+                                             check=False).stdout)]
+
+
+def orphaned_env_vars(files, base, head):
+    """Environment variables a removed line read that no code of `head` reads any more."""
+    removed = set()
+    for f in files:
+        if f["kind"] == "code" and not f["skipped"]:
+            removed |= {m.group(1) for sign, text in changed_lines(base, head, f["path"]) if sign == "-"
+                        for m in ENV_NAME_RE.finditer(text)}
     signals = []
+    for name in sorted(removed):
+        if read_in(name, head, CODE_GLOBS):
+            continue
+        docs = mentioned_in(name, head, DOC_GLOBS)
+        where = f"; still documented in: {', '.join(docs[:5])}" if docs else ""
+        signals.append({"axis": "compat", "weight": 40, "force": True, "path": "-",
+                        "signal": f"environment variable {name} no longer read at head{where}"})
+    return signals
+
+
+def risk_signals(files, base, head):
+    signals = orphaned_env_vars(files, base, head)
     for f in files:
         if f["skipped"] or f["kind"] not in {"code", "contracts"}:
             continue
@@ -125,7 +187,30 @@ def risk_signals(files, base, head):
                         "signal": f"YAML keys removed: {keys}",
                     }
                 )
+        if f["kind"] == "contracts" and (name in DEPENDENCY_FILES or name.startswith("requirements")):
+            libraries = sorted({m.group(0).lower() for _, text in lines for m in [CLIENT_LIBRARY_RE.search(text)] if m})
+            if libraries:
+                signals.append(
+                    {
+                        "axis": "perf",
+                        "weight": 40,
+                        "force": True,
+                        "path": path,
+                        "signal": f"client library changed: {libraries}",
+                    }
+                )
         if f["kind"] == "code":
+            concurrency = sum(1 for _, text in lines if CONCURRENCY_RE.search(text))
+            if concurrency:
+                signals.append(
+                    {
+                        "axis": "perf",
+                        "weight": 40,
+                        "force": True,
+                        "path": path,
+                        "signal": f"concurrency changed: {concurrency} lines",
+                    }
+                )
             interface = sum(1 for _, text in lines if INTERFACE_RE.search(text))
             if interface:
                 signals.append(
@@ -220,6 +305,13 @@ def score_axes(files, base, head, change_dir):
         for sign, text in changed_lines(base, head, f["path"])
         if sign == "+" and SECURITY_RE.search(text)
     )
+    network_hits = sum(
+        1
+        for f in files
+        if not f["skipped"] and f["kind"] == "code"
+        for _, text in changed_lines(base, head, f["path"])
+        if NETWORK_RE.search(text) or CONCURRENCY_RE.search(text)
+    )
     dependency_lines = sum(
         f["lines"] for f in files if PurePosixPath(f["path"]).name in DEPENDENCY_FILES or "requirements" in f["path"]
     )
@@ -231,6 +323,7 @@ def score_axes(files, base, head, change_dir):
         "tests": tests + (code if tests == 0 else 0),
         "security": security_hits * 5 + dependency_lines,
         "compat": lines_by_kind.get("contracts", 0),
+        "perf": network_hits * 10,
         "rules": (code + tests) // 4,
         "docs": lines_by_kind.get("docs", 0),
     }

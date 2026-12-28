@@ -42,7 +42,7 @@ def test_paramset_stem_strips_yaml_and_j2():
     assert paramset_stem(Path("foo.yaml")) == "foo"
 
 
-def test_jinja_paramset_is_skipped_not_loaded(repo):
+def test_jinja_paramset_is_indexed_without_a_skip_note(repo):
     repo.env("c", "e")
     path = repo.root / "environments" / "c" / "e" / "Inventory" / "parameters"
     path.mkdir(parents=True, exist_ok=True)
@@ -51,7 +51,7 @@ def test_jinja_paramset_is_skipped_not_loaded(repo):
     env = index.clusters["c"].environments[0]
     assert env.paramsets[0].is_jinja is True
     assert env.paramsets[0].loaded is None
-    assert index.skipped
+    assert index.skipped == []
 
 
 def test_non_utf8_paramset_is_skipped_not_crash(repo):

@@ -30,14 +30,16 @@ degraded review rather than none. Name the models used in the ledger row.
      --change openspec/changes/<id> --max-lines 400 > /tmp/review-plan.json
    ```
 
-   The script picks the minimum set of main axes (`minimum_axes`) from the eight of `references/axes.md`:
+   The script picks the minimum set of main axes (`minimum_axes`) from the nine of `references/axes.md`:
    - **Volume:** changed lines per kind of file (code, tests, contracts, docs), scenarios and contracts of the change.
    - **Risk signals** (`risk_signals`): JSON or YAML keys removed, `required` changed, CLI arguments or environment
-     variables changed (each forces `compat`); changed error handling (adds to `correctness`).
+     variables changed, an environment variable that the head no longer reads (each forces `compat`); changed error
+     handling (adds to `correctness`); changed concurrency or a changed client library version (each forces
+     `perf`).
    - **Intent** (`intent`): commit messages, branch name, Why of `proposal.md`. A keyword forces its axis to the top (a
      security fix puts `security` first); the commit type (`fix:`, `feat:`, ...) lifts its axis right below.
    - An axis is main when it is forced, or when its score is at least `--min-score` (40) and at least `--relative`
-     (0.25) of the top score. The number of main axes follows the change, from one to eight.
+     (0.25) of the top score. The number of main axes follows the change, from one to nine.
 
 4. **Planner.** Dispatch `envgene-review-planner` (`.claude/agents/envgene-review-planner.md`, `strong` tier, see Models) in a
    fresh context with the change folder, BASE, HEAD and `/tmp/review-plan.json`. It reads what the change means and

@@ -142,7 +142,6 @@ def _load_place8_entity(
             error=paramset.error,
         )
     if _is_jinja(path):
-        skipped.append(f"{path}: jinja {kind} skipped")
         return NamedEntityFile(path=path, stem=stem, kind=kind, is_jinja=True)
     try:
         loaded = load(path)
@@ -192,7 +191,6 @@ def _load_named_entities(root: Path, skipped: list[str], scope: SourceScope) -> 
             seen.add(resolved)
             stem = paramset_stem(path)
             if _is_jinja(path):
-                skipped.append(f"{path}: jinja named entity skipped")
                 files.append(NamedEntityFile(path=path, stem=stem, kind=kind, is_jinja=True))
                 continue
             try:
@@ -211,7 +209,6 @@ def _load_paramset(
 ) -> ParamsetFile:
     stem = paramset_stem(path)
     if path.suffix == '.j2':
-        skipped.append(f"{path}: jinja ParameterSet skipped")
         return ParamsetFile(path=path, layer=layer, stem=stem, cluster=cluster, env=env, is_jinja=True)
     try:
         loaded = load(path)
@@ -296,7 +293,6 @@ def _load_passport(
     if scope.is_generated(path):
         return PassportFile(path, stem, cluster, env, error="generated output is context only")
     if _is_jinja(path):
-        skipped.append(f"{path}: jinja Cloud Passport skipped")
         return PassportFile(path=path, stem=stem, cluster=cluster, env=env, is_jinja=True)
     try:
         loaded = load(path)
