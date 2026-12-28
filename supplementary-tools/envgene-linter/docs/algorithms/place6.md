@@ -56,6 +56,7 @@ without reading ParameterSet payloads or rewriting `env_definition.yml`.
 The returned list contains `PLACE-6` findings with severity `warning`, issue type
 `Warning`, action `Fix`, the target as written as `key`, and `<cluster>/<env>` as
 `scope`. Each has one location at the target key in `env_definition.yml`; `related` is empty.
+JSON writes `action` as `Review` for every PLACE-6 finding.
 
 Message: `{target} is not the Cloud; pipeline ParameterSets must bind under envSpecificE2EParamsets.cloud.`
 

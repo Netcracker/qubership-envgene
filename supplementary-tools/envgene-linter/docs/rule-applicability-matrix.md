@@ -58,6 +58,12 @@ The [connection algorithm](/supplementary-tools/envgene-linter/docs/algorithms/c
 INT-4 also catalogs recognized unconnected candidates.
 TPL-1, TPL-4, TPL-6, and TPL-11 select sources without instance bindings.
 TPL-11 also reads `current_env` values from environments when the repository has them.
+On a template, the match uses the value on any key under `templates/` and `configuration/`.
+When the template folder matches an `envTemplate.artifact` name, only those environments supply the compared values.
+On an instance repository, TPL-11 findings stay on ParameterSets named in `envSpecificParamsets`.
+A whole value that equals this environment's name points at `{{ current_env.name }}`.
+A `.yml` or `.yaml` ParameterSet must become `.yml.j2` or `.yaml.j2` before that Jinja macro can render.
+The Cloud Passport stays a source of macro values and is not a finding target.
 The [object reference](/docs/envgene-objects.md) defines the object types named in the tables.
 
 All checks follow the [authored configuration scope](/supplementary-tools/envgene-linter/docs/algorithms/source-scope.md).
@@ -172,9 +178,11 @@ while incomplete or uncertain passport lookups receive Review.
 | [TPL-1][tpl-1]   | On      | Check Jinja in YAML under templates/, environments/, and configuration/.                      |
 | [TPL-4][tpl-4]   | On      | Review potentially optional Jinja references without recognized presence protection.          |
 | [TPL-6][tpl-6]   | On      | Check Jinja statements, loop sources, and compatibility with the applicable EnvGene renderer. |
-| [TPL-11][tpl-11] | On      | Reject a derived literal, including a copied environment name or public host.                 |
+| [TPL-11][tpl-11] | On      | Reject a derived literal, including a copied cluster endpoint or service address.             |
 
 TPL-1 ignores YAML comments and accepts `.j2` files regardless of their directory.
+A `.j2` file with Jinja is not an incomplete check.
+Jinja in a `.yml` or `.yaml` file asks to rename that file to `.yml.j2` or `.yaml.j2`.
 Ordinary YAML environment template descriptors under `templates/env_templates/` select inputs for generation.
 Their [supported fields](/supplementary-tools/envgene-linter/docs/algorithms/tpl1.md#descriptor-fields) allow active Jinja.
 TPL-4 and TPL-6 statement checks inspect `.j2` sources under `templates/` and values in those supported fields.
@@ -186,15 +194,25 @@ Root `description_template*.yml` and `description_template*.yaml` files are excl
 The linter does not render templates or execute filters or lookups.
 TPL-11 reads a separate template repository when `--template-repo` is set.
 TPL-11 still checks instance macros when that option is omitted.
-A repeated environment name, and a copied cluster public host in `deployParameters`, are findings.
-A parameter set shared by clouds with different public hosts keeps the concrete host.
+A copied cluster endpoint or service address in a deploy ParameterSet is a finding.
+A whole ParameterSet value that equals this environment's name points at `{{ current_env.name }}`.
+A `.yml` or `.yaml` ParameterSet must become `.yml.j2` or `.yaml.j2` before that Jinja macro can render.
+A macro value inside a longer deploy value is replaced in place with that macro.
+A copied cluster API port stays silent. TPL-11 does not suggest `${CLOUD_API_PORT}`.
+A parameter set shared by clouds with different values for a macro keeps the concrete literal.
 PLACE-12 uses the same path for source comparisons.
 
 ## Report labels
 
-Execution coverage and recommended action answer different questions.
-`Fix` asks for a configuration change. `Review` asks for human assessment of the reported uncertainty.
-Neither action performs automatic edits or states how much of the repository was inspected.
+Execution coverage and JSON `action` answer different questions.
+JSON writes `action` as `Review` for PLACE-6, PLACE-10, PLACE-13, SEC-3, VAL-4, and TPL-1.
+The same Review value applies to PLACE-11, INT-5, VAL-1, VAL-3, VAL-5, VAL-6, VAL-7, VAL-8,
+VAL-9, VAL-10, TPL-8, TPL-9, and TPL-16 when those rules emit findings.
+Every other rule writes `Fix`.
+A skipped check and a rule that did not finish stay `Review`.
+The HTML report does not show that field.
+Each open HTML rule card says whether changing those findings affects Effective Set generation.
+Neither report performs automatic edits or states how much of the repository was inspected.
 
 | Label or condition | Meaning in the CLI                                                                            |
 |--------------------|-----------------------------------------------------------------------------------------------|

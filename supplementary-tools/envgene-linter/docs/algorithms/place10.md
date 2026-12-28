@@ -14,6 +14,7 @@
 PLACE-10 compares each connected entity's directory with the standard directory for its type.
 Correct placement is silent. Misplaced Shared Template Variables produce **Warning / Review** because the generator
 supports other lookup locations. Other entity types produce **Warning / Fix**.
+JSON writes `action` as `Review` for every PLACE-10 finding.
 The check runs independently of other rules, including PLACE-9.
 
 | Type | Required directory |

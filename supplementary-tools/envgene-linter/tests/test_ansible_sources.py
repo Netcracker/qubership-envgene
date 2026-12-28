@@ -115,7 +115,7 @@ def test_compatibility_is_visible_in_html_json_and_console_without_source(tmp_pa
     result = CliRunner().invoke(main, ['check', str(tmp_path), '--console'])
     assert result.exit_code == 0, result.output
     data = json.loads((tmp_path / 'envgene-linter-report.json').read_text())
-    assert len(data) == 1 and data[0]['rule_id'] == 'TPL-6' and data[0]['action'] == 'Review'
+    assert len(data) == 1 and data[0]['rule_id'] == 'TPL-6' and data[0]['action'] == 'Fix'
     assert data[0]['files'] == ['templates/example.yml.j2:1:1']
     html = (tmp_path / 'envgene-linter-report.html').read_text()
     for output in (result.output, json.dumps(data), html):

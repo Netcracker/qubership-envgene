@@ -19,7 +19,11 @@ Apply the [authored configuration scope](/supplementary-tools/envgene-linter/doc
 Skip directory symlinks and `.git`, `.venv`, `node_modules`, and `__pycache__` subdirectories.
 Use the shared path safety check before reading file links. Other directories and root build metadata are outside scope.
 
-Allow `.j2` files regardless of their directory. TPL-1 does not check template file placement.
+Allow `.j2` files regardless of their directory, including a `.j2` file under `environments/`.
+A `.j2` file with Jinja is not a finding and is not an incomplete check.
+TPL-1 does not check template file placement. Jinja in a `.yml` or `.yaml` file remains a finding,
+except for the generator-rendered descriptor fields below.
+The Fix hint asks to rename that file to `.yml.j2` or `.yaml.j2`.
 For YAML, cache UTF-8 source text by physical path. Record a located skipped check on a read or decoding failure.
 Analyze logical aliases separately to preserve their different descriptor roles.
 
@@ -74,8 +78,9 @@ For exact context names and downstream syntax guards, see
 ## Output
 
 Use Warning / Fix for confirmed Jinja candidates and Information / Review for ambiguous expressions.
-Messages do not copy source values. Fix hints suggest concrete values, supported macros, or generator-processed templates.
-Review hints recommend checking the downstream renderer. No rename, conversion, or template execution occurs.
+JSON writes `action` as `Review` for every TPL-1 finding.
+Messages do not copy source values. A Fix hint asks to rename the YAML file to `.yml.j2` or `.yaml.j2`.
+Review hints recommend checking the downstream renderer. The linter does not rename files or render templates.
 
 Findings retain exit code 0 and are sorted by path, line, and column.
 TPL-1 is enabled after VAL-4 by default. Disable it with `RULE_ENABLED["TPL-1"]` before building the package.
@@ -87,6 +92,7 @@ The [positive example](/supplementary-tools/envgene-linter/testdata/rules/tpl1/o
 and Jinja in a template `.j2` file.
 The [negative example](/supplementary-tools/envgene-linter/testdata/rules/tpl1/not-ok) puts EnvGene Jinja in an instance YAML value
 and a template YAML value. It produces two TPL-1 findings. These are linter fixtures, not complete generation inputs.
+Rule tests also keep an instance `.yml.j2` ParameterSet with `{{ current_env.name }}` silent for TPL-1.
 
 Run from `supplementary-tools/envgene-linter` after installing the package:
 
