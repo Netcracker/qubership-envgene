@@ -50,6 +50,12 @@
                 <artifactId>jackson-databind</artifactId>
                 <version>${jackson.version}</version>
             </dependency>
+            <!-- Overrides the vulnerable version managed by quarkus-bom -->
+            <dependency>
+                <groupId>commons-codec</groupId>
+                <artifactId>commons-codec</artifactId>
+                <version>1.23.0</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
     <dependencies>

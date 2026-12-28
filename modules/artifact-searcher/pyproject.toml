@@ -13,7 +13,7 @@ dependencies = [
     "pydantic==2.13.2",
     "requests==2.32.3",
     "PyYAML==6.0.3",
-    "aiohttp==3.14.3",
+    "aiohttp==3.14.4",
     "boto3==1.39.4",
     "google-auth==2.34.0",
     "qubership-pipelines-common-library==2.1.1",
