@@ -56,12 +56,12 @@ upstream `design.md`; the stage writes `component-design.md` from `proposal.md` 
    `not-in-repo`, stop design, and return the finding to propose/upstream as a wrong-target or component-split problem.
    Do not turn it into an approach. Once every row is `tracked` or `new-in-repo`, map the code paths that handle each
    spec scenario and turn each accepted cost and consequence, from the proposal or the upstream design, into a
-   constraint. What the code does not settle is a question, not an
-   assumption. On a performance-sensitive path (`AGENTS.md`, section Commands, Performance), also read how the code
-   that the change replaces runs: what runs in parallel, its limits and the settings that set them, and the slow
-   work per item (requests, processes, file reads and renders), each with its file:line. That reading is the Base line
-   of the Performance section, and a setting it finds (an environment variable, a pipeline parameter) is a constraint
-   under invariant I-3.
+   constraint. What the code does not settle is a question, not an assumption. There is no diff yet, so apply the rule of
+   a performance-sensitive path (`AGENTS.md`, section Commands, Performance) to the functions of the Work map, and
+   again to each approach of step 4. On such a path, also read how the code that the change replaces runs: what runs
+   in parallel, its limits and the settings that set them, and the slow work per item (requests, processes, file reads
+   and renders), each with its file:line. That reading is the Base line of the Performance section, and a setting it
+   finds (an environment variable, a pipeline parameter) is a constraint under invariant I-3.
 3. **Brainstorm - diverge on HOW.** With the developer, over what the inputs leave open: everything the proposal,
    the specs and an upstream `design.md` decided is a constraint, not an option. The method is adapted from
    the superpowers brainstorming skill (see Attribution):
@@ -98,7 +98,8 @@ upstream `design.md`; the stage writes `component-design.md` from `proposal.md` 
      `openspec/schemas/envgene-component/templates/design.md` on a performance-sensitive path, or
      `Not on a performance-sensitive path.`
 7. **Scope check.** If the decision changes the scope, the set of tasks or a spec, stop: the change returns to the
-   propose gate. A change that only refines the implementation may update `tasks.md` without a new approval.
+   propose gate. A change that only refines the implementation, such as a task for a new `devtools/perf/` scenario,
+   may update `tasks.md` without a new approval.
 8. **Validate.** `openspec validate <id> --strict --no-interactive; echo "exit=$?"`, then the row:
 
    ```text

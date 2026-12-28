@@ -31,8 +31,7 @@ is incomplete and that the review starts from the `envgene-review` skill.
 - `.claude/skills/envgene-review/references/axes.md`: what each of your axes checks. Check only your axes.
 - `.claude/skills/envgene-code-review/SKILL.md`: the team rules (sections 2 to 5).
 - `openspec/changes/<id>/component-design.md` and the delta specs, when your axes include `spec`, `design` or `tests`.
-- The Performance sections of `proposal.md` and `component-design.md` and the `perf` rows of `ledger.md`, when your
-  axes include `perf`.
+- The Performance section of `component-design.md` and the `perf` rows of `ledger.md`, when your axes include `perf`.
 
 ## Read only
 

@@ -35,7 +35,9 @@
        set them, the slow work per item (requests, processes, file reads and renders), each
        with its file:line.
      - Decision: the same for the chosen approach, and any trade-off against the Base the developer accepted.
-     - Check: the devtools/perf/ scenario and the budget of proposal.md that verify measures.
+     - Check: the devtools/perf/ scenario that verify runs, or `new: <name>` when this change adds one, and the budget:
+       the percent the head may be slower than the base, 10 by default. A higher one names
+       the reason and the developer who accepted it.
      Not on one: the one line `Not on a performance-sensitive path.` -->
 
 ## Out of Scope

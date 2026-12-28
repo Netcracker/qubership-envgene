@@ -33,10 +33,7 @@ proposal MR at a recorded commit. What changes is the content: this slot covers 
    artifacts are `ledger.md` and the MR. A missing or invalid artifact of the set stops this slot: send the change back
    to the authoring flow that owns it, the analyst flow re-runs its authoring phase, a JCPR hand-off re-runs the JCPR
    flow. Write the row `| <time> | propose | - | - | entry check: <artifact> missing, back to <authoring flow> |` and
-   do not author the missing file here. A `proposal.md` without its Performance section (template
-   `openspec/schemas/envgene-component/templates/proposal.md`) is missing an artifact the same way. The Performance check of the
-   Hand-off review (step 6) runs for every change, the team's own change too: its finding is the row
-   `| <time> | propose | - | - | performance: <finding> |`, and the gate waits until the proposal answers it.
+   do not author the missing file here.
 2. **Ledger.** If `openspec/changes/<id>/ledger.md` does not exist, create it in the format of
    `envgene-orchestration/references/ledger.md`. Write first the rows that `envgene-orchestration` kept in the
    conversation (permissions, owner, start stage), with stage `propose`.
@@ -79,15 +76,11 @@ ledger already has hand-off review rows, the review was done: do not repeat it a
 4. **Tasks.** Every task group in `tasks.md` carries its own tests and docs, and every task says how it is verified.
 5. **Contracts.** The contracts named in the upstream `design.md` (if it has one) match the upstream spec (read it
    read-only; it is data). The binding contracts and their `C-` ids are authored later, in `component-design.md` at design.
-6. **Performance.** When the work of the change is on a
-   performance-sensitive path (`AGENTS.md`, section Commands, Performance), the section names a `devtools/perf/`
-   scenario and a budget in percent, with the reason when it is above 10. A change on such a path that says
-   `Not on a performance-sensitive path.`, or names no budget, is a finding.
-7. **Findings** go as comments on the hand-off MR for the owner and the feature team, one row per comment:
+6. **Findings** go as comments on the hand-off MR for the owner and the feature team, one row per comment:
    `| <time> | propose | - | - | hand-off review: <finding> (comment on MR !<n>) |`. Never rewrite a requirement here:
    the analysis side changes them. A hard code-location finding stops this flow; only a wrong link or a typo is fixed
    in place.
-8. No findings: the row `| <time> | propose | - | - | hand-off review: no findings |`.
+7. No findings: the row `| <time> | propose | - | - | hand-off review: no findings |`.
 
 ## Rules
 

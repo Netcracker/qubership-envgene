@@ -13,7 +13,7 @@ one `rest` agent per shard.
 | `tests` | Do the tests check the real thing and fail without the change? | code, tests | changed lines of tests, plus code lines without a changed test |
 | `security` | Can the change leak, inject or weaken anything? | code, tests, contracts | added lines with a security keyword (code and contracts only) x 5, plus dependency files |
 | `compat` | Do existing inputs, outputs and interfaces still work? | code, contracts | changed lines of contracts |
-| `perf` | Is the step as fast as before, within the budget of `proposal.md`? | code, contracts | changed lines of code with a network, concurrency or session keyword x 10 |
+| `perf` | Is the step as fast as before, within the budget of the `perf` gate? | code, contracts | changed lines of code with a network, concurrency or session keyword x 10 |
 | `rules` | Does the diff follow the team rules? | code, tests | a quarter of the changed lines of code and tests |
 | `docs` | Are docs, glossary, tasks and ledger true for the change? | docs, openspec | changed lines of docs |
 | `instructions` | Does the changed text direct an agent correctly in every situation it applies to? | instructions | changed lines of instructions |
@@ -137,8 +137,8 @@ Every agent may read any file of the repository for context. It answers for ever
   A change on a performance-sensitive path (`AGENTS.md`, section Commands, Performance) whose `perf` row does not
   pass that gate, or says `not on a performance-sensitive path` while the diff is on one, is an important finding.
 - The Performance section of `component-design.md`, when the change has one (`harness` mode does not write it): the
-  code matches its Decision line. More parallelism or fewer requests claimed there than the code has is an
-  important finding.
+  code matches its Decision line, and it does not say `Not on a performance-sensitive path.` while the diff is on one.
+  More parallelism or fewer requests claimed there than the code has is an important finding.
 - External calls in a loop, one after another, where the base made them at the same time or the calls are
   independent: name the loop and the calls.
 - Slow work (`AGENTS.md`, same section) inside a loop over environments, namespaces, applications or files, where its

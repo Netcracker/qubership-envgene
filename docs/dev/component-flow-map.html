@@ -3086,7 +3086,7 @@
             what: "The analyst settles one exploration brief and renders the proposal, the delta specs and tasks.md from it, then opens the hand-off PR.",
             steps: [
               "envgene-explore: interactive discovery → one brief; analyst confirms it is settled",
-              "proposal: what changes and why, the chosen option; Performance: path, scenario and budget, or not on a performance-sensitive path",
+              "proposal: what changes and why, the chosen option",
               "specs: WHEN/THEN scenarios, each failure its own scenario",
               "tasks.md: every task names its verification",
               "ADR (optional): options, pros and cons, consequences",
@@ -3114,7 +3114,6 @@
               "Create ledger.md with the rows orchestration collected",
               "openspec validate --strict",
               "Hand-off review: fit, code location, capability paths, tasks, contracts; findings as MR comments",
-              "Performance check, for every change: on a performance-sensitive path the proposal names a scenario and a budget (10% by default)",
               "Open the proposal MR; read the owner's approval",
             ],
             in: "proposal.md, specs/, tasks.md, design.md (all read-only)",
@@ -3140,7 +3139,7 @@
               "Brainstorm HOW one question at a time; anti-goals first",
               "On a performance-sensitive path: read how the replaced code runs (what is parallel, its limits, slow work per item)",
               "Converge on 2-3 approaches with trade-offs, their cost against that base included; the developer picks",
-              "Write Approaches, Decision, Contracts C-n, Constraints, Performance, Out of scope",
+              "Write Approaches, Decision, Contracts C-n, Constraints, Performance (scenario and budget, 10% by default), Out of scope",
               "openspec validate; commit; design gate row",
             ],
             in: "proposal, specs, tasks, design.md (r/o), ADRs",
@@ -3248,7 +3247,7 @@
             out: "verify rows, lint row, diff-coverage rows, test audit rows, mutation rows, perf row",
             gate: "every command passes or has no new failure; every changed test fails on base or is a named guard; every smell and golden file answered; every surviving mutant killed, equivalent or accepted; the perf row is within the budget, or says why nothing was measured",
             person:
-              "the developer accepts a surviving mutant or a smell with a reason, and a perf: not run row; a higher budget goes back to propose",
+              "the developer accepts a surviving mutant or a smell with a reason, a perf: not run row, and a slowdown over the budget",
           },
           review: {
             t: "7 review",
@@ -3434,7 +3433,7 @@
             ],
             [
               "perf",
-              "Is the step as fast as before, within the budget of proposal.md?",
+              "Is the step as fast as before, within the budget (component-design.md, a decision row, or 10%)?",
             ],
             ["rules", "Does the diff follow the team rules?"],
             [

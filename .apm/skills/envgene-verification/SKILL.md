@@ -41,15 +41,15 @@ Performance has its own step below.
    a surviving mutant says no test notices when that line is wrong. Every survivor on a changed line is killed by a
    sharper test, or has an `equivalent` or `accepted` row.
 7. **Performance.** Decide from the diff whether the change is on a performance-sensitive path (`AGENTS.md`,
-   section Commands, Performance), whatever `proposal.md` says: a proposal that says it is not, while the diff is,
-   is a finding for review. On such a path, run
+   section Commands, Performance), whatever `component-design.md` says: a design that says it is not, while the diff
+   is, is a finding for review. On such a path, run
    `python devtools/perf/compare.py --base <base-sha> --scenario <name> --budget <percent>` for each scenario that
-   covers the diff, with the budget of `proposal.md` (10 when it names none), and write its last line as the row
+   covers the diff, with the budget of the `perf` gate, and write its last line as the row
    `| <time> | verify | <command> | <exit> | perf <scenario>: ... |`. A path that no scenario covers gets one in
    this change, or the row `perf: not run: no scenario for <path>` and a decision row of the developer. Any other
    change: `| <time> | verify | - | - | perf: not on a performance-sensitive path @ <sha> |`. Over the budget is
-   not a known issue: debug, then implement, or the developer accepts a higher budget in `proposal.md` (back
-   to propose).
+   not a known issue: debug, then implement, or the developer accepts the slowdown with the decision row of
+   the `perf` gate, and the scenario runs again with that budget.
 8. **Gate.** For HEAD, every command has a `verify` row with exit 0 or no new failure against its baseline row
    (or `not run: <reason>`); every changed test fails on base or has its regression guard row; every smell and every
    changed golden file has its row; every mutation row has no survivor without its killed, equivalent or
