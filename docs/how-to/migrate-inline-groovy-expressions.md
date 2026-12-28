@@ -321,7 +321,7 @@ an empty value and the build reports nothing. After you migrate, the diff in Ste
 | `{{ NAMESPACE }}`                                                            | An empty value. A calculator macro works only inside `${ }`, not inside `{{ }}`.                                    |
 | `{{ current_env.composite_topology.baseline.originNamespace }}`              | An empty value for an environment without a Composite Structure.                                                    |
 | `{{ <a-key-that-does-not-exist> \| default('') \| replace('-', '_') }}`      | An empty value, no error.                                                                                           |
-| `{{ namespace_by_deploy_postfix['<postfix>'] }}`                             | For a Blue-Green deploy postfix, the two-side map `{origin, peer}` rendered as text, not a single namespace name. |
+| `{{ namespace_by_deploy_postfix['<postfix>'] }}`                             | For a Blue-Green deploy postfix, the two-side map `{origin, peer}` rendered as text, not a single namespace name.   |
 
 A Jinja value is always text. A Groovy boolean or number gives a value of that type, so `${NS.startsWith('open')}`
 gives `true` while `{{ ns.startswith('open') }}` gives the text `True`. This is fine for a parameter a chart reads as a
