@@ -8,9 +8,9 @@ from pytest_bdd import given, then, when, parsers
 from cucumber_tests.framework.workspace import EnvGeneWorkspace, TEST_AGE_EXTRA_PUBLIC_KEY, TEST_AGE_PUBLIC_KEY
 from cucumber_tests.shared_steps.calculator_cli_steps import _find_app_file
 from cucumber_tests.shared_steps.unified_pipeline_steps import set_pipeline_parameter
-from envgene_shared.crypto.sops_handler import is_encrypted_SOPS_text
-from envgene_shared.utils.file_utils import is_cred_file
-from envgenehelper.git_helper import GitRepoManager
+from envgene.crypto.sops import is_encrypted_SOPS_text
+from envgene.crypto.files import is_cred_file
+from envgene.git.repo import GitRepoManager
 
 
 def _cred_files(workspace: EnvGeneWorkspace):
@@ -117,6 +117,32 @@ def only_one_ciphertext_changed(workspace: EnvGeneWorkspace, path: str, key: str
 def collision_credentials_is_sops_encrypted(workspace: EnvGeneWorkspace, app_name: str):
     file_path = _find_app_file(workspace, "collision-credentials.yaml", app_name)
     assert is_encrypted_SOPS_text(file_path.read_text(encoding="utf-8")), f"{file_path} is not SOPS-encrypted"
+
+
+@when(parsers.parse('the custom-params.yaml for application "{app_name}" is set to plaintext "{key_value}"'))
+def set_custom_params_plaintext(workspace: EnvGeneWorkspace, app_name: str, key_value: str):
+    file_path = _find_app_file(workspace, "custom-params.yaml", app_name)
+    file_path.write_text(f"{key_value}\n", encoding="utf-8")
+
+
+@then(parsers.parse('the custom-params.yaml for application "{app_name}" is SOPS-encrypted'))
+def custom_params_is_sops_encrypted(workspace: EnvGeneWorkspace, app_name: str):
+    file_path = _find_app_file(workspace, "custom-params.yaml", app_name)
+    assert is_encrypted_SOPS_text(file_path.read_text(encoding="utf-8")), f"{file_path} is not SOPS-encrypted"
+
+
+@then(parsers.parse('in the custom-params.yaml for application "{app_name}" the value of "{key}" is encrypted'))
+def custom_params_value_is_encrypted(workspace: EnvGeneWorkspace, app_name: str, key: str):
+    file_path = _find_app_file(workspace, "custom-params.yaml", app_name)
+    value = _raw_value(file_path, key)
+    assert _is_ciphertext(value), f"{file_path}: {key} is not encrypted"
+
+
+@then(parsers.parse('the decrypted custom-params.yaml for application "{app_name}" has "{key}" equal to "{expected}"'))
+def decrypted_custom_params_value(workspace: EnvGeneWorkspace, app_name: str, key: str, expected: str):
+    file_path = _find_app_file(workspace, "custom-params.yaml", app_name)
+    data = workspace.get_decrypted_yaml(file_path)
+    assert data.get(key) == expected, f"{file_path}: {key} is {data.get(key)!r}, expected {expected!r}"
 
 
 @then(parsers.parse('in the "{app_name}" collision-credentials.yaml the value of "{key}" is encrypted'))
@@ -243,7 +269,7 @@ def commit_workspace_to_local_remote(workspace: EnvGeneWorkspace, monkeypatch):
     workspace.git_remote = workspace.base_dir.parent / f"{workspace.base_dir.name}-remote.git"
     _git(workspace.base_dir, "init", "-b", "local")
     _git(workspace.base_dir.parent, "init", "--bare", "-b", "local", str(workspace.git_remote))
-    workspace.git_manager = GitRepoManager(workspace.base_dir)
+    workspace.git_manager = GitRepoManager(workspace.base_dir, sbom_cache_enabled=True)
     workspace.git_manager.configure()
     remote_url = workspace.git_manager._resolve_remote_url()
     _git(workspace.base_dir, "config", f"url.{workspace.git_remote.as_uri()}.insteadOf", remote_url)

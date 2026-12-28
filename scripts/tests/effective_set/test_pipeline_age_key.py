@@ -3,8 +3,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import envgene_shared.crypto.sops_handler as sops_handler
-from envgene_shared.crypto.sops_handler import DCL2ARGO_AGE_PUBLIC_KEY_PARAM, \
+import envgene.crypto.sops as sops_handler
+from envgene.crypto.sops import DCL2ARGO_AGE_PUBLIC_KEY_PARAM, \
     merge_pipeline_age_key_into_public_keys
 
 PUBLIC_AGE_KEYS_ID = "PUBLIC_AGE_KEYS"

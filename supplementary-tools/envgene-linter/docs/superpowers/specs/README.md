@@ -7,6 +7,7 @@
 This directory contains 43 development specifications in English: 26 rule specifications and seventeen shared designs.
 Each rule's `*-design.md` combines its requirements specification and implementation design.
 The catalog links each rule to a separate algorithm reference. Coverage includes rules disabled by default.
+The CLI implements 28 rules. PLACE-13 and TPL-11 have algorithm pages and no design specification in this catalog.
 
 ## Reading order
 
@@ -54,6 +55,8 @@ Specifications record requirements and their history. Algorithms describe the cu
 | [TPL-1](/supplementary-tools/envgene-linter/docs/superpowers/specs/2026-09-28-tpl1-design.md)                                               | 2026-09-28 | [Algorithm](/supplementary-tools/envgene-linter/docs/algorithms/tpl1.md)                                |
 | [TPL-4](/supplementary-tools/envgene-linter/docs/superpowers/specs/2026-09-29-tpl4-design.md)                                               | 2026-09-29 | [Algorithm](/supplementary-tools/envgene-linter/docs/algorithms/tpl4.md)                                |
 | [TPL-6](/supplementary-tools/envgene-linter/docs/superpowers/specs/2026-09-29-tpl6-design.md)                                               | 2026-09-29 | [Algorithm](/supplementary-tools/envgene-linter/docs/algorithms/tpl6.md)                                |
+| PLACE-13                                                                                                                                    | -          | [Algorithm](/supplementary-tools/envgene-linter/docs/algorithms/place13.md)                             |
+| TPL-11                                                                                                                                      | -          | [Algorithm](/supplementary-tools/envgene-linter/docs/algorithms/tpl11.md)                               |
 | [PLACE-12](/supplementary-tools/envgene-linter/docs/superpowers/specs/2026-11-05-place12-design.md)                                         | 2026-11-05 | [Algorithm](/supplementary-tools/envgene-linter/docs/algorithms/place12.md)                             |
 | [PLACE-12 grouped template report](/supplementary-tools/envgene-linter/docs/superpowers/specs/2026-11-06-place12-template-report-design.md) | 2026-11-06 | [Algorithm](/supplementary-tools/envgene-linter/docs/algorithms/place12.md#template-guidance)           |
 | [PLACE-12 artifact name grouping](/supplementary-tools/envgene-linter/docs/superpowers/specs/2026-11-09-place12-artifact-name-design.md)    | 2026-11-09 | [Algorithm](/supplementary-tools/envgene-linter/docs/algorithms/place12.md)                             |

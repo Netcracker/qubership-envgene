@@ -2,9 +2,9 @@ import os
 import yaml
 import re
 from typing import Any
-from envgene_shared.utils.logger import logger
+from envgene.common.logging import logger
 from creds_rotation.utils.error_constants import *
-from envgenehelper.errors import ValueError
+from envgene.common.errors import ValueError
 
 def write_yaml_to_file(file_path: str, contents: Any) -> None:
     logger.debug(f"Writing YAML to file: {file_path}")

@@ -178,13 +178,15 @@ ${DOCKER_REGISTRY}/${DOCKER_NAMESPACE}/${ENVGENE_IMAGE}:${ENVGENE_VERSION}
 | Load environment variables from configuration files | Loads `.github/pipeline_vars.env` into `GITHUB_ENV` when the file exists                                |
 | Process Input Parameters                            | `.github/scripts/process_variables.sh` exports dispatch inputs and `GH_ADDITIONAL_PARAMS`               |
 | Set job outputs                                     | Publishes `PACKAGE_NAME` for the artifact and for `sync`                                                |
-| EnvGene Execution                                   | Certs, env-name resolution, sparse checkout, orchestrator, then optional GITLAB_DEPLOY / CMDB steps     |
+| EnvGene Execution                                   | Bootstrap (sparse checkout, certs), orchestrator, then optional GITLAB_DEPLOY / CMDB steps              |
 | Upload generated environment package                | Artifact with `environments/`, `configuration/`, `sboms/`, `templates/`, `tmp/`, `ARGO_DPG_CONTEXT.env` |
 
-The **EnvGene Execution** step always runs `python3 /module/scripts/pipeline/orchestrator.py`. Before any pipeline
-step, the orchestrator resolves the environment names, runs the sparse checkout, and installs the CA certificates
-in one process. When it installs certificates, it writes `REQUESTS_CA_BUNDLE` to `envgene-vars.env` for the
-commands that follow.
+The **EnvGene Execution** step first runs `python3 /module/scripts/pipeline/bootstrap.py`. It resolves the
+environment names, configures Git trust for the CI server, runs the sparse checkout, and installs the CA
+certificates. It installs the certificates even when the checkout fails, then exits with an error. It writes
+`GIT_SSL_CAINFO` and `REQUESTS_CA_BUNDLE` to `~/.bashrc`, so the step sources `~/.bashrc` before it runs
+`python3 /module/scripts/pipeline/orchestrator.py`. The orchestrator writes `REQUESTS_CA_BUNDLE` to
+`envgene-vars.env` for the commands that follow.
 
 When `PIPELINE_TYPE` is `GITLAB_DEPLOY` and `OPERATION_TYPE` is `DEPLOY`, or `OPERATION_TYPE` is `BGD` with
 `BGD_OPERATION=warmup`, the same step then generates Argo DPG structure and encrypts `ARGO_DPG_CONTEXT.env` with SOPS.
@@ -243,13 +245,13 @@ steps succeed, `git_commit` runs and does nothing when there are no changes to s
 | `env_build`                    | `ENV_BUILDER`, or `GITLAB_DEPLOY` with `DEPLOY` / `CLEAN`                              |
 | `generate_effective_set`       | `GENERATE_EFFECTIVE_SET`, or `GITLAB_DEPLOY` with `DEPLOY` / `CLEAN` / BGD warmup      |
 | `git_commit`                   | Always                                                                                 |
-| `CMDB_import`                  | Legacy: a parameter plugin enables `CMDB_IMPORT`. Requires the `nc_cmdb_import` plugin |
+| `CMDB_import`                  | Legacy with `CMDB_IMPORT`. Requires the `nc_cmdb_import` plugin                        |
 
 On the legacy path, `regdefv2_adapter` requires `ENV_BUILDER` and either incoming SD or `GENERATE_EFFECTIVE_SET`.
 Migration of committed SD requires `use_committed_sd` to be enabled, an existing `sd.yaml`, and no `deploy-plan.yml`.
 
-The standard parameter loader does not load `CMDB_IMPORT` into the orchestrator context. The shell invocation after
-the orchestrator is separate. See [CMDB import requirements](#cmdb-import-requirements).
+The shell invocation of CMDB import after the orchestrator is separate from the `CMDB_import` step. See [CMDB import
+requirements](#cmdb-import-requirements).
 
 For full parameter semantics, see [Instance pipeline parameters](/docs/instance-pipeline-parameters.md). For the
 shared pipeline story, see [EnvGene pipelines](/docs/envgene-pipelines.md).
@@ -285,7 +287,7 @@ If both `CLUSTER_NAME` and `ENVIRONMENT_NAME` are set, they take precedence over
 environment. Provide both or neither. `ENV_NAMES` must still be nonempty because `process_variables.sh` validates it
 before resolving the pair.
 
-Leave `PIPELINE_TYPE` empty for the legacy path. Do not enter `LEGACY`, which the environment-name resolver rejects.
+Leave `PIPELINE_TYPE` empty or set `LEGACY` for the legacy path. An empty value resolves to `LEGACY`.
 
 The orchestrator interprets an empty `OPERATION_TYPE` as `DEPLOY`. For `GITLAB_DEPLOY`, set `OPERATION_TYPE` explicitly:
 the workflow shell checks the raw value and only generates deployment context for the literal `DEPLOY` or BGD
@@ -411,8 +413,8 @@ For secrets and variables used by EnvGene at runtime (encryption keys, log level
 orchestrator. The current source tree does not provide that script. To use this integration, select an image that
 supplies it and explicitly map the credentials required by that implementation into the job.
 
-The orchestrator also has a separate `CMDB_import` plugin step. It requires a parameter plugin to populate
-`CMDB_IMPORT` and an implementation under `/module/scripts/plugins/nc_cmdb_import`.
+The orchestrator also has a separate `CMDB_import` plugin step. It runs with `CMDB_IMPORT=true` and requires an
+implementation under `/module/scripts/plugins/nc_cmdb_import`.
 
 `SECRET_POSTFIX` is exported from repository variables, but `Envgene.yml` does not look up or pass a per-cluster CMDB
 secret. Creating a secret named `{CLUSTER_NAME}_{SECRET_POSTFIX}` alone does not make it available to the container.

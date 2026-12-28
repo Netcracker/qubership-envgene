@@ -22,7 +22,7 @@ The Instance pipeline has two jobs:
 
 - `env-prepare` runs the EnvGene steps in the `qubership-envgene` image.
 - `sync` deploys the generated Effective Set in the deployer image. It runs only for `GITLAB_DEPLOY` deploy
-  operations.
+  operations and BGD warmup operations.
 
 If [`ENV_NAMES`](/docs/instance-pipeline-parameters.md#env_names) lists several environments, EnvGene runs one
 `env-prepare` flow per environment in parallel. The Cloud Passport step runs at most once per cluster.
@@ -162,8 +162,11 @@ pipeline parameters.
 ### sync job
 
 - **Image**: the deployer image.
-- **Condition**: [`PIPELINE_TYPE: GITLAB_DEPLOY`](/docs/instance-pipeline-parameters.md#pipeline_type) with a
-  deploy operation. It does not run for [`OPERATION_TYPE: CLEAN`](/docs/instance-pipeline-parameters.md#operation_type).
+- **Condition**: the GitLab CI template schedules it for
+  [`PIPELINE_TYPE: GITLAB_DEPLOY`](/docs/instance-pipeline-parameters.md#pipeline_type) when the operation is
+  [`OPERATION_TYPE: DEPLOY`](/docs/instance-pipeline-parameters.md#operation_type), or when it is
+  [`OPERATION_TYPE: BGD`](/docs/instance-pipeline-parameters.md#operation_type) with
+  [`BGD_OPERATION: warmup`](/docs/instance-pipeline-parameters.md#bgd_operation).
 
 `sync` reads the Effective Set produced by `env-prepare` and runs the deployer to apply it to the target
 namespaces.

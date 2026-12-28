@@ -1,5 +1,9 @@
 # EnvGene Linter changelog
 
+- [1.2.10](#1210)
+- [1.2.9](#129)
+- [1.2.8](#128)
+- [1.2.7](#127)
 - [1.2.6](#126)
 - [1.2.5](#125)
 - [1.2.4](#124)
@@ -19,6 +23,117 @@
 - [0.0.3](#003)
 - [0.0.2](#002)
 - [0.0.1](#001)
+
+## 1.2.10
+
+- On an instance repository, TPL-11 checks ParameterSets named in
+  `envSpecificParamsets`.
+  The Cloud Passport stays a source of macro values and is not a finding target.
+  Generated Tenant, Cloud, Namespace, and Application objects stay outside
+  that instance check.
+  ParameterSets named in `envSpecificE2EParamsets` and
+  `envSpecificTechnicalParamsets` stay silent.
+  A whole ParameterSet value that equals this environment's name points at
+  `{{ current_env.name }}`. A `.yml` or `.yaml` file must become `.yml.j2` or
+  `.yaml.j2` before that Jinja macro can render.
+- On an instance repository, TPL-11 also points a copied cluster API host,
+  private host, or protocol at `${CLOUD_API_HOST}`,
+  `${CLOUD_PRIVATE_HOST}`, or `${CLOUD_PROTOCOL}`.
+  The hint names the value that macro contains.
+- TPL-11 does not suggest `${CLOUD_API_PORT}`.
+  A copied cluster API port stays as written, because the same port is
+  reused by other parameters.
+- TPL-11 skips a `clusterUrl` whose port is not a number and continues
+  with the rest of the repository.
+- On an instance repository, TPL-11 also replaces a cluster or service
+  macro value inside a longer deploy value with that macro.
+  The hint shows the rewritten value. The longest matching value wins.
+- On an instance repository, TPL-11 also points a copied DBaaS API or
+  aggregator address at `${API_DBAAS_ADDRESS}` or
+  `${DBAAS_AGGREGATOR_ADDRESS}` when the Cloud Passport has a `dbaas`
+  section. The hint names the value that macro contains.
+- On an instance repository, TPL-11 also points a copied MaaS, Vault, or
+  Consul address at `${MAAS_INTERNAL_ADDRESS}`, `${MAAS_EXTERNAL_ROUTE}`,
+  `${VAULT_ADDR}`, `${PUBLIC_VAULT_URL}`, `${CONSUL_URL}`, or
+  `${CONSUL_PUBLIC_URL}` when that integration is enabled. The hint names
+  the value that macro contains.
+- TPL-1 allows Jinja in a `.j2` file, including a `.j2` file in an instance
+  repository. A `.j2` ParameterSet, Cloud Passport, or named entity is not
+  reported as an incomplete check. Jinja in a `.yml` or `.yaml` file remains a
+  finding. The hint asks to rename that file to `.yml.j2` or `.yaml.j2`.
+- The HTML report shows FILE, ISSUE, and FIX SUGGESTION as columns.
+  The page uses the window width. On a narrow screen the same fields stack.
+  The HTML report does not show ACTION.
+  Each open rule card says whether changing those findings affects Effective Set generation.
+  An open rule card also explains the rule in a few sentences, under the rule name.
+  Below the heading, the page says that the report lists findings from a check of an
+  EnvGene configuration repository and links to the EnvGene Configuration Standard.
+- JSON writes `action` as `Review` for PLACE-6, PLACE-10, PLACE-13, SEC-3, VAL-4, and TPL-1.
+  The same Review action applies to PLACE-11, INT-5, VAL-1, VAL-3, VAL-5, VAL-6, VAL-7, VAL-8,
+  VAL-9, VAL-10, TPL-8, TPL-9, and TPL-16 when those rules later emit findings.
+  Every other rule writes `Fix`.
+  A skipped check and a rule that did not finish stay `Review`.
+- On a template, TPL-11 compares a derived literal on any key under `templates/`
+  and `configuration/`. The match uses the value, not the key name.
+  When the template folder matches an `envTemplate.artifact` name, only those
+  environments supply the compared values.
+  A ParameterSet name, an Application Definition name, a Resource Profile
+  baseline, a Template Descriptor `parent`, and `deployPostfix` stay silent.
+  A Cloud template `name` and a Tenant template `name` are findings when they
+  repeat the cloud name or the tenant name.
+  A cluster host inside a longer template value is replaced in place.
+
+## 1.2.9
+
+- The TPL-11 public-host hint names the host `${CLOUD_PUBLIC_HOST}` contains
+  for this cloud.
+  A copied `deployParameters` literal uses
+  `Replace it with ${CLOUD_PUBLIC_HOST}, which contains **host**.`
+- TPL-11 reads parameter sets and Cloud Passport sections that exist before
+  generation, not only `tenant.yml`, `cloud.yml`, and namespace files.
+- TPL-11 leaves a public-host literal silent when one parameter set or Cloud
+  Passport is read by clouds whose `${CLOUD_PUBLIC_HOST}` values differ.
+- Discovery skips a Cloud Passport path that resolves outside the repository
+  or into `.git`. An internal alias stays indexed.
+- A `.gitignore` that is not valid UTF-8 stays unchanged. The check still
+  writes both reports, prints `cannot update .gitignore`, and exits 0.
+
+## 1.2.8
+
+- Run the TPL-11 instance macros without a template repository.
+  Pass `-i`, or run the command from the instance repository root.
+  The checks still report a repeated environment name and a `deployParameters`
+  copy of the cluster public host.
+  The public-host hint is `${CLOUD_PUBLIC_HOST}`.
+  Pass `-t` when the template is a separate repository.
+- PLACE-13 review suggestions say whether a change waits for approval
+  or only records a fact.
+  The HTML card shows that as a chip, an action, and an outcome.
+  The issue text is unchanged.
+- PLACE-12 keeps its recipe.
+  The HTML report adds the same chip and outcome around that recipe.
+  JSON keeps the recipe text.
+- No configuration migration is required. The command does not modify configuration files.
+
+## 1.2.7
+
+- Report a downloaded Helm chart that is missing `values.schema.json` as one Review.
+  The card names each application version and the services without a schema.
+  It does not list the parameters.
+  The files on the card are the solution descriptors that name those applications.
+  One application version stays one sentence, including when several environments deploy it.
+  The suggestion asks to add `values.schema.json` for that application's Helm chart, one line per application version.
+- In an instance object the Effective Set reads, point a repeated environment name at the
+  parameter that already holds it.
+  The hint is `${environmentName}`, `${ENVIRONMENT_NAME}`, or `${DEPLOYMENT_ENV}`, in that order.
+  The maps are `deployParameters`, `e2eParameters`, `technicalConfigurationParameters`, and
+  `globalE2EParameters.environmentParameters`.
+  `inventory.environmentName` is not a calculator parameter, so a single copy stays silent.
+- In `deployParameters` on an instance object the Effective Set reads, point a literal cluster
+  public host at `${CLOUD_PUBLIC_HOST}`.
+  One copy is enough. `publicUrl` is the source and stays silent.
+  The key `CLOUD_PUBLIC_HOST` stays silent, because that entry replaces the macro.
+- No configuration migration is required. The command does not modify configuration files.
 
 ## 1.2.6
 

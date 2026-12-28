@@ -2,8 +2,8 @@ from enum import Enum
 from typing import Optional
 import base64
 
-from envgene_shared.utils.yaml_utils import validate_yaml_by_scheme_or_fail
-from envgenehelper.creds_helper import get_cred_data
+from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
+from envgene.creds.macros import get_cred_data
 from pydantic import BaseModel, ConfigDict, field_validator, Field
 from pydantic.alias_generators import to_camel
 import requests

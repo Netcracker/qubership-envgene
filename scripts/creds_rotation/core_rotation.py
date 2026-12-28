@@ -3,8 +3,8 @@ from creds_rotation.models import PayloadEntry, RotationResult, ParameterReferen
 from creds_rotation.utils.error_constants import ErrorMessages, ErrorCodes
 from creds_rotation.utils.search_utils import get_ns_content, get_app_content, resolve_param, search_yaml_files
 from creds_rotation.utils.cred_utils import extract_credential
-from envgene_shared.utils.logger import logger
-from envgenehelper.errors import ValidationError, ReferenceError
+from envgene.common.logging import logger
+from envgene.common.errors import ValidationError, ReferenceError
 
 
 def process_entry_in_payload(

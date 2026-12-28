@@ -112,10 +112,19 @@ A minor finding does not block the gate: fixing it is the developer's choice. Ea
 the cap", go into one ledger row, so they move with the change into the archive and are not lost:
 `| <time> | review | - | - | minor not fixed: F-<n> <file:line> (<reason>), ...; over the cap: <file:line>, ... |`.
 
-**Check.** A new commit makes the verification stale: run `envgene-verification` again. Then run Request steps 5 to 9
-on the range of the fixes (skip the planner), with `--main` set to the axes of the critical and important findings and the
-list of those findings given to each agent. A finding they do not confirm as closed goes back to step 1. When this re-review leaves no open critical or important finding, go to
-Human check.
+**Check.** A new commit makes the verification stale: run `envgene-verification` again. Then check the range of the
+fixes, sized by that range, not by the change:
+
+- Measure the range with `review_plan.py` on the fix range. Up to N changed lines (`--max-lines`): one
+  `envgene-reviewer` with the axes of the open critical and important findings, no `rest` agent. Above N: Request
+  steps 5 to 9 (skip the planner) with `--main` set to those axes.
+- Give the agent the findings to close, the decision rows of the ledger and the minor findings not fixed. A decision
+  row or a listed minor is not raised again.
+- Verify as in step 9.
+
+A finding the check does not confirm as closed goes back to step 1. When the check leaves no open critical or
+important finding, go to Human check. A round whose fixes answer only minor findings needs no check beyond
+verification.
 
 ## Human check
 

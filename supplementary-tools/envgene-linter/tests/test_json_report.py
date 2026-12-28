@@ -41,12 +41,58 @@ def test_json_contract_keeps_all_locations_in_one_finding(tmp_path):
 
 
 @pytest.mark.parametrize("issue_type", list(IssueType))
-def test_json_omits_type_and_preserves_finding_action(tmp_path, issue_type):
+def test_json_omits_type_and_uses_the_rule_action(tmp_path, issue_type):
     finding = _finding(issue_type=issue_type, action=Action.REVIEW)
     data = json.loads(report.render_json([finding], tmp_path))
     assert "type" not in data[0]
-    assert data[0]["action"] == "Review"
+    assert data[0]["action"] == "Fix"
     assert data[0]["files"] == ["environments/cluster-a/env-a/Inventory/parameters/service-deploy.yml:3:3"]
+
+
+@pytest.mark.parametrize(("rule", "finding_action", "json_action"), [
+    ("PLACE-6", Action.FIX, "Review"),
+    ("PLACE-10", Action.FIX, "Review"),
+    ("PLACE-13", Action.FIX, "Review"),
+    ("SEC-3", Action.FIX, "Review"),
+    ("VAL-4", Action.REVIEW, "Review"),
+    ("TPL-1", Action.FIX, "Review"),
+    ("PLACE-11", Action.FIX, "Review"),
+    ("INT-5", Action.FIX, "Review"),
+    ("VAL-1", Action.FIX, "Review"),
+    ("VAL-10", Action.FIX, "Review"),
+    ("TPL-8", Action.FIX, "Review"),
+    ("TPL-16", Action.FIX, "Review"),
+    ("PLACE-1", Action.REVIEW, "Fix"),
+    ("PLACE-2", Action.REVIEW, "Fix"),
+    ("PLACE-8", Action.REVIEW, "Fix"),
+    ("PLACE-12", Action.REVIEW, "Fix"),
+    ("INT-4", Action.REVIEW, "Fix"),
+    ("NAME-1", Action.REVIEW, "Fix"),
+    ("TPL-4", Action.REVIEW, "Fix"),
+    ("TPL-6", Action.REVIEW, "Fix"),
+    ("TPL-11", Action.FIX, "Fix"),
+])
+def test_json_action_follows_the_rule_list(tmp_path, rule, finding_action, json_action):
+    finding = _finding(rule=rule, action=finding_action)
+    data = json.loads(report.render_json([finding], tmp_path))
+    assert data[0]["rule_id"] == rule
+    assert data[0]["action"] == json_action
+
+
+def test_json_keeps_skipped_checks_as_review_for_a_fix_rule(tmp_path):
+    from envgene_linter.model import SkippedCheck
+
+    skipped = SkippedCheck(
+        rule="TPL-6",
+        path=tmp_path / "templates/example.yml.j2",
+        line=1,
+        column=1,
+        reason="cannot parse Jinja",
+    )
+    data = json.loads(report.render_json([], tmp_path, skipped_checks=[skipped]))
+    assert data[0]["rule_id"] == "TPL-6"
+    assert data[0]["issue"].startswith("Check skipped:")
+    assert data[0]["action"] == "Review"
 
 
 def test_json_preserves_text_without_html_escaping(tmp_path):
@@ -111,11 +157,11 @@ def test_cli_creates_both_reports_with_grouped_findings(repo, console, all_rules
     assert ("PLACE-1" in result.stdout) == console
 
 
-@pytest.mark.parametrize(('references', 'action'), [
-    (['base', 'local'], 'Fix'),
-    (['base', 'local', 'missing'], 'Review'),
+@pytest.mark.parametrize(('references', 'uncertain'), [
+    (['base', 'local'], False),
+    (['base', 'local', 'missing'], True),
 ])
-def test_cli_preserves_place2_removal_outcome_in_all_reports(repo, references, action):
+def test_cli_preserves_place2_removal_outcome_in_all_reports(repo, references, uncertain):
     repo.env('c', 'e', deploy={'cloud': references})
     repo.cluster_paramset('c', 'base', {'KEY': 'same'})
     repo.env_paramset('c', 'e', 'local', {'KEY': 'same'})
@@ -126,15 +172,17 @@ def test_cli_preserves_place2_removal_outcome_in_all_reports(repo, references, a
     data = json.loads((repo.root / report.JSON_REPORT_FILENAME).read_text(encoding='utf-8'))
     entries = [item for item in data if item['rule_id'] == 'PLACE-2']
     assert len(entries) == 1
-    assert entries[0]['action'] == action
+    assert entries[0]['action'] == 'Fix'
     assert entries[0]['files'] == ['environments/c/e/Inventory/parameters/local.yml:3:3']
     assert 'type' not in entries[0]
     html = (repo.root / 'envgene-linter-report.html').read_text(encoding='utf-8')
     assert entries[0]['issue'] in html
-    assert f'chip-{action.lower()}' in html
+    assert 'chip-fix' not in html
+    assert 'chip-review' not in html
+    assert 'ACTION' not in html
     console_section = result.output.split('PLACE-2\n', 1)[1].split('\n\nPLACE-3', 1)[0]
     assert entries[0]['issue'] in console_section
-    if action == 'Review':
+    if uncertain:
         assert 'Remove' not in entries[0]['fix_suggestion']
         assert '\ninformation\n' in console_section
 

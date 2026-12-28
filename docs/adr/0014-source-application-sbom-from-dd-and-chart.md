@@ -95,8 +95,8 @@ silently.
 ## More information
 
 - Specs:
-  [sbom-application-chart-source](../../openspec/changes/sbom-app-chart-download/specs/sbom-application-chart-source/spec.md),
-  [effective-set-app-chart-requirement](../../openspec/changes/sbom-app-chart-download/specs/effective-set-app-chart-requirement/spec.md)
-- Proposal: [sbom-app-chart-download](../../openspec/changes/sbom-app-chart-download/proposal.md)
+  [sbom-application-chart-source](../../openspec/specs/sbom-application-chart-source/spec.md),
+  [effective-set-app-chart-requirement](../../openspec/specs/effective-set-app-chart-requirement/spec.md)
+- Proposal: [sbom-app-chart-download](../../openspec/changes/archive/2026-12-17-sbom-app-chart-download/proposal.md)
 - Builds on [ADR-0003](0003-derive-sbom-component-identity-from-dd-only.md), which decided the application
   SBOM component identity comes from the Deployment Descriptor only.

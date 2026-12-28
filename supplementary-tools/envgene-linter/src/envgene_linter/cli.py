@@ -39,7 +39,10 @@ def main() -> None:
     "-t",
     "--template-repo",
     type=click.Path(exists=True, file_okay=False, path_type=Path),
-    help="Compare PLACE-12 and TPL-11 with local template sources (repository root or templates directory).",
+    help=(
+        "Optional template repository for PLACE-12 and for TPL-11 template literals "
+        "(repository root or templates directory). TPL-11 instance macros run without it."
+    ),
 )
 @click.option(
     "--helm-parameter-catalog",
@@ -62,7 +65,10 @@ def check_cmd(
     helm_parameter_catalog: Path | None,
     rules: tuple[str, ...],
 ) -> None:
-    """Check REPO or --instance-repo (the current directory by default) and save HTML and JSON reports."""
+    """Check REPO or --instance-repo (the current directory by default) and save HTML and JSON reports.
+
+    TPL-11 instance macros run without --template-repo. Pass -i, or run the command from the instance repository.
+    """
     if repo is not None and instance_repo is not None:
         raise click.UsageError("Use either REPO or --instance-repo/-i, not both.")
     repo = (instance_repo or repo or Path(".")).resolve()

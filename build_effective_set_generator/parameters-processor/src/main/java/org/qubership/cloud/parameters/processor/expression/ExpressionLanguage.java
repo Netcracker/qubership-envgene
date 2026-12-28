@@ -30,6 +30,7 @@ import groovy.text.StreamingTemplateEngine;
 import groovy.text.Template;
 import groovy.text.TemplateEngine;
 import lombok.extern.slf4j.Slf4j;
+import org.qubership.cloud.devops.commons.exceptions.UnsupportedCredentialsTypeException;
 import org.qubership.cloud.devops.commons.utils.Parameter;
 import org.qubership.cloud.devops.commons.utils.constant.ParametersConstants;
 import org.qubership.cloud.devops.gstringtojinjavatranslator.jinjava.*;
@@ -431,6 +432,8 @@ public class ExpressionLanguage extends AbstractLanguage {
                         } else {
                             throw new ExpressionLanguageException(String.format("Could not process expression for parameter %s with value: %s", entry.getKey(), entry.getValue()), e);
                         }
+                    } catch (UnsupportedCredentialsTypeException e) {
+                        throw e.withParentKey(entry.getKey());
                     }
                 }).collect(HashMap::new, (m, entry) -> m.put(entry.getKey(), new Parameter(entry.getValue())), HashMap::putAll);
     }

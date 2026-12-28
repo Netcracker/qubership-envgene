@@ -2,29 +2,32 @@ import asyncio
 from os import path, getenv
 from pathlib import Path
 
-import envgenehelper as helper
+from envgene.instance.sd import basic_exclusion_merge, basic_merge
+from envgene.files.ops import check_dir_exist_and_create, check_file_exists, deleteFile
+from envgene.creds.macros import get_cred_config
+from envgene.yaml.io import openYaml
 from artifact_searcher import artifact
 from artifact_searcher.utils import models as artifact_models
 from build_env.namespace_render import compute_namespace_map
-from envgenehelper.business_helper import get_version
-from envgene_shared.utils.collections_utils import split_multi_value_param
-from envgenehelper.env_helper import Environment
-from envgenehelper.file_helper import identify_yaml_extension, deleteFileIfExists
-from envgene_shared.utils.logger import logger
-from envgenehelper.plugin_engine import PluginEngine
-from envgenehelper.sd_helper import (basic_merge_multiple, MergeType, calculate_merge_mode,
-                                     SD_FILE_NAME, DELTA_SD_FILE_NAME)
-from envgenehelper.yaml_helper import load_json_or_yaml, dumpYamlToStr
+from envgene.instance.environment import get_version
+from envgene.common.params import split_multi_value_param
+from envgene.instance.environment import Environment
+from envgene.files.ops import identify_yaml_extension, deleteFileIfExists
+from envgene.common.logging import logger
+from envgene.plugins.engine import PluginEngine
+from envgene.instance.sd import basic_merge_multiple, MergeType, calculate_merge_mode, SD_FILE_NAME, DELTA_SD_FILE_NAME
+from envgene.yaml.io import load_json_or_yaml, dumpYamlToStr
 from typing_extensions import deprecated
 
 from pipeline.pipeline_parameters import PipelineParametersHandler
+from envgene.yaml.io import write_yaml_file
 
 
 APPDEFS_DIRNAME = "AppDefs"
 
 MERGE_METHODS = {
-    MergeType.BASIC: helper.basic_merge,
-    MergeType.BASIC_EXCLUSION: helper.basic_exclusion_merge,
+    MergeType.BASIC: basic_merge,
+    MergeType.BASIC_EXCLUSION: basic_exclusion_merge,
 }
 
 
@@ -70,11 +73,11 @@ def handle_deploy_postfix_namespace_transformation(sd_data: dict, namespace_by_d
 
 def merge_sd(sd_path: Path, sd_data, merge_func):
     logger.info(f"Final destination! - {sd_path}")
-    full_sd_yaml = helper.openYaml(sd_path)
+    full_sd_yaml = openYaml(sd_path)
     logger.info(f"Full sd before merge: {full_sd_yaml}")
-    helper.check_dir_exist_and_create(sd_path.parent)
+    check_dir_exist_and_create(sd_path.parent)
     result = merge_func(full_sd_yaml, sd_data)
-    helper.writeYamlToFile(sd_path, result)
+    write_yaml_file(sd_path, result)
     logger.info(f"Merged data into Target Path! - {result}")
 
 
@@ -119,7 +122,7 @@ def handle_sd(handler: PipelineParametersHandler):
     sd_delta = calculate_sd_delta(sd_delta)
     effective_merge_mode = calculate_merge_mode(sd_merge_mode, sd_delta)
 
-    helper.check_dir_exist_and_create(base_sd_path)
+    check_dir_exist_and_create(base_sd_path)
     # do not commit delta sd to repo, delete old ones
     deleteFileIfExists(base_sd_path.joinpath(DELTA_SD_FILE_NAME))
 
@@ -160,21 +163,21 @@ def extract_sds_from_content(namespace_by_deploy_postfix: dict, base_sd_path: Pa
     sd_delta_path = base_sd_path.joinpath(DELTA_SD_FILE_NAME)
     if effective_merge_mode == MergeType.REPLACE:
         logger.info("Inside replace")
-        if helper.check_file_exists(sd_path):
-            full_sd_yaml = helper.openYaml(sd_path, safe_load=True)
+        if check_file_exists(sd_path):
+            full_sd_yaml = openYaml(sd_path, safe_load=True)
             logger.info(f"Full sd before replacement: {dumpYamlToStr(full_sd_yaml)}")
         else:
             logger.info("No existing SD found at destination. Proceeding to write new SD.")
-        helper.check_dir_exist_and_create(path.dirname(sd_path))
-        helper.writeYamlToFile(sd_path, full_sd_from_pipe)
-        if helper.check_file_exists(sd_delta_path):
-            helper.deleteFile(sd_delta_path)
+        check_dir_exist_and_create(path.dirname(sd_path))
+        write_yaml_file(sd_path, full_sd_from_pipe)
+        if check_file_exists(sd_delta_path):
+            deleteFile(sd_delta_path)
         logger.info(f"Replaced existing SD with new data at: {sd_path}")
     else:
-        if not helper.check_file_exists(sd_path):
-            helper.writeYamlToFile(sd_path, full_sd_from_pipe)
+        if not check_file_exists(sd_path):
+            write_yaml_file(sd_path, full_sd_from_pipe)
         else:
-            helper.writeYamlToFile(sd_delta_path, full_sd_from_pipe)
+            write_yaml_file(sd_delta_path, full_sd_from_pipe)
             # Call merge_sd with correct merge function
             selected_merge_function = MERGE_METHODS.get(effective_merge_mode)
             if not selected_merge_function:
@@ -205,7 +208,7 @@ def download_sds_by_version(namespace_by_deploy_postfix: dict, base_sd_path, app
 def download_sd_by_appver(app_name: str, version: str, plugins: PluginEngine, ctx) -> dict[str, object]:
     app_def = get_appdef_for_app(f"{app_name}:{version}", plugins, ctx)
 
-    env_creds = helper.get_cred_config()
+    env_creds = get_cred_config()
     auth_headers = app_def.registry.resolve_auth(env_creds)
 
     artifact_info = asyncio.run(
@@ -224,8 +227,8 @@ def get_appdef_for_app(appver: str, plugins: PluginEngine, ctx) -> artifact_mode
     app_defs_path = str(ctx.committed_regdefs_dir.parent / APPDEFS_DIRNAME.lower())
     reg_defs_path = str(ctx.transient_regdefs_dir or ctx.committed_regdefs_dir)
     app_def_path = identify_yaml_extension(f"{app_defs_path}/{app_name}")
-    app_dict = helper.openYaml(app_def_path, safe_load=True)
+    app_dict = openYaml(app_def_path, safe_load=True)
     reg_def_path = identify_yaml_extension(f"{reg_defs_path}/{app_dict['registryName']}")
-    app_dict['registry'] = artifact_models.parse_registry(helper.openYaml(reg_def_path, safe_load=True))
+    app_dict['registry'] = artifact_models.parse_registry(openYaml(reg_def_path, safe_load=True))
     app_def = artifact_models.Application.model_validate(app_dict)
     return app_def

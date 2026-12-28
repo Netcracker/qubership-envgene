@@ -1,0 +1,13 @@
+name: core
+deployParameters:
+  complex_key:
+    key:
+      username: ${creds.get("nested-cred").username}
+      password: ${creds.get("nested-cred").password}
+      url: "https://example.com"
+deployParameterSets: []
+e2eParameters: {}
+e2eParameterSets: []
+technicalConfigurationParameters:
+  RUNTIME_DB_PASSWORD: ${creds.get("nested-cred").password}
+technicalConfigurationParameterSets: []

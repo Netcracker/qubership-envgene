@@ -6,7 +6,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from envgenehelper import NamespaceRole, get_env_instances_dir, open_current_env_instance_store, openYaml
+from envgene.instance.environment import NamespaceRole
+from envgene.core.paths import get_env_instances_dir
+from envgene.instance.store import open_current_env_instance_store
+from envgene.yaml.io import openYaml
 from ruamel.yaml import YAML
 
 from build_env.deployment_profile import (

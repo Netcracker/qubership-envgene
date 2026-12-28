@@ -10,7 +10,7 @@ import pytest
 import subprocess
 from unittest.mock import Mock
 
-from envgenehelper.models import PipelineType
+from envgene.core.enums import PipelineType
 
 from pipeline.orchestrator import (
     ArgoDpgExtensionStep,

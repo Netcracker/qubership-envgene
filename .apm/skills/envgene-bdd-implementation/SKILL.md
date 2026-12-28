@@ -75,6 +75,48 @@ specific to this harness:
   the one scenario of that run: the scenario is the shape of the run, not the
   artifact it happens to touch.
 
+### OpenSpec Delta Scenarios
+
+When the behaviour comes from an OpenSpec delta, use every `#### Scenario:` heading in
+that delta as the coverage matrix. Each delta scenario needs a BDD scenario or a unit
+test that is sufficient for the same observable contract. The feature file names the
+unit test owner and why that layer is sufficient.
+
+A unit test is sufficient only when all of these hold:
+
+- it runs the production entry point, command, or client named by the scenario, not a
+  private helper in isolation;
+- it sets the `WHEN` conditions through the same public inputs, environment variables,
+  files, or artifacts that the scenario names;
+- it asserts every observable `THEN` result the scenario promises: status, event type,
+  payload fields, schema-valid shape, file content, and error handling;
+- it does not mock a boundary that is part of the scenario's observable contract;
+- it fails when the delta behavior is reverted, without being weakened or skipped.
+
+If any item does not hold, the scenario is uncovered until a BDD scenario or a stronger
+unit test is added. A broad event-sequence test, a task checkbox, or a helper test does
+not silently replace the delta scenario.
+
+A spec scenario needs one primary owner. Choose the thinnest layer that verifies the
+observable contract:
+
+- BDD owns the scenario when the contract crosses process, CI, filesystem, subprocess,
+  HTTP, or repository-artifact boundaries.
+- A unit test owns the scenario when it runs the production seam and the contract is a
+  precise branch, status rollup, parameter source, payload field, or error matrix.
+- Do not repeat the same assertion in both layers just to make both suites look larger.
+  Repeating a run is useful only when each layer verifies a different risk, such as
+  unit verifying the branch table and BDD verifying the CI wiring.
+
+The coverage matrix must show that the layers add up to the spec. It is not complete when
+BDD and unit tests overlap while several delta scenarios remain uncovered.
+
+A multi-job feature has a sunny day path and rainy day paths. The sunny day path is
+the whole successful run, not one job of it. The rainy day paths are the documented
+ways the run can fail or degrade, such as an early job failing, a later job failing,
+an optional downstream artifact missing, or an observability endpoint rejecting an
+event.
+
 ---
 
 ## 2. Project Layout
@@ -459,6 +501,16 @@ the use cases and every combination of the matrix is judged by `envgene-bdd-revi
 - [ ] **Every scenario has a `UC-*` entry**: The use-case document gained the
       entries of a behaviour it did not describe in the same change
       (`envgene-bdd-scenarios`, `references/acquisition.md`)
+- [ ] **Delta scenarios are mapped**: Every `#### Scenario:` in the OpenSpec delta is
+      covered by a BDD scenario, or by a named unit-test owner that passes the
+      sufficiency checklist above
+- [ ] **One primary owner per scenario**: Each delta scenario has one primary test owner,
+      chosen by the thinnest sufficient layer, and the matrix shows how BDD and unit tests
+      add up to the spec without redundant duplicate assertions
+- [ ] **Sunny and rainy day paths covered**: A multi-job or multi-component feature
+      has a successful end-to-end scenario and each documented failure or degraded
+      path has a scenario or a named owner. The happy path may not stop at the first
+      job
 - [ ] **Scenario titles match**: `Scenario: UC-<PREFIX>-<N>: <exact title>`
 - [ ] **Test data is unique per scenario**: No copypasted identical directories
 - [ ] **Pre-requisites reflected**: Config and file state match UC prerequisites

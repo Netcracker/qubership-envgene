@@ -1,6 +1,5 @@
 import json
 import re
-import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then
 
@@ -64,47 +63,17 @@ def metrics_collector_is_configured(workspace):
 @then("the env_prepare report steps match the Metrics Collector activity record")
 def report_steps_match_metrics_record(workspace):
     report = json.loads(_report_path(workspace).read_text(encoding="utf-8"))
-    records = list((workspace.base_dir / ".metrics-collector-client" / "state").rglob("*.json"))
-    assert records, "No Metrics Collector activity record was produced"
+    state = workspace.base_dir / ".metrics-collector-client" / "state"
+    records = list(state.rglob("instance-pipeline-report.json"))
+    assert records, "No instance-pipeline report was produced"
     record = json.loads(records[0].read_text(encoding="utf-8"))
-    assert record["data"]["steps"] == report["steps"]
+    stage = next(stage for stage in record["stages"] if stage["name"] == "env-prepare")
+    assert stage["data"] == report
 
 
 @given("the env_prepare report path is occupied by a directory")
 def occupy_env_prepare_report_path(workspace):
     (_report_path(workspace)).mkdir(parents=True, exist_ok=True)
-
-
-@given("the pipeline uses multiple environment names")
-def use_multiple_environment_names(workspace):
-    workspace.extra_env = getattr(workspace, "extra_env", {})
-    workspace.extra_env.update({
-        "ENV_NAMES": "test-cluster/test-env,test-cluster/test-env-2",
-        "CLUSTER_NAME": "",
-        "ENVIRONMENT_NAME": "",
-    })
-
-
-@given("the test workspace is initialized as a Git repository")
-def initialize_workspace_as_git_repository(workspace):
-    subprocess.run(["git", "init"], cwd=workspace.base_dir, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "config", "user.email", "bdd-tests@example.com"],
-        cwd=workspace.base_dir,
-        check=True,
-    )
-    subprocess.run(
-        ["git", "config", "user.name", "BDD Tests"],
-        cwd=workspace.base_dir,
-        check=True,
-    )
-    subprocess.run(["git", "add", "."], cwd=workspace.base_dir, check=True)
-    subprocess.run(
-        ["git", "commit", "-m", "Initialize BDD workspace"],
-        cwd=workspace.base_dir,
-        check=True,
-        capture_output=True,
-    )
 
 
 @then("the published artifacts were trimmed")

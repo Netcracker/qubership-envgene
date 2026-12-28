@@ -59,16 +59,49 @@ The class is the developer's choice, recorded in one ledger row at the start; pr
 do not match the class it was given. A bug fix that turns out to move a contract becomes a small change: design runs, and
 the class row is corrected, not re-approved.
 
+## Executor mode
+
+The mode is the second axis next to the class. The class sizes the artifacts of the change; the mode says how much of
+the HOW is written down before code, and it depends on the executor, not on the change. Both modes share everything up
+to the propose gate and everything from verify on: the intent (`proposal.md`, `specs/`, an ADR the proposal names) and
+the gates do not change with the mode.
+
+| Mode | For | design | plan | implement |
+|---|---|---|---|---|
+| `guided` (default) | a model that needs the HOW written before code | `component-design.md` as the class says | `plan.md` as the class says | follows `plan.md` |
+| `harness` | a model that picks the HOW within the constitution | skipped, except a short `component-design.md` with Contracts and Constraints only when the change exposes or consumes an interface of another component | skipped | maps every spec scenario to a failing test, then picks the approach within the constitution and records it |
+
+**Constitution.** The standing rules a `harness` executor works within, read before the first line of code:
+`AGENTS.md` (its section Architecture: boundaries and invariants first), the code rules of `envgene-code-review` (section 5), and the ADRs that `proposal.md` names. A rule that a
+change's design would repeat for every change belongs there, not in `component-design.md`.
+
+**Choice.** The developer picks the mode at the start, one decision row:
+`| <time> | propose | - | - | mode: harness, chosen by <developer> (chat) |`. No row means `guided`. Never pick the mode
+from the model name alone.
+
+**Downgrade.** `harness` becomes `guided` when the developer says so, or when review sends the change back twice for the
+approach (the `design` axis). The row `mode: guided, downgraded by <developer>, <reason>` reopens design and plan from
+the current state; the code already written is an input, not a decision.
+
+**Test author.** In `harness` mode the agent that writes the code does not write the scenario tests of a Feature:
+the `envgene-test-author` agent writes them from the intent alone, red, before any code, and the implementer may not
+change them (see `envgene-implementation`, step 3h). Two independent readings of the specs catch a scenario both
+code and test would get wrong the same way. A Small change takes a separate author when the developer writes the row
+`test author: separate, chosen by <developer>`; a Bug fix keeps one author. Weak tests are a different problem:
+the mutation step of `envgene-verification` catches them in both modes.
+
+A bug fix runs the same way in both modes: the failing test is the plan.
+
 ## Stages
 
 | # | Stage | Skill | Gate to leave the stage |
 |---|-------|-------|-------------------------|
 | 1 | propose | `envgene-propose` | **proposal MR approved by the component owner** (`gate: proposal approved by …` row) |
-| 2 | design | `envgene-design` | **developer accepted the approach** (`gate: approach … accepted by …` row) and `component-design.md` defines every contract id it lists. Runs for every change that touches a contract, including a hand-off: the stage writes `component-design.md`; the upstream `design.md` is a read-only HLD input it builds on. A bug fix that touches no contract closes the stage with `design: skipped, no contract change @ <sha>` |
-| 3 | plan | `envgene-plan` | `plan.md` written; every task has a test first; every contract of `component-design.md` covered in the plan |
-| 4 | implement | `envgene-implementation` | every task in `tasks.md` ticked, red and green rows per task |
+| 2 | design | `envgene-design` | **developer accepted the approach** (`gate: approach … accepted by …` row) and `component-design.md` defines every contract id it lists. Runs for every change that touches a contract, including a hand-off: the stage writes `component-design.md`; the upstream `design.md` is a read-only HLD input it builds on. A bug fix that touches no contract closes the stage with `design: skipped, no contract change @ <sha>`. In `harness` mode the stage closes with `design: skipped, harness mode @ <sha>`, or writes Contracts and Constraints only for a cross-component interface (see Executor mode) |
+| 3 | plan | `envgene-plan` | `plan.md` written; every task has a test first; every contract of `component-design.md` covered in the plan. In `harness` mode: `plan: skipped, harness mode @ <sha>` |
+| 4 | implement | `envgene-implementation` | every task in `tasks.md` ticked, red and green rows per task. In `harness` mode also: a `scenario map` row, a red run of every scenario test before code, an `approach:` row |
 | 5 | debug | `component-debugging` (package slot) | entered on any failure, not a stage in the line; root cause and a regression test that failed first |
-| 6 | verify | `envgene-verification`, which also measures the diff coverage with `envgene-test-coverage` | `verify` rows at HEAD for every command in AGENTS.md Commands, exit 0 or no new failure against the baseline |
+| 6 | verify | `envgene-verification`, which also measures the diff coverage with `envgene-test-coverage`, checks that the tests of the change are real (fail on base, test smells, golden files) and runs mutations on the changed lines | `verify` rows at HEAD for every command in AGENTS.md Commands, exit 0 or no new failure against the baseline |
 | 7 | review | `envgene-review`: script and `envgene-review-planner` pick the axes, one `envgene-reviewer` per axis and shard, `envgene-review-verifier` checks the findings | review row at HEAD: `ready` or `ready with fixes` after verification, every hunk of every shard reviewed, every critical and important finding fixed or answered, **the person confirmed the MR** |
 | 8 | docs | `envgene-documentation`, which always builds the coverage table first | `gate: docs check passes @ <sha>` at HEAD, with every row of the coverage table closed. On a `discrepancy-audit` contradiction the stage stops: **the person says which side moves** (docs, code or specs), the answer is a decision row |
 | 9 | finish | `envgene-finish` | `gate: code approved by <owner> on MR !<n> @ <sha>, checks green` |
@@ -94,6 +127,8 @@ slot, so `envgene-finish` runs both stages.
 | Re-arguing the upstream WHAT or the options a hand-off settled | back to the upstream workspace; the design stage builds on the upstream `design.md`, it does not re-argue it. A wrong link or a typo is fixed in place at propose |
 | The developer's scope change touches the proposal, specs or tasks | propose (back to the owner) |
 | Implementation finds a gap the design never settled, or a case the specs do not cover | design, with that one question |
+| `harness` mode: implementation hits a fork the specs, the ADRs and the constitution do not settle | stop and ask the developer that one question; the answer is a decision row, not a `component-design.md` |
+| `harness` mode: review sends the change back twice for the approach, or the developer asks | downgrade to `guided` (see Executor mode): design, then plan |
 | A command fails and the cause is not obvious | debug, then the stage that failed |
 | Verification shows new failures against the baseline | debug, then implement |
 | Review asks for changes | implement (new commits), then verify again |

@@ -7,7 +7,7 @@ from artifact_searcher.utils.constants import (
     HTTP_MAX_LOGGED_BODY_BYTES,
     HTTP_SECRET_HEADERS,
 )
-from envgene_shared.utils.logger import logger
+from envgene.common.logging import logger
 
 
 def _headers_for_log(headers) -> dict:

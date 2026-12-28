@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from envgenehelper.errors import ValidationError
+from envgene.common.errors import ValidationError
 
 from cloud_passport.main import run_cloud_passport
 

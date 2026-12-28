@@ -35,7 +35,8 @@ A native collection can still contain nested serialized strings that produce the
 
 ## Output and limits
 
-Findings use Warning / Review. Messages name the format and collection kind without copying encoded or decoded contents.
+Findings use Warning / Review. JSON writes `action` as `Review` for every VAL-4 finding.
+Messages name the format and collection kind without copying encoded or decoded contents.
 Parameter paths and file locations remain visible. The hint recommends native YAML if the consumer accepts structured data.
 Parameters in the same file that share a format and collection kind are listed in one finding.
 A different kind stays in its own finding.

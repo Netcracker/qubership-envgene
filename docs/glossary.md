@@ -107,6 +107,8 @@ in the name of a field, and has more than one meaning.
 - **Full SD** - see [Full SD](/docs/features/sd-processing.md#full-sd).
 - **GString expression** - see [GString expression](/docs/how-to/migrate-inline-groovy-expressions.md#description).
 - **Instance Pipeline** - see [Instance pipeline](/docs/envgene-pipelines.md#instance-pipeline).
+- **Instance Pipeline Report** - see [Metrics Collector
+  events](/docs/features/metrics-collector-events.md).
 - **Instance Repository** - see [Instance Repository Objects](/docs/envgene-objects.md#instance-repository-objects).
 - **`integration.yml`** - see [`integration.yml`](/docs/envgene-configs.md#integrationyml).
 - **Local mode** - see [Mode detection](/docs/features/credential-processing.md#mode-detection).

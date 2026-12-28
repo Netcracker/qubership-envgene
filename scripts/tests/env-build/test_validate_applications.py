@@ -1,7 +1,7 @@
 import pytest
 
 from build_env.build_env import validate_applications
-from envgenehelper import open_current_env_instance_store
+from envgene.instance.store import open_current_env_instance_store
 
 
 def test_invalid_application_fails(tmp_path):

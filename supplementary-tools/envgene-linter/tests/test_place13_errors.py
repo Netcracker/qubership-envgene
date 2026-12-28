@@ -283,7 +283,15 @@ def test_download_failure_is_one_review_and_skips_that_application(repo, all_rul
         "Parameters of this application were not compared with a Helm schema, "
         "except in env-specific-param.yml."
     ) in item.message
-    assert item.hint == "Check that this artifact is published, then run the check again."
+    assert item.hint == (
+        "User Approval Required\n"
+        "\n"
+        "Proposed action: Report the artifact coordinate exactly as listed in this finding "
+        "to the artifact repository owner as not downloadable. "
+        "The version in the sd.yaml file stays unchanged.\n"
+        "\n"
+        "Outcome: Awaiting approval. No file changed."
+    )
     assert item.path.name == "sd.yaml"
     assert not any(finding.key == "sparkOperator.jobNamespace" for finding in result.findings)
     assert not any("not in the Helm parameter catalog" in finding.message for finding in result.findings)
@@ -321,7 +329,15 @@ def test_download_failures_share_one_review(repo, all_rules_enabled, monkeypatch
         "Parameters of these applications were not compared with a Helm schema, "
         "except in env-specific-param.yml."
     ) in item.message
-    assert item.hint == "Check that these artifacts are published, then run the check again."
+    assert item.hint == (
+        "User Approval Required\n"
+        "\n"
+        "Proposed action: Report the 2 artifact coordinates exactly as listed in this finding "
+        "to the artifact repository owner as not downloadable. "
+        "The versions in the 2 sd.yaml files stay unchanged.\n"
+        "\n"
+        "Outcome: Awaiting approval. No file changed."
+    )
     assert len(item.file_locations()) == 2
     page = render_html(download, repo.root)
     assert "environments/cluster-a/env-a/Inventory/solution-descriptor/sd.yaml:1:1" in page
@@ -399,7 +415,16 @@ def test_catalog_error_skips_parameters_for_that_application(repo, all_rules_ena
         "Parameters of this application were not compared with a Helm schema, "
         "except in env-specific-param.yml."
     ) in chart.message
-    assert chart.hint == "Fix the Helm chart, then run the check again."
+    assert chart.hint == (
+        "No Approval Required\n"
+        "\n"
+        "Action: Record `sample-alpha:1.0.2` as not schema-validated "
+        "(`CatalogError`: multiple `values.schema.json` in dependency `sample-site`). "
+        "The chart, sd.yaml, and parameter files are not touched.\n"
+        "\n"
+        "Outcome: Recorded. Parameters for this application stay compared only through "
+        "env-specific-param.yml, as stated in the finding."
+    )
     assert not any(item.key == "artifact-download" for item in result.findings)
     assert not any(finding.key == "worker.size" or "worker.size" in finding.message for finding in result.findings)
     assert not any(finding.key == "queue.size" or "queue.size" in finding.message for finding in result.findings)
@@ -499,7 +524,15 @@ def test_chart_read_failures_share_one_review(repo, all_rules_enabled, monkeypat
         "Parameters of these applications were not compared with a Helm schema, "
         "except in env-specific-param.yml."
     ) in chart.message
-    assert chart.hint == "Fix the Helm charts, then run the check again."
+    assert chart.hint == (
+        "No Approval Required\n"
+        "\n"
+        "Action: Record the 2 applications listed in this finding as not schema-validated. "
+        "The charts, sd.yaml, and parameter files are not touched.\n"
+        "\n"
+        "Outcome: Recorded. Parameters for these applications stay compared only through "
+        "env-specific-param.yml, as stated in the finding."
+    )
     assert len(chart.file_locations()) == 1
     assert any(finding.key == "kept.key" for finding in result.findings)
 
@@ -604,7 +637,13 @@ def test_parameters_in_one_file_share_a_review(repo, all_rules_enabled, monkeypa
         "- DB_USER"
     )
     assert "Value:" not in unaccepted[0].message
-    assert unaccepted[0].hint == "Remove these parameters from this file, or leave them if they should stay."
+    assert unaccepted[0].hint == (
+        "User Approval Required\n"
+        "\n"
+        "Proposed action: Remove the 2 keys listed in this finding from env-specific-param.yml.\n"
+        "\n"
+        "Outcome: Awaiting approval. No file changed."
+    )
     assert len(absent) == 1
     assert absent[0].message == (
         "These 2 parameters reach sample-reports, which is not in the Helm parameter catalog:\n"
@@ -613,7 +652,15 @@ def test_parameters_in_one_file_share_a_review(repo, all_rules_enabled, monkeypa
         "- STORAGE_BUCKET"
     )
     assert "Value:" not in absent[0].message
-    assert absent[0].hint == "Add the missing application to the Helm parameter catalog and run the check again."
+    assert absent[0].hint == (
+        "No Approval Required\n"
+        "\n"
+        "Action: Record `sample-reports` as absent from the Helm parameter catalog "
+        "and mark its 2 parameters in env-specific-param.yml as not schema-assessed. "
+        "No catalog entry is created.\n"
+        "\n"
+        "Outcome: Recorded. No files changed."
+    )
     assert not any(item.key in {"DB_PORT", "DB_USER", "IDP_URL", "STORAGE_BUCKET"} for item in result.findings)
     page = render_html([*unaccepted, *absent], repo.root)
     assert page.count("environments/cluster-a/env-a/Inventory/parameters/env-specific-param.yml (2)") == 2

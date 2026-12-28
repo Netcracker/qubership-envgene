@@ -1002,13 +1002,14 @@ when it concerns a `.j2` template or a macro.
 
 ### TPL-1 - Jinja lives only in `.j2` templates (MUST)
 
-A `.j2` template may use Jinja. An instance
-ParameterSet, a Cloud Passport, and a Credential file are plain YAML with no Jinja.
+A `.j2` file may use Jinja, including a `.j2` file in an instance repository.
+YAML stays free of Jinja syntax.
+When a `.yml` or `.yaml` file contains Jinja, rename it to `.yml.j2` or `.yaml.j2`.
 
 ```yaml
-# OK - templates/.../parameters.yml.j2
+# OK - environments/.../parameters.yml.j2
 MY_NAMESPACE: "{{ current_env.name }}-core"
-# Not OK - the same Jinja in an instance file (environments/.../parameters.yml)
+# Not OK - the same Jinja in environments/.../parameters.yml
 MY_NAMESPACE: "{{ current_env.name }}-core"
 ```
 
@@ -1143,8 +1144,8 @@ DB_PASSWORD: ${creds.get("db-cred").password}
 Do not author a literal for a value EnvGene derives - the environment name, cloud and cluster names,
 cluster hosts and ports. Read it from the context variable or macro instead (see
 [template macros](/docs/template-macros.md)).
-Build a URL from the Cloud Passport host per TPL-7. TPL-12 to TPL-14 unpack the common namespace and
-solution cases.
+Build a template URL from the Cloud Passport host per TPL-7. TPL-12 to TPL-14 unpack the common
+namespace and solution cases.
 
 ```yaml
 # Not OK - literals for derived values
@@ -1153,6 +1154,68 @@ CLOUD_NAME: cluster-01
 # OK - read from the context
 DEPLOYMENT_ENV: "{{ current_env.name }}"
 CLOUD_NAME: "{{ current_env.cloud }}"
+```
+
+On a template, TPL-11 compares every literal under `templates/` and `configuration/` with the
+`current_env` value. The match uses the value, not the key name.
+When the template folder matches an `envTemplate.artifact` name, only those environments supply
+the compared values. A ParameterSet name, an Application Definition name, a Resource Profile
+baseline, a Template Descriptor `parent`, and `deployPostfix` stay silent. A Cloud template `name`
+and a Tenant template `name` are findings when they repeat the cloud name or the tenant name.
+A longer value that only contains a derived name stays silent.
+A cluster host inside a longer template value is replaced in place.
+
+On an instance repository, TPL-11 checks ParameterSets named in `envSpecificParamsets`.
+The Cloud Passport stays outside this instance check. Repeated values there are normal.
+Generated Tenant, Cloud, Namespace, and Application objects stay outside this instance check.
+ParameterSets named in `envSpecificE2EParamsets` and `envSpecificTechnicalParamsets` stay silent.
+A whole ParameterSet value that equals this environment's name points at `{{ current_env.name }}`.
+A `.yml` or `.yaml` ParameterSet must become `.yml.j2` or `.yaml.j2` before that Jinja macro can render.
+A longer value that only contains the environment name stays as written.
+A ParameterSet shared by environments with different names keeps the concrete literal.
+
+The cluster endpoint has calculator macros. A literal on another deploy ParameterSet key points at
+`${CLOUD_PUBLIC_HOST}`, `${CLOUD_API_HOST}`, `${CLOUD_PRIVATE_HOST}`, or `${CLOUD_PROTOCOL}`
+when the whole value equals that macro. A longer deploy value that contains one of these macro
+values points at the same value with that part replaced by the macro. The longest matching value
+wins. `${CLOUD_PROTOCOL}` replaces the URL scheme.
+A copied cluster API port stays as written.
+The same port is reused by other parameters, so TPL-11 does not suggest `${CLOUD_API_PORT}`.
+`publicUrl` is the public-host source and stays as written.
+Each macro key stays as written, because that entry replaces the macro.
+When a private host is empty, the calculator uses the public host. A copied public host still
+points at `${CLOUD_PUBLIC_HOST}`.
+When the Cloud Passport has a `dbaas` section, a ParameterSet copy of a DBaaS address points at
+`${API_DBAAS_ADDRESS}` or `${DBAAS_AGGREGATOR_ADDRESS}`. The same in-place replacement applies when
+the address sits inside a longer value. Those passport keys stay as written.
+Without that section, TPL-11 does not suggest a DBaaS macro for a copied address.
+When the passport enables MaaS, Vault, or Consul, a ParameterSet copy of a service address points at
+`${MAAS_INTERNAL_ADDRESS}`, `${MAAS_EXTERNAL_ROUTE}`, `${VAULT_ADDR}`, `${PUBLIC_VAULT_URL}`,
+`${CONSUL_URL}`, or `${CONSUL_PUBLIC_URL}`. The same in-place replacement applies when the address
+sits inside a longer value. Those passport keys stay as written.
+A disabled integration does not suggest that service macro for a copied address.
+A parameter set shared by clouds with different values for a macro keeps the concrete literal.
+The macro would change that value on one of those clouds.
+
+```yaml
+# Not OK - the public host copied onto another parameter
+deployParameters:
+  public_cluster_host: demo.example
+# OK
+deployParameters:
+  public_cluster_host: ${CLOUD_PUBLIC_HOST}
+```
+
+When the cluster public host is `apps.example.test`, a URL that embeds that host uses the same macro
+in place of the host.
+
+```yaml
+# Not OK - the public host is written inside the URL
+parameters:
+  argocd_url: "https://argocd-server.apps.example.test"
+# OK
+parameters:
+  argocd_url: "https://argocd-server.${CLOUD_PUBLIC_HOST}"
 ```
 
 ### TPL-12 - Reference the current namespace with a macro (SHOULD)

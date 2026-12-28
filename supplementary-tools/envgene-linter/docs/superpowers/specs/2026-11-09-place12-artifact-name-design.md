@@ -10,7 +10,7 @@
 PLACE-12 compares environments by template name and artifact name, ignoring the artifact version.
 The user requested the part of `envTemplate.artifact` before the first colon on November 9, 2026.
 This matches `getTemplateArtifactName()` in
-[EnvGene business helpers](/modules/envgene/envgenehelper/business_helper.py).
+[EnvGene business helpers](/modules/envgene-instance/envgene/instance/environment.py).
 Exact full-reference grouping would prevent comparisons the user wants across template artifact versions.
 
 ## Grouping contract

@@ -2,13 +2,17 @@ from os import path, makedirs
 from pathlib import Path
 
 from effective_set.dd_downloading import download_dd_and_chart_artifacts, resolve_dd_artifacts
-from envgenehelper import getenv_with_error, openYaml, get_sboms_dir, logger, delete_dir_if_exists
-from envgenehelper.config_helper import get_artifact_coordinate_source, get_sbom_cache_enabled
-from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan
-from envgenehelper.json_helper import writeJsonToFile
-from envgenehelper.yaml_helper import writeYamlToFile
+from envgene.common.env import getenv_with_error
+from envgene.yaml.io import openYaml
+from envgene.core.paths import get_sboms_dir
+from envgene.common.logging import logger
+from envgene.files.ops import delete_dir_if_exists
+from envgene.instance.config import get_artifact_coordinate_source, get_sbom_cache_enabled
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from envgene.files.json import writeJsonToFile
 from sbom_generator.generate_bom import Generator, SBOMOutput, exclude_resolved_apps
 from pipeline.pipeline_parameters import PipelineParametersHandler
+from envgene.yaml.io import write_yaml_file
 
 
 
@@ -74,4 +78,4 @@ def generate_sboms(ctx: PipelineParametersHandler) -> None:
     for id, reg in sbom_and_regs.registries.items():
         curr_registries[id] = reg.model_dump(mode='json')
     makedirs(path.dirname(curr_registries_path), exist_ok=True)
-    writeYamlToFile(curr_registries_path, curr_registries)
+    write_yaml_file(curr_registries_path, curr_registries)

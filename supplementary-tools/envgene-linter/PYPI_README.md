@@ -63,6 +63,22 @@ envgene-linter check -i /path/to/instance-repository -t /path/to/template-reposi
 ```
 
 The instance supplies `current_env`. The template is where the literals are read. Reports stay in the instance.
+On the template, TPL-11 compares each literal with that value on any key.
+When the template folder matches an `envTemplate.artifact` name, only those environments supply the compared values.
+
+Instance macros run without a template. On an instance repository they check ParameterSets
+named in `envSpecificParamsets`, including a copied cluster endpoint or service address.
+A whole ParameterSet value that equals this environment's name points at `{{ current_env.name }}`.
+A `.yml` or `.yaml` ParameterSet must become `.yml.j2` or `.yaml.j2` before that Jinja macro can render.
+A macro value inside a longer deploy value is replaced in place with that macro.
+A copied cluster API port stays silent. TPL-11 does not suggest `${CLOUD_API_PORT}`.
+The Cloud Passport stays a source of those values and is not a finding target.
+From the instance repository, or with only `-i`:
+
+```bash
+envgene-linter check -i /path/to/instance-repository -r TPL-11
+envgene-linter check -r TPL-11
+```
 
 The long options are `--instance-repo` and `--template-repo`.
 Template context does not render Jinja, download artifacts, or run a separate template check.
@@ -87,9 +103,11 @@ envgene-linter check -i /path/to/instance-repository -t /path/to/template-reposi
 ```
 
 For TPL-11, `-i` is the instance and `-t` is the template.
+Omit `-t` to check the instance macros only.
 One repository that contains both `environments/` and `templates/` needs only its own path.
 
-A named rule runs even when its build flag is off. `NAME-1`, `NAME-3`, and `NAME-4` are off in this build.
+A named rule runs even when its build flag is off.
+`PLACE-1`, `NAME-1`, `NAME-3`, and `NAME-4` are off in this build.
 Naming one of them runs it for that command and does not change the build flags.
 The report lists only the rules from that command.
 
@@ -105,10 +123,21 @@ JSON report saved here: /path/to/instance-repository/envgene-linter-report.json
 When the check uses a Helm parameter catalog, the same directory also receives
 `envgene-linter-helm-parameter-catalog/`.
 
-Open the HTML file in your browser. Each finding shows the affected file, the issue, and a suggested action.
+Open the HTML file in your browser. Below the heading, the page says that the report lists
+findings from a check of an EnvGene configuration repository and links to the
+EnvGene Configuration Standard
+<https://github.com/Netcracker/qubership-envgene/blob/main/docs/configuration-standard.md>.
+Each finding shows FILE, ISSUE, and FIX SUGGESTION as columns.
+The page uses the window width. On a narrow screen the same fields stack.
+An open rule card explains the rule under its name, then says whether changing those findings
+affects Effective Set generation.
+PLACE-6, PLACE-10, PLACE-13, SEC-3, VAL-4, and TPL-1 ask you to study the findings and decide yourself.
+Every other implemented rule says the suggested values can be changed automatically.
 When several parameters share the same files, they appear in one finding.
 The issue names every parameter, and each file appears once.
 Use the JSON file for automated processing. It is an array of findings with `rule_id`, `rule_title`, `files`, `issue`, `action`, and `fix_suggestion`.
+JSON `action` is `Review` for those same rules and `Fix` for every other rule.
+A skipped check and a rule that did not finish stay `Review`.
 An empty result is `[]`.
 
 Every successful check replaces both reports. Their filenames are added to the repository's `.gitignore`.

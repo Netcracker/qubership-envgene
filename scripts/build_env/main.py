@@ -1,5 +1,13 @@
-from envgenehelper import NamespaceRole, Path, check_dir_exists, check_environment_is_valid_or_fail, cleanup_targets, deleteFile, delete_dir, fill_missing_environment_name, find_cloud_passport_definition, getAbsPath, getEnvDefinition, get_env_instances_dir, get_parent_dir_for_dir, get_template_dirs, getenv_with_error, logger, render_workspace_dir
-from envgenehelper.deployer import *
+from envgene.instance.environment import (NamespaceRole, check_environment_is_valid_or_fail,
+                                          fill_missing_environment_name, find_cloud_passport_definition,
+                                          getEnvDefinition, get_template_dirs)
+from pathlib import Path
+from envgene.files.ops import check_dir_exists, deleteFile, delete_dir, getAbsPath, get_parent_dir_for_dir
+from envgene.core.constants import cleanup_targets
+from envgene.core.paths import get_env_instances_dir, render_workspace_dir
+from envgene.common.env import getenv_with_error
+from envgene.common.logging import logger
+from envgene.instance.deployer import get_deployer_config
 
 from build_env.build_env import build_env, copy_instance_paramsets, copy_template_paramsets, \
     process_additional_template_parameters

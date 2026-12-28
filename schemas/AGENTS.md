@@ -36,6 +36,7 @@ All JSON schemas used for runtime validation of EnvGene objects. Validated via `
 | `custom-params.schema.json` | `CUSTOM_PARAMS` pipeline variable |
 | `env-inventory-content.schema.json` | `ENV_INVENTORY_CONTENT` pipeline variable |
 | `env-prepare-report.schema.json` | `EnvPrepareReport` job artifact |
+| `instance-pipeline-report.schema.json` | `EnvGeneInstancePipelineReport` Metrics Collector report |
 
 ## Usage
 

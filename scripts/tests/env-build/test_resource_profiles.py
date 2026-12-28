@@ -3,12 +3,14 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from envgenehelper import dumpYamlToStr, open_current_env_instance_store, readYaml, writeYamlToFile
+from envgene.yaml.io import dumpYamlToStr, readYaml
+from envgene.instance.store import open_current_env_instance_store
 
 from build_env.deployment_profile import GENERATED_PROFILES_MAP_KEY, PROFILE_OVERRIDE_SUFFIX, profile_override_name
 from build_env.resource_profiles import drop_profiles_without_object, get_resource_profiles_map, \
     has_valid_profile_name, merge_resource_profiles, override_by_env_specific_profiles, set_object_profile_field, \
     validate_resource_profiles, warn_on_profile_name_collisions
+from envgene.yaml.io import write_yaml_file
 
 RP_SCHEMA = str(Path(__file__).resolve().parents[3] / "schemas" / "resource-profile.schema.json")
 
@@ -586,7 +588,7 @@ class TestGetEnvSpecificResourceProfiles:
     def _write_profile(folder, name, baseline):
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{name}.yml"
-        writeYamlToFile(path, _profile(name, baseline=baseline))
+        write_yaml_file(path, _profile(name, baseline=baseline))
         return path
 
     def test_no_section_returns_empty(self, env_dir, env_instance_store):

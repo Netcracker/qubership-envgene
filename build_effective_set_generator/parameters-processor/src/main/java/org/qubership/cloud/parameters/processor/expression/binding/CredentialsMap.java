@@ -83,7 +83,8 @@ public class CredentialsMap extends DynamicMap {
                     .secured(true)
                     .build());
         } else {
-            throw new UnsupportedCredentialsTypeException("Unsupported credentials type");
+            throw new UnsupportedCredentialsTypeException(String.format(
+                    "Credential %s has a type that the credential macro (creds.get) cannot resolve", key));
         }
         maps.put(key, map);
         return map;

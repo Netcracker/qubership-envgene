@@ -111,6 +111,23 @@ Feature: Cred store - cred-store.md
     And in the "test-app" collision-credentials.yaml the value of "web" is encrypted
     And in the "test-app" collision-credentials.yaml the value of "worker" is encrypted
 
+  Scenario: UC-CS-ES-5: Regenerated custom parameters replace a plaintext file and are encrypted
+    Given the workspace is initialized with test data from "e2e/uc_cc_cp_5"
+    And the pipeline has GENERATE_EFFECTIVE_SET set to "true"
+    And the pipeline parameter "CUSTOM_PARAMS" is set to "{\"deployment\":{\"override_key\":\"first-value\"}}"
+    When the unified pipeline orchestrator runs
+    Then the effective set is generated successfully
+    And the custom-params.yaml for application "test-app" is SOPS-encrypted
+    And in the custom-params.yaml for application "test-app" the value of "override_key" is encrypted
+    And the decrypted custom-params.yaml for application "test-app" has "override_key" equal to "first-value"
+    When the custom-params.yaml for application "test-app" is set to plaintext "override_key: previous-value"
+    And the pipeline parameter "CUSTOM_PARAMS" is changed to "{\"deployment\":{\"override_key\":\"updated-value\"}}"
+    And the unified pipeline orchestrator runs
+    Then the effective set is generated successfully
+    And the custom-params.yaml for application "test-app" is SOPS-encrypted
+    And in the custom-params.yaml for application "test-app" the value of "override_key" is encrypted
+    And the decrypted custom-params.yaml for application "test-app" has "override_key" equal to "updated-value"
+
   Scenario: UC-CS-KEY-1: A newly added AGE recipient is applied to an existing ES cred file
     Given the workspace is initialized with test data from "e2e/uc_cc_cp_5"
     And the pipeline has GENERATE_EFFECTIVE_SET set to "true"
@@ -203,3 +220,14 @@ Feature: Cred store - cred-store.md
     And the cred file "environments/test-cluster/credentials/cluster-cred.yml" is byte-equal to the baseline
     And the cred file "environments/test-cluster/test-env/Credentials/credentials.yml" has the default and added AGE recipients
     And the cred file "environments/test-cluster/test-env-2/Credentials/credentials.yml" has the default and added AGE recipients
+
+  Scenario: UC-CS-KEY-9: ENVGENE_AGE_PRIVATE_KEY is used when SOPS_AGE_KEY holds another key
+    Given the workspace is initialized with test data from "e2e/uc_cr_common_sops"
+    And the cred files of the environment are SOPS-encrypted with the test key
+    And the pipeline parameter "SOPS_AGE_KEY" is set to "AGE-SECRET-KEY-1ET9PJXQSTWAW9Z8SE5DGQGUPZX8C6N24VD4U6HK2RJLJWLPR0U4QMM0KUZ"
+    And the pipeline parameter "ENV_NAMES" is set to "test-cluster/test-env"
+    And the pipeline parameter "CRED_ROTATION_PAYLOAD" is set to "{\"rotation_items\":[{\"namespace\":\"test-ns\",\"context\":\"pipeline\",\"parameter_key\":\"TOKEN_PARAM\",\"parameter_value\":\"rotated-secret\"}]}"
+    And the pipeline parameter "CRED_ROTATION_FORCE" is set to "true"
+    When the unified pipeline orchestrator runs
+    Then the orchestrator completes successfully
+    And the decrypted cred file "environments/test-cluster/test-env/Credentials/credentials.yml" has "token-cred.data.secret" equal to "rotated-secret"

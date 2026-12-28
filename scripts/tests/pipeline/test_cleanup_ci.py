@@ -22,6 +22,8 @@ def run_ci(tmp_path):
         "program = Path(sys.argv[0]).name\n"
         "with open(os.environ['CALL_LOG'], 'a') as stream:\n"
         "    stream.write(json.dumps({'program': program, 'args': sys.argv[1:]}) + '\\n')\n"
+        "if sys.argv[1].endswith('/pipeline/bootstrap.py'):\n"
+        "    sys.exit(int(os.environ.get('BOOTSTRAP_EXIT', '0')))\n"
         "if sys.argv[1].endswith('/pipeline/orchestrator.py'):\n"
         "    sys.exit(int(os.environ.get('ORCHESTRATOR_EXIT', '0')))\n"
         "if sys.argv[2:4] == ['cleanup', 'structure']:\n"
@@ -45,7 +47,9 @@ def run_ci(tmp_path):
         env.pop("ENVGENE_AGE_PUBLIC_KEY", None)
         result = subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env, text=True, capture_output=True)
         calls = [json.loads(line) for line in log.read_text().splitlines()]
-        return result, calls
+        # The step starts with bootstrap.py (sparse checkout and certificates); the tests below check what follows.
+        assert calls[0] == {"program": "python3", "args": ["/module/scripts/pipeline/bootstrap.py"]}
+        return result, calls[1:]
 
     return run
 
@@ -98,3 +102,10 @@ def test_separate_cleanup_failure_fails_job(run_ci):
     assert result.returncode == 23
     assert len(calls) == 2
     assert calls[1]["args"][:3] == ["/python/argocd-dpg/src/argo/main.py", "cleanup", "structure"]
+
+
+def test_bootstrap_failure_stops_the_step(run_ci):
+    result, calls = run_ci(BOOTSTRAP_EXIT="1")
+
+    assert result.returncode != 0
+    assert calls == []

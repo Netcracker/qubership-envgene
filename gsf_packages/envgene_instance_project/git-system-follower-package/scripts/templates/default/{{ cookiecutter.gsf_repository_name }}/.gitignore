@@ -6,3 +6,4 @@ venv
 /.project
 /encryption_key
 secret_key.txt
+__pycache__/

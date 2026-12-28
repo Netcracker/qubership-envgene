@@ -7,6 +7,9 @@ name = "sbom_generator"
 version = "1.0.0"
 requires-python = "~=3.12"
 dependencies = [
+    "envgene-common",
+    "envgene-yaml",
+    "envgene-instance",
     "pydantic==2.13.2",
     "requests==2.32.3",
     "py-serializable==2.0.0",

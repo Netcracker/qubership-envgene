@@ -93,6 +93,8 @@ The `--extra` option can be specified multiple times to provide additional varia
 - `<project_instance_repository_branch>`: Branch of project instance repository
 - `<gitlab_token>`: Project instance repository token from Initial Setup Step 2
 - `--extra <variable_name> <variable_value> <masked/no-masked>`: Additional parameters used by the GSF template package or to configure CI/CD variables.
+- `--extra gitlab_runner_tag_name <runner_tag> no-masked`: (Optional) GitLab runner tag for the jobs of the
+   instance pipeline.
 
 **Example:**
 

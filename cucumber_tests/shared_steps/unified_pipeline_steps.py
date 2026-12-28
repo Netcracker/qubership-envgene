@@ -5,6 +5,7 @@ import re
 import shutil
 from pathlib import Path
 import os
+import subprocess
 
 
 @given(parsers.parse('the pipeline parameter "{param}" is set to "{value}"'))
@@ -136,4 +137,36 @@ def then_bg_state_files(workspace: EnvGeneWorkspace, origin_state: str, peer_sta
     assert dotfiles == expected, (
         f"Expected BG state files {expected}, found {dotfiles}.\n"
         f"STDOUT: {workspace.stdout}\nSTDERR: {workspace.stderr}"
+    )
+
+
+@given("the pipeline uses multiple environment names")
+def use_multiple_environment_names(workspace):
+    workspace.extra_env = getattr(workspace, "extra_env", {})
+    workspace.extra_env.update({
+        "ENV_NAMES": "test-cluster/test-env,test-cluster/test-env-2",
+        "CLUSTER_NAME": "",
+        "ENVIRONMENT_NAME": "",
+    })
+
+
+@given("the test workspace is initialized as a Git repository")
+def initialize_workspace_as_git_repository(workspace):
+    subprocess.run(["git", "init"], cwd=workspace.base_dir, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "config", "user.email", "bdd-tests@example.com"],
+        cwd=workspace.base_dir,
+        check=True,
+    )
+    subprocess.run(
+        ["git", "config", "user.name", "BDD Tests"],
+        cwd=workspace.base_dir,
+        check=True,
+    )
+    subprocess.run(["git", "add", "."], cwd=workspace.base_dir, check=True)
+    subprocess.run(
+        ["git", "commit", "-m", "Initialize BDD workspace"],
+        cwd=workspace.base_dir,
+        check=True,
+        capture_output=True,
     )
