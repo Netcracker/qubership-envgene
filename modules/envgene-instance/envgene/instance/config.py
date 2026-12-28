@@ -12,11 +12,6 @@ REGDEF_V2_VERSION = "2.0"
 ARTIFACT_DOWNLOAD_MAX_RETRIES_ENV = "ARTIFACT_DOWNLOAD_MAX_RETRIES"
 DEFAULT_ARTIFACT_DOWNLOAD_MAX_RETRIES = 3
 ARTIFACT_DOWNLOAD_MAX_RETRIES_LIMIT = 5
-# Upper bound of parallel registry calls of one bulk resolution or download, as documented for the SBOM generator.
-# One worker holds one connection to a registry and the runner opens a connection serially, so the number is a
-# connection budget and not a throughput knob: a 50-application instance run measured 4.11 s at 3 workers, 6.51 s
-# at 10 and 8.76-9.73 s at the 100 this phase used before, and 1 worker is as slow as 3 because the files are small.
-# A bigger environment on a faster network raises it.
 ARTIFACT_DOWNLOAD_MAX_CONNECTIONS_ENV = "TCP_CONNECTION_LIMIT"
 DEFAULT_ARTIFACT_DOWNLOAD_MAX_CONNECTIONS = 3
 
