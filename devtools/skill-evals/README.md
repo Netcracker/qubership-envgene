@@ -23,7 +23,7 @@ Claude plan or API account, so a person starts them on their own machine and CI 
 | Option           | What it does                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------- |
 | `--save`         | Writes the scores to `results/`. Commit them with the change of the skill                |
-| `--rev <rev>`    | Takes the skills and `AGENTS.md` from a Git revision, to compare a rule with its old text |
+| `--rev <rev>`    | Takes the skills and `AGENTS.md` from a Git revision, to compare a rule with the old one |
 | `--baseline`     | Leaves the skill out, to see what it adds                                                |
 | `--model <name>` | Runs the cases on another model, `sonnet` by default                                     |
 | `-- <arguments>` | Passes the rest to `claude plugin eval`, for example `-- --case "sops-*" --runs 1`       |
