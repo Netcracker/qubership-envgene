@@ -187,8 +187,9 @@ then reviewed by a fresh agent that does not know why it changed. In the change 
 `envgene-review` does it. Outside the flow, dispatch one agent with that axis of
 `.claude/skills/envgene-review/references/axes.md` and the diff. A fix of spelling, wrapping or a path needs no review.
 
-A change to the Performance rule, or to a skill that applies it, also runs the evals: `python devtools/skill-evals/run.py`
-(see `devtools/skill-evals/README.md`). A case that fails is fixed in the rule, or in the case when the case is wrong.
+A change to a skill that has cases in `devtools/skill-evals/cases/`, or to the Performance rule (cases of
+`envgene-verification`), also runs them: `python devtools/skill-evals/run.py <skill> --save` (see
+`devtools/skill-evals/README.md`). A case that fails is fixed in the rule, or in the case when the case is wrong.
 
 ## Code review
 
