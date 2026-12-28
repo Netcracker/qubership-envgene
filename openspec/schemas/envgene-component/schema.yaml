@@ -96,7 +96,8 @@ artifacts:
         code must keep), one line each. The team rules of envgene-code-review apply to every change and
         are not copied here.
       - **Performance**: on a performance-sensitive path, the Base line (how the replaced code runs: what runs
-        in parallel, its limits and their settings, the external requests per item, each with its file:line),
+        in parallel, its limits and their settings, the slow work per item (requests, processes,
+        file reads and renders), each with its file:line),
         the Decision line (the same for the chosen approach, with any accepted trade-off) and the Check line
         (the devtools/perf/ scenario and the budget of proposal.md). Otherwise `Not on a performance-sensitive path.`
       - **Out of scope**: What is deliberately not done.

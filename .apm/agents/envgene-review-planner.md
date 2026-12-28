@@ -38,9 +38,9 @@ axis would catch, and that the `rest` reviewer, who checks several axes at once,
 - `tests`: behaviour changes but the tests change little, or the tests mock what the change touches.
 - `spec`, `design`: the change implements scenarios or contracts the script did not count.
 - `docs`: behaviour that a customer sees changes.
-- `perf`: one implementation replaces another (a library, a client, a resolver). Calls to a registry or another
-  external system move, or change their order or their number. Work per application or per environment changes. A
-  limit or a pool changes.
+- `perf`: the change is on a performance-sensitive path by the rule of `AGENTS.md` (section Commands, Performance;
+  read it). The script matches only some network, concurrency and client library names, so check the whole rule
+  yourself.
 
 Add an axis only with a concrete reason that names the file or the commit. "Might be useful" is not a reason. You
 cannot remove an axis from `minimum_axes`, even when you think it is not needed; say so in a note.

@@ -249,13 +249,21 @@ cd cucumber_tests
 
 ### Performance
 
-A change is on a **performance-sensitive path** when its diff changes one of these:
+A change is on a **performance-sensitive path** when its diff changes how much slow work a pipeline step does, how often
+it does it, or how much of it runs in parallel. Slow work is a call to an external system, a started process, the
+reading, parsing, validation, rendering or writing of files, and any computation whose cost grows faster than the number
+of its items. Decide from the code: follow the changed function to its callers, and see whether it runs once per
+environment or for every namespace, application or file.
 
-- Artifact resolution or download, or any other call to a registry, a credential store or another external system
-- A thread pool, a worker or connection limit, or another concurrency setting of such a call
-- The version of a client library that such a call goes through (`qubership-pipelines-common-library`, `aiohttp`,
-  `requests`, `urllib3`, `httpx`, `boto3`)
-- The implementation behind such a call: a library, a client or a resolver replaced by another
+Examples, not a full list:
+
+- A call to a registry or a credential store is added, repeated or moved into a loop
+- `sops` starts once per file instead of once per run, or a YAML file is parsed again for every namespace
+- A thread pool, a worker limit or a connection limit changes
+- A library, a client or a resolver behind slow work is replaced, or its version changes
+
+A change is not on such a path when it touches only documentation, tests or messages, handles values already in memory
+once per item, or adds slow work on one local file that runs once per environment.
 
 Such a change is measured on the base and on the head with a scenario of `devtools/perf/` (see
 `devtools/perf/README.md`). The `artifact-resolution` scenario covers artifact resolution and download:

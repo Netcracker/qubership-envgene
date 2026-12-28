@@ -112,6 +112,12 @@ def test_concurrency_change_forces_perf(repo):
     assert any(s["axis"] == "perf" and s["force"] for s in signals(base, head))
 
 
+def test_dropped_java_parallel_stream_forces_perf(repo):
+    base = commit(repo, {"app/Calc.java": "class Calc { void r() { apps.stream().parallel().forEach(this::c); } }\n"})
+    head = commit(repo, {"app/Calc.java": "class Calc { void r() { apps.stream().forEach(this::c); } }\n"})
+    assert any(s["axis"] == "perf" and s["force"] for s in signals(base, head))
+
+
 def test_unrelated_limit_does_not_force_perf(repo):
     base = commit(repo, {"app/report.py": "def run():\n    pass\n"})
     head = commit(repo, {"app/report.py": "OUTPUT_LIMIT = 1000\n\ndef run():\n    pass\n"})

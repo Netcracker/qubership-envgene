@@ -43,6 +43,7 @@ NETWORK_RE = re.compile(
 )
 CONCURRENCY_RE = re.compile(
     r"ThreadPoolExecutor|ProcessPoolExecutor|max_workers|asyncio\.gather|TaskGroup|TCPConnector|Semaphore|"
+    r"\.parallel\(\)|parallelStream\(|"
     r"limit_per_host|pool_maxsize|max_connections|"
     r"\b[A-Z][A-Z0-9_]*(_WORKERS|_CONCURRENCY|_POOL_SIZE|CONNECTION_LIMIT|CONNECTIONS_LIMIT|_PARALLELISM)\b"
 )

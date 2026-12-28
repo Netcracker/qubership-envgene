@@ -33,7 +33,7 @@ lines:
 | `"required"` added in a JSON file | `compat` | forces the axis |
 | CLI arguments or environment variables changed (`add_argument`, `@Option`, `@Parameter`, `getenv`, `environ`) | `compat` | forces the axis |
 | an environment variable whose `getenv`, `getenv_with_error` or `environ` read is removed, also with its file, and that no code of the head reads (the same calls, Groovy `env.NAME`, shell `$NAME`); a constant or a comment with the same name is not a read; the signal names it and the docs that still mention it | `compat` | forces the axis |
-| concurrency changed or removed (`ThreadPoolExecutor`, `max_workers`, `asyncio.gather`, `TaskGroup`, `TCPConnector`, `Semaphore`, `limit_per_host`, `pool_maxsize`, `max_connections`, a `*_WORKERS`, `*_CONCURRENCY`, `*_POOL_SIZE`, `*_PARALLELISM` or `*CONNECTION_LIMIT` name; not any `*_LIMIT`) | `perf` | forces the axis |
+| concurrency changed or removed (`ThreadPoolExecutor`, `max_workers`, `asyncio.gather`, `TaskGroup`, `TCPConnector`, `Semaphore`, Java `.parallel()` and `parallelStream()`, `limit_per_host`, `pool_maxsize`, `max_connections`, a `*_WORKERS`, `*_CONCURRENCY`, `*_POOL_SIZE`, `*_PARALLELISM` or `*CONNECTION_LIMIT` name; not any `*_LIMIT`) | `perf` | forces the axis |
 | a dependency file changes the version of `qubership-pipelines-common-library` or another client library | `perf` | forces the axis |
 | error handling changed (`except`, `catch`, `raise`, `throw`, `finally`, `sys.exit`) | `correctness` | +10 per line |
 
@@ -139,6 +139,8 @@ Every agent may read any file of the repository for context. It answers for ever
   important finding.
 - External calls in a loop, one after another, where the base made them at the same time or the calls are
   independent: name the loop and the calls.
+- Slow work (`AGENTS.md`, same section) inside a loop over environments, namespaces, applications or files, where its
+  result is the same for every item or one call could take them all: name the loop and the work.
 - A new client, session, provider or connection pool per item, where one per registry or per run would do: the item
   pays a new connection and, over TLS, a handshake each time.
 - A concurrency limit lower than the base that the Decision line does not name, or a limit fixed in code where the
