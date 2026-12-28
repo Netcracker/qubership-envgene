@@ -51,7 +51,7 @@ Each use case follows this template:
 **Key fields you will use in tests:**
 
 | Field | Maps to Gherkin keyword |
-|---|---|
+| --- | --- |
 | Pre-requisites | `Given` |
 | Trigger (pipeline params) | `And the pipeline parameter "X" is set to "Y"` or feature-specific `Given` |
 | Pipeline execution | `When the unified pipeline orchestrator runs` |
@@ -247,8 +247,8 @@ uc_<prefix>_<n>/
    Do NOT copypaste identical directories.
 2. **Only create a test data directory** when the scenario has a meaningful
    pre-existing state. If the scenario starts from scratch ("file does not
-   exist"), omit the directory and use a `Given` step that does nothing or
-   clears the path.
+   exist"), omit the directory and use a `Given` step that clears the path and
+   asserts that it is absent.
 3. **`configuration/config.yml`** is loaded at workspace init time and
    merged into the in-memory config dict before the pipeline writes it.
 4. **SBOM file naming**: `<app-name>-v<N>.sbom.json` where N is a numeric
@@ -267,7 +267,7 @@ uc_<prefix>_<n>/
 ### File Organization
 
 | File | Purpose |
-|---|---|
+| --- | --- |
 | `step_defs/<feature>_steps.py` | Feature-specific steps |
 | `shared_steps/common_steps.py` | Generic assertions (golden compare, log check, pipeline params) |
 | `shared_steps/unified_pipeline_steps.py` | Workspace init, pipeline execution, common orchestrator steps |
@@ -354,7 +354,7 @@ Without this file, pytest-bdd will not discover or run the scenarios.
 ### Key Properties
 
 | Property | Type | Description |
-|---|---|---|
+| --- | --- | --- |
 | `base_dir` | `Path` | Root directory of the test workspace |
 | `sboms_dir` | `Path` | `/sboms/` directory |
 | `config_data` | `dict` | In-memory config (written to `config.yml` on run) |
@@ -369,7 +369,7 @@ Without this file, pytest-bdd will not discover or run the scenarios.
 ### Key Methods
 
 | Method | Description |
-|---|---|
+| --- | --- |
 | `run_pipeline(extra_env)` | Execute the unified pipeline orchestrator |
 | `assert_success(message)` | Assert `returncode == 0` |
 | `assert_failure(message)` | Assert `returncode != 0` |
@@ -384,7 +384,7 @@ Without this file, pytest-bdd will not discover or run the scenarios.
 ### DataBuilder Methods
 
 | Method | Description |
-|---|---|
+| --- | --- |
 | `get_env_dir(cluster, env)` | Get (and create) environment directory path |
 | `create_mock_sboms(app, count, size_mb)` | Create dummy SBOM files with distinct mtimes |
 | `modify_first_sbom_size(app, size_mb)` | Inflate first SBOM file via sparse seek |
@@ -400,7 +400,7 @@ Without this file, pytest-bdd will not discover or run the scenarios.
 `workspace.entity_dir(subdir, scope)` resolves to:
 
 | Scope | Path |
-|---|---|
+| --- | --- |
 | `env` | `environments/<cluster>/<env>/Inventory/<subdir>` |
 | `cluster` | `environments/<cluster>/<subdir>` |
 | `site` | `environments/<subdir>` |
