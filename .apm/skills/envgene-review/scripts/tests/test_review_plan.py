@@ -160,6 +160,7 @@ def test_constant_with_the_same_name_is_not_a_read(repo):
 @pytest.mark.parametrize("path, reader", [
     ("lib/resolver.py", 'import os\nLIMIT = int(os.environ.get("TCP_CONNECTION_LIMIT", "100"))\n'),
     ("lib/Resolver.java", 'class Resolver { String l = System.getenv("TCP_CONNECTION_LIMIT"); }\n'),
+    ("lib/env.py", 'LIMIT = getenv_with_error("TCP_CONNECTION_LIMIT")\n'),
     ("ci/download.sh", 'curl --parallel-max "${TCP_CONNECTION_LIMIT}" "$URL"\n'),
     ("ci/Jenkinsfile.groovy", "def limit = env.TCP_CONNECTION_LIMIT\n"),
 ])
@@ -169,3 +170,9 @@ def test_variable_read_elsewhere_is_not_named(repo, path, reader):
     })
     head = commit(repo, {"lib/constants.py": None, path: reader})
     assert orphan_signals(base, head) == []
+
+
+def test_removed_getenv_with_error_is_named(repo):
+    base = commit(repo, {"lib/env.py": 'LIMIT = getenv_with_error("TCP_CONNECTION_LIMIT")\n'})
+    head = commit(repo, {"lib/env.py": "LIMIT = 100\n"})
+    assert len(orphan_signals(base, head)) == 1

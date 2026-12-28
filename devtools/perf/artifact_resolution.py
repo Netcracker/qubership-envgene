@@ -202,8 +202,8 @@ def main() -> None:
         for temp_dir in temp_dirs:
             shutil.rmtree(temp_dir, ignore_errors=True)
     json.dump({"seconds": round(seconds, 3), "requests": registry.requests, "connections": registry.connections,
-               "applications": len(apps), "registries": len(sizes), "latency": args.latency,
-               "chart_kb": args.chart_kb, "tls": args.tls}, sys.stdout)
+               "setup": f"{len(apps)} apps in {len(sizes)} registries, {args.latency * 1000:.0f} ms, "
+                        f"{args.chart_kb} KB charts{', TLS' if args.tls else ''}"}, sys.stdout)
     sys.stdout.write("\n")
 
 
