@@ -137,9 +137,9 @@ Built-in credential references resolve to a Credential (`type: external` or `typ
 ❌ **INCORRECT - location repeated** (every mention restates the path):
 
 ```markdown
-The generator reads the schema at `/schemas/credentials.schema.json`.
-If the schema at `/schemas/credentials.schema.json` is missing, the build fails.
-Validation rules at `/schemas/credentials.schema.json` are checked before output.
+The generator reads the schema at `/schemas/credential.schema.json`.
+If the schema at `/schemas/credential.schema.json` is missing, the build fails.
+Validation rules at `/schemas/credential.schema.json` are checked before output.
 ```
 
 ✅ **CORRECT** (terms used bare):
@@ -151,7 +151,7 @@ Built-in credential references resolve to a Credential.
 ```
 
 ```markdown
-The credentials schema lives at `/schemas/credentials.schema.json`.
+The credentials schema lives at `/schemas/credential.schema.json`.
 
 The generator reads the schema. If the schema is missing, the build fails. Validation rules
 are checked before output.

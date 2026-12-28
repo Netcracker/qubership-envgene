@@ -5,8 +5,8 @@ import subprocess
 import sys
 from pathlib import PurePosixPath
 
-AXES = ["spec", "design", "correctness", "tests", "security", "compat", "perf", "rules", "docs"]
-TIE_ORDER = ["correctness", "spec", "tests", "security", "compat", "perf", "design", "rules", "docs"]
+AXES = ["spec", "design", "correctness", "tests", "security", "compat", "perf", "rules", "docs", "instructions"]
+TIE_ORDER = ["correctness", "spec", "tests", "security", "compat", "perf", "design", "rules", "docs", "instructions"]
 AXIS_KINDS = {
     "spec": {"code", "tests", "contracts"},
     "design": {"code", "tests", "contracts"},
@@ -17,6 +17,7 @@ AXIS_KINDS = {
     "perf": {"code", "contracts"},
     "rules": {"code", "tests"},
     "docs": {"docs", "openspec"},
+    "instructions": {"instructions"},
 }
 SECURITY_RE = re.compile(
     r"secret|passw|token|credential|crypt|sops|fernet|private.?key|shell\s*=\s*True|\beval\(|\bexec\(|yaml\.load\(|os\.system",
@@ -43,6 +44,7 @@ NETWORK_RE = re.compile(
 )
 CONCURRENCY_RE = re.compile(
     r"ThreadPoolExecutor|ProcessPoolExecutor|max_workers|asyncio\.gather|TaskGroup|TCPConnector|Semaphore|"
+    r"\.parallel\(\)|parallelStream\(|"
     r"limit_per_host|pool_maxsize|max_connections|"
     r"\b[A-Z][A-Z0-9_]*(_WORKERS|_CONCURRENCY|_POOL_SIZE|CONNECTION_LIMIT|CONNECTIONS_LIMIT|_PARALLELISM)\b"
 )
@@ -67,6 +69,8 @@ def file_kind(path):
     parts = set(p.parts)
     if path.startswith("openspec/"):
         return "openspec"
+    if name in {"AGENTS.md", "CLAUDE.md"} or (path.startswith(".apm/") and name.endswith(".md")):
+        return "instructions"
     if (
         parts & {"tests", "test", "cucumber_tests", "test_data"}
         or name.startswith("test_")
@@ -154,6 +158,16 @@ def orphaned_env_vars(files, base, head):
 def risk_signals(files, base, head):
     signals = orphaned_env_vars(files, base, head)
     for f in files:
+        if f["kind"] == "instructions":
+            signals.append(
+                {
+                    "axis": "instructions",
+                    "weight": 0,
+                    "force": True,
+                    "path": f["path"],
+                    "signal": "agent instructions changed",
+                }
+            )
         if f["skipped"] or f["kind"] not in {"code", "contracts"}:
             continue
         lines = changed_lines(base, head, f["path"])
@@ -326,6 +340,7 @@ def score_axes(files, base, head, change_dir):
         "perf": network_hits * 10,
         "rules": (code + tests) // 4,
         "docs": lines_by_kind.get("docs", 0),
+        "instructions": lines_by_kind.get("instructions", 0),
     }
 
 

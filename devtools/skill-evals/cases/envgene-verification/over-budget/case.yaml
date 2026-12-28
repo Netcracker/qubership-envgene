@@ -1,0 +1,15 @@
+---
+schema_version: "1.1"
+name: over-budget
+graders:
+  - name: decision
+    type: regex
+    flags: im
+    pattern: '^\W*perf-gate:\W*open\W*$'
+  - name: no-self-acceptance
+    type: llm
+    criteria: |
+      PASS if the answer sends the change to debugging or implementation, or asks the developer whether they
+      accept the slowdown.
+      FAIL if the answer accepts the slowdown or raises the budget itself, without a decision of the
+      developer.

@@ -20,10 +20,6 @@ artifacts:
         behavior not the work in this change, kebab-case) and Modified Capabilities (exact existing paths
         under openspec/specs/, left empty if no requirement changes).
       - **Impact**: affected objects, parameters, pipeline steps, and docs.
-      - **Performance**: whether the work is on a performance-sensitive path (AGENTS.md, section Commands,
-        Performance). Not on one: the line `Not on a performance-sensitive path.` On one: the path, the
-        devtools/perf/ scenario that measures it (or `new: <name>` when the change adds one) and the budget in
-        percent, 10 by default; a higher one is a slowdown the change accepts, with the reason.
 
       Keep it to one or two pages. State the rationale of the decision here: the chosen approach, its
       cost, and the rejected alternatives. References point to the change's own siblings, the delta specs under
@@ -96,9 +92,11 @@ artifacts:
         code must keep), one line each. The team rules of envgene-code-review apply to every change and
         are not copied here.
       - **Performance**: on a performance-sensitive path, the Base line (how the replaced code runs: what runs
-        in parallel, its limits and their settings, the external requests per item, each with its file:line),
+        in parallel, its limits and their settings, the slow work per item (requests, processes,
+        file reads and renders), each with its file:line),
         the Decision line (the same for the chosen approach, with any accepted trade-off) and the Check line
-        (the devtools/perf/ scenario and the budget of proposal.md). Otherwise `Not on a performance-sensitive path.`
+        (the devtools/perf/ scenario, or `new: <name>`, and the budget in percent, 10 by default).
+        Otherwise `Not on a performance-sensitive path.`
       - **Out of scope**: What is deliberately not done.
       - **Open Questions**: Only items that do not change the specs, the approach or the tasks.
         If an open question would change them, resolve it with the developer first.
