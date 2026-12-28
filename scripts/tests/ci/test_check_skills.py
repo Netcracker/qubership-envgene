@@ -110,6 +110,8 @@ def test_repository_without_instructions_fails(repository):
     assert run_checker(repository, {"src/code.py": ""})[0] == 1
 
 
+# The unit test job checks the code out without git. The check-skills job runs this check on every pull request.
+@pytest.mark.skipif(not (ROOT / ".git").exists(), reason="needs a git checkout")
 def test_instructions_of_this_repository_are_valid():
     result = subprocess.run([sys.executable, str(CHECKER), str(ROOT)], capture_output=True, text=True)
 
