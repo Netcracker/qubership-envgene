@@ -43,6 +43,7 @@
     - [`GH_ADDITIONAL_PARAMS`](#gh_additional_params)
     - [`SAVE_ARTIFACTS_STRATEGY`](#save_artifacts_strategy)
     - [`ARTIFACT_DOWNLOAD_MAX_RETRIES`](#artifact_download_max_retries)
+    - [`TCP_CONNECTION_LIMIT`](#tcp_connection_limit)
     - [`ENVGENE_LOG_LEVEL`](#envgene_log_level)
     - [`DOBP_METRICS_COLLECTOR_URL`](#dobp_metrics_collector_url)
     - [`METRICS_COLLECTOR_SSL_VERIFY`](#metrics_collector_ssl_verify)
@@ -1071,6 +1072,20 @@ See details in [Artifact resolution](/docs/features/artifact-resolution.md#retri
 **Mandatory**: No
 
 **Example**: `0`
+
+### `TCP_CONNECTION_LIMIT`
+
+**Description**: Per-run override for `artifact_download.max_connections` in `/configuration/config.yml`. Sets how
+many Deployment Descriptors or application charts are downloaded at once. The value is a positive integer. Any other
+value fails the run when the download starts.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#parallel-downloads)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `8`
 
 ### `ENVGENE_LOG_LEVEL`
 

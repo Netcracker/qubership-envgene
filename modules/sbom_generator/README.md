@@ -10,9 +10,8 @@
 
 ## Performance environment variables
 
-| name                   | default | description                                                                                      |
-|------------------------|---------|--------------------------------------------------------------------------------------------------|
-| `TCP_CONNECTION_LIMIT` | `3`     | Number of artifacts resolved or downloaded at once, and so the registry connections held at once |
+The number of artifacts downloaded at once is set by `artifact_download.max_connections` in `config.yml` and by the
+`TCP_CONNECTION_LIMIT` variable. See [Parallel downloads](/docs/features/artifact-resolution.md#parallel-downloads).
 
 ## FAQ
 

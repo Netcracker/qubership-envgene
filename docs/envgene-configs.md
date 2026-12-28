@@ -424,6 +424,11 @@ artifact_download:
   # Overridden per run by the `ARTIFACT_DOWNLOAD_MAX_RETRIES` CI/CD variable
   # See /docs/features/artifact-resolution.md#retries for the behavioral description
   max_retries: integer
+  # Optional. Default value - `3`. Minimum value - `1`
+  # How many Deployment Descriptors or application charts are downloaded at once
+  # Overridden per run by the `TCP_CONNECTION_LIMIT` CI/CD variable
+  # See /docs/features/artifact-resolution.md#parallel-downloads for the behavioral description
+  max_connections: integer
 # Optional. Default value - `dual`
 # Controls where rendered Application and Registry Definitions are written
 # `dual` - written to both `/appdefs/`, `/regdefs/` AND per-environment compatibility folders

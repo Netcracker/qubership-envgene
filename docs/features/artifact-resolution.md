@@ -4,6 +4,7 @@
   - [Version forms](#version-forms)
   - [Processing](#processing)
     - [Retries](#retries)
+    - [Parallel downloads](#parallel-downloads)
     - [Traditional registries](#traditional-registries)
     - [Public cloud registries](#public-cloud-registries)
 
@@ -76,6 +77,16 @@ retries and about 16 seconds longer with 5. A request that times out takes up to
 
 When the retries are exhausted during the search, the repository is skipped as described above. When they are
 exhausted during the download of a found artifact, the download fails.
+
+### Parallel downloads
+
+EnvGene downloads the DDs and the charts of applications in parallel. `artifact_download.max_connections` in
+[`config.yml`](/docs/envgene-configs.md#configyml) sets how many of them are downloaded at once, across all
+registries. The default is 3. The
+[`TCP_CONNECTION_LIMIT`](/docs/instance-pipeline-parameters.md#tcp_connection_limit) CI/CD variable overrides it for
+one run. The files are small, so a higher value can make the run slower: each connection takes time to open.
+
+Solution Descriptors and environment templates are downloaded one at a time, and this setting does not affect them.
 
 ### Traditional registries
 

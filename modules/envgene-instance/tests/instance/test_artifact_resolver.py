@@ -978,23 +978,6 @@ def _serve_nexus(mock, present: dict[str, str]):
         mock.add_callback(method, re.compile(".*"), callback=serve)
 
 
-def test_max_workers_defaults_to_the_documented_limit(monkeypatch):
-    monkeypatch.delenv("TCP_CONNECTION_LIMIT", raising=False)
-    assert artifact_resolver.max_workers_from_env() == 3
-
-
-def test_max_workers_reads_tcp_connection_limit(monkeypatch):
-    monkeypatch.setenv("TCP_CONNECTION_LIMIT", "16")
-    assert artifact_resolver.max_workers_from_env() == 16
-
-
-@pytest.mark.parametrize("value", ["0", "-1", "many"])
-def test_max_workers_rejects_a_non_positive_limit(monkeypatch, value):
-    monkeypatch.setenv("TCP_CONNECTION_LIMIT", value)
-    with pytest.raises(ValueError, match="TCP_CONNECTION_LIMIT must be a positive integer"):
-        artifact_resolver.max_workers_from_env()
-
-
 def test_resolve_and_download_many_keeps_target_order_and_maps_repositories(tmp_path):
     import responses
 
@@ -1217,7 +1200,6 @@ def test_download_urls_download_with_few_connections(monkeypatch, tmp_path, env_
         def download_artifact(self, url, target_path):
             Path(target_path).write_text(url)
 
-    monkeypatch.delenv("TCP_CONNECTION_LIMIT", raising=False)
     if env_limit:
         monkeypatch.setenv("TCP_CONNECTION_LIMIT", env_limit)
     monkeypatch.setattr(artifact_resolver, "build_provider", lambda registry, env_creds=None: _Provider())

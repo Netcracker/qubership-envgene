@@ -71,6 +71,17 @@
             0,
             3
           ]
+        },
+        "max_connections": {
+          "type": "integer",
+          "title": "Maximum Connections",
+          "description": "How many Deployment Descriptors or application charts are downloaded at once, and so how many registry connections are held at once. Overridable per run by the TCP_CONNECTION_LIMIT CI/CD variable.",
+          "minimum": 1,
+          "default": 3,
+          "examples": [
+            3,
+            8
+          ]
         }
       }
     },

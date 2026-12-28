@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 
 from envgene.yaml.schema import get_schema
-from envgene.instance.config import (get_artifact_coordinate_source, get_artifact_download_max_retries,
-                                     get_sbom_cache_enabled)
+from envgene.instance.config import (get_artifact_coordinate_source, get_artifact_download_max_connections,
+                                     get_artifact_download_max_retries, get_sbom_cache_enabled)
 from envgene.core.enums import ArtifactCoordinateSource
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[4] / "schemas"
@@ -112,6 +112,41 @@ def test_invalid_artifact_download_max_retries_variable_is_rejected(monkeypatch,
 
     with pytest.raises(ValueError, match="ARTIFACT_DOWNLOAD_MAX_RETRIES must be an integer from 0 to 5"):
         get_artifact_download_max_retries()
+
+
+@pytest.mark.parametrize("config_text, variable, expected", [
+    ("crypt: false\n", None, 3),
+    ("artifact_download:\n  max_retries: 1\n", None, 3),
+    ("artifact_download:\n  max_connections: 8\n", None, 8),
+    ("artifact_download:\n  max_connections: 8\n", "", 8),
+    ("artifact_download:\n  max_connections: 8\n", "16", 16),
+])
+def test_artifact_download_max_connections(tmp_path, monkeypatch, config_text, variable, expected):
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    if variable is not None:
+        monkeypatch.setenv("TCP_CONNECTION_LIMIT", variable)
+    (tmp_path / "configuration").mkdir()
+    (tmp_path / "configuration" / "config.yml").write_text(config_text)
+
+    assert get_artifact_download_max_connections() == expected
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "1.5", '"3"', "null"])
+def test_invalid_artifact_download_max_connections_fails_validation(tmp_path, monkeypatch, value):
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    (tmp_path / "configuration").mkdir()
+    (tmp_path / "configuration" / "config.yml").write_text(f"artifact_download:\n  max_connections: {value}\n")
+
+    with pytest.raises(ValueError):
+        get_artifact_download_max_connections()
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "many"])
+def test_invalid_tcp_connection_limit_is_rejected(monkeypatch, value):
+    monkeypatch.setenv("TCP_CONNECTION_LIMIT", value)
+
+    with pytest.raises(ValueError, match="TCP_CONNECTION_LIMIT must be a positive integer"):
+        get_artifact_download_max_connections()
 
 
 _AWS_SECRET_AUTH = {"provider": "aws", "authMethod": "secret", "credentialsId": "c", "awsRegion": "us-east-1",
