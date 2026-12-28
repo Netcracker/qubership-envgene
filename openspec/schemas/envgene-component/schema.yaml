@@ -23,7 +23,7 @@ artifacts:
       - **Performance**: whether the work is on a performance-sensitive path (AGENTS.md, section Commands,
         Performance). Not on one: the line `Not on a performance-sensitive path.` On one: the path, the
         devtools/perf/ scenario that measures it (or `new: <name>` when the change adds one) and the budget in
-        percent, or the slowdown the change accepts and why.
+        percent, 10 by default; a higher one is a slowdown the change accepts, with the reason.
 
       Keep it to one or two pages. State the rationale of the decision here: the chosen approach, its
       cost, and the rejected alternatives. References point to the change's own siblings, the delta specs under

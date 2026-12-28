@@ -257,9 +257,6 @@ A change is on a **performance-sensitive path** when its diff changes one of the
   `requests`, `urllib3`, `httpx`, `boto3`)
 - The implementation behind such a call: a library, a client or a resolver replaced by another
 
-A path joins this list together with a `devtools/perf/` scenario that measures it, so every path on the list can be
-measured.
-
 Such a change is measured on the base and on the head with a scenario of `devtools/perf/` (see
 `devtools/perf/README.md`). The `artifact-resolution` scenario covers artifact resolution and download:
 
@@ -268,7 +265,8 @@ python devtools/perf/compare.py --base origin/main
 ```
 
 The last line of the output is the `perf` row of the ledger. A path without a scenario gets one in the same change, or
-a `perf: not run: <reason>` row that names the missing scenario.
+a `perf: not run: <reason>` row under the `perf` gate of `envgene-orchestration/references/ledger.md`. A change of only
+a library version counts as a path without a scenario: `compare.py` runs both sides with the same installed packages.
 
 ### OpenSpec validation
 
