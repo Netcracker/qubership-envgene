@@ -539,7 +539,8 @@ def test_resolve_in_repository_nexus_url_targets_that_repository(monkeypatch):
                                    "/tmp", credentials=("u", "p"))
 
     assert captured_provider == {"provider": "nexus", "registry_url": "https://nexus.example.com",
-                                 "username": "u", "password": "p", "repositories": ["stg"]}
+                                 "username": "u", "password": "p", "repositories": ["stg"],
+                                 "params": {"max_retries": 3}}
     assert captured["request"]["repositories"] == ["stg"]
     assert captured["artifact"] == {"group_id": "org.x", "artifact_id": "tmpl", "version": "1.0-SNAPSHOT",
                                     "extension": "zip"}
@@ -567,7 +568,8 @@ def test_resolve_in_repository_other_url_uses_artifactory(monkeypatch):
     resolve_in_repository("https://artifactory.example.com/mvn.staging", "org.x", "tmpl", "1.0", "zip", "/tmp")
 
     assert captured_provider == {"provider": "artifactory", "registry_url": "https://artifactory.example.com",
-                                 "username": None, "password": None, "repositories": ["mvn.staging"]}
+                                 "username": None, "password": None, "repositories": ["mvn.staging"],
+                                 "params": {"max_retries": 3}}
 
 
 def test_resolve_in_repository_takes_provider_and_credentials_from_application(monkeypatch):
@@ -620,7 +622,8 @@ def test_build_provider_v1_non_nexus_domain_is_artifactory_with_its_credentials(
     build_provider(_v1_registry(), _V1_CREDS)
 
     assert captured == {"provider": "artifactory", "registry_url": "https://artifactory.example.com",
-                        "username": "v1-user", "password": "v1-pass", "repositories": ["snap", "stg", "rel"]}
+                        "username": "v1-user", "password": "v1-pass", "repositories": ["snap", "stg", "rel"],
+                        "params": {"max_retries": 3}}
 
 
 def test_build_provider_v1_nexus_domain_is_nexus(monkeypatch):
@@ -656,7 +659,8 @@ def test_resolve_in_repository_v1_application_uses_url_form_and_its_credentials(
                           application=app, env_creds=_V1_CREDS)
 
     assert captured_provider == {"provider": "artifactory", "registry_url": "https://artifactory.example.com",
-                                 "username": "v1-user", "password": "v1-pass", "repositories": ["mvn.staging"]}
+                                 "username": "v1-user", "password": "v1-pass", "repositories": ["mvn.staging"],
+                                 "params": {"max_retries": 3}}
 
 
 def test_download_url_registry_error_is_a_value_error_naming_the_url(tmp_path, monkeypatch):
@@ -1245,3 +1249,78 @@ def test_providers_of_several_registries_are_built_at_the_same_time(monkeypatch)
     artifact_resolver._build_providers(registries + registries[:1], {}, providers)
 
     assert sorted(providers.values()) == ["provider-first", "provider-second"]
+
+
+def _registry_with_flaky_release_repository():
+    """Serve a registry whose `rel` repository answers 503 to the first HEAD and the first GET of the artifact."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def _answer(self):
+            first = (self.command, self.path) not in seen
+            seen.append((self.command, self.path))
+            if "/rel/" not in self.path:
+                status, body = 404, b""
+            else:
+                status, body = (503, b"") if first else (200, b'{"dd": 1}')
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command == "GET":
+                self.wfile.write(body)
+
+        do_GET = do_HEAD = _answer
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, seen
+
+
+@pytest.fixture
+def flaky_registry():
+    server, seen = _registry_with_flaky_release_repository()
+    yield f"http://127.0.0.1:{server.server_port}", seen
+    server.shutdown()
+    server.server_close()
+
+
+def _flaky_application(kind, url):
+    if kind == "v1":
+        registry = Registry(name="reg", credentials_id="", maven_config=MavenConfig(
+            repository_domain_name=url, target_snapshot="snap", target_staging="", target_release="rel",
+            snapshot_group="", release_group=""))
+    else:
+        registry = _registry(
+            repository_domain_name=url, target_snapshot="snap", target_release="rel",
+            auth_config={"maven-auth": AuthConfig(provider=kind, auth_method="anonymous")})
+    return Application(name="app", artifact_id="artifact", group_id="com.example", registry=registry)
+
+
+_RETRYING_REGISTRIES = ["v1", Provider.NEXUS, Provider.ARTIFACTORY, Provider.GCP]
+
+
+@pytest.mark.parametrize("kind", _RETRYING_REGISTRIES)
+def test_transient_registry_error_is_retried_by_default(flaky_registry, tmp_path, kind):
+    url, seen = flaky_registry
+
+    download = resolve_and_download(_flaky_application(kind, url), "1.0", "json", str(tmp_path / "out"))
+
+    assert json.loads(Path(download.local_target_path).read_text()) == {"dd": 1}
+    # A miss is an answer of the registry, not an error, so it is not repeated.
+    misses = [request for request in seen if "/snap/" in request[1]]
+    assert len(misses) == len(set(misses))
+
+
+@pytest.mark.parametrize("kind", _RETRYING_REGISTRIES)
+def test_zero_max_retries_disables_retries(flaky_registry, tmp_path, monkeypatch, kind):
+    monkeypatch.setattr(artifact_resolver, "get_artifact_download_max_retries", lambda: 0)
+    url, _ = flaky_registry
+
+    with pytest.raises(ValueError):
+        resolve_and_download(_flaky_application(kind, url), "1.0", "json", str(tmp_path / "out"))

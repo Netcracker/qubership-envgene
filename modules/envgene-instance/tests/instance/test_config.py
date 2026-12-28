@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 from envgene.yaml.schema import get_schema
-from envgene.instance.config import get_artifact_coordinate_source, get_sbom_cache_enabled
+from envgene.instance.config import (get_artifact_coordinate_source, get_artifact_download_max_retries,
+                                     get_sbom_cache_enabled)
 from envgene.core.enums import ArtifactCoordinateSource
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[4] / "schemas"
@@ -65,6 +66,34 @@ def test_non_boolean_sbom_cache_enabled_fails_validation(tmp_path, monkeypatch, 
 
     with pytest.raises(ValueError):
         get_sbom_cache_enabled()
+
+
+@pytest.mark.parametrize("config_text, expected", [
+    ("crypt: false\n", 3),
+    ("artifact_download: {}\n", 3),
+    ("artifact_download:\n  max_retries: 0\n", 0),
+    ("artifact_download:\n  max_retries: 5\n", 5),
+])
+def test_artifact_download_max_retries_from_config(tmp_path, monkeypatch, config_text, expected):
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    (tmp_path / "configuration").mkdir()
+    (tmp_path / "configuration" / "config.yml").write_text(config_text)
+
+    assert get_artifact_download_max_retries() == expected
+
+
+def test_artifact_download_max_retries_defaults_without_a_config_file():
+    assert get_artifact_download_max_retries() == 3
+
+
+@pytest.mark.parametrize("value", ["-1", "6", "1.5", '"3"', "true", "null"])
+def test_invalid_artifact_download_max_retries_fails_validation(tmp_path, monkeypatch, value):
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    (tmp_path / "configuration").mkdir()
+    (tmp_path / "configuration" / "config.yml").write_text(f"artifact_download:\n  max_retries: {value}\n")
+
+    with pytest.raises(ValueError):
+        get_artifact_download_max_retries()
 
 
 _AWS_SECRET_AUTH = {"provider": "aws", "authMethod": "secret", "credentialsId": "c", "awsRegion": "us-east-1",

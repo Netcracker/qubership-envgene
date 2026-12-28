@@ -3,6 +3,7 @@
 - [Artifact resolution](#artifact-resolution)
   - [Version forms](#version-forms)
   - [Processing](#processing)
+    - [Retries](#retries)
     - [Traditional registries](#traditional-registries)
     - [Public cloud registries](#public-cloud-registries)
 
@@ -58,6 +59,21 @@ The registry provider selects the repository model, traditional or public cloud.
 declares the provider. Registry Definition v1 has no provider and uses the traditional model, unless Cloud
 `e2eParameters` set `MAVEN_PROVIDER` to `aws` or `gcp`. Then EnvGene uses that provider's model for the pipeline run.
 The model sets which repositories are searched.
+
+### Retries
+
+EnvGene repeats a registry request that fails with a transient error: a connection error, a timeout, or HTTP 408,
+500, 502, 503, or 504. HTTP 429 is repeated only when the response has a `Retry-After` header. Any other response is
+final, so a repository that does not hold the artifact (HTTP 404) adds no delay. A connection that breaks while the
+file body is being transferred is not retried.
+
+`artifact_download.max_retries` in [`config.yml`](/docs/envgene-configs.md#configyml) sets the number of retries for
+one request. The default is 3, and 0 disables retries. The first retry is immediate, and each next one waits longer:
+about 1, 2, 4, and 8 seconds. A request that keeps failing with an error response takes about 3 seconds longer with 3
+retries and about 16 seconds longer with 5. A request that times out takes up to 30 seconds per attempt.
+
+When the retries are exhausted during the search, the repository is skipped as described above. When they are
+exhausted during the download of a found artifact, the download fails.
 
 ### Traditional registries
 

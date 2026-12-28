@@ -54,6 +54,26 @@
         "regdef"
       ]
     },
+    "artifact_download": {
+      "type": "object",
+      "title": "Artifact Download Configuration",
+      "description": "Controls how EnvGene resolves and downloads artifacts from the registries.",
+      "additionalProperties": false,
+      "properties": {
+        "max_retries": {
+          "type": "integer",
+          "title": "Maximum Retries",
+          "description": "How many times a registry request is repeated after a connection error, a timeout, or HTTP 408, 500, 502, 503 or 504. 0 disables retries.",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 3,
+          "examples": [
+            0,
+            3
+          ]
+        }
+      }
+    },
     "use_committed_sd": {
       "type": "boolean",
       "title": "Use Committed Full SD",

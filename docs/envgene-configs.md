@@ -415,6 +415,14 @@ artifact_definitions_discovery_mode: enum [`auto`, `true`, `false`]
 # See /docs/features/sbom-generation.md#handling-dd-after-delivery for the canonical behavioral
 # description
 artifact_coordinate_source: enum [`auto`, `regdef`]
+# Optional
+# Artifact download configuration
+artifact_download:
+  # Optional. Default value - `3`. Allowed values - from `0` to `5`
+  # How many times a registry request is repeated after a transient error
+  # `0` - retries are disabled
+  # See /docs/features/artifact-resolution.md#retries for the behavioral description
+  max_retries: integer
 # Optional. Default value - `dual`
 # Controls where rendered Application and Registry Definitions are written
 # `dual` - written to both `/appdefs/`, `/regdefs/` AND per-environment compatibility folders

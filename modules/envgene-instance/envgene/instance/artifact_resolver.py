@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from envgene.instance.config import get_artifact_download_max_retries
 from envgene.instance.registry_models import (Application, ArtifactDownload, ArtifactSource, AuthConfig, MavenConfig,
                                            Provider, Registry, RegistryV2, Repo, RepoType)
 
@@ -158,6 +159,10 @@ def _artifact_provider_classes() -> dict:
     }
 
 
+def _new_provider(kind, **kwargs):
+    return _artifact_provider_classes()[kind](params={"max_retries": get_artifact_download_max_retries()}, **kwargs)
+
+
 def _resolve_basic_credentials(auth_cfg: AuthConfig, env_creds: Optional[dict]) -> tuple[Optional[str], Optional[str]]:
     from envgene.creds.macros import get_cred_data
 
@@ -177,7 +182,8 @@ def _cloud_provider(registry: RegistryV2, registry_url: str, repositories: list[
     token = headers["Authorization"].removeprefix("Bearer ") if headers else None
     # The cloud registries are read through their Maven endpoint, by the Maven layout: no search API, as
     # artifact_searcher did. Without repositories, registry_url itself is the one repository.
-    return _artifact_provider_classes()[MAVEN_HTTP](
+    return _new_provider(
+        MAVEN_HTTP,
         registry_url=registry_url,
         token=token,
         repositories=repositories or None,
@@ -197,7 +203,8 @@ def _build_v1_provider(registry: Registry, env_creds: Optional[dict]):
     domain = registry.maven_config.repository_domain_name.rstrip("/")
     provider_kind = Provider.NEXUS if MavenConfig.is_nexus(f"{domain}/") else Provider.ARTIFACTORY
     username, password = _v1_credentials(registry, env_creds)
-    return _artifact_provider_classes()[provider_kind](
+    return _new_provider(
+        provider_kind,
         registry_url=domain,
         username=username,
         password=password,
@@ -212,7 +219,8 @@ def build_provider(registry, env_creds: Optional[dict] = None):
     if auth_cfg.provider in (Provider.NEXUS, Provider.ARTIFACTORY):
         username, password = _resolve_basic_credentials(auth_cfg, env_creds)
         # The search API path is appended to registry_url, so the trailing slash MavenConfigV2 adds is dropped.
-        return _artifact_provider_classes()[auth_cfg.provider](
+        return _new_provider(
+            auth_cfg.provider,
             registry_url=registry.maven_config.repository_domain_name.rstrip("/"),
             username=username,
             password=password,
@@ -453,8 +461,8 @@ def _repository_provider(repository_url: str, application: Optional[Application]
         # The Nexus search API sits at the server root, not under /repository; the content path is the same either way.
         base = base.removesuffix("/repository")
     username, password = credentials or (None, None)
-    provider = _artifact_provider_classes()[provider_kind](
-        registry_url=base, username=username, password=password, repositories=[name])
+    provider = _new_provider(
+        provider_kind, registry_url=base, username=username, password=password, repositories=[name])
     return provider, [name]
 
 

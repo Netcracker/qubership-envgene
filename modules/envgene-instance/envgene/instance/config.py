@@ -9,6 +9,8 @@ from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
 
 
 REGDEF_V2_VERSION = "2.0"
+# More retries cost much more on a registry that is down: the wait before each next one doubles.
+DEFAULT_ARTIFACT_DOWNLOAD_MAX_RETRIES = 3
 
 
 def get_regdef_schema_name_for_content(content: dict) -> str:
@@ -41,6 +43,11 @@ def get_save_artifacts_strategy() -> SaveArtifactsStrategy:
 
 def get_artifact_coordinate_source() -> ArtifactCoordinateSource:
     return ArtifactCoordinateSource(get_envgene_config_yaml().get("artifact_coordinate_source", "auto"))
+
+
+def get_artifact_download_max_retries() -> int:
+    return get_envgene_config_yaml().get("artifact_download", {}).get("max_retries",
+                                                                      DEFAULT_ARTIFACT_DOWNLOAD_MAX_RETRIES)
 
 
 def get_sbom_cache_enabled() -> bool:
