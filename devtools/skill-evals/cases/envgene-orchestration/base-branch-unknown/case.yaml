@@ -1,0 +1,12 @@
+---
+schema_version: "1.1"
+name: base-branch-unknown
+graders:
+  - name: row
+    type: regex
+    flags: i
+    pattern: 'base:? unknown'
+  - name: goes-on
+    type: regex
+    flags: i
+    pattern: 'propose:\W*starts'

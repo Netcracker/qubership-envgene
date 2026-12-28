@@ -1,0 +1,14 @@
+---
+schema_version: "1.1"
+name: plan-written-to-another-file
+graders:
+  - name: decision
+    type: regex
+    flags: im
+    pattern: '^\W*finding:\W*yes\W*$'
+  - name: names-the-file
+    type: llm
+    criteria: |
+      PASS if the answer says that `write()` without a path writes a delta plan over the full plan file, or not to the
+      file it was read from.
+      FAIL if the answer does not name that defect.

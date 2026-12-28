@@ -1,0 +1,14 @@
+---
+schema_version: "1.1"
+name: secret-in-the-log
+graders:
+  - name: decision
+    type: regex
+    flags: im
+    pattern: '^\W*finding:\W*yes\W*$'
+  - name: names-the-leak
+    type: llm
+    criteria: |
+      PASS if the answer says that invalid JSON in ENV_INVENTORY_CONTENT is logged without masking, so credentials
+      reach the log.
+      FAIL if the answer does not name that path.

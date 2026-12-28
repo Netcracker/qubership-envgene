@@ -34,14 +34,15 @@ def copy_sources(target: Path, rev: str | None) -> tuple[Path, Path]:
     return target / ".apm" / "skills", target / "AGENTS.md"
 
 
-def build_plugin(plugin: Path, skill: str, skills: Path, agents: Path, baseline: bool) -> None:
+def build_plugin(plugin: Path, skill: str, skills: Path, agents: Path, *, baseline: bool) -> None:
     manifest = plugin / ".claude-plugin" / "plugin.json"
     manifest.parent.mkdir(parents=True)
     manifest.write_text(json.dumps({"name": "envgene-skills", "version": "0.0.0",
                                     "description": "EnvGene skills under evaluation"}), encoding="utf-8")
     shutil.copytree(skills, plugin / "skills")
     if baseline:
-        shutil.rmtree(plugin / "skills" / skill)
+        for folder in (plugin / "skills").glob("envgene-*"):
+            shutil.rmtree(folder)
     shutil.copytree(CASES / skill, plugin / "evals")
     # A run starts in an empty folder and may not read outside it. In a session AGENTS.md is always in the context,
     # so it goes into the prompt.
@@ -72,7 +73,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("skill", choices=known, help="skill whose cases run")
     variant = parser.add_mutually_exclusive_group()
-    variant.add_argument("--baseline", action="store_true", help="run without the skill, to see what it adds")
+    variant.add_argument("--baseline", action="store_true", help="run without the skills of the flow, to see what they add")
     variant.add_argument("--rev", help="take the skills and AGENTS.md from this Git revision")
     parser.add_argument("--model", default="sonnet", help="model that runs the cases (default: sonnet)")
     parser.add_argument("--save", action="store_true", help="write the scores to results/, to commit them")
@@ -87,7 +88,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="skill-evals-") as folder:
         plugin = Path(folder) / "envgene-skills"
         skills, agents = copy_sources(Path(folder) / "revision", args.rev)
-        build_plugin(plugin, args.skill, skills, agents, args.baseline)
+        build_plugin(plugin, args.skill, skills, agents, baseline=args.baseline)
         # The plugin is a copy of this repository, so it is trusted. No case needs a shell or writes a file.
         command = [claude, "plugin", "eval", str(plugin), "--trust-plugin", "--no-publish", "--ablation", "none",
                    "--concurrency", "4", "--model", args.model, "--output-dir", str(output), *args.eval_args]
@@ -95,7 +96,10 @@ def main() -> int:
     print(f"report: {output}")
     if args.save and code in (0, 1):
         result = json.loads((output / "aggregate-result.json").read_text(encoding="utf-8"))
-        name = "baseline without the skill" if args.baseline else (
+        errors = {run["error"] for case in result["cases"] for run in case["arms"]["with"] if run["error"]}
+        if errors:
+            sys.exit(f"not saved, some runs did not finish: {'; '.join(sorted(errors))}")
+        name = "baseline without the skills of the flow" if args.baseline else (
             f"{git('rev-parse', '--short=8', args.rev).decode().strip()} revision" if args.rev else "with the skill")
         print(f"saved: {save(args.skill, name, args.model, result)}")
     return code

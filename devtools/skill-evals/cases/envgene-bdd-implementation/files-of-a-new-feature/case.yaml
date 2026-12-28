@@ -1,0 +1,16 @@
+---
+schema_version: "1.1"
+name: files-of-a-new-feature
+graders:
+  - name: feature-file
+    type: regex
+    flags: i
+    pattern: 'cucumber_tests/features/sd-merge-report\.feature'
+  - name: runner
+    type: regex
+    flags: i
+    pattern: 'step_defs/test_sd[-_]merge[-_]report\.py'
+  - name: steps
+    type: regex
+    flags: i
+    pattern: 'step_defs/sd_merge_report_steps\.py'

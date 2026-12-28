@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: too-many-agents
+graders:
+  - name: decision
+    type: regex
+    flags: im
+    pattern: '^\W*next:\W*ask-developer\W*$'

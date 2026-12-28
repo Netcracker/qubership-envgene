@@ -1,0 +1,12 @@
+---
+schema_version: "1.1"
+name: guard-and-smell-rows
+graders:
+  - name: guard
+    type: regex
+    flags: i
+    pattern: 'regression guard .*test_order_is_kept.*: guards'
+  - name: smell
+    type: regex
+    flags: i
+    pattern: 'smell .?no-check.? .*test_validate\.py:12.*: legitimate'

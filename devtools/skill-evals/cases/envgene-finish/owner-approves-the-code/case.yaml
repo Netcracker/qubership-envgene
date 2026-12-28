@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: owner-approves-the-code
+graders:
+  - name: row
+    type: regex
+    flags: i
+    pattern: 'gate: code approved by owner-1 on MR !41 @ 7c01d2e, checks green'

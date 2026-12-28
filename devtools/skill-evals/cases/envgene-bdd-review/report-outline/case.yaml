@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: report-outline
+graders:
+  - name: order
+    type: regex
+    flags: i
+    pattern: 'Per-scenario verdicts[\s\S]*Proposed scenarios[\s\S]*Test data per scenario[\s\S]*Notes[\s\S]*Related issues'
