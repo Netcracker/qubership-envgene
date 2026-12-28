@@ -421,6 +421,7 @@ artifact_download:
   # Optional. Default value - `3`. Allowed values - from `0` to `5`
   # How many times a registry request is repeated after a transient error
   # `0` - retries are disabled
+  # Overridden per run by the `ARTIFACT_DOWNLOAD_MAX_RETRIES` CI/CD variable
   # See /docs/features/artifact-resolution.md#retries for the behavioral description
   max_retries: integer
 # Optional. Default value - `dual`

@@ -63,7 +63,7 @@
         "max_retries": {
           "type": "integer",
           "title": "Maximum Retries",
-          "description": "How many times a registry request is repeated after a connection error, a timeout, or HTTP 408, 500, 502, 503 or 504. 0 disables retries.",
+          "description": "How many times a registry request is repeated after a connection error, a timeout, or HTTP 408, 500, 502, 503 or 504. 0 disables retries. Overridable per run by the ARTIFACT_DOWNLOAD_MAX_RETRIES CI/CD variable.",
           "minimum": 0,
           "maximum": 5,
           "default": 3,

@@ -68,7 +68,9 @@ final, so a repository that does not hold the artifact (HTTP 404) adds no delay.
 file body is being transferred is not retried.
 
 `artifact_download.max_retries` in [`config.yml`](/docs/envgene-configs.md#configyml) sets the number of retries for
-one request. The default is 3, and 0 disables retries. The first retry is immediate, and each next one waits longer:
+one request. The default is 3, and 0 disables retries. The
+[`ARTIFACT_DOWNLOAD_MAX_RETRIES`](/docs/instance-pipeline-parameters.md#artifact_download_max_retries) CI/CD variable
+overrides it for one run. The first retry is immediate, and each next one waits longer:
 about 1, 2, 4, and 8 seconds. A request that keeps failing with an error response takes about 3 seconds longer with 3
 retries and about 16 seconds longer with 5. A request that times out takes up to 30 seconds per attempt.
 

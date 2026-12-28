@@ -1312,7 +1312,6 @@ def test_transient_registry_error_is_retried_by_default(flaky_registry, tmp_path
     download = resolve_and_download(_flaky_application(kind, url), "1.0", "json", str(tmp_path / "out"))
 
     assert json.loads(Path(download.local_target_path).read_text()) == {"dd": 1}
-    # A miss is an answer of the registry, not an error, so it is not repeated.
     misses = [request for request in seen if "/snap/" in request[1]]
     assert len(misses) == len(set(misses))
 

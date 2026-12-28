@@ -8,6 +8,7 @@ from envgene.crypto.files import get_crypt
 def _isolate_ci_project_dir(tmp_path, monkeypatch):
     # prevents tests from depending on ambient CI_PROJECT_DIR left by other test modules
     monkeypatch.setenv('CI_PROJECT_DIR', str(tmp_path))
+    monkeypatch.delenv('ARTIFACT_DOWNLOAD_MAX_RETRIES', raising=False)
     get_envgene_config_yaml.cache_clear()
     get_crypt.cache_clear()
     yield

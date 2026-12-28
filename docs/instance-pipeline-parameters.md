@@ -42,6 +42,7 @@
     - [`CRED_ROTATION_FORCE`](#cred_rotation_force)
     - [`GH_ADDITIONAL_PARAMS`](#gh_additional_params)
     - [`SAVE_ARTIFACTS_STRATEGY`](#save_artifacts_strategy)
+    - [`ARTIFACT_DOWNLOAD_MAX_RETRIES`](#artifact_download_max_retries)
     - [`ENVGENE_LOG_LEVEL`](#envgene_log_level)
     - [`DOBP_METRICS_COLLECTOR_URL`](#dobp_metrics_collector_url)
     - [`METRICS_COLLECTOR_SSL_VERIFY`](#metrics_collector_ssl_verify)
@@ -1056,6 +1057,20 @@ See details in [Troubleshooting artifacts](/docs/features/troubleshooting-artifa
 **Mandatory**: No
 
 **Example**: `ALWAYS`
+
+### `ARTIFACT_DOWNLOAD_MAX_RETRIES`
+
+**Description**: Per-run override for `artifact_download.max_retries` in `/configuration/config.yml`. Sets how many
+times a registry request is repeated after a transient error. Allowed values are integers from `0` to `5`, and `0`
+disables retries. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `0`
 
 ### `ENVGENE_LOG_LEVEL`
 

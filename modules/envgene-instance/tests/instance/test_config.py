@@ -96,6 +96,24 @@ def test_invalid_artifact_download_max_retries_fails_validation(tmp_path, monkey
         get_artifact_download_max_retries()
 
 
+@pytest.mark.parametrize("value, expected", [("0", 0), ("5", 5), ("", 2)])
+def test_artifact_download_max_retries_variable_overrides_config(tmp_path, monkeypatch, value, expected):
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    monkeypatch.setenv("ARTIFACT_DOWNLOAD_MAX_RETRIES", value)
+    (tmp_path / "configuration").mkdir()
+    (tmp_path / "configuration" / "config.yml").write_text("artifact_download:\n  max_retries: 2\n")
+
+    assert get_artifact_download_max_retries() == expected
+
+
+@pytest.mark.parametrize("value", ["-1", "6", "1.5", "many"])
+def test_invalid_artifact_download_max_retries_variable_is_rejected(monkeypatch, value):
+    monkeypatch.setenv("ARTIFACT_DOWNLOAD_MAX_RETRIES", value)
+
+    with pytest.raises(ValueError, match="ARTIFACT_DOWNLOAD_MAX_RETRIES must be an integer from 0 to 5"):
+        get_artifact_download_max_retries()
+
+
 _AWS_SECRET_AUTH = {"provider": "aws", "authMethod": "secret", "credentialsId": "c", "awsRegion": "us-east-1",
                     "awsDomain": "my-domain"}
 _AWS_MAVEN_URL = "https://my-domain-123456789012.d.codeartifact.us-east-1.amazonaws.com/maven/my-repo"
