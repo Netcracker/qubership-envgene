@@ -1,6 +1,6 @@
 ---
 name: envgene-documentation
-description: EnvGene override of the component-documentation slot, and the one skill that brings the docs of an EnvGene repository up to date with the code. Maps the changed files of a change or a branch to the documents that describe them in a coverage table, updates docs/ in the same change - the feature docs, use cases, and glossary terms - using the writing-docs and reviewing-docs skills, and checks the result against the code with discrepancy-audit. Use when a change alters behaviour, configuration, parameters, or terms, when the person asks to update, sync, or refresh the docs, says the docs are behind the code, or asks what documentation a change needs. Do not use it to author a new feature guide from scratch outside a change: that is writing-docs.
+description: EnvGene override of the component-documentation slot, and the one skill that brings the docs of an EnvGene repository up to date with the code. Maps the changed files of a change or a branch to the documents that describe them in a coverage table, updates docs/ in the same change - the feature docs, use cases, and glossary terms - using the writing-docs and reviewing-docs skills, and checks the result against the code with discrepancy-audit. Use when a change alters behaviour, configuration, parameters, or terms, when the person asks to update, sync, or refresh the docs, says the docs are behind the code, or asks what documentation a change needs. Do not use it to author a new feature guide from scratch outside a change (that is writing-docs).
 ---
 
 # EnvGene documentation (override of component-documentation)
@@ -174,7 +174,7 @@ Never create `docs/README.md`. The documentation index was split into `docs/publ
     - `discrepancy-audit` reports no statement that contradicts the code or schema, or the ledger says why it was
       skipped (every coverage row is `not here` or `no doc needed`). Every contradiction the audit reported or
       step 2 found is settled by a decision row and fixed on the side the person chose.
-    - The lint row of `envgene-verification` at HEAD (super-linter: textlint, codespell, and gitleaks on
+    - The lint row of `envgene-verification` at HEAD (super-linter, with markdownlint and gitleaks on
       `docs/`) is exit 0.
 
     Then append the docs gate row (format: Gate rows of `envgene-orchestration/references/ledger.md`).

@@ -32,7 +32,7 @@ lines:
 | JSON or YAML keys removed or renamed in a contract file (schemas, pipeline YAML, templates) | `compat` | forces the axis |
 | `"required"` added in a JSON file | `compat` | forces the axis |
 | CLI arguments or environment variables changed (`add_argument`, `@Option`, `@Parameter`, `getenv`, `environ`) | `compat` | forces the axis |
-| an environment variable that the base reads and no code of the head reads (`getenv`, `environ`, Groovy `env.NAME`, shell `$NAME`), also when its `getenv` was in a deleted file; a constant or a comment with the same name is not a read; the signal names it and the docs that still mention it | `compat` | forces the axis |
+| an environment variable whose `getenv`, `getenv_with_error` or `environ` read is removed, also with its file, and that no code of the head reads (the same calls, Groovy `env.NAME`, shell `$NAME`); a constant or a comment with the same name is not a read; the signal names it and the docs that still mention it | `compat` | forces the axis |
 | concurrency changed or removed (`ThreadPoolExecutor`, `max_workers`, `asyncio.gather`, `TaskGroup`, `TCPConnector`, `Semaphore`, `limit_per_host`, `pool_maxsize`, `max_connections`, a `*_WORKERS`, `*_CONCURRENCY`, `*_POOL_SIZE`, `*_PARALLELISM` or `*CONNECTION_LIMIT` name; not any `*_LIMIT`) | `perf` | forces the axis |
 | a dependency file changes the version of `qubership-pipelines-common-library` or another client library | `perf` | forces the axis |
 | error handling changed (`except`, `catch`, `raise`, `throw`, `finally`, `sys.exit`) | `correctness` | +10 per line |
@@ -125,23 +125,25 @@ Every agent may read any file of the repository for context. It answers for ever
 - Pipeline parameters, CLI arguments, environment variables: names, defaults, meaning.
 - Output of the Effective Set and of the generated environment: paths, file names, key order where it matters.
 - Docker images and build files: base image, entry point, paths the pipeline relies on.
-- An environment variable that the base reads and the head no longer reads: the signal names it. A variable still
-  documented (a README, `docs/`) is a critical finding under I-3, unless `proposal.md` marks it **BREAKING**.
+- An environment variable that the base reads and the head no longer reads; the signal names only those of Python and
+  Java. One documented at the base (a README, `docs/`) is a critical finding under I-3, unless `proposal.md` marks it
+  **BREAKING**.
 
 ## perf: performance
 
 - The `perf` rows of `envgene-verification` for `head` (`references/ledger.md` of `envgene-orchestration`, Gate rows).
-  A change on a performance-sensitive path (`AGENTS.md`, section Commands, Performance) without a `perf` row within
-  the budget of `proposal.md`, or with `not on a performance-sensitive path` while the diff is on one, is an
+  A change on a performance-sensitive path (`AGENTS.md`, section Commands, Performance) whose `perf` row does not
+  pass that gate, or says `not on a performance-sensitive path` while the diff is on one, is an important finding.
+- The Performance section of `component-design.md`, when the change has one (`harness` mode does not write it): the
+  code matches its Decision line. More parallelism or fewer requests claimed there than the code has is an
   important finding.
-- The Performance section of `component-design.md`: the code matches its Decision line. More parallelism or fewer
-  requests claimed there than the code has is an important finding.
 - External calls in a loop, one after another, where the base made them at the same time or the calls are
   independent: name the loop and the calls.
 - A new client, session, provider or connection pool per item, where one per registry or per run would do: the item
   pays a new connection and, over TLS, a handshake each time.
-- A concurrency limit lower than the base, or a limit fixed in code where the base read it from a setting.
-- A response read whole into memory where it could be streamed to its file, or read in small chunks in a loop.
+- A concurrency limit lower than the base that the Decision line does not name, or a limit fixed in code where the
+  base read it from a setting.
+- A response read whole into memory where it could be streamed to its file.
 - A library or client swapped for another: its default concurrency, retries, timeouts and pool size against the
   ones of the base, read in the code of the library.
 - What a `perf` row cannot show: the scenario covers the changed path with the inputs of the change (several

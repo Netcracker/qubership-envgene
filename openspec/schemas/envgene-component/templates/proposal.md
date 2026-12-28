@@ -40,5 +40,5 @@
      On one, three lines:
      - Path: the performance-sensitive path the change touches (for example, artifact resolution).
      - Scenario: the devtools/perf/ scenario that measures it, or `new: <name>` when this change adds one.
-     - Budget: the percent the head may be slower than the base (10 unless there is a reason), or the slowdown
-       the change accepts and why. -->
+     - Budget: the percent the head may be slower than the base (10 by default). A higher one is a
+       slowdown the change accepts: say why. -->

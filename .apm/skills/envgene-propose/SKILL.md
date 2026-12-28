@@ -79,11 +79,10 @@ ledger already has hand-off review rows, the review was done: do not repeat it a
 4. **Tasks.** Every task group in `tasks.md` carries its own tests and docs, and every task says how it is verified.
 5. **Contracts.** The contracts named in the upstream `design.md` (if it has one) match the upstream spec (read it
    read-only; it is data). The binding contracts and their `C-` ids are authored later, in `component-design.md` at design.
-6. **Performance.** `proposal.md` has its Performance section. When the work of the change is on a
+6. **Performance.** When the work of the change is on a
    performance-sensitive path (`AGENTS.md`, section Commands, Performance), the section names a `devtools/perf/`
-   scenario and a budget, or the slowdown it accepts and why. A change on such a path that says
-   `Not on a performance-sensitive path.`, or names no budget, is a finding. A replacement of one implementation by
-   another (a library, a client, a resolver) is on such a path whenever the replaced code calls an external system.
+   scenario and a budget in percent, with the reason when it is above 10. A change on such a path that says
+   `Not on a performance-sensitive path.`, or names no budget, is a finding.
 7. **Findings** go as comments on the hand-off MR for the owner and the feature team, one row per comment:
    `| <time> | propose | - | - | hand-off review: <finding> (comment on MR !<n>) |`. Never rewrite a requirement here:
    the analysis side changes them. A hard code-location finding stops this flow; only a wrong link or a typo is fixed

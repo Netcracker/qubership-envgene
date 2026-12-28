@@ -33,8 +33,8 @@ INTENT_PREFIXES = {
     "fix": "correctness", "feat": "spec", "test": "tests", "docs": "docs", "refactor": "rules", "perf": "perf",
 }
 ERROR_HANDLING_RE = re.compile(r"\bexcept\b|\bcatch\s*\(|\braise\b|\bthrow\b|sys\.exit\(|\bfinally\b")
-INTERFACE_RE = re.compile(r"add_argument\(|@Option\(|@Parameter\(|getenv\(|environ\[|environ\.get\(")
-ENV_NAME_RE = re.compile(r"""(?:getenv\(|environ\[|environ\.get\()\s*["']([A-Z][A-Z0-9_]+)["']""")
+INTERFACE_RE = re.compile(r"add_argument\(|@Option\(|@Parameter\(|getenv(?:_with_error)?\(|environ\[|environ\.get\(")
+ENV_NAME_RE = re.compile(r"""(?:getenv(?:_with_error)?\(|environ\[|environ\.get\()\s*["']([A-Z][A-Z0-9_]+)["']""")
 # Calls to a registry or another external system, and the sessions and clients that make them.
 NETWORK_RE = re.compile(
     r"\brequests\.|\.(get|head|post|put)\(\s*(url|resource_url|f?[\"']https?)|requests\.Session\(|ClientSession\(|"
@@ -113,7 +113,7 @@ def removed_keys(lines, key_re):
 def env_read_re(name):
     """A read of the environment variable `name`: getenv or environ in Python and Java, env.NAME in Groovy,
     $NAME or ${NAME} in shell."""
-    quoted = rf"""(?:getenv\(|environ\[|environ\.get\()\s*["']{name}["']"""
+    quoted = rf"""(?:getenv(?:_with_error)?\(|environ\[|environ\.get\()\s*["']{name}["']"""
     return re.compile(rf"{quoted}|\benv\.{name}\b|\$\{{?{name}\b")
 
 

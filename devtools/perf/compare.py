@@ -63,7 +63,8 @@ def main() -> None:
     base_sha = git("rev-parse", "--short", args.base)
     head_sha = git("rev-parse", "--short", "HEAD")
     # Untracked files count too: a new module that is not committed yet is imported from the head tree.
-    dirty = bool(git("status", "--porcelain"))
+    # Only the code the scenario runs counts: an uncommitted ledger or document does not change the measurement.
+    dirty = bool(git("status", "--porcelain", "--", "scripts", "modules", "devtools/perf"))
     script = SCENARIOS[args.scenario]
     with tempfile.TemporaryDirectory(prefix="perf-base-") as base_tree:
         git("worktree", "add", "--detach", base_tree, args.base)
@@ -81,9 +82,7 @@ def main() -> None:
     base_requests = statistics.median(s["requests"] for s in samples["base"])
     head_requests = statistics.median(s["requests"] for s in samples["head"])
     requests_delta = (head_requests - base_requests) / base_requests * 100 if base_requests else 0.0
-    last = samples["head"][-1]
-    setup = (f"{last['applications']} apps in {last['registries']} registries, {last['latency'] * 1000:.0f} ms, "
-             f"{last['chart_kb']} KB charts{', TLS' if last['tls'] else ''}")
+    setup = samples["head"][-1]["setup"]
     for name in ("base", "head"):
         runs = ", ".join(f"{s['seconds']:.2f}" for s in samples[name])
         print(f"{name}: median {statistics.median(s['seconds'] for s in samples[name]):.2f} s ({runs}); "

@@ -96,8 +96,8 @@ PR-scoped action items ONLY - everything here is addressed to the author of the 
   draft. `missing` and Proposed are reserved for scenarios that do not exist at all - a gap that only
   strengthens an existing scenario is a Note.
 
-Nothing tracked in a separate issue belongs here: mixing them made a reader take the filed tickets for
-the review's requested scope once.
+Nothing tracked in a separate issue belongs here: a reader would take the filed tickets for the scope the
+review asks for.
 
 ## Related issues (context only)
 

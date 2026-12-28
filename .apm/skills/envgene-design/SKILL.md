@@ -79,7 +79,9 @@ upstream `design.md`; the stage writes `component-design.md` from `proposal.md` 
    Do not invoke a brainstorming skill as a live skill even if one is present: it brings its own approval gate and
    design document, which collide with the design gate and `component-design.md`.
 4. **Converge.** Ask in one batch what is still unsettled. Then pick 2-3 component-level approaches from the
-   brainstorm list, with trade-offs and a recommendation. Stop until the developer chooses.
+   brainstorm list, with trade-offs and a recommendation. On a performance-sensitive path each approach states its cost
+   against the Base line of step 2, and names less parallelism or more requests per item as a trade-off. Stop until the
+   developer chooses.
 5. **Decision.** Record the chosen approach and who chose it:
    `| <time> | design | - | - | approach <x> chosen by <developer>, <chat or MR> |`.
 6. **Write `component-design.md`** from the design template `envgene-component/templates/design.md`:
@@ -93,9 +95,7 @@ upstream `design.md`; the stage writes `component-design.md` from `proposal.md` 
      an invariant is not an option.
    - **Performance:** the Base, Decision and Check lines of the Performance section of
      `openspec/schemas/envgene-component/templates/design.md` on a performance-sensitive path, or
-     `Not on a performance-sensitive path.` Each approach of step 4 states its cost against the Base line: what runs
-     in parallel, the requests per item, the limits. An approach with less parallelism or more requests per item
-     than the Base names it as a trade-off, and the developer accepts it with the approach.
+     `Not on a performance-sensitive path.`
 7. **Scope check.** If the decision changes the scope, the set of tasks or a spec, stop: the change returns to the
    propose gate. A change that only refines the implementation may update `tasks.md` without a new approval.
 8. **Validate.** `openspec validate <id> --strict --no-interactive; echo "exit=$?"`, then the row:

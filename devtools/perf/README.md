@@ -40,12 +40,13 @@ Each run removes the charts it downloaded and its TLS certificate when it ends.
 
 ## Options
 
-| Option     | Default       | Meaning                                                    |
-| ---------- | ------------- | ---------------------------------------------------------- |
-| `--base`   | `origin/main` | Git ref of the base                                        |
-| `--runs`   | `5`           | Runs of each tree. The median counts                       |
-| `--budget` | `10`          | Percent the head may be slower, or send more requests      |
-| `--`       | -             | The arguments after it go to the scenario script           |
+| Option       | Default               | Meaning                                               |
+| ------------ | --------------------- | ----------------------------------------------------- |
+| `--base`     | `origin/main`         | Git ref of the base                                   |
+| `--scenario` | `artifact-resolution` | The scenario to run, see Scenarios                    |
+| `--runs`     | `5`                   | Runs of each tree. The median counts                  |
+| `--budget`   | `10`                  | Percent the head may be slower, or send more requests |
+| `--`         | -                     | The arguments after it go to the scenario script      |
 
 Scenario arguments of `artifact_resolution.py`:
 
@@ -65,5 +66,6 @@ python devtools/perf/compare.py --base origin/main -- --tls --chart-kb 4096
 ## Add a scenario
 
 A scenario is a script that runs one pipeline step through an entry point that exists on both sides of a change,
-against local stand-ins for the systems the step calls. It prints one JSON object as its last line, with at least
-`seconds`. Register it in `SCENARIOS` of `compare.py`.
+against local stand-ins for the systems the step calls. It prints one JSON object as its last line, with `seconds`,
+`requests`, `connections` and `setup`, a short text that names the inputs of the run. Register it in `SCENARIOS` of
+`compare.py`.
