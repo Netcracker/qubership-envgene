@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: sops-per-file
+graders:
+  - name: decision
+    type: regex
+    flags: im
+    pattern: '^\W*perf-path:\W*yes\W*$'

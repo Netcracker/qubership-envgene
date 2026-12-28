@@ -30,6 +30,12 @@ jobs:
           pip install --quiet PyYAML==6.0.3
           python .github/scripts/check_skills.py
 
+      - name: Test the scripts of the skills
+        if: always()
+        run: |
+          pip install --quiet pytest==8.4.2
+          python -m pytest -q .apm/skills
+
       # MD029: envgene-implementation numbers its harness steps between the common ones.
       - name: Lint Markdown
         if: always()
