@@ -136,8 +136,8 @@ def make_tls_dir() -> str:
 
 def application_model():
     try:
-        from envgenehelper.registry_models import Application
-    except ImportError:  # before the resolver moved to envgenehelper
+        from envgene.instance.registry_models import Application
+    except ImportError:  # before the resolver moved to envgene.instance
         from artifact_searcher.utils.models import Application
     return Application
 
@@ -181,7 +181,7 @@ def main() -> None:
         registry = Registry(args.latency, chart_archive(args.chart_kb), tls_dir)
 
         from effective_set import dd_downloading
-        from envgenehelper.models import ArtifactCoordinateSource
+        from envgene.core.enums import ArtifactCoordinateSource
         logging.disable(logging.WARNING)
 
         apps = applications(registry.base, sizes)
@@ -189,7 +189,7 @@ def main() -> None:
         app_versions = [f"{app.name}:1.0.0" for app in apps]
         work_dir = tempfile.mkdtemp(prefix="perf-artifacts-")
         temp_dirs.append(work_dir)
-        with patch("envgenehelper.get_cred_config", return_value={}), \
+        with patch.object(dd_downloading, "get_cred_config", return_value={}), \
                 patch.object(dd_downloading, "get_appdef_for_app",
                              side_effect=lambda appver, plugins, ctx=None: by_name[appver.split(":")[0]]), \
                 patch.object(dd_downloading, "get_app_artifacts_dir", return_value=work_dir):
