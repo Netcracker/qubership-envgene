@@ -1,0 +1,38 @@
+---
+name: Check Skills
+
+# No path filter: a skill also breaks when the code it names moves.
+on:
+  pull_request:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-skills:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check frontmatter, paths and references
+        run: |
+          pip install --quiet PyYAML==6.0.3
+          python .github/scripts/check_skills.py
+
+      # MD029: envgene-implementation numbers its harness steps between the common ones.
+      - name: Lint Markdown
+        if: always()
+        run: >-
+          npx --yes markdownlint-cli@0.45.0 --config .github/linters/.markdown-lint.yml
+          --disable MD029 -- ".apm/**/*.md"

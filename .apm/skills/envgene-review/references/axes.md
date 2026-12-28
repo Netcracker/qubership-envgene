@@ -16,11 +16,12 @@ one `rest` agent per shard.
 | `perf` | Is the step as fast as before, within the budget of `proposal.md`? | code, contracts | changed lines of code with a network, concurrency or session keyword x 10 |
 | `rules` | Does the diff follow the team rules? | code, tests | a quarter of the changed lines of code and tests |
 | `docs` | Are docs, glossary, tasks and ledger true for the change? | docs, openspec | changed lines of docs |
+| `instructions` | Does the changed text direct an agent correctly in every situation it applies to? | instructions | changed lines of instructions |
 
 File kinds, by path: **code** (`*.py`, `*.java` outside tests), **tests** (`tests/`, `test_*.py`, `*_test.py`,
 `src/test/`, `cucumber_tests/`, `test_data/`), **contracts** (`schemas/`, pipeline and workflow YAML, `Dockerfile`,
-`pom.xml`, `pyproject.toml`, `requirements*.txt`, Jinja templates), **docs** (`docs/`, other `*.md`), **openspec**
-(`openspec/`). Lock files and generated code (`gen/`) are listed for context and not counted.
+`pom.xml`, `pyproject.toml`, `requirements*.txt`, Jinja templates), **instructions** (`AGENTS.md`, `CLAUDE.md`,
+`*.md` under `.apm/`), **docs** (`docs/`, other `*.md`), **openspec** (`openspec/`). Lock files and generated code (`gen/`) are listed for context and not counted.
 
 ## Risk signals
 
@@ -36,6 +37,7 @@ lines:
 | concurrency changed or removed (`ThreadPoolExecutor`, `max_workers`, `asyncio.gather`, `TaskGroup`, `TCPConnector`, `Semaphore`, Java `.parallel()` and `parallelStream()`, `limit_per_host`, `pool_maxsize`, `max_connections`, a `*_WORKERS`, `*_CONCURRENCY`, `*_POOL_SIZE`, `*_PARALLELISM` or `*CONNECTION_LIMIT` name; not any `*_LIMIT`) | `perf` | forces the axis |
 | a dependency file changes the version of `qubership-pipelines-common-library` or another client library | `perf` | forces the axis |
 | error handling changed (`except`, `catch`, `raise`, `throw`, `finally`, `sys.exit`) | `correctness` | +10 per line |
+| a file of kind instructions changed | `instructions` | forces the axis |
 
 What these patterns cannot see (a default or a meaning changed under the same name, a step moved to another job), the
 planner adds.
@@ -160,6 +162,16 @@ Every agent may read any file of the repository for context. It answers for ever
 
 - Customer-visible behaviour changed: the docs change in the same change.
 - `tasks.md` ticks are true; the ledger has the `verify` rows for `head`.
+
+## instructions: text that directs an agent
+
+- Load the `agent-instruction-authoring` skill and check the diff against its rules. Its rule 9 describes this review:
+  judge the text without the reason it was changed, so do not read the commit messages or `proposal.md` first.
+- Every fact the text states about the repository is true at `head`: open the file, the option or the function it
+  names, and run a command that only reads. `.github/scripts/check_skills.py` has checked only that paths exist.
+- Search `AGENTS.md` and the other skills for the key words of each changed rule. A rule stated twice, or two rules
+  that disagree, is an important finding that names both places.
+- A step, stage or section that was renumbered or renamed: every citation of it moved too.
 
 ## rest
 
