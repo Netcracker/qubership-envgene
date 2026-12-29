@@ -270,6 +270,36 @@ version, the namespace, and the `deployPostfix`.
   in `env-bss`
 - **THEN** the log names the two entries of `env-core` and does not report the entry of `env-bss` as removed
 
+### Requirement: A changed generationType replaces the saved entries on deploy
+
+A `GITLAB_DEPLOY` deploy SHALL drop a saved entry when the delta Deploy Plan has the same application and `namespace`
+only with another `generationType`, and SHALL log a warning that names the dropped entry. All other saved entries SHALL
+stay.
+
+#### Scenario: The Application Definition no longer sets the generation type
+
+- **WHEN** the saved `deploy-plan.yml` has `app:1.0` in `env-core` with `UniqForVersion`, and a run deploys `app:2.0`
+  there, whose Application Definition no longer has `netcracker.com/argo-app-generation-type`
+- **THEN** `deploy-plan.yml` has one entry of `app` in `env-core`, `app:2.0` with `UniqForApp`, and the run logs a
+  warning that names the dropped `app:1.0`
+
+#### Scenario: Entries of both types left by an earlier run
+
+- **WHEN** the saved `deploy-plan.yml` has `app` in `env-core` with `UniqForVersion` and with `UniqForApp`, and a run
+  deploys `app` there with `UniqForApp`
+- **THEN** only the entry with `UniqForApp` stays
+
+#### Scenario: Several runs with UniqForRun
+
+- **WHEN** the saved `deploy-plan.yml` has an entry of `app` with `UniqForRun`, and a run deploys `app` again with
+  `UniqForRun` in the same namespace
+- **THEN** both entries stay, each with its own `generationId`
+
+#### Scenario: Application not deployed in this run
+
+- **WHEN** the saved `deploy-plan.yml` has `other:1.0` with `UniqForVersion`, and a run deploys only `app`
+- **THEN** the entry of `other` stays as it is
+
 ### Requirement: An unrendered deployPostfix in the incoming SD is skipped
 
 An application of the incoming SD whose `deployPostfix` is not in the namespace map SHALL be skipped with a warning

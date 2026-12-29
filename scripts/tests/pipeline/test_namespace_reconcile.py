@@ -408,6 +408,22 @@ class TestReconcileDeployPlanStep:
 
         assert instance.read_plan() == [("app:1.0", "bss", "env-01-bss-peer"), ("app:1.1", "bss", "env-01-bss-peer-new")]
 
+    @pytest.mark.unit
+    def test_gitlab_deploy_replaces_entry_of_changed_generation_type(
+            self, monkeypatch, instance, fake_template_render, fake_dpg_calculate):
+        instance.plan_path.write_text(yaml.safe_dump([
+            {"version": "app:1.0", "deployPostfix": "core", "namespace": "env-01-core",
+             "generationType": "UniqForVersion"},
+            {"version": "other:1.0", "deployPostfix": "core", "namespace": "env-01-core",
+             "generationType": "UniqForVersion"}]))
+        fake_template_render["map"] = {"core": "env-01-core"}
+
+        _run(_gitlab_deploy(monkeypatch, fake_dpg_calculate, [("app:2.0", "core")]), SD_STEPS)
+
+        saved = yaml.safe_load(instance.plan_path.read_text())
+        assert [(e["version"], e["generationType"]) for e in saved] == [
+            ("other:1.0", "UniqForVersion"), ("app:2.0", "UniqForApp")]
+
 
 class TestIncomingSd:
     @pytest.mark.unit

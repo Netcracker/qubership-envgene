@@ -86,7 +86,8 @@ def merge_deployment_plan(ctx: PipelineParametersHandler) -> None:
     )
 
     delta = EnvgeneDeployPlan(entities=filtered_deploy_plan.entities)
-    merged = DeploymentPlanCalculator.merge(source=ctx.deploy_plan, dest=delta)
+    merged = DeploymentPlanCalculator.merge(
+        source=ctx.deploy_plan, dest=delta, replace_changed_generation_type=True)
     ctx.deploy_plan = EnvgeneDeployPlan(entities=merged.entities)
     ctx.deploy_plan.write()
     ctx.deploy_plan_delta = delta

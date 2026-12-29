@@ -38,6 +38,7 @@ The status of a task is in `tasks.md`. The boxes of the steps below are not upda
 - C-6: `namespace-map.yml`, done; its tests stay green in step 2.6
 - C-7: committed `sd.yaml` without the applications of a removed namespace; covered in step 3.3
 - C-8: `dpg` filter logs one line per removed entry; covered in step 2.7
+- C-9: `dpg` merge replaces the entries of a changed `generationType`; covered in step 2.8
 
 ## Review focus
 
@@ -54,6 +55,18 @@ The status of a task is in `tasks.md`. The boxes of the steps below are not upda
 
 - [ ] 1. Write `test_filter_logs_every_removed_entry`; run it; expect FAIL: only counts are logged.
 - [ ] 2. Log each entity that does not pass, at `INFO`; run all `dpg` tests; expect PASS.
+
+## Task 2.8: a changed `generationType` replaces the saved entry
+
+**Files:** modify `modules/dpg/src/dpg/v1/internal/deployment_plan/deployment_plan.py`,
+`modules/dpg/src/dpg/v1/internal/deployment_plan/models.py`, `scripts/deployment_plan/process_deployment_plan.py`; test
+`modules/dpg/tests/test_merge.py`, `scripts/tests/pipeline/test_namespace_reconcile.py`
+**Scenario:** the scenarios of the changed `generationType` requirement
+
+- [x] 1. Write `TestMergeReplacesChangedGenerationType` and
+  `test_gitlab_deploy_replaces_entry_of_changed_generation_type`; run them; expect FAIL: no such argument, two entries.
+- [x] 2. Add the option to the merge and pass it on deploy; run the tests of both modules; no new failure against the
+  baseline.
 
 ## Tasks 2.1 and 2.2: reconcile by namespace, leave Blue-Green alone
 

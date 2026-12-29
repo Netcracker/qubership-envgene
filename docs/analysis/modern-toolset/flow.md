@@ -156,8 +156,11 @@ so under those modes a new version or run is a distinct entry rather than a repl
 **Merge rule.** A delta entry with no counterpart in the full plan is added. A delta entry that matches an existing
 one is collapsed into a single entry whose `wave` is the higher of the two.
 
-**Invariant.** The merge only adds entries and raises `wave`, it never removes. An entry present in the full plan
-but absent from the delta is retained. This is the stale-app corner case.
+**Changed `generationType`.** On `DEPLOY`, a delta entry replaces the full plan entries of the same `<app-name>` and
+`namespace` that have another `generationType`. The warmup merge does not do this.
+
+**Invariant.** Apart from that replacement, the merge only adds entries and raises `wave`, it never removes. An entry
+present in the full plan but absent from the delta is retained. This is the stale-app corner case.
 
 ### Removal on clean
 

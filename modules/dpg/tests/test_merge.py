@@ -227,6 +227,98 @@ class TestDeploymentPlanCalculatorMerge:
         assert by_name["App-B"].wave == 1   # max(1, 0) = 1
 
 
+class TestMergeReplacesChangedGenerationType:
+    RUN_1 = str(uuid.UUID(int=1))
+    RUN_2 = str(uuid.UUID(int=2))
+
+    @staticmethod
+    def _identities(plan: DeployPlan) -> list[tuple[str, str, str, str]]:
+        return [(e.version, e.namespace, e.generation_type.value, str(e.generation_id)) for e in plan.entities]
+
+    @pytest.mark.parametrize("saved_type, saved_id, incoming_type, incoming_id", [
+        ("UniqForVersion", "", "UniqForApp", ""),
+        ("UniqForApp", "", "UniqForVersion", ""),
+        ("UniqForApp", "", "UniqForRun", RUN_2),
+        ("UniqForRun", RUN_1, "UniqForApp", ""),
+        ("UniqForRun", RUN_1, "UniqForVersion", ""),
+    ])
+    def test_incoming_type_replaces_saved_type(self, saved_type, saved_id, incoming_type, incoming_id):
+        source = make_plan(make_entity("App", version="1.0", generation_type=saved_type, generation_id=saved_id))
+        dest = make_plan(make_entity("App", version="2.0", generation_type=incoming_type, generation_id=incoming_id))
+
+        result = DeploymentPlanCalculator.merge(source, dest, replace_changed_generation_type=True)
+
+        assert self._identities(result) == [("App:2.0", "ns", incoming_type, incoming_id)]
+
+    def test_every_entry_of_the_old_type_is_dropped(self):
+        source = make_plan(
+            make_entity("App", version="1.0", generation_type=GenerationType.UNIQ_FOR_VERSION),
+            make_entity("App", version="2.0", generation_type=GenerationType.UNIQ_FOR_VERSION))
+        dest = make_plan(make_entity("App", version="2.0"))
+
+        result = DeploymentPlanCalculator.merge(source, dest, replace_changed_generation_type=True)
+
+        assert self._identities(result) == [("App:2.0", "ns", "UniqForApp", "")]
+
+    def test_orphan_left_by_an_earlier_run_is_dropped(self):
+        source = make_plan(
+            make_entity("App", version="1.0", generation_type=GenerationType.UNIQ_FOR_VERSION),
+            make_entity("App", version="1.0", wave=3))
+        dest = make_plan(make_entity("App", version="2.0"))
+
+        result = DeploymentPlanCalculator.merge(source, dest, replace_changed_generation_type=True)
+
+        assert self._identities(result) == [("App:2.0", "ns", "UniqForApp", "")]
+        assert result.entities[0].wave == 3
+
+    @pytest.mark.parametrize("generation_type, saved_id, incoming_id", [
+        (GenerationType.UNIQ_FOR_RUN, RUN_1, RUN_2),
+        (GenerationType.UNIQ_FOR_VERSION, "", ""),
+    ])
+    def test_entries_of_the_same_type_accumulate(self, generation_type, saved_id, incoming_id):
+        source = make_plan(make_entity("App", version="1.0", generation_type=generation_type, generation_id=saved_id))
+        dest = make_plan(make_entity("App", version="2.0", generation_type=generation_type, generation_id=incoming_id))
+
+        result = DeploymentPlanCalculator.merge(source, dest, replace_changed_generation_type=True)
+
+        assert [e.version for e in result.entities] == ["App:1.0", "App:2.0"]
+
+    def test_other_applications_and_namespaces_are_kept(self):
+        source = make_plan(
+            make_entity("App", namespace="other", generation_type=GenerationType.UNIQ_FOR_VERSION),
+            make_entity("Other", generation_type=GenerationType.UNIQ_FOR_VERSION))
+        dest = make_plan(make_entity("App"))
+
+        result = DeploymentPlanCalculator.merge(source, dest, replace_changed_generation_type=True)
+
+        assert self._identities(result) == [
+            ("App:1.0", "other", "UniqForVersion", ""),
+            ("Other:1.0", "ns", "UniqForVersion", ""),
+            ("App:1.0", "ns", "UniqForApp", "")]
+
+    def test_source_is_not_mutated(self):
+        source = make_plan(make_entity("App", generation_type=GenerationType.UNIQ_FOR_VERSION))
+
+        DeploymentPlanCalculator.merge(source, make_plan(make_entity("App")), replace_changed_generation_type=True)
+
+        assert self._identities(source) == [("App:1.0", "ns", "UniqForVersion", "")]
+
+    def test_replacement_logs_a_warning(self, caplog):
+        source = make_plan(make_entity("App", generation_type=GenerationType.UNIQ_FOR_VERSION))
+
+        DeploymentPlanCalculator.merge(source, make_plan(make_entity("App")), replace_changed_generation_type=True)
+
+        assert [record.levelname for record in caplog.records] == ["WARNING"]
+
+    def test_saved_type_is_kept_by_default(self):
+        source = make_plan(make_entity("App", generation_type=GenerationType.UNIQ_FOR_VERSION))
+
+        result = DeploymentPlanCalculator.merge(source, make_plan(make_entity("App")))
+
+        assert [e.generation_type for e in result.entities] == [
+            GenerationType.UNIQ_FOR_VERSION, GenerationType.UNIQ_FOR_APP]
+
+
 # ---------------------------------------------------------------------------
 # DeploymentPlanGeneratorCommand.merge  (file I/O layer)
 # ---------------------------------------------------------------------------
