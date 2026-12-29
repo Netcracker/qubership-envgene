@@ -173,14 +173,14 @@ lowercase. Any other value fails configuration validation.
 - **`env`** - per-environment folders only, so each environment publishes its own specialization as its complete
   definition set. The root-level folders are not written, and the definitions of the current run are removed from them
   by filename, so they hold no outdated copy of this environment's definitions.
-- **`dual`** - root-level folders plus per-environment folders. Use it where definitions are specialized per
-  environment while an existing consumer still reads the root-level folders. Set it explicitly, because an absent
-  attribute resolves to `root` and removes the per-environment folders. Under this mode the per-environment copy is the
-  one the environment resolves, so where two environments specialize one definition name the root-level copy holds the
-  rendering written last, and EnvGene warns about that root-level copy as it does under `root`.
+- **`dual`** - root-level folders plus per-environment folders. Use it where consumers read both layouts while every
+  environment renders identical content for each definition name. Set it explicitly, because an absent attribute
+  resolves to `root` and removes the per-environment folders. Under this mode the per-environment copy is the one the
+  environment resolves, and a divergent rendering of one name collides at the shared root-level folders the same way
+  it does under `root`.
 
-A repository that specializes a definition across environments, or whose consumers still read the per-environment
-folders, sets the attribute explicitly:
+A repository whose consumers still read the per-environment folders, or that wants the root-level folders to stay
+published, sets the attribute explicitly:
 
 ```yaml
 app_reg_defs_placement: dual
@@ -197,21 +197,19 @@ repository can therefore render different content for the same definition name. 
 versions, one per environment, which is why `env` mode exists: it publishes that specialization as the environment's
 complete definition set.
 
-The root-level folders have no environment dimension, so they cannot keep both versions. Under `root` mode two
-environments that render `common-app` differently write the same `appdefs/common-app.yml`, and the run keeps the
-rendering written last rather than failing. EnvGene warns that the root copy is not deterministic across the
-environments, so the committed copy can change from one run to the next. The warning fires only when two environments
-render the name differently.
+The root-level folders have no environment dimension, so they cannot keep both versions. Under `root` and `dual` mode
+two environments that render `common-app` differently write the same `appdefs/common-app.yml`, the writes collide, and
+the run fails naming `common-app` and the repository-root location. The run completes only when every environment
+renders the name identically.
 
 | Repository | Correct mode |
 | --- | --- |
-| Every environment renders identical content for each definition name | `root` |
-| Environments specialize one or more definition names, and a consumer still reads the root-level folders | `dual` |
-| Environments specialize one or more definition names, and consumers read the per-environment folders | `env` |
+| Every environment renders identical content for each definition name | `root`, or `dual` where consumers read both layouts |
+| Environments specialize one or more definition names | `env` |
 
 The default `root` is therefore correct for a repository that does not specialize. A repository that specializes a name
-across environments must set `env` or `dual` explicitly, or one environment silently receives another environment's
-rendering of that definition.
+across environments must set `env` explicitly, because under `root` and `dual` the divergent write to the shared
+root-level folders fails the run.
 
 ## Consumers
 

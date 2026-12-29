@@ -392,7 +392,7 @@ artifact_coordinate_source: enum [`auto`, `regdef`]
 # Controls where rendered Application and Registry Definitions are written
 # `root` - written only to `/appdefs/`, `/regdefs/`. Any pre-existing per-environment files are removed on each run
 # `env` - written only to the per-environment folders `/environments/<cluster>/<env>/AppDefs|RegDefs/`. The definitions of the run are removed by name from the root-level folders, which hold no outdated copy
-# `dual` - written to both `/appdefs/`, `/regdefs/` AND the per-environment specialization folders `/environments/<cluster>/<env>/AppDefs|RegDefs/`. Each environment resolves its own per-environment copy, so the root-level copy of a name two environments specialize holds the rendering written last
+# `dual` - written to both `/appdefs/`, `/regdefs/` AND the per-environment specialization folders `/environments/<cluster>/<env>/AppDefs|RegDefs/`. Each environment resolves its own per-environment copy. Two environments rendering one name differently collide at the root-level folders and fail the run, so specialization across environments needs `env`
 # The value is matched exactly, so use lowercase. Any other value fails configuration validation
 # See /docs/features/app-reg-defs.md#placement-modes for details
 app_reg_defs_placement: enum [`root`, `env`, `dual`]

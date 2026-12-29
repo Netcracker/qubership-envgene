@@ -24,9 +24,9 @@ default is the worst middle ground, because it keeps both alive without making e
   per-environment specialization, which is why `env` mode exists: it is the mode that publishes that specialization as
   the only definition set for the environment.
 - The repository-level limit of `root` is stated. `appdefs/` and `regdefs/` have no environment dimension, so two
-  environments that render different content for one definition name collide there and the last write wins. `root` is
+  environments that render different content for one definition name collide there and the run fails. `root` is
   correct where every environment renders identical content for each name, and a repository that specializes a name
-  across environments uses `env` or `dual`.
+  across environments uses `env`.
 - The value is declared in `schemas/config.schema.json` with the `root` / `env` / `dual` enum and a `root` default, so
   an invalid value fails configuration validation before any definition folder is changed.
 - Resolution splits by consumer kind. Internal consumers run in the pipeline, so the pipeline computes the one location
@@ -43,12 +43,12 @@ default is the worst middle ground, because it keeps both alive without making e
   resolver removes it.
 - A definition the selected location does not provide fails the pipeline, and the error names the location it
   searched.
-- A multi-environment run no longer fails when environments write divergent content to the shared root pair.
+- A multi-environment run fails when environments write divergent content to the shared root pair.
   `multi_env_runner.fan_out()` builds the environments in parallel and each commits to one branch, so under `root` and
-  `dual` two environments that render one definition name differently used to collide when the second commit was
-  replayed onto the first and the run failed. The run now keeps the rendering committed last at the root pair, each
-  environment's own build keeps its own rendering, and under `root` and `dual` the collision is reported as a warning
-  observable for the whole run. The mechanism and the place that emits the warning are left to the implementation.
+  `dual` two environments that render one definition name differently collide when the second commit is replayed onto
+  the first, and the run fails. The failure is the uniform cherry-pick conflict behavior the code already has: the run
+  names the colliding definition and the repository-root location and resolves the collision by no silent winner.
+  Identical renderings collide on nothing.
 
 ## Capabilities
 
@@ -72,13 +72,15 @@ default is the worst middle ground, because it keeps both alive without making e
   `scripts/pipeline/pipeline_parameters.py`, `scripts/regdefv2_adapter/regdefv2_adapter.py`, and the
   `LOCAL_APPDEFS_PATH` / `LOCAL_REGDEFS_PATH` values set for `scripts/effective_set/dd_downloading.py`.
 - Persist layer: the multi-environment collision surfaces at the branch commit, in
-  `scripts/git_commit/git_commit.py` and `modules/envgene/envgenehelper/git_helper.py`
-  (`retry_cherry_pick_and_push`), driven by the parallel children of `scripts/pipeline/multi_env_runner.py`. The write
-  side in `appregdef_render.py` is not where the run fails today.
-- Test reach: the cherry-pick and push path is skipped under `IS_LOCAL_DEV_TEST_ENVGENE` (`git_helper.py:238-240`), so
-  the cucumber suite cannot reproduce the multi-environment persist failure. The non-failure and the warning are
-  grounded as a git-layer test on `git_helper` and `git_commit`, not as a `.feature` scenario. The per-environment
-  rendering and the write side stay in the BDD suite.
+  `scripts/git_commit/git_commit.py` and `modules/envgene-git/envgene/git/repo.py`
+  (`retry_cherry_pick_and_push`), driven by the parallel children of `scripts/pipeline/multi_env_runner.py`. The run
+  fails there with the uniform cherry-pick conflict, which is the behavior the specs now lock, and the failure message
+  must name the colliding definition and the repository-root location. The write side in `appregdef_render.py` is not
+  where the run fails.
+- Test reach: the cherry-pick and push path is skipped under `IS_LOCAL_DEV_TEST_ENVGENE` (`repo.py:238-240`), so
+  the cucumber suite cannot reproduce the multi-environment persist failure. The failure and its message are grounded
+  as a git-layer test on `repo.py` and `git_commit`, not as a `.feature` scenario. The per-environment rendering and
+  the write side stay in the BDD suite.
 - Existing behavior locked by a test: `test_committed_regdefs_dir_ignores_placement_mode` in
   `scripts/tests/regdefv2_adapter/test_regdefv2_adapter.py` asserts that resolution ignores the placement mode. That
   assertion is reversed by this change and the test is replaced.

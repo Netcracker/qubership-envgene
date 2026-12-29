@@ -190,12 +190,13 @@ variables are how the pipeline hands the selected location to a consumer that do
   placement
 - **THEN** both values point at `appdefs/` and `regdefs/` at the repository root
 
-### Requirement: Dual placement publishes the specialization layer and the repository-level set
+### Requirement: Dual placement publishes both locations
 
-`dual` SHALL stay an accepted value for a repository that needs both the per-environment specialization and a
-repository-level set, the case where definitions are specialized per environment while an existing consumer still reads
-the repository root location. Such a repository SHALL pin the value explicitly, because the absent attribute resolves
-to `root` and removes the per-environment directories.
+`dual` SHALL stay an accepted value for a repository whose consumers read both layouts: the per-environment directories
+and the repository-root pair. Such a repository SHALL pin the value explicitly, because the absent attribute resolves
+to `root` and removes the per-environment directories. `dual` is not the mode for cross-environment specialization: its
+write to the shared root pair collides as `root` does, so a repository that specializes a name across environments
+SHALL use `env` placement.
 
 #### Scenario: pinning dual keeps both locations across the default change
 

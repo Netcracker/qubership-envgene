@@ -124,7 +124,8 @@ Template artifacts into `tmp/templates/`, `tmp/origin/templates/`, and `tmp/peer
 
 6. Repository root directories `appdefs/` and `regdefs/` have no environment dimension. When two
    environments render different content for one definition name and the placement mode writes the
-   root-level folders, the file holds the content of whichever environment wrote it last. See
+   root-level folders, the writes collide and the run fails on the collision, naming the definition
+   and the repository-root location. See
    [Per-environment specialization](/docs/features/app-reg-defs.md#per-environment-specialization).
 
 ## Error handling

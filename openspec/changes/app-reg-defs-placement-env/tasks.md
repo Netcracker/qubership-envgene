@@ -96,26 +96,22 @@ does not decide placement behavior through them.
 - [ ] 6.4 Run the BDD suite on the untouched baseline and on the change and record both results. Verify: the baseline
   fixtures that gained a `dual` pin produce the same instances as before the change.
 
-## 7. Multi-environment root-collision tolerance
+## 7. Multi-environment root-collision failure
 
 - [ ] 7.1 Write a failing git-layer test on `scripts/git_commit/git_commit.py` with
-  `modules/envgene/envgenehelper/git_helper.py` against a temporary local remote, where two detached commits add the
+  `modules/envgene-git/envgene/git/repo.py` against a temporary local remote, where two detached commits add the
   same root definition file with different content and are cherry-picked onto the one branch in sequence. Verify
-  against the scenarios "a root collision does not fail a multi-environment run" and "dual placement tolerates the
-  root collision and keeps both renderings": the second cherry-pick does not fail and the branch holds the rendering
-  committed last. This path is skipped under `IS_LOCAL_DEV_TEST_ENVGENE` (`git_helper.py:238-240`), so it cannot be a
-  cucumber scenario.
-- [ ] 7.2 Write a failing test that a `root`-placement multi-environment collision reports a warning naming the
-  colliding definition, emitted where the whole run observes it and not in a single environment's log. Verify against
-  the scenario "a root collision is reported as a run-wide warning". Identical renderings emit no such warning, per
-  "identical renderings collide on nothing and warn on nothing".
-- [ ] 7.3 Cover the per-environment rendering: a `root`-placement run of two environments that render one definition
-  name differently produces, for each environment, an instance that holds that environment's own rendering. Verify
-  against "each environment's own build keeps its own rendering". The persist-layer non-failure is out of the BDD
-  suite's reach per 7a.1, so this is a write-side or unit assertion unless the suite gains a two-environment run.
-- [ ] 7.4 Settle the mechanism and the warning emitter per the component-design Open Question, then record the choice
-  in the ledger. The spec fixes the observable behavior, so either mechanism that keeps the run from failing and keeps
-  each environment's own rendering satisfies these scenarios.
+  against the scenarios "a root collision fails a multi-environment run" and "dual placement fails on the shared
+  write like root": the second cherry-pick fails and the failure message names the colliding definition and the
+  repository-root location. This path is skipped under `IS_LOCAL_DEV_TEST_ENVGENE` (`repo.py:238-240`), so it cannot
+  be a cucumber scenario.
+- [ ] 7.2 Write a failing test that identical renderings of one name committed by two environments do not fail the
+  run: the second cherry-pick resolves empty and the push is skipped, per "identical renderings do not collide".
+  Extend the 7.1 harness with a same-content pair instead of a divergent pair.
+- [ ] 7.3 Surface the colliding paths in the cherry-pick failure: the existing abort already fails the run, so the
+  change is only to include the unmerged paths in the `RuntimeError` message, satisfying the naming the 7.1 test
+  asserts. Do not add any collision-specific resolution: the run fails with the uniform conflict, and non-colliding
+  fan-out children complete because only the colliding child fails.
 
 ## 8. Verification and hand-off
 
