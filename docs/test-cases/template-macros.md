@@ -1,6 +1,6 @@
-# Template Override Test Cases
+# Template Macros Test Cases
 
-- [Template Override Test Cases](#template-override-test-cases)
+- [Template Macros Test Cases](#template-macros-test-cases)
   - [TC-003-001: Using `templates_dir`](#tc-003-001-using-templates_dir)
   - [TC-003-002: Using `current_env.name`](#tc-003-002-using-current_envname)
   - [TC-003-003: Using `current_env.tenant`](#tc-003-003-using-current_envtenant)

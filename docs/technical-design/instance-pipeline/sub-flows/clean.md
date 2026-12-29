@@ -19,6 +19,9 @@ subsequent `DEPLOY` restores the marked namespaces. The two sub-flows differ onl
 `CLEAN` runs on the [No-CMDB v2](/docs/deployment-architecture.md#no-cmdb-v2) architecture
 (`PIPELINE_TYPE: GITLAB_DEPLOY`).
 
+`CLEAN` runs after a `DEPLOY` of the environment. It checks each name in `NAMESPACE_NAMES` against the
+`Namespaces/*/namespace.yml` that the last `DEPLOY` committed, and fails if a name matches none of them.
+
 For what cleanup is across both deployment architectures, and the output each one produces, see
 [Cleanup](/docs/features/clean.md).
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import jschon
 import jschon_tools
 import jsonschema
-from artifact_searcher.utils.models import Application, ArtifactDownload, Registry, parse_registry
+from envgene.instance.registry_models import Application, ArtifactDownload, Registry, parse_registry
 from cyclonedx.model import Property, HashType, HashAlgorithm
 from cyclonedx.model.bom import Bom, BomMetaData
 from cyclonedx.model.component import Component, ComponentType
@@ -16,7 +16,8 @@ from cyclonedx.model.tool import ToolRepository
 from cyclonedx.output.json import JsonV1Dot6
 from cyclonedx.schema import SchemaVersion
 from cyclonedx.validation.json import JsonStrictValidator
-from envgenehelper import get_schema, logger
+from envgene.yaml.schema import get_schema
+from envgene.common.logging import logger
 from jsonschema.exceptions import ValidationError as JsonSchemaValidationError
 from packageurl import PackageURL
 from pydantic import ValidationError
@@ -27,8 +28,9 @@ from sbom_generator.utils.models import MimeType, SBOMOutput, Service, Data, \
 from sbom_generator.utils.utils import encode_dict_to_base64, load_file, list_files, \
     find_file_by_name_in_dir
 
-from envgenehelper.deploy_plan_adapter import EnvgeneDeployPlan, DeployPlanEntity
-from envgenehelper.models import ArtifactCoordinateSource
+from envgene.instance.deploy_plan import EnvgeneDeployPlan
+from dpg.v1.internal.deployment_plan.models import DeployPlanEntity
+from envgene.core.enums import ArtifactCoordinateSource
 
 jschon.create_catalog('2020-12')
 
@@ -397,15 +399,19 @@ def generate_boms(sd_content: EnvgeneDeployPlan, dd_artifacts: list[ArtifactDown
 
         dd_path = Path(dd_artifact.local_target_path)
 
-        app_raw_sbom = Bom()
-        app_raw_sbom.serial_number = None
-        app_raw_sbom.timestamp = None
-        app_raw_sbom.metadata = generate_metadata(app_def=app_def, app_version=app_version, repo=repo_value)
-
         try:
             app_dd = DeploymentDescriptor.by_path_with_app(dd_path, app_def, repo_value, artifact_coordinate_source)
         except ValidationError as e:
             raise PydanticValidationError(original=e, type_obj=DeploymentDescriptor.__name__, src_path=dd_path)
+
+        app_raw_sbom = Bom()
+        app_raw_sbom.serial_number = None
+        app_raw_sbom.timestamp = None
+        deploy_context_layout = (getattr(app_dd.metadata, "deploy_context_layout", None) if app_dd.metadata else None)
+        logger.debug("Deployment context layout for application %s:%s: %s", 
+                     app_name, app_version, deploy_context_layout or "default")
+        app_raw_sbom.metadata = generate_metadata(app_def=app_def, app_version=app_version, repo=repo_value,
+                                                  deploy_context_layout=deploy_context_layout)
         if is_dd_valid(app_dd, app_name):
             appver = f'{app_name}:{app_version}'
             chart_path = dd_path.parent / CHART_DIR_NAME / app_dd.charts[0].helm_chart_name
@@ -443,7 +449,7 @@ def generate_app_chart_component(app_name: str, app_chart: AppChart) -> Componen
     )
 
 
-def generate_metadata(app_def: Application, app_version: str, repo: str):
+def generate_metadata(app_def: Application, app_version: str, repo: str, deploy_context_layout: str | None = None):
     mvn_purl = PackageURL(type='maven', namespace=app_def.group_id, name=app_def.artifact_id,
                           version=app_version,
                           qualifiers={"registry_id": app_def.registry.name,
@@ -461,6 +467,8 @@ def generate_metadata(app_def: Application, app_version: str, repo: str):
 
     eso_property = Property(name='eso_support', value="false")
     dd_component.properties.add(eso_property)
+    if deploy_context_layout:
+        dd_component.properties.add(Property(name='deploy_context_layout', value=deploy_context_layout))
 
     app_metadata_component = Component(
         mime_type=MimeType.APPLICATION,

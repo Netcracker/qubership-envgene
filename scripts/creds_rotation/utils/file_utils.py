@@ -6,8 +6,8 @@ import yaml
 from typing import Any, Dict, List, Tuple, Set
 from creds_rotation.utils.error_constants import *
 from creds_rotation.utils.search_utils import trim_path_from_environments
-from envgene_shared.utils.logger import logger
-from envgenehelper.errors import  ValidationError
+from envgene.common.logging import logger
+from envgene.common.errors import ValidationError
 try:
     logger.info("Loading CLoader")
     from yaml import CLoader as Loader

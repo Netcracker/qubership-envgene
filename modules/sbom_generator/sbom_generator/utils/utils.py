@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 import yaml
-from envgenehelper import logger
+from envgene.common.logging import logger
 from sbom_generator.utils.errors import IllegalArgumentException, NotFoundException
 from flatten_dict import unflatten
 from deepmerge import always_merger

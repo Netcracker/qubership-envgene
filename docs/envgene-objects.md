@@ -950,7 +950,7 @@ name: string
 # The URL of the API endpoint of the cloud
 # Used to connect to the Kubernetes cluster API server
 apiUrl: string
-# Mandatory
+# Optional
 # The port on which the API runs
 # Used to connect to the Kubernetes cluster API server
 apiPort: integer|string
@@ -958,24 +958,24 @@ apiPort: integer|string
 # The private-facing URL for internal access
 # Used to form service URLs accessible from within the cluster
 privateUrl: string
-# Optional
+# Mandatory
 # The public-facing URL for external access
 # Used to form service URLs accessible from outside the cluster
 # Calculator macros are generated based on this URL
 publicUrl: string
-# Mandatory
+# Optional
 # The URL for accessing the cloud's k8s dashboard
 # Used for monitoring and management
 dashboardUrl: string
-# Mandatory
+# Optional
 # A list of labels for categorizing or tagging the cloud
 # Used for filtering, organization, and grouping
 labels: list
-# Mandatory
+# Optional
 # The identifier for credentials used by the deployment
 # Used for authentication when performing deployment
 defaultCredentialsId: string
-# Mandatory
+# Optional
 # The communication protocol used
 # HTTP or HTTPS
 protocol: string
@@ -995,14 +995,14 @@ databases: array
 # Deprecated
 # Not processed by EnvGene
 mergeDeployParametersAndE2EParameters: boolean
-# Mandatory
+# Optional
 # Configuration for the monitoring-as-a-service (MaaS)
 maasConfig:
   # Optional
   # Credentials identifier for MaaS
   # Used for authentication when accessing MaaS
   credentialsId: string
-  # Mandatory
+  # Optional
   # Flag to enable or disable MaaS
   # Controls whether MaaS-related parameters appear in the Effective Set
   enable: boolean
@@ -1014,14 +1014,14 @@ maasConfig:
   # Internal address for MaaS
   # Used to configure internal cluster access to MaaS
   maasInternalAddress: string
-# Mandatory
+# Optional
 # Configuration for the vault service
 vaultConfig:
   # Optional
   # Credentials identifier for the vault
   # Used for authentication when accessing Vault
   credentialsId: string
-  # Mandatory
+  # Optional
   # Flag to enable or disable vault integration
   # Controls whether Vault-related parameters appear in the Effective Set
   enable: boolean
@@ -1037,7 +1037,7 @@ dbaasConfigs:
     # Credentials identifier for DBaaS
     # Used for authentication when accessing DBaaS
     credentialsId: string
-    # Mandatory
+    # Optional
     # Flag to enable or disable DBaaS
     # Controls whether DBaaS-related parameters appear in the Effective Set
     enable: boolean
@@ -1049,14 +1049,14 @@ dbaasConfigs:
     # URL for the DBaaS aggregator
     # Used to configure external access to DBaaS
     aggregatorUrl: string
-# Mandatory
+# Optional
 # Configuration for Consul service integration
 consulConfig:
   # Optional
   # Secret token for Consul authentication
   # Used for authentication when accessing Consul
   tokenSecret: string
-  # Mandatory
+  # Optional
   # Flag to enable or disable Consul integration
   # Controls whether Consul-related parameters appear in the Effective Set
   enabled: boolean
@@ -1158,6 +1158,8 @@ technicalConfigurationParameterSets: []
 ```
 
 [Cloud JSON schema](/schemas/cloud.schema.json)
+
+> **Note:** A minimal `cloud.yml` can contain only the mandatory attributes: `name`, `apiUrl`, and `publicUrl`. All other attributes are optional. When optional attributes are omitted, the Calculator cli resolve them using their documented default values. Missing optional integration blocks (`maasConfig`, `vaultConfig`, `consulConfig`, and `dbaasConfigs`) are treated as disabled by default
 
 #### Namespace
 
@@ -1363,7 +1365,13 @@ applications:
   # Deprecated
   # Not processed by EnvGene
   sd: string
+  # Optional
+  # Name of the baseline set to select for the services of this application
+  # When set, takes precedence over every other baseline source for this application
+  # Comes from the environment-specific override
+  baseline: string
   # Mandatory
+  # Set `services: []` for an application that has only `baseline`
   services:
   - # Mandatory
     # Service name to which the override applies
@@ -1894,6 +1902,10 @@ During the generation of an Environment Instance, parameters from Environment-Sp
 
 Environment Specific ParameterSets also support application-level parameters through the `applications` section, allowing you to override parameters for specific applications within a namespace.
 
+Environment Specific ParameterSets can be parameterized using Jinja and
+[macros](/docs/template-macros.md). In this case, the file should be named
+`<paramset-name>.yaml.j2` or `<paramset-name>.yml.j2`.
+
 **Location:**
 
 When an Environment Specific ParameterSet is referenced, EnvGene searches for the corresponding YAML file in the Instance repository using the following location priority (from highest to lowest):
@@ -2046,7 +2058,13 @@ applications:
   # Deprecated
   # Not processed by EnvGene
   sd: string
+  # Optional
+  # Name of the baseline set to select for the services of this application
+  # When set, takes precedence over every other baseline source for this application
+  # Set by the configurator or by the PROFILE pipeline parameter at deployment
+  baseline: string
   # Mandatory
+  # Set `services: []` for an application that has only `baseline`
   services:
   - # Mandatory
     # Service name to which the override applies
@@ -2243,14 +2261,13 @@ registry:
       # `gcp`: `federation`, `service_account` or `anonymous`
       # `azure`: `oauth2` or `anonymous`
       authMethod: enum [ secret, assume_role, federation, service_account, oauth2, user_pass, anonymous ]
-      # Optional
+      # Mandatory with `provider: aws` AND `authMethod: secret`, optional otherwise
       # Region of the AWS cloud
       # Used with `provider: aws` only
       awsRegion: string
-      # Optional
-      # Domain of the AWS cloud
+      # Mandatory with `provider: aws` AND `authMethod: secret`, optional otherwise
+      # Name of the AWS CodeArtifact domain, such as `my-domain`, not a host name
       # Used with `provider: aws` only
-      # Required for CodeArtifact
       awsDomain: string
       # Optional
       # Amazon Resource Name (ARN) of the role to assume
@@ -2376,12 +2393,12 @@ registry:
       authMethod: assume_role
       credentialsId: "aws-key-secret"
       awsRegion: "eu-west-1"
-      awsDomain: "codeartifact.eu-west-1.amazonaws.com"
+      awsDomain: "my-domain"
       awsRoleARN: "arn:aws:iam::123456789012:role/CodeArtifactRole"
       awsRoleSessionPrefix: "envgene-session"
   mavenConfig:
     authConfig: aws-maven
-    repositoryDomainName: "https://codeartifact.eu-west-1.amazonaws.com/maven/app"
+    repositoryDomainName: "https://my-domain-123456789012.d.codeartifact.eu-west-1.amazonaws.com/maven/app"
 ```
 
 **Example with GCP Artifact Registry:**
@@ -2452,8 +2469,8 @@ The `authConfig` section has complex dependencies between attributes. The follow
 | `authMethod`             | Always                                              | **REQUIRED** |
 | `credentialsId`          | `authMethod != "anonymous"`                         | **REQUIRED** |
 | `authType`               | `provider IN ["aws", "azure", "gcp"]`               | OPTIONAL     |
-| `awsRegion`              | `provider == "aws"`                                 | OPTIONAL     |
-| `awsDomain`              | `provider == "aws"` (needed for CodeArtifact)       | OPTIONAL     |
+| `awsRegion`              | `provider == "aws" AND authMethod == "secret"`      | **REQUIRED** |
+| `awsDomain`              | `provider == "aws" AND authMethod == "secret"`      | **REQUIRED** |
 | `awsRoleARN`             | `provider == "aws" AND authMethod == "assume_role"` | **REQUIRED** |
 | `awsRoleSessionPrefix`   | `provider == "aws" AND authMethod == "assume_role"` | OPTIONAL     |
 | `gcpOIDC`                | `provider == "gcp" AND authMethod == "federation"`  | **REQUIRED** |
@@ -2685,14 +2702,13 @@ authConfig:
     # `gcp`: `federation`, `service_account` or `anonymous`
     # `azure`: `oauth2` or `anonymous`
     authMethod: enum [ secret, assume_role, federation, service_account, oauth2, user_pass, anonymous ]
-    # Optional
+    # Mandatory with `provider: aws` AND `authMethod: secret`, optional otherwise
     # Region of the AWS cloud
     # Used with `provider: aws` only
     awsRegion: string
-    # Optional
-    # Domain of the AWS cloud
+    # Mandatory with `provider: aws` AND `authMethod: secret`, optional otherwise
+    # Name of the AWS CodeArtifact domain, such as `my-domain`, not a host name
     # Used with `provider: aws` only
-    # Required for CodeArtifact
     awsDomain: string
     # Optional
     # Amazon Resource Name (ARN) of the role to assume
@@ -2904,8 +2920,8 @@ The `authConfig` section has complex dependencies between attributes. The follow
 | `authMethod`             | Always                                              | **REQUIRED** |
 | `credentialsId`          | `authMethod != "anonymous"`                         | **REQUIRED** |
 | `authType`               | `provider IN ["aws", "azure", "gcp"]`               | OPTIONAL     |
-| `awsRegion`              | `provider == "aws"`                                 | OPTIONAL     |
-| `awsDomain`              | `provider == "aws"` (needed for CodeArtifact)       | OPTIONAL     |
+| `awsRegion`              | `provider == "aws" AND authMethod == "secret"`      | **REQUIRED** |
+| `awsDomain`              | `provider == "aws" AND authMethod == "secret"`      | **REQUIRED** |
 | `awsRoleARN`             | `provider == "aws" AND authMethod == "assume_role"` | **REQUIRED** |
 | `awsRoleSessionPrefix`   | `provider == "aws" AND authMethod == "assume_role"` | OPTIONAL     |
 | `gcpOIDC`                | `provider == "gcp" AND authMethod == "federation"`  | **REQUIRED** |
@@ -3007,7 +3023,7 @@ authConfig:
     authMethod: assume_role
     credentialsId: role-aws
     awsRegion: eu-west-1
-    awsDomain: codeartifact.eu-west-1.amazonaws.com
+    awsDomain: my-domain
     awsRoleARN: arn:aws:iam::123456789012:role/YourRole
   helm:
     authType: longLived
@@ -3019,7 +3035,7 @@ authConfig:
     authMethod: anonymous
 mavenConfig:
   authConfig: aws
-  repositoryDomainName: https://codeartifact.eu-west-1.amazonaws.com/maven/app
+  repositoryDomainName: https://my-domain-123456789012.d.codeartifact.eu-west-1.amazonaws.com/maven/app
 dockerConfig:
   authConfig: aws
   snapshotUri: 123456789.dkr.ecr.eu-west-1.amazonaws.com:18080
@@ -3066,7 +3082,7 @@ rawConfig:
 
 ### Application Definition
 
-This object describes application artifact parameters - artifact ID, group ID and pointer to [Registry Definition](#registry-definition)
+This object describes an application's artifact coordinates - artifact ID, group ID and a pointer to its [Registry Definition](#registry-definition) - together with application-level deploy parameters and deploy metadata.
 
 It is used by **external systems** to convert the `application:version` format of an artifact template into the registry and Maven artifact parameters required to download it.
 
@@ -3080,8 +3096,20 @@ Application Definitions can also be supplied as definition overrides at `/config
 
 ```yaml
 # Optional
-# Free-form metadata map. Structure is not specified.
-metadata: hashmap
+# Metadata map. Keys beyond those documented below are permitted and passed through.
+metadata:
+  # Optional
+  # Helm release name strategy. Carried through; not consumed by EnvGene
+  helmReleaseNameStrategy: string
+  # Optional
+  # Deploy name uniqueness strategy. One of `UniqForApp`, `UniqForVersion`, `UniqForRun`. Default `UniqForApp`
+  netcracker.com/argo-app-generation-type: string
+  # Optional
+  # ArgoCD Application sync options, as a semicolon-separated string (for example `ServerSideDiff=true`)
+  argocd.argoproj.io/sync-options: string
+  # Optional
+  # ArgoCD Application compare options, as a semicolon-separated string
+  argocd.argoproj.io/compare-options: string
 # Mandatory
 # Name of the artifact application. This corresponds to the `application` part in the `application:version` notation.
 name: string
@@ -3119,6 +3147,8 @@ supportParallelDeploy: false
 deployParameters: {}
 technicalConfigurationParameters: {}
 solutionDescriptor: false
+metadata:
+  netcracker.com/argo-app-generation-type: UniqForApp
 ```
 
 [Application Definition JSON schema](/schemas/appdef.schema.json)

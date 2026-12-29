@@ -1,0 +1,16 @@
+# Paths that agent instructions name on purpose although this repository does not have them.
+# One path per line, read by .github/scripts/check_skills.py. Give the reason above each group.
+
+# The skill forbids creating this file.
+docs/README.md
+
+# Folders of the internal repository, which envgene-documentation also serves.
+docs/envgene-documentation-pack
+docs/internal/features
+docs/internal/how-to
+docs/public/features
+docs/public/how-to
+docs/public/use-cases
+
+# Installed from the shared component package, not from .apm/ of this repository.
+.apm/skills/component-documentation/scripts/docs_check.py

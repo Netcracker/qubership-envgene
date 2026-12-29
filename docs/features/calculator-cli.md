@@ -115,7 +115,7 @@ Below is a **complete** list of attributes
 | `--pipeline-consumer-specific-schema-path`/`-pcssp` | string  | no        | Path to a JSON schema defining a consumer-specific pipeline context component. Multiple attributes of this type can be provided                                                                                                                                                                               | N/A     |                                                                           |
 | `--extra_params`/`-ex`                              | string  | no        | Additional parameters used by the Calculator for effective set generation. Multiple instances of this attribute can be provided                                                                                                                                                                               | N/A     | `DEPLOYMENT_SESSION_ID=550e8400-e29b-41d4-a716-446655440000`              |
 | `--enable-traceability`/`-etr`                      | boolean | no        | Determines whether [traceability](#version-20-traceability-comments) will be enabled. If `true`, traceability comments will be added. If `false`, they will be omitted.                                                                                                                                       | `false` | `true`                                                                    |
-| `--custom-params`/`-cp`                             | string  | no        | Custom Params to inject into the Effective Set with highest priority. Applied to the deployment and runtime contexts. No credentials in `runtime`. JSON-in-string format; value structure described in [CUSTOM_PARAMS](/docs/instance-pipeline-parameters.md#custom_params)                                   | N/A     | `"{\"deployment\":{\"KEY\":\"val\"}}"`                                    |
+| `--custom-params`/`-cp`                             | string  | no        | Custom Params to inject into the Effective Set with highest priority. Applied to the deployment, runtime, and pipeline contexts. No credentials in `runtime`. JSON-in-string format; value structure described in [CUSTOM_PARAMS](/docs/instance-pipeline-parameters.md#custom_params)                        | N/A     | `"{\"deployment\":{\"KEY\":\"val\"}}"`                                    |
 | `--generate-cleanup-context`/`-gcc`                 | boolean | no        | Determines whether the cleanup context is generated for every namespace of the environment. If `true`, it is produced for all namespaces. If `false`, no cleanup context is produced                                                                                                                          | `false` | `true`                                                                    |
 | `--creds-output`                                    | string  | no        | File to write the credential files of the Effective Set to, as one JSON object of file path to content. If the attribute is not provided, the JSON goes to standard output                                                                                                                                    | N/A     | `/dev/fd/3`                                                               |
 
@@ -690,9 +690,9 @@ The `<value>` can be complex, such as a map or a list, whose elements can also b
 | `DEPLOYMENT_SESSION_ID`           | yes       | string  | Effective Set calculation operation ID                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | None                                                                           | Taken from input parameter `DEPLOYMENT_SESSION_ID` passed via `extra_params` (not from SBOM) |
 | `CLOUD_API_HOST`                  | yes       | string  | Fully Qualified Domain Name of Cluster's API endpoint                                                                                                                                                                                                                                                                                                                                                                                                                                                             | None                                                                           | `apiUrl` in the `Cloud`                                                                      |
 | `CLOUD_PUBLIC_HOST`               | yes       | string  | Cluster's API endpoint accessible within a cluster network                                                                                                                                                                                                                                                                                                                                                                                                                                                        | None                                                                           | `publicUrl` in the `Cloud`                                                                   |
-| `CLOUD_PRIVATE_HOST`              | yes       | string  | Cluster's API endpoint accessible outside the cluster network                                                                                                                                                                                                                                                                                                                                                                                                                                                     | None                                                                           | `privateUrl` in the `Cloud`                                                                  |
-| `CLOUD_PROTOCOL`                  | yes       | string  | Cluster's API protocol (http or https)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | None                                                                           | `protocol` in the `Cloud`                                                                    |
-| `CLOUD_API_PORT`                  | yes       | string  | Cluster's API port                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | None                                                                           | `apiPort` in the `Cloud`                                                                     |
+| `CLOUD_PRIVATE_HOST`              | no        | string  | Cluster's API endpoint accessible outside the cluster network                                                                                                                                                                                                                                                                                                                                                                                                                                                     | None                                                                           | `privateUrl` in the `Cloud`                                                                  |
+| `CLOUD_PROTOCOL`                  | no        | string  | Cluster's API protocol (http or https)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | None                                                                           | `protocol` in the `Cloud`                                                                    |
+| `CLOUD_API_PORT`                  | no        | string  | Cluster's API port                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | None                                                                           | `apiPort` in the `Cloud`                                                                     |
 | `SERVER_HOSTNAME`                 | yes       | string  | **Deprecated**. Uses `CLOUD_PUBLIC_HOST` if set, otherwise falls back to `CLOUD_API_HOST`                                                                                                                                                                                                                                                                                                                                                                                                                         | None                                                                           | N/A                                                                                          |
 | `CUSTOM_HOST`                     | yes       | string  | **Deprecated**. Uses `CLOUD_PRIVATE_HOST` if set, otherwise falls back to `SERVER_HOSTNAME`                                                                                                                                                                                                                                                                                                                                                                                                                       | None                                                                           | N/A                                                                                          |
 | `OPENSHIFT_SERVER`                | yes       | string  | **Deprecated**. Constructed as `CLOUD_PROTOCOL`://`CLOUD_PUBLIC_HOST`:`CLOUD_API_PORT`                                                                                                                                                                                                                                                                                                                                                                                                                            | None                                                                           | N/A                                                                                          |
@@ -1203,10 +1203,16 @@ baseline is set or an override is present for it. Otherwise the Cloud is the act
 Namespace is the recommended layer for setting a resource profile, and the Cloud profile is a
 rarely-needed fallback.
 
-**Baseline precedence.** Within the active side the Calculator CLI resolves the baseline name by
-precedence, highest first: the environment-specific override's baseline, then the template
-override's baseline, then the object baseline. An empty-string baseline is treated as absent at
-every level, so an empty value never wins and the next source is considered.
+**Baseline precedence.** The Calculator CLI selects the baseline for each service in this order of
+priority, highest first:
+
+1. The `baseline` of the service's application entry in the override.
+2. The `baseline` of the environment-specific override.
+3. The `baseline` of the template override.
+4. The `profile.baseline` of the object.
+
+The application-level baseline applies only to the services of that application. The other applications of
+the same Namespace use the next sources. An empty baseline counts as not set.
 
 **Applying override and baseline.** The override is always applied. Its custom values are expanded
 from dot notation and applied to the service. Baseline parameters are layered under the override
@@ -1215,15 +1221,16 @@ precedence on any matching key. When the resolved name is not found, or no basel
 resolved, the service receives the override only.
 
 **Warnings.** The resolution has no hard failures and generation always continues. The Calculator
-CLI emits a warning when a resolved baseline name is absent from a service that does ship baselines,
-and when an override sets custom values but declares no baseline. A service that ships no baselines
+CLI emits a warning when a resolved baseline name, including an application-level baseline, is absent from
+a service that does ship baselines, and when an override sets custom values but declares no baseline. A service that ships no baselines
 is not warned. A further warning covers merge mode where the template override carries custom values
 and its baseline differs from the environment-specific override's baseline.
 
 **Optional parameter list.** The override's custom-values list (its `applications`) is optional. A
 baseline-only override sets only a name and a baseline, with no custom values, and is the supported
 way to change the baseline without any custom-value overrides. A baseline-only override is not
-warned.
+warned. In the same way, an application entry may set only a `baseline` with no `services`, which
+changes the baseline of that application without custom values.
 
 ##### \[Version 2.0][Deployment Parameter Context] `mapping.yaml`
 
@@ -1257,7 +1264,9 @@ env-01-zookeeper: /environments/cluster-01/env-01/effective-set/deployment/zooke
 
 These parameters define a dedicated parameter context used for managing environment lifecycle systems, such as deployment orchestrators or CI/CD workflows.
 
-This context is constructed from parameters defined in the `e2eParameters` sections of the `Cloud` Environment Instance object. Such parameters are saved in:
+This context is constructed from parameters defined in the `e2eParameters` sections of the `Cloud`
+Environment Instance object, and from the `pipeline` section of the `--custom-params` value. Such parameters
+are saved in:
 
 - `parameters.yaml`
 - `credentials.yaml`
@@ -1279,6 +1288,10 @@ The `<value>` can be complex, such as a map or a list, whose elements can also b
 This file contains the sensitive parameters defined in the `e2eParameters` section of the `Cloud`
 Environment Instance object. For a local-category Environment Instance the values are literal secrets. For an
 external-category Environment Instance the values are VALS references, and the file stays plaintext.
+
+This file also receives the `pipeline` section of `--custom-params`. Those values are merged flat over the
+`e2eParameters` values with the highest priority. Custom Params are treated as sensitive, so a `pipeline` Custom Param
+is always written here.
 
 The structure of this file is as follows:
 

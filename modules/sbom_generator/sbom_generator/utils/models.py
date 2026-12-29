@@ -1,17 +1,17 @@
 import json
 from enum import Enum
 from pathlib import Path
-from typing import Optional, Dict, Any, Iterable, List
+from typing import Literal, Optional, Dict, Any, Iterable, List
 
 import py_serializable as serializable
-from artifact_searcher.utils.models import Registry, RegistryV2, Application
+from envgene.instance.registry_models import Registry, RegistryV2, Application
 from cyclonedx.model import BomRef
 from cyclonedx.model.component import ComponentType, Component
 from cyclonedx.model.license import License
 from cyclonedx.schema.schema import SchemaVersion1Dot6, SchemaVersion1Dot0, SchemaVersion1Dot1, SchemaVersion1Dot2, \
     SchemaVersion1Dot3, SchemaVersion1Dot4, SchemaVersion1Dot5
-from envgenehelper import logger
-from envgenehelper.models import ArtifactCoordinateSource
+from envgene.common.logging import logger
+from envgene.core.enums import ArtifactCoordinateSource
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator, Field
 from pydantic.alias_generators import to_camel
 
@@ -129,7 +129,12 @@ class AppChart(BaseSchema):
     helm_chart_version: str
 
 
+class DeploymentDescriptorMetadata(BaseSchema):
+    deploy_context_layout: Optional[Literal["compact", "full"]] = None
+
+
 class DeploymentDescriptor(BaseSchema):
+    metadata: Optional[DeploymentDescriptorMetadata] = None
     services: Optional[list[Service]] = Field(default_factory=list)
     configurations: Optional[list[Configuration]] = Field(default_factory=list)
     smartplug: Optional[list[Configuration]] = Field(default_factory=list)

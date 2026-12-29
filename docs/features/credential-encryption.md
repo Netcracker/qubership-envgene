@@ -47,16 +47,16 @@ The user-facing categories below define what is in scope. The file selector impl
 - **Cloud Passport credentials** - the credentials file paired with a Cloud Passport in
   [Cloud Passport processing](/docs/features/cloud-passport-processing.md).
 - **App-deployer credentials** - the credentials file paired with an app deployer.
-- **Effective Set output credential files** - `credentials.yaml` and `collision-credentials.yaml` under an
-  environment's `effective-set/` tree.
+- **Effective Set output credential files** - `credentials.yaml`, `collision-credentials.yaml`, and
+  `custom-params.yaml` under an environment's `effective-set/` tree.
 
 ### File selector
 
 The selector matches a credential file when either of these rules applies:
 
 - **Filename**: the basename without extension matches the regular expression
-  `^credentials$|^creds$|-(credentials|creds)($|-)`. Covers `credentials`, `creds`,
-  `<prefix>-credentials`, `<prefix>-credentials-<suffix>`, and `<prefix>-creds`.
+  `^credentials$|^creds$|^custom-params$|-(credentials|creds)($|-)`. Covers `credentials`, `creds`,
+  `custom-params`, `<prefix>-credentials`, `<prefix>-credentials-<suffix>`, and `<prefix>-creds`.
 - **Folder**: any `.yml` or `.yaml` file under a `Credentials/` or `credentials/` folder, regardless of
   the file's own name.
 
@@ -69,9 +69,8 @@ hook at Git commit time.
   environment build, cloud passport processing, Effective Set generation). The scope is the environment being
   built. This isolates parallel matrix builds, so broken credentials in a sibling environment do not affect
   the current one.
-- **Pre-commit hook.** Runs on Git commit against the working tree. The scope is the whole repository. The
-  hook makes encryption a Git-level guarantee, so credential files never enter Git history in plaintext,
-  regardless of whether the configurator ran the EnvGene pipeline locally.
+- **Pre-commit hook.** Runs on Git commit and encrypts every credential file in the working tree, across all
+  environments, regardless of which files are staged.
 
 Both actors apply the same file selector, the same encryption rules per level, the same backend selection,
 and the same safeguards.
@@ -175,10 +174,11 @@ The rule applies to each entry independently.
 
 ### Effective Set level
 
-Applies to Effective Set output files matched by the selector: `credentials.yaml` and
-`collision-credentials.yaml`.
+Applies to Effective Set output files matched by the selector: `credentials.yaml`,
+`collision-credentials.yaml`, and `custom-params.yaml`.
 
-The file structure is a flat key-value map. A value takes one of three shapes:
+The file structure is a flat key-value map, except `custom-params.yaml`, which carries the decomposed root,
+`global`, and per-service structure. The rule classifies each leaf value, which takes one of three shapes:
 
 - A scalar literal string (secret material).
 - ESO reference - see [Parameter with ESO reference](/docs/features/external-creds.md#parameter-with-eso-reference).
@@ -217,9 +217,18 @@ Argo CD owns.
 
 The Argo CD public key is set per Cloud in `e2eParameters` as
 [`DCL_CONFIG_SOPS_DCL2ARGO_AGE_PUBLIC_KEY`](/docs/e2e-parameters.md#dcl_config_sops_dcl2argo_age_public_key).
-After it generates the Effective Set, EnvGene reads the key from `effective-set/pipeline/parameters.yaml` and
-adds it to the SOPS recipients for the rest of the run, so the Effective Set is encrypted for both key pairs. If
-the parameter is missing or empty, EnvGene logs a warning and encrypts for `PUBLIC_AGE_KEYS` only, and Argo CD
+After it generates the Effective Set, EnvGene reads the key from `effective-set/pipeline/parameters.yaml` and adds
+it to the SOPS recipients of the credential files under `environments/<cluster>/<env>/` of the running environment,
+including the Effective Set, so those files are encrypted for both key pairs. Argo CD reads credentials from the
+Effective Set only, so the shared credential files of the cluster do not need the key. For every other credential
+file, EnvGene expects the `PUBLIC_AGE_KEYS` recipients only, so the Argo CD key never causes a rewrite of such a
+file. A run can still rewrite it for another reason, for example to add a new `PUBLIC_AGE_KEYS` recipient.
+
+When EnvGene edits an encrypted file in place, it keeps the recipients that the file already has. When the set of
+encrypted keys in an Effective Set credential file changes, EnvGene encrypts the file anew for the currently
+expected recipients only, so an earlier recipient can be removed.
+
+If the parameter is missing or empty, EnvGene logs a warning and encrypts for `PUBLIC_AGE_KEYS` only, and Argo CD
 cannot decrypt the Effective Set. EnvGene skips this when `crypt` is `false`.
 
 The two key pairs have different owners and lifecycles: the EnvGene pair belongs to the instance repository,
@@ -280,7 +289,7 @@ Each step names the section that governs it and does not restate the rule conten
    anything.
 3. Read `crypt_backend` to select the backend for this run (see [Backends](#backends)).
 4. List candidate files by the selector (see [Scope of encryption](#scope-of-encryption)). EnvGene runtime
-   narrows to the environment being built. The pre-commit hook uses the whole working tree.
+   narrows to the environment being built. The pre-commit hook uses the whole working tree as checked out.
 5. For each candidate file:
    1. If the file is an empty document, skip it (see [Skip cases](#skip-cases)).
    2. If the file is already encrypted, warn and skip (see [Safeguards](#safeguards)).

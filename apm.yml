@@ -3,9 +3,11 @@ version: 0.1.0
 description: >-
   The AI layer of EnvGene: the component flow overrides of this component
   (orchestration, design, propose, plan, implementation, verification, review,
-  documentation, finish), the authoring crafts (writing-style, writing-docs,
-  writing-gherkin, writing-adrs, reviewing-docs), the BDD and documentation
-  audits, the change-request drafter, and the envgene-reviewer agent.
+  documentation, finish), the BDD skills (scenarios, implementation, review),
+  the authoring crafts (writing-style, writing-docs, writing-adrs,
+  reviewing-docs), the documentation audit, the diff test coverage, the
+  change-request drafter, and the envgene-review-planner,
+  envgene-reviewer, envgene-review-verifier and envgene-test-author agents.
 author: "Netcracker"
 
 # Harnesses this repository deploys its own skills and agents to.
@@ -18,5 +20,8 @@ targets:
   - agent-skills
 
 dependencies:
-  apm: []
+  apm:
+    # The review axis `instructions` and AGENTS.md load this skill. No release tag holds it yet.
+    # Renovate (renovate.json) opens a PR with a newer commit. Run `apm install` on it, so that apm.lock.yaml follows.
+    - Netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring#f9a93bc82c9c63f0d750ef70d2093e46027f9f13
   mcp: []

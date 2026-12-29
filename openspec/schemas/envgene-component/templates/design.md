@@ -18,7 +18,7 @@
 ## Contracts
 
 <!-- One line per interface the change exposes or consumes, with an id: C-1 | provides | <what> | <shape>.
-     Derived from proposal.md, the specs and the ADR. Every id is covered by the plan. -->
+     Derived from proposal.md and the specs. Every id is covered by the plan. -->
 
 ## Order and Dependencies
 
@@ -27,6 +27,18 @@
 ## Constraints
 
 <!-- Constraints specific to this change, one line each. The envgene-code-review rules are not copied here -->
+
+## Performance
+
+<!-- On a performance-sensitive path (AGENTS.md, section Commands, Performance), three lines:
+     - Base: how the code that the change replaces runs: what runs in parallel, its limits and the settings that
+       set them, the slow work per item (requests, processes, file reads and renders), each
+       with its file:line.
+     - Decision: the same for the chosen approach, and any trade-off against the Base the developer accepted.
+     - Check: the devtools/perf/ scenario that verify runs, or `new: <name>` when this change adds one, and the budget:
+       the percent the head may be slower than the base, 10 by default. A higher one names
+       the reason and the developer who accepted it.
+     Not on one: the one line `Not on a performance-sensitive path.` -->
 
 ## Out of Scope
 

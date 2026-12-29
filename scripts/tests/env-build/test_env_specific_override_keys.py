@@ -5,7 +5,7 @@ import pytest
 from ruamel.yaml import YAML
 
 from build_env.env_specific_overrides import validate_env_specific_override_keys
-from envgenehelper import open_current_env_instance_store
+from envgene.instance.store import open_current_env_instance_store
 
 
 def _write_env_definition(env_dir: Path, env_template: dict) -> None:
@@ -85,5 +85,18 @@ class TestEnvSpecificOverrideKeys:
         with tempfile.TemporaryDirectory(prefix="env-override-keys-") as tmp:
             env_dir = Path(tmp)
             _write_env_definition(env_dir, {"name": "demo-template"})
+
+            _validate_override_keys(env_dir, ["bss"])
+
+    def test_accepts_resource_profile_override_lists(self):
+        with tempfile.TemporaryDirectory(prefix="env-override-keys-") as tmp:
+            env_dir = Path(tmp)
+            _write_env_definition(
+                env_dir,
+                {
+                    "name": "demo-template",
+                    "envSpecificResourceProfiles": {"bss": ["first-over", "second-over"], "cloud": ["cloud-over"]},
+                },
+            )
 
             _validate_override_keys(env_dir, ["bss"])

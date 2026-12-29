@@ -1,11 +1,16 @@
-from envgene_shared.utils.business_utils import getenv_with_error, get_envgene_config_yaml
-from envgene_shared.utils.logger import logger
-from envgenehelper import deleteFileIfExists, cleanup_dir_by_age, get_sboms_dir, is_over_size_limit
-from envgenehelper.config_helper import get_sbom_retention_size_limit_mb
-from envgenehelper.models import SbomRetentionConfig
+from envgene.common.env import getenv_with_error
+from envgene.yaml.config import get_envgene_config_yaml
+from envgene.common.logging import install_excepthook, logger
+from envgene.files.ops import deleteFileIfExists, cleanup_dir_by_age, is_over_size_limit
+from envgene.core.paths import get_sboms_dir
+from envgene.instance.config import get_sbom_retention_size_limit_mb, get_sbom_cache_enabled
+from envgene.core.models.config import SbomRetentionConfig
 
 
 def sboms_retention_policy():
+    if not get_sbom_cache_enabled():
+        return
+
     work_dir = getenv_with_error('CI_PROJECT_DIR')
     sboms_dir = get_sboms_dir(work_dir)
 
@@ -45,4 +50,5 @@ def sboms_retention_policy():
 
 
 if __name__ == "__main__":
+    install_excepthook()
     sboms_retention_policy()

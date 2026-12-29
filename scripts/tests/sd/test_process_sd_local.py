@@ -1,11 +1,12 @@
 import os
 
 import pytest
-from envgenehelper import SD_FILE_NAME, OperationType
-from envgenehelper.effective_set_helper import GenerationMode
-from envgenehelper.env_helper import Environment
-from envgene_shared.crypto.cred_store import open_cred_store
-from envgene_shared.utils.logger import logger
+from envgene.instance.sd import SD_FILE_NAME
+from envgene.core.enums import OperationType
+from envgene.instance.effective_set import GenerationMode
+from envgene.instance.environment import Environment
+from envgene.crypto.cred_store import open_cred_store
+from envgene.common.logging import logger
 
 from scripts.tests.base_test import BaseTest
 from scripts.tests.sd.test_sd_helpers import do_prerequisites, assert_sd_contents, load_test_pipeline_sd_data

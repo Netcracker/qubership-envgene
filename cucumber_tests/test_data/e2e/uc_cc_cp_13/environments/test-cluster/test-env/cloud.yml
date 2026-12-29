@@ -1,0 +1,23 @@
+name: test-cloud
+deployParameters: {}
+deployParameterSets: []
+e2eParameters:
+  cloud_level_param: "from-paramset" # paramset: cloud-level-params version: 25.1 source: instance
+  untouched_param: "untouched-value" # paramset: cloud-level-params version: 25.1 source: instance
+e2eParameterSets: []
+technicalConfigurationParameters: {}
+technicalConfigurationParameterSets: []
+maasConfig:
+  credentialsId: ""
+  maasUrl: ""
+  maasInternalAddress: ""
+  enable: false
+vaultConfig:
+  credentialsId: ""
+  url: ""
+  enable: false
+consulConfig:
+  tokenSecret: ""
+  enabled: false
+  publicUrl: ""
+  internalUrl: ""

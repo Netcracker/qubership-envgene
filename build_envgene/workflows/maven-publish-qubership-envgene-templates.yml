@@ -13,8 +13,8 @@ on:
       java_version:
         required: false
         type: string
-        default: "21"
-        description: 'Java version (e.g., 21)'
+        default: "25"
+        description: 'Java version (e.g., 25)'
 
 jobs:
   check-tag:

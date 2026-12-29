@@ -156,7 +156,7 @@ Feature: Calculator CLI
     And the collision-credentials.yaml for application "test-app" contains key "web"
     And the custom-params.yaml for application "test-app" does not have "web: collision-value" at root
     And the custom-params.yaml for application "test-app" has "web: collision-value" under global
-    And the custom-params.yaml for application "test-app" has root key "web" aliasing global
+    And the custom-params.yaml for application "test-app" has root key "web" matching global
 
   # NOTE (rebase onto main, 2026-10-07): main independently added its own UC-CC-CP-4/CP-5
   # (above) using the same IDs for unrelated scenarios. These three scenarios were originally
@@ -174,16 +174,15 @@ Feature: Calculator CLI
 
   # why: Custom Params applies to deployment, runtime and cleanup; only deployment is covered.
   # Per docs/features/calculator-cli.md Runtime Parameter Context: --custom-params values for
-  # "runtime" are written to runtime/<ns>/<app>/credentials.yaml, which for a local-category
-  # instance is encrypted whole (non-deterministic AES256_Fernet), so the plaintext value cannot
-  # be pinned - only the key name is checked, but scoped to credentials.yaml specifically (not
-  # any *.yaml under runtime/) so a stray key elsewhere can't satisfy it.
+  # "runtime" are written in plaintext to runtime/<ns>/<app>/parameters.yaml, and the runtime
+  # context has no credentials.yaml, so the value itself is pinned.
   Scenario: UC-CC-CP-7: CUSTOM_PARAMS Injected into Runtime Context
     Given the workspace is initialized with test data from "e2e/uc_cc_cp_7"
     And the pipeline parameter "CUSTOM_PARAMS" is set to "{\"runtime\":{\"runtime_key\":\"from-custom\"}}"
     When the unified pipeline orchestrator runs
     Then the effective set is generated successfully
-    And the effective set runtime credentials contain "runtime_key:"
+    And the effective set runtime parameters file contains "runtime_key: from-custom"
+    And the effective set runtime context has no credentials file
 
   # why: CP-2/CP-3 cover only the namespace-scoped failure paths; the success path is uncovered
   # why: a single-namespace fixture cannot tell namespace-scoped injection apart from global
@@ -204,7 +203,35 @@ Feature: Calculator CLI
     When the unified pipeline orchestrator runs
     Then the effective set is generated successfully
     And the collision-credentials.yaml for application "test-app" contains key "web"
-    
+
+  # why: the pipeline section of CUSTOM_PARAMS is routed into the pipeline context. Custom Params
+  # are treated as sensitive, so the key lands in pipeline/credentials.yaml only. 
+  Scenario: UC-CC-CP-10: CUSTOM_PARAMS Injected into Pipeline Context Credentials
+    Given the workspace is initialized with test data from "e2e/uc_cc_cp_1"
+    And the pipeline parameter "CUSTOM_PARAMS" is set to "{\"pipeline\":{\"pipeline_key\":\"from-custom\"}}"
+    When the unified pipeline orchestrator runs
+    Then the effective set is generated successfully
+    And the effective set pipeline credentials contain "pipeline_key: from-custom"
+    And the effective set pipeline parameters do not contain "pipeline_key"
+
+  Scenario: UC-CC-CP-11: CUSTOM_PARAMS with Pipeline Key under a Namespace Fails
+    Given the workspace is initialized with test data from "e2e/uc_cc_cp_3"
+    And the pipeline parameter "CUSTOM_PARAMS" is set to "{\"namespaces\":{\"core\":{\"pipeline\":{\"key\":\"val\"}}}}"
+    When the unified pipeline orchestrator runs
+    Then the pipeline fails
+    And the pipeline log shows "CUSTOM_PARAMS namespaces.core cannot contain 'pipeline'; it is only allowed at the top level"
+
+  # why: CUSTOM_PARAMS has the highest priority, so a pipeline Custom Param overrides a pipeline
+  # parameter that the Cloud already has. The overridden key goes to pipeline/credentials.yaml
+  # with the custom value, and other non sensitive parameters remian in pipeline/parameters.yaml
+  Scenario: UC-CC-CP-13: CUSTOM_PARAMS Pipeline Section Overrides a Pipeline Parameter from a ParameterSet
+    Given the workspace is initialized with test data from "e2e/uc_cc_cp_13"
+    And the pipeline parameter "CUSTOM_PARAMS" is set to "{\"pipeline\":{\"cloud_level_param\":\"from-custom\"}}"
+    When the unified pipeline orchestrator runs
+    Then the effective set is generated successfully
+    And the effective set pipeline credentials contain "cloud_level_param: from-custom"
+    And the effective set pipeline parameters do not contain "cloud_level_param: from-paramset"
+    And the effective set pipeline parameters contain "untouched_param: untouched-value"
 
   # ── Generation ID Types (UC-CC-GI-*) ─────────────────────────────────────────
 
@@ -366,6 +393,15 @@ Feature: Calculator CLI
     And the effective set deployment credentials contain "username:"
     And the effective set deployment parameters do not contain "password:"
 
+  # why: runtime parameters reach Consul in plaintext, so a credential macro in
+  # technicalConfigurationParameters must fail generation and point the author to deployParameters
+  Scenario: UC-CC-SC-3: creds.get in Technical Configuration Parameters Fails Generation
+    Given the workspace is initialized with test data from "e2e/uc_cc_sc_3"
+    When the unified pipeline orchestrator runs
+    Then the pipeline fails
+    And the pipeline log shows "RUNTIME_DB_PASSWORD"
+    And the pipeline log shows "Move them to deployParameters"
+
   # ── Collision Handling (UC-CC-CO-*) ───────────────────────────────────────────
 
   # why: a deployParameter whose key equals a service name must move to the collision file
@@ -465,3 +501,15 @@ Feature: Calculator CLI
     And the effective set deployment parameters for namespace "dev-1-oss" contain "ORIGIN_NAMESPACE: dev-1-oss"
     And the effective set deployment parameters for namespace "dev-1-oss" contain "BASELINE_ORIGIN: dev-1-core"
     And the effective set deployment parameters for namespace "dev-1-oss" do not contain "CONTROLLER_NAMESPACE"
+
+  # ── Deploy Context Layout (UC-CC-DD-*) ───────────────────────────────────────
+
+  # why: deployContextLayout in DD selects the descriptor layout per application
+  Scenario: UC-CC-DD-1: Deploy descriptor layout is chosen per application
+    Given the workspace is initialized with test data from "e2e/uc_cc_dd_1"
+    When the unified pipeline orchestrator runs
+    Then the effective set is generated successfully
+    And the SBOM for application "uc-cc-dd-compact" has deploy_context_layout property "compact"
+    And the SBOM for application "uc-cc-dd-full" has deploy_context_layout property "full"
+    And the deploy descriptor for application "uc-cc-dd-compact" in namespace "core" uses the compact layout
+    And the deploy descriptor for application "uc-cc-dd-full" in namespace "core" uses the full layout

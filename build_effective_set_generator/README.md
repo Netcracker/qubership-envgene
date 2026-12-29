@@ -12,8 +12,8 @@ solution descriptor.
 
 ## **Prerequisites:**
 
-1. Java 17
-2. Maven > 3.8.1
+1. Java 25
+2. Maven > 3.9.1
 
 ## **Build and run in Intellij:**
 

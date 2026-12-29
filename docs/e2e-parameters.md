@@ -30,6 +30,8 @@
   - [`NON_PUB_REG_SECRET`](#non_pub_reg_secret)
   - [`DCL_GIT_URL`](#dcl_git_url)
   - [`DCL_GIT_BRANCH`](#dcl_git_branch)
+  - [`DCL_ROOTAPP_CREATE`](#dcl_rootapp_create)
+  - [`DCL_ROOTAPP_NAMESPACE`](#dcl_rootapp_namespace)
   - [`DCL_CONFIG_GITLAB_USER`](#dcl_config_gitlab_user)
   - [`DCL_CONFIG_GITLAB_TOKEN`](#dcl_config_gitlab_token)
   - [`DCL_CONFIG_SOPS_DCL2ARGO_AGE_PUBLIC_KEY`](#dcl_config_sops_dcl2argo_age_public_key)
@@ -236,6 +238,31 @@ fails.
 
 **Consumer**: Effective Set external export (`argocd-dpg`)
 
+## `DCL_ROOTAPP_CREATE`
+
+**Description**: Controls whether `argocd-dpg` creates a root Argo CD Application for the environment. Defaults to
+`true`. When it is `true`, EnvGene creates or updates a root Application that syncs the ApplicationSets from the
+external GitLab repository. The root Application is created in the namespace from `DCL_ROOTAPP_NAMESPACE`,
+`devops-toolkit` by default. That namespace must exist in the cluster. Otherwise the step fails with
+`namespaces "devops-toolkit" not found`. When it is `false`, EnvGene does not create the root Application. It deletes
+an existing one without cascade, then applies the ApplicationSets and the `defaultsslcertificate` Secrets directly. The
+step fails when EnvGene cannot delete the existing root Application.
+
+**Consumer**: Effective Set external export (`argocd-dpg`)
+
+**Example**: `false`
+
+## `DCL_ROOTAPP_NAMESPACE`
+
+**Description**: Namespace of the root Argo CD Application. Defaults to `devops-toolkit`. The namespace must exist in
+the cluster. EnvGene uses it when it creates the root Application through the Argo CD API, and when it deletes the
+root Application because [`DCL_ROOTAPP_CREATE`](#dcl_rootapp_create) is `false`. When the root Application already
+exists in another namespace, EnvGene keeps that namespace and logs a warning.
+
+**Consumer**: Effective Set external export (`argocd-dpg`)
+
+**Example**: `argocd`
+
 ## `DCL_CONFIG_GITLAB_USER`
 
 **Description**: Username for the external GitLab repository credentials.
@@ -251,8 +278,10 @@ fails.
 ## `DCL_CONFIG_SOPS_DCL2ARGO_AGE_PUBLIC_KEY`
 
 **Description**: Public key of a key pair that Argo CD owns. When set, EnvGene encrypts the Effective Set for
-this key in addition to `PUBLIC_AGE_KEYS`, so Argo CD can decrypt it. Set it per Cloud. If it is missing or
-empty, EnvGene encrypts for `PUBLIC_AGE_KEYS` only. Ignored when `crypt` is `false`. The private half,
+this key in addition to `PUBLIC_AGE_KEYS`, so Argo CD can decrypt it. Set it per Cloud. EnvGene adds it
+only to the credential files of the running environment, including the Effective Set. It does not add it to the
+credential files that the cluster or the whole repository shares. If it is missing or empty, EnvGene encrypts for
+`PUBLIC_AGE_KEYS` only. Ignored when `crypt` is `false`. The private half,
 `DCL_CONFIG_SOPS_DCL2ARGO_AGE_PRIVATE_KEY`, is held on the Argo CD side and is not an EnvGene parameter. For how
 EnvGene applies this key and why it uses a separate key pair, see
 [Letting Argo CD decrypt the Effective Set](/docs/features/credential-encryption.md#letting-argo-cd-decrypt-the-effective-set)

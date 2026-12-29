@@ -19,17 +19,34 @@ package org.qubership.cloud.expression;
 import static org.junit.Assert.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
+import com.sun.net.httpserver.HttpServer;
 import org.qubership.cloud.BindingBaseTest;
+import org.qubership.cloud.devops.commons.Injector;
+import org.qubership.cloud.devops.commons.pojo.bg.BgDomainEntityDTO;
+import org.qubership.cloud.devops.commons.pojo.clouds.model.Cloud;
+import org.qubership.cloud.devops.commons.pojo.clouds.model.Consul;
+import org.qubership.cloud.devops.commons.pojo.clouds.model.Vault;
+import org.qubership.cloud.devops.commons.pojo.credentials.model.SecretCredentials;
+import org.qubership.cloud.devops.commons.pojo.credentials.model.VaultAppRoleCredentials;
+import org.qubership.cloud.devops.commons.utils.CredentialUtils;
+import org.qubership.cloud.devops.commons.utils.Parameter;
 import org.qubership.cloud.parameters.processor.ParametersProcessor;
+import org.qubership.cloud.parameters.processor.dto.DeployerInputs;
 import org.qubership.cloud.parameters.processor.exceptions.ExpressionLanguageException;
 import org.qubership.cloud.parameters.processor.expression.ExpressionLanguage;
 import org.qubership.cloud.parameters.processor.expression.binding.Binding;
+import org.qubership.cloud.parameters.processor.expression.binding.CloudMap;
+import org.qubership.cloud.parameters.processor.expression.binding.NamespaceMap;
 
 import org.junit.jupiter.api.Test;
 
 import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -164,5 +181,128 @@ public class BindingTest extends BindingBaseTest implements Serializable {
 
         Binding binding = setupBinding(params);
         new ExpressionLanguage(binding).processDeployment();
+    }
+
+    @Test
+    public void sslCertificateFromDeployerInputIsSecure() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantParams", Collections.emptyMap());
+        params.put("nsParams", Collections.emptyMap());
+        params.put("cloudApiUrl", "https://cloud.example.org");
+        setupBinding(params);
+
+        CredentialUtils credentialUtils = Injector.getInstance().getCredentialUtils();
+        when(credentialUtils.getCredentialsById("ssl-cert"))
+                .thenReturn(new SecretCredentials("certificate-placeholder"));
+
+        Binding binding = new Binding(DeployerInputs.builder().secretId("ssl-cert").build())
+                .init("tenant", "cloud", "namespace", "application", "namespace");
+        Parameter sslSecret = new ExpressionLanguage(binding).processDeployment().get("SSL_SECRET_VALUE");
+
+        assertEquals("certificate-placeholder", sslSecret.getValue());
+        assertTrue(sslSecret.isSecured());
+    }
+
+    @Test
+    public void unsupportedCloudCredentialTypesAreSecured() {
+        Binding binding = setupBindingWithCloudApi();
+        Cloud cloud = cloud();
+        cloud.setVault(Vault.builder().enable(true).credId("vault-cred").build());
+        cloud.setConsul(Consul.builder().enabled(true).tokenSecret("consul-cred").build());
+
+        Map<String, Parameter> cloudParams = cloudParams(binding);
+
+        assertSecured(cloudParams.get("VAULT_TOKEN"));
+        assertSecured(cloudParams.get("CONSUL_ADMIN_TOKEN"));
+    }
+
+    @Test
+    public void vaultAppRoleLoginFailureIsSecured() {
+        Binding binding = setupBindingWithCloudApi();
+        cloud().setVault(Vault.builder().enable(true).credId("vault-cred")
+                .vaultUrl("http://127.0.0.1:1").build());
+
+        CredentialUtils credentialUtils = Injector.getInstance().getCredentialUtils();
+        when(credentialUtils.getCredentialsById("vault-cred"))
+                .thenReturn(new VaultAppRoleCredentials("role", "secret", "approle", ""));
+
+        Parameter vaultToken = cloudParams(binding).get("VAULT_TOKEN");
+
+        assertEquals("", vaultToken.getValue());
+        assertTrue(vaultToken.isSecured());
+    }
+
+    @Test
+    public void vaultAppRoleTokenIsSecured() throws Exception {
+        HttpServer vault = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        vault.createContext("/v1/auth/approle/login", exchange -> {
+            byte[] response = ("{\"renewable\":false,\"auth\":{\"client_token\":\"vault-token\","
+                    + "\"lease_duration\":3600,\"renewable\":false,\"policies\":[\"default\"]}}"
+            ).getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        vault.start();
+        try {
+            Binding binding = setupBindingWithCloudApi();
+            cloud().setVault(Vault.builder().enable(true).credId("vault-cred")
+                    .vaultUrl("http://127.0.0.1:" + vault.getAddress().getPort()).build());
+
+            CredentialUtils credentialUtils = Injector.getInstance().getCredentialUtils();
+            when(credentialUtils.getCredentialsById("vault-cred"))
+                    .thenReturn(new VaultAppRoleCredentials("role", "secret", "approle", ""));
+
+            Parameter vaultToken = cloudParams(binding).get("VAULT_TOKEN");
+
+            assertEquals("vault-token", vaultToken.getValue());
+            assertTrue(vaultToken.isSecured());
+        } finally {
+            vault.stop(0);
+        }
+    }
+
+    @Test
+    public void bgControllerDefaultCredentialsAreSecured() {
+        Binding binding = setupBindingWithCloudApi();
+        BgDomainEntityDTO.NamespaceDTO origin = new BgDomainEntityDTO.NamespaceDTO();
+        origin.setName("origin");
+        BgDomainEntityDTO.NamespaceDTO peer = new BgDomainEntityDTO.NamespaceDTO();
+        peer.setName("peer");
+        BgDomainEntityDTO.NamespaceDTO controller = new BgDomainEntityDTO.NamespaceDTO();
+        controller.setName("namespace");
+        when(Injector.getInstance().getInputDataService().getBGDomainData()).thenReturn(
+                BgDomainEntityDTO.builder().name("bg-domain").originNamespace(origin)
+                        .peerNamespace(peer).controllerNamespace(controller).build());
+
+        Map<String, Parameter> namespaceParams = new NamespaceMap(
+                "tenant", "cloud", "namespace", "application", binding, "namespace").getMap("namespace");
+
+        assertEquals("bgoperator", namespaceParams.get("BG_CONTROLLER_LOGIN").getValue());
+        assertEquals("F21wuZNRpw", namespaceParams.get("BG_CONTROLLER_PASSWORD").getValue());
+        assertTrue(namespaceParams.get("BG_CONTROLLER_LOGIN").isSecured());
+        assertTrue(namespaceParams.get("BG_CONTROLLER_PASSWORD").isSecured());
+    }
+
+    private Binding setupBindingWithCloudApi() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("tenantParams", Collections.emptyMap());
+        params.put("nsParams", Collections.emptyMap());
+        params.put("cloudApiUrl", "cloud.example.org");
+        return setupBinding(params);
+    }
+
+    private Cloud cloud() {
+        return Injector.getInstance().getCloudConfigurationService().getCloudByTenant("tenant", "cloud");
+    }
+
+    private Map<String, Parameter> cloudParams(Binding binding) {
+        return new CloudMap("tenant", "cloud", "namespace", "application", binding, "namespace").getMap("cloud");
+    }
+
+    private void assertSecured(Parameter parameter) {
+        assertEquals("", parameter.getValue());
+        assertTrue(parameter.isSecured());
     }
 }

@@ -38,6 +38,7 @@ public class ParameterBundle {
     Map<String, Object> cleanupSecureParameters;
     Map<String, Object> customDeployParameters;
     Map<String, Object> customTechParameters;
+    Map<String, Object> customPipelineParameters;
     boolean processPerServiceParams;
     String appChartName;
 }

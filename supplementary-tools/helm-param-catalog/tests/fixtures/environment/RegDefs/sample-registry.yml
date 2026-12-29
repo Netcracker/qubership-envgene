@@ -1,0 +1,6 @@
+name: sample-registry
+mavenConfig:
+  repositoryDomainName: https://artifacts.example.test
+  targetRelease: releases
+  targetStaging: staging
+  targetSnapshot: snapshots

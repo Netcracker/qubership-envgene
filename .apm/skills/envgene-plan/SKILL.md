@@ -29,11 +29,17 @@ If any check fails, stop and say which one.
 `tasks.md`. The stage closes with `| <time> | plan | - | - | plan: skipped, <n> tasks, the failing test is the plan |`,
 named by the developer. Above three tasks, or any task that moves a contract, the plan is written.
 
+**Harness mode.** When the ledger has a `mode: harness` row (see Executor mode in `envgene-orchestration`), no
+`plan.md` is written for any class: implement maps the scenarios to failing tests itself and picks the approach within
+the constitution. The stage closes with `| <time> | plan | - | - | plan: skipped, harness mode @ <sha> |`. The
+coverage this stage checks in `guided` mode (every scenario and every contract id has a test) moves to implement.
+
 ## Steps
 
-1. **Read.** `proposal.md`, the delta specs, `tasks.md`, `component-design.md` (Decision, Contracts, Constraints, Out of scope),
-   `AGENTS.md` (Commands, conventions, task routing) and the code the tasks touch. On the skip row there is no
-   `component-design.md`: the specs, `tasks.md` and the failing test of the fix are the whole input.
+1. **Read.** `proposal.md`, the delta specs, `tasks.md`, `component-design.md` (Decision, Contracts, Constraints,
+   Performance, Out of scope), `AGENTS.md` (Commands, conventions, task routing) and the code the tasks touch. On the
+   skip row there is no `component-design.md`: the specs, `tasks.md` and the failing test of the fix are the whole
+   input. A `new: <name>` scenario of the Performance section is a task of `tasks.md` and gets its step.
 2. **Map the files.** Which files are created or modified and the one responsibility of each. Follow the repository's
    patterns; do not restructure what the change does not need.
 3. **Copy the constraints.** Values the specs fix and the Constraints of `component-design.md` (names, limits, formats,

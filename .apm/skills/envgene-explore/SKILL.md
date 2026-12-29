@@ -22,7 +22,7 @@ to the analyst.
 The output is one working document, the **exploration brief**. Everything downstream renders from it.
 That is the whole point: when the proposal and the specs both trace to one settled brief,
 they describe the same change at different levels of detail and cannot drift apart. This mirrors the
-one-case-list-N-projections discipline the `writing-gherkin` skill uses for scenarios, applied one
+one-case-list-N-projections discipline the `envgene-bdd-scenarios` skill uses for scenarios, applied one
 level up to the change itself.
 
 This skill is a thin orchestrator. It stands on two existing capabilities and owns only the glue between

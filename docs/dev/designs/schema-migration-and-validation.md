@@ -38,8 +38,8 @@ The schema getter resolves the filename from `JSON_SCHEMAS_DIR`.
 
 ## Design
 
-`envgene-shared` owns schema lookup and the common validation function. `envgenehelper` exports `get_schema` for its callers.
-Shared-only consumers such as the GSF pre-commit hook use `envgene-shared` directly.
+`envgene.yaml.schema` in `envgene-yaml` owns schema lookup (`get_schema`) and the common validation function.
+The GSF pre-commit hook uses the same module, without the other `envgene` layers it does not need.
 
 The getter accepts an exact schema filename and returns parsed schema content from `JSON_SCHEMAS_DIR`, which defaults to `/schemas`. It rejects path components and reports an unknown filename clearly. EnvGene keeps the only schema source in the root `schemas/` directory, and consumers configure that directory explicitly.
 
@@ -100,7 +100,7 @@ It does not assign an unrelated schema to an output that has no contract in this
 
 - Invalid schema-backed generated output fails before the file is written.
 - Schema lookup by filename returns the same schema regardless of the caller's working directory.
-- GSF shared-only validation continues to work without installing `envgenehelper`.
+- GSF pre-commit validation works without installing the whole `envgene` package.
 
 ## Verification
 
@@ -108,9 +108,9 @@ It does not assign an unrelated schema to an output that has no contract in this
 - Test `$ref` resolution from the schema directory.
 - Test that invalid mutations fail during processing and JSON Schema validation runs once at model binding.
 - Test BGD structure, model mutations, and namespace reference checks during generation.
-- Test schema-backed direct writers and shared-only config and credential validation.
+- Test schema-backed direct writers and GSF pre-commit config and credential validation.
 - Test schema loading outside the repository root with `JSON_SCHEMAS_DIR` configured.
-- Run the `envgene-shared` and `envgenehelper` tests, then `PYTHONPATH=".:./scripts" python -m pytest scripts/tests/`.
+- Run the tests of the `modules/envgene-*` packages, then `PYTHONPATH=".:./scripts" python -m pytest scripts/tests/`.
 
 ## Out of scope
 

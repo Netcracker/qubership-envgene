@@ -27,6 +27,21 @@ documentation lives in [docs/public/](/docs/public/README.md).
 | [unify-logging.md](/docs/dev/unify-logging.md) | One logging approach across the modules |
 | [designs/](/docs/dev/designs/) | Design documents of the work in progress |
 
+## AI skills
+
+The skills and the agent of this repository live under `.apm/skills/` and `.apm/agents/`, and
+`apm install` deploys them. These skills keep the documentation and the code consistent:
+
+- [envgene-documentation](/.apm/skills/envgene-documentation/SKILL.md) - the docs stage of the component flow. It
+  maps a code diff to the documents it affects and owns the docs gate. A person can also run it for a branch
+  outside an OpenSpec change. Its [references](/.apm/skills/envgene-documentation/references/) hold the analysis
+  guide and the conventions.
+- [discrepancy-audit](/.apm/skills/discrepancy-audit/SKILL.md) - the doc against code audit, a
+  report only, on its explicit trigger.
+
+`envgene-documentation` keeps the [documentation map](/docs/internal/doc-map.md) of this repository: every
+document, the layout of `docs/`, and the documents that describe each code folder.
+
 ## Design records
 
 | Folder | What it holds |

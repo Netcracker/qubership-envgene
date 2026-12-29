@@ -3,11 +3,17 @@ from os import environ
 import pytest
 
 from build_env.main import render_environment
-from envgene_shared.crypto.cred_store import open_cred_store
-from envgenehelper import delete_dir_if_exists, dump_as_yaml_format, get_all_files_in_dir, logger, open_current_env_instance_store, os, render_workspace_dir, shutil
-from envgenehelper.business_helper import NamespaceRole
-from envgenehelper.test_helpers import TestHelpers
-from envgenehelper.external_credential_helper import detect_credential_mode
+from envgene.crypto.cred_store import open_cred_store
+from envgene.files.ops import delete_dir_if_exists, get_all_files_in_dir
+from envgene.yaml.io import dump_as_yaml_format
+from envgene.common.logging import logger
+from envgene.instance.store import open_current_env_instance_store
+import os
+from envgene.core.paths import render_workspace_dir
+import shutil
+from envgene.instance.environment import NamespaceRole
+from tests.test_helpers import TestHelpers
+from envgene.creds.external import detect_credential_mode
 
 from scripts.tests.base_test import BaseTest
 

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from envgene_shared.utils.yaml_utils import get_schema, validate_yaml_by_scheme_or_fail
+from envgene.yaml.schema import get_schema, validate_yaml_by_scheme_or_fail
 
 
 ROOT = Path(__file__).resolve().parents[2]

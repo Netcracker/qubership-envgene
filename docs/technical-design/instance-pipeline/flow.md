@@ -422,7 +422,8 @@ Functions:
           value names the namespace (scalar, or `origin`/`peer` of a per-side entry), `BG_NS_TARGET`-independent. No
           match fails naming the namespace
       - filter DP, plan filter (filter vars)
-    - AI[techDebt-P1]: use [`artifact-searcher`](https://github.com/Netcracker/qubership-envgene/tree/main/modules/artifact-searcher) lib to download SD to support public registries (Artem)
+    - the SD artifact is resolved and read through `envgene.instance.artifact_resolver`, on
+      `qubership-pipelines-common-library`, so public cloud registries are supported
 2. `resolve_warmup_delta`
     - triggers:
       - `OPERATION_TYPE: BGD` and `BGD_OPERATION: warmup`
@@ -454,9 +455,13 @@ Functions:
     - input:
       - `deploy-plan.yml` from repository
       - `NAMESPACE_NAMES`
+      - `Namespaces/*/namespace.yml` from repository, committed by the last `DEPLOY`
     - output:
       - updated `deploy-plan.yml`
     - actions:
+      - fail if a namespace in `NAMESPACE_NAMES` matches the `name` of no `namespace.yml`; `namespace-map.yml` is not
+        used
+      - log a warning for a namespace in `NAMESPACE_NAMES` that has no entry in `deploy-plan.yml`
       - run the plan filter in exclude mode, passing each namespace in `NAMESPACE_NAMES` as a `!<namespace>` token
       - writes the repository plan minus the cleaned namespaces (no delta, no plan passed to the calculator)
     - AI[bgd]: Add the functions
@@ -469,6 +474,8 @@ Triggers:
 
 - (`OPERATION_TYPE: DEPLOY` or `OPERATION_TYPE: CLEAN`) and
 - (`PIPELINE_TYPE: GITLAB_DEPLOY` or (`PIPELINE_TYPE: LEGACY` and `ENV_BUILDER: true`))
+
+When `PROFILE` is set and the step is skipped, log a warning that `PROFILE` has no effect.
 
 Functions:
 
@@ -520,7 +527,13 @@ Functions:
     - output:
       - fully rendered env instance
       - updated env_definition
+      - `Inventory/resource_profiles/<deploy-postfix>-profile-override.yml` when `PROFILE` is set
     - actions:
+      - `apply_run_profile`: when `PROFILE` is set and `OPERATION_TYPE: DEPLOY`, after the Namespaces are rendered,
+        write `<deploy-postfix>-profile-override.yml` for the applications of the delta deployment plan, or of the
+        deployment plan when the delta names none, and record it in
+        `envTemplate.generatedProfileDefaults.<namespace-folder-name>`
+      - apply the `generatedProfileDefaults` override on top of the resource profile of each Namespace
       - `.generate_tenant_file`
       - `.generate_cloud_file`
       - `process_cloud_passport`: merge cloud_passport into the rendered `cloud.yml`

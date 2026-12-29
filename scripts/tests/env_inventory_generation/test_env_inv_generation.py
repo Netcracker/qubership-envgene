@@ -2,13 +2,16 @@ from os import environ
 from pathlib import Path
 
 import yaml
-from inventory.env_inventory_generation import generate_env_new_approach, Place, resolve_path, INVENTORY, Action
-from envgene_shared.crypto.cred_store import open_cred_store
-from envgene_shared.utils.yaml_utils import readYaml, writeYamlToFile
-from envgenehelper import get_cluster_name_from_full_name, get_environment_name_from_full_name, is_dir_empty
-from envgenehelper.test_helpers import TestHelpers
+from inventory.env_inventory_generation import generate_env_new_approach, handle_objects, Place, resolve_path, INVENTORY, Action
+from envgene.crypto.cred_store import open_cred_store
+from envgene.yaml.io import readYaml
+from envgene.instance.environment import get_cluster_name_from_full_name, get_environment_name_from_full_name
+from envgene.files.ops import is_dir_empty
+from envgene.core.models.profiles import ResourceProfileModel
+from tests.test_helpers import TestHelpers
 from build_env.jinja.jinja import create_jinja_env
 from scripts.tests.base_test import BaseTest
+from envgene.yaml.io import write_yaml_file
 
 FEATURE_TEST_DIR = "test_inventory_generation"
 
@@ -39,7 +42,7 @@ class TestEnvInvGen(BaseTest):
         self.env_dir = site / self.full_env_name
 
         self.config_dir = self.ci_project_dir / "configuration" / "config.yml"
-        writeYamlToFile(self.config_dir, yaml.safe_load("crypt: false\n"))
+        write_yaml_file(self.config_dir, yaml.safe_load("crypt: false\n"))
 
     def set_inv_content(self):
         places = [p.value for p in Place]
@@ -116,3 +119,27 @@ class TestEnvInvGen(BaseTest):
             self.ci_project_dir) / "environments" / self.full_env_name / INVENTORY / "env_definition.yml"
         inventory = readYaml(inventory_path, safe_load=True)
         assert inventory["envTemplate"]["artifact"] == updated_version
+
+    def test_application_baseline_is_stored_in_override(self):
+        content = {
+            "name": "core-app-baseline",
+            "baseline": "prod",
+            "applications": [
+                {"name": "Core", "baseline": "prod", "services": []},
+                {
+                    "name": "Billing",
+                    "baseline": "prod-nonha",
+                    "services": [{"name": "billing-api", "parameters": [{"name": "REPLICAS", "value": "3"}]}],
+                },
+            ],
+        }
+        objects = [{"place": Place.ENV.value, "action": Action.CREATE_OR_REPLACE.value, "content": content}]
+
+        handle_objects(self.env_dir, objects, "resource_profiles", INVENTORY)
+
+        written = readYaml(Path(self.env_dir) / INVENTORY / "resource_profiles" / "core-app-baseline.yml",
+                           safe_load=True)
+        assert written == content
+
+        profile = ResourceProfileModel.model_validate(written)
+        assert [app.baseline for app in profile.applications] == ["prod", "prod-nonha"]

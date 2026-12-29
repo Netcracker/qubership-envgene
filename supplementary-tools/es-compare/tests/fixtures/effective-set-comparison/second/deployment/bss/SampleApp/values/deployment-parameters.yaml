@@ -1,0 +1,2 @@
+endpoint: https://cluster-two.example/env-two/bss
+flag: disabled

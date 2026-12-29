@@ -3,8 +3,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import envgene_shared.crypto.sops_handler as sops_handler
-from envgene_shared.crypto.sops_handler import DCL2ARGO_AGE_PUBLIC_KEY_PARAM, \
+import envgene.crypto.sops as sops_handler
+from envgene.crypto.sops import DCL2ARGO_AGE_PUBLIC_KEY_PARAM, \
     merge_pipeline_age_key_into_public_keys
 
 PUBLIC_AGE_KEYS_ID = "PUBLIC_AGE_KEYS"
@@ -15,8 +15,12 @@ EXISTING_KEY = "age1existingkey00000000000000000000000000000000000000000000"
 @pytest.fixture(autouse=True)
 def _restore_sops_global():
     original = sops_handler.PUBLIC_AGE_KEYS
+    sops_handler.REPOSITORY_AGE_KEYS = None
+    sops_handler.PIPELINE_AGE_KEY_SCOPES.clear()
     yield
     sops_handler.PUBLIC_AGE_KEYS = original
+    sops_handler.REPOSITORY_AGE_KEYS = None
+    sops_handler.PIPELINE_AGE_KEY_SCOPES.clear()
 
 
 def write_pipeline_params(es_dir, params: dict):

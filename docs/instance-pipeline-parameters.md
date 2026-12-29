@@ -21,6 +21,7 @@
     - [`DEPLOYMENT_TICKET_ID`](#deployment_ticket_id)
     - [`ENV_TEMPLATE_VERSION`](#env_template_version)
     - [`ENV_TEMPLATE_VERSION_UPDATE_MODE`](#env_template_version_update_mode)
+    - [`PROFILE`](#profile)
     - [`ENV_INVENTORY_CONTENT`](#env_inventory_content)
     - [`GENERATE_EFFECTIVE_SET`](#generate_effective_set)
     - [`EFFECTIVE_SET_CONFIG`](#effective_set_config)
@@ -41,8 +42,15 @@
     - [`CRED_ROTATION_FORCE`](#cred_rotation_force)
     - [`GH_ADDITIONAL_PARAMS`](#gh_additional_params)
     - [`SAVE_ARTIFACTS_STRATEGY`](#save_artifacts_strategy)
+    - [`ARTIFACT_DOWNLOAD_MAX_RETRIES`](#artifact_download_max_retries)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR`](#artifact_download_retry_backoff_factor)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX`](#artifact_download_retry_backoff_max)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER`](#artifact_download_retry_backoff_jitter)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE`](#artifact_download_retry_backoff_scale)
+    - [`ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT`](#artifact_download_request_timeout)
+    - [`TCP_CONNECTION_LIMIT`](#tcp_connection_limit)
     - [`ENVGENE_LOG_LEVEL`](#envgene_log_level)
-    - [`METRICS_COLLECTOR_URL`](#metrics_collector_url)
+    - [`DOBP_METRICS_COLLECTOR_URL`](#dobp_metrics_collector_url)
     - [`METRICS_COLLECTOR_SSL_VERIFY`](#metrics_collector_ssl_verify)
     - [`METRICS_COLLECTOR_TRACE_ID`](#metrics_collector_trace_id)
     - [`METRICS_COLLECTOR_PARENT_ID`](#metrics_collector_parent_id)
@@ -372,6 +380,25 @@ template artifact version that was actually applied in this run, for example:
 
 **Example**: `PERSISTENT`
 
+### `PROFILE`
+
+**Description**: The name of a [Resource Profile](/docs/how-to/configure-resource-profiles.md) baseline. The
+`env_build` step writes this baseline for every application the run deploys to
+`Inventory/resource_profiles/<deploy-postfix>-profile-override.yml`, one file per deploy postfix. It records each file
+in `envTemplate.generatedProfileDefaults` under the folder name of every Namespace the run deploys. The generated
+override is the last layer of its Namespace, so its baseline wins over the baseline of the other overrides. The origin
+and the peer Namespace of a Blue-Green pair share one file and get one entry each.
+
+If a service has no baseline with this name, the Effective Set generator uses the
+[baseline of the profile](/docs/features/resource-profile.md#baseline-resolution-within-the-active-side) and emits a
+warning.
+
+**Default Value**: None. An absent or empty value has no effect, and so has any value in a run that does not deploy.
+
+**Mandatory**: No
+
+**Example**: `prod`
+
 ### `ENV_INVENTORY_CONTENT`
 
 **Description**:
@@ -576,15 +603,20 @@ EnvGene passes the value unchanged to the Calculator CLI via `--custom-params`. 
 CLI](/docs/features/calculator-cli.md) for how Custom Params are applied to the Effective Set.
 
 A `deployment` override is laid out at the root, in the `global` block, and per-service, the same as a deployment
-parameter, so it applies inside each service. Custom Params override deployment and runtime parameters. They do not
-override image or artifact metadata such as `docker_tag`, `docker_registry`, or `image`, which come from the
-Application's SBOM.
+parameter, so it applies inside each service.
+
+A `pipeline` override is written flat to the pipeline context, merged over the `e2eParameters` values with the highest
+priority. Because Custom Params are treated as sensitive, a `pipeline` override is written to the pipeline context
+`credentials.yaml`.
+
+Custom Params override deployment, runtime, and pipeline parameters. They do not override image or artifact metadata
+such as `docker_tag`, `docker_registry`, or `image`, which come from the Application's SBOM.
 
 **Format**: A map conforming to the [schema](/schemas/custom-params.schema.json). See
 [Parameter value formats](#parameter-value-formats).
 
 Two modes are supported. The modes are **mutually exclusive** - a payload that contains both a top-level
-`deployment`/`runtime` key and a `namespaces` key is rejected with a validation error.
+`deployment`/`runtime`/`pipeline` key and a `namespaces` key is rejected with a validation error.
 
 **Global mode** - parameters applied to every namespace.
 
@@ -595,10 +627,14 @@ deployment:
 runtime:
   <key>: <value>
   '...': '...'
+pipeline:
+  <key>: <value>
+  '...': '...'
 ```
 
 **Namespace-scoped mode** - parameters applied only to specific namespaces. If a namespace listed in the payload does
-not exist in the environment, the Calculator raises a validation error.
+not exist in the environment, the Calculator raises a validation error. The `pipeline` section is not available in
+this mode - the pipeline context is not namespace-scoped, so it has no per-namespace form.
 
 ```yaml
 namespaces:
@@ -615,8 +651,8 @@ namespaces:
 >
 > 1. `<value>` can be complex, i.e. a map or a list
 > 2. All keys are optional
-> Passing both a top-level `deployment`/`runtime` key and a `namespaces` key in the same payload causes a validation
-> error. The Calculator will fail before writing any Effective Set output.
+> 3. Passing both a top-level `deployment`/`runtime`/`pipeline` key and a `namespaces` key in the same payload causes a
+> validation error.
 
 Do not pass sensitive values or credentials in the `runtime` section. It is written in plaintext to the runtime
 context, and a credential macro or Credential Reference in it fails generation. For details, see
@@ -1032,6 +1068,104 @@ See details in [Troubleshooting artifacts](/docs/features/troubleshooting-artifa
 
 **Example**: `ALWAYS`
 
+### `ARTIFACT_DOWNLOAD_MAX_RETRIES`
+
+**Description**: Per-run override for `artifact_download.max_retries` in `/configuration/config.yml`. Sets how many
+times a registry request is repeated after a transient error. Allowed values are integers from `0` to `5`, and `0`
+disables retries. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `0`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_factor` in `/configuration/config.yml`. Sets the
+base of the delay between retries of a registry request, in seconds.
+Allowed values are numbers from `0` to `30`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `1`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_max` in `/configuration/config.yml`. Sets the
+longest delay between retries of a registry request, in seconds. The value `0` disables the delays.
+Allowed values are numbers from `0` to `300`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `30`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_jitter` in `/configuration/config.yml`. Sets the
+upper bound of the random time added to each delay between retries of a registry request, in seconds.
+Allowed values are numbers from `0` to `30`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `0`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_scale` in `/configuration/config.yml`. Sets the
+multiplier of the backoff factor, maximum and jitter. The value `0` disables the delays.
+Allowed values are numbers from `0` to `10`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `2`
+
+### `ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT`
+
+**Description**: Per-run override for `artifact_download.request_timeout` in `/configuration/config.yml`. Sets how
+long a registry request waits for a connection or for the next data, in seconds. Allowed values are integers from `1`
+to `300`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `60`
+
+### `TCP_CONNECTION_LIMIT`
+
+**Description**: Per-run override for `artifact_download.max_connections` in `/configuration/config.yml`. Sets how
+many Deployment Descriptors or application charts are downloaded at once. The value is a positive integer. Any other
+value fails the run when the download starts.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#parallel-downloads)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `8`
+
 ### `ENVGENE_LOG_LEVEL`
 
 **Description**: Defines the logging level for EnvGene components executed in the Instance EnvGene pipeline.
@@ -1050,10 +1184,10 @@ This variable is passed to the pipeline and is supported by EnvGene Python and J
 
 **Mandatory**: No
 
-### `METRICS_COLLECTOR_URL`
+### `DOBP_METRICS_COLLECTOR_URL`
 
 **Description**: Base URL of Metrics Collector Service. When this variable is set, the Instance pipeline
-sends CloudEvents activity to `{METRICS_COLLECTOR_URL}/api/v1/activity`. When it is empty or absent,
+sends CloudEvents activity to `{DOBP_METRICS_COLLECTOR_URL}/api/v1/activity`. When it is empty or absent,
 EnvGene skips those requests and the pipeline run continues. See
 [Metrics Collector activity](/docs/technical-design/metrics-collector-activity.md).
 
@@ -1082,7 +1216,7 @@ Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 
 **Description**: Correlation ID for Metrics Collector activity events (`traceid`). A parent pipeline can
 pass this value so EnvGene events join the parent deployment session. When it is empty and
-`METRICS_COLLECTOR_URL` is set, EnvGene generates a UUID v4 for the run. All events in that run share
+`DOBP_METRICS_COLLECTOR_URL` is set, EnvGene generates a UUID v4 for the run. All events in that run share
 it.
 
 Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.

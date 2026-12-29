@@ -21,6 +21,8 @@ Team rules that a code change is checked against, and the procedure for the chec
 - When a separate reviewer agent does the review, for example through the `component-reviewer`
   skill, add to its prompt: read `.claude/skills/envgene-code-review/SKILL.md` and check the diff
   against sections 2 to 5. The reviewer agent starts without this skill.
+- Above 400 changed lines, one agent does not read the whole diff. Use `envgene-review`: it splits the
+  review by axis and by shard and has the findings verified by a stronger model.
 
 ## 2. Simplicity First
 
@@ -85,6 +87,12 @@ Concretely for this repository:
 Diagnostic question before writing any mock: "If the real component had a bug that made it
 produce wrong output, would this test catch it?" If the answer is no, remove the mock.
 
+**Changed code needs a test that executes it.** Which changed code no test executes is found with the
+`envgene-test-coverage` skill, not by reading the fixtures. A location its report marks `none` (no suite
+executes it) is an important finding, with the fixture or test the report names. A location marked
+`unknown` (a suite that could reach it did not run) is not a finding: name the suite. Without a coverage
+report for the commit under review, say so.
+
 ## 5. Code rules
 
 **Team rules for Python code. Each rule comes from a real review comment.**
@@ -92,13 +100,9 @@ produce wrong output, would this test catch it?" If the answer is no, remove the
 - **Name things by what they are.** A name says what the thing is without a look at its type.
   `namespace_paths`, not `items`.
 - **No comments in new code.** No comments, no docstrings, and no `# noqa` or other pragmas. Tests
-  included.
+  included. The docstring of a package `__init__.py` stays: `AGENTS.md`, Python module layout, asks for it.
 - **No wrapper that only composes.** Do not add a function that only calls an existing function. Put
   the expression at the call sites.
 - **No extra enum members.** Do not add `_missing_` or a sentinel member when a plain `==` against one
   value already gives the right default.
 - **No assertions on log text.** A test checks that a warning fired. It never checks the message text.
-
----
-
-**These rules are working if:** fewer unnecessary changes in diffs and fewer rewrites due to overcomplication.

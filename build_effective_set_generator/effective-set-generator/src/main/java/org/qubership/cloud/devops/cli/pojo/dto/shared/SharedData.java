@@ -59,6 +59,8 @@ public class SharedData {
     private Map<String, Object> customDeployParamMap = Collections.emptyMap();
     @Builder.Default
     private Map<String, Object> customRuntimeParamMap = Collections.emptyMap();
+    @Builder.Default
+    private Map<String, Object> customPipelineParamMap = Collections.emptyMap();
 
     private boolean namespaceScopedCustomParams;
 

@@ -1,18 +1,25 @@
-import envgenehelper as helper
-from envgene_shared.utils.logger import logger
+from envgene.files.ops import check_dir_exist_and_create, getRelPath
+from envgene.yaml.io import get_empty_yaml, get_or_create_nested_yaml_attribute, merge_yaml_into_target
+from envgene.yaml.io import set_nested_yaml_attribute
+from envgene.common.logging import logger
 from enum import Enum
 from os import path
 from pathlib import Path
 import json
 
-from envgenehelper import beautifyYaml, deleteFileIfExists, delete_dir, get_current_env_dir_from_env_vars, get_schema_dir, getenv, getenv_and_log, getenv_with_error, validate_yaml_by_scheme_or_fail, writeYamlToFile
-from envgene_shared.crypto.cred_store import current_cred_store
-from envgene_shared.utils.business_utils import to_bool
-from envgenehelper.business_helper import INV_GEN_CREDS_PATH
-from envgenehelper.env_helper import Environment
+from envgene.yaml.schema import beautifyYaml, validate_yaml_by_scheme_or_fail
+from envgene.files.ops import deleteFileIfExists, delete_dir
+from envgene.instance.environment import get_current_env_dir_from_env_vars, getenv_and_log
+from envgene.common.env import get_schema_dir, getenv_with_error
+from os import getenv
+from envgene.crypto.cred_store import current_cred_store
+from envgene.common.env import to_bool
+from envgene.core.paths import INV_GEN_CREDS_PATH
+from envgene.instance.environment import Environment
 from typing_extensions import deprecated
 
 from build_env.create_credentials import CRED_TYPE_SECRET
+from envgene.yaml.io import write_yaml_file
 
 PARAMSETS_DIR_PATH = "Inventory/parameters/"
 CLUSTER_TOKEN_CRED_ID = "cloud-deploy-sa-token"
@@ -51,9 +58,9 @@ def generate_env():
 
     handle_env_inventory_init(env, env_inventory_init, env_template_version)
     handle_env_specific_params(env, env_specific_params, get_schema_dir())
-    helper.set_nested_yaml_attribute(env.inventory, 'envTemplate.name', env_template_name)
+    set_nested_yaml_attribute(env.inventory, 'envTemplate.name', env_template_name)
 
-    helper.writeYamlToFile(env.inventory_path, env.inventory)
+    write_yaml_file(env.inventory_path, env.inventory)
     current_cred_store().put(env.creds_path, env.creds)
     if env.inv_gen_creds:
         current_cred_store().put(env.inv_gen_creds_path, env.inv_gen_creds)
@@ -65,13 +72,13 @@ def handle_env_inventory_init(env, env_inventory_init, env_template_version):
         logger.info("ENV_INVENTORY_INIT is not set to 'true'. Skipping env inventory initialization")
         return
     logger.info(
-        f"ENV_INVENTORY_INIT is set to 'true'. Generating new inventory in {helper.getRelPath(env.inventory_path)}")
-    helper.check_dir_exist_and_create(env.env_path)
-    env.inventory = helper.get_empty_yaml()
-    helper.set_nested_yaml_attribute(env.inventory, 'inventory.environmentName', env.name)
-    helper.set_nested_yaml_attribute(env.inventory, 'envTemplate.artifact', env_template_version)
-    helper.set_nested_yaml_attribute(env.inventory, 'envTemplate.additionalTemplateVariables', helper.get_empty_yaml())
-    helper.set_nested_yaml_attribute(env.inventory, 'envTemplate.envSpecificParamsets', helper.get_empty_yaml())
+        f"ENV_INVENTORY_INIT is set to 'true'. Generating new inventory in {getRelPath(env.inventory_path)}")
+    check_dir_exist_and_create(env.env_path)
+    env.inventory = get_empty_yaml()
+    set_nested_yaml_attribute(env.inventory, 'inventory.environmentName', env.name)
+    set_nested_yaml_attribute(env.inventory, 'envTemplate.artifact', env_template_version)
+    set_nested_yaml_attribute(env.inventory, 'envTemplate.additionalTemplateVariables', get_empty_yaml())
+    set_nested_yaml_attribute(env.inventory, 'envTemplate.envSpecificParamsets', get_empty_yaml())
 
 
 @deprecated(DEPRECATED_MESSAGE)
@@ -96,11 +103,11 @@ def handle_env_specific_params(env, env_specific_params, schemas_dir):
     logger.info(f"ENV_SPECIFIC_PARAMS cloudname is {cloudName}")
 
     handle_cluster_params(env, clusterParams)
-    helper.set_nested_yaml_attribute(env.inventory, 'inventory.tenantName', tenantName)
-    helper.set_nested_yaml_attribute(env.inventory, 'inventory.deployer', deployer)
-    helper.set_nested_yaml_attribute(env.inventory, 'inventory.cloudName', cloudName)
-    helper.merge_yaml_into_target(env.inventory, 'envTemplate.additionalTemplateVariables', additionalTemplateVariables)
-    helper.merge_yaml_into_target(env.inventory, 'envTemplate.envSpecificParamsets', envSpecificParamsets)
+    set_nested_yaml_attribute(env.inventory, 'inventory.tenantName', tenantName)
+    set_nested_yaml_attribute(env.inventory, 'inventory.deployer', deployer)
+    set_nested_yaml_attribute(env.inventory, 'inventory.cloudName', cloudName)
+    merge_yaml_into_target(env.inventory, 'envTemplate.additionalTemplateVariables', additionalTemplateVariables)
+    merge_yaml_into_target(env.inventory, 'envTemplate.envSpecificParamsets', envSpecificParamsets)
     logger.info("ENV_SPECIFIC_PARAMS env details ", vars(env))
     handle_credentials(env, creds)
     create_paramset_files(env, paramsets, schemas_dir)
@@ -116,12 +123,13 @@ def create_paramset_files(env, paramsets, schemas_dir):
     if not paramsets:
         return
     ps_dir_path = path.join(env.env_path, PARAMSETS_DIR_PATH)
-    helper.check_dir_exist_and_create(ps_dir_path)
+    check_dir_exist_and_create(ps_dir_path)
     logger.info(f"Creating paramsets in {ps_dir_path}")
     for k, v in paramsets.items():
         filename = k + ".yml"
         ps_path = path.join(ps_dir_path, filename)
-        helper.writeYamlToFile(ps_path, v, schema_name="paramset.schema.json", schemas_dir=schemas_dir)
+        validate_yaml_by_scheme_or_fail(input_yaml_content=v, schema_name="paramset.schema.json", schemas_dir=schemas_dir)
+        write_yaml_file(ps_path, v)
         logger.info(f"Created paramset {filename}")
 
 
@@ -129,14 +137,14 @@ def create_paramset_files(env, paramsets, schemas_dir):
 def handle_credentials(env, creds):
     if not creds:
         return
-    helper.merge_yaml_into_target(env.inv_gen_creds, '', creds)
+    merge_yaml_into_target(env.inv_gen_creds, '', creds)
 
-    sharedMasterCredentialFiles = helper.get_or_create_nested_yaml_attribute(env.inventory,
+    sharedMasterCredentialFiles = get_or_create_nested_yaml_attribute(env.inventory,
                                                                              'envTemplate.sharedMasterCredentialFiles',
                                                                              default_value=[])
     sharedMasterCredentialFiles.append(path.basename(INV_GEN_CREDS_PATH))
     sharedMasterCredentialFiles = list(set(sharedMasterCredentialFiles))
-    helper.set_nested_yaml_attribute(env.inventory, 'envTemplate.sharedMasterCredentialFiles',
+    set_nested_yaml_attribute(env.inventory, 'envTemplate.sharedMasterCredentialFiles',
                                      sharedMasterCredentialFiles)
 
 
@@ -145,10 +153,10 @@ def handle_cluster_params(env, cluster_params):
     if not cluster_params:
         return
     if 'clusterEndpoint' in cluster_params:
-        helper.set_nested_yaml_attribute(env.inventory, 'inventory.clusterUrl', cluster_params['clusterEndpoint'])
+        set_nested_yaml_attribute(env.inventory, 'inventory.clusterUrl', cluster_params['clusterEndpoint'])
     if 'clusterToken' in cluster_params and 'cloud-deploy-sa-token' not in env.creds:
         cred = {'type': CRED_TYPE_SECRET, 'data': {'secret': cluster_params['clusterToken']}}
-        helper.set_nested_yaml_attribute(env.creds, 'cloud-deploy-sa-token', cred, is_overwriting=False)
+        set_nested_yaml_attribute(env.creds, 'cloud-deploy-sa-token', cred, is_overwriting=False)
 
 
 class Action(Enum):
@@ -196,7 +204,7 @@ def handle_objects(env_dir, objects, subdir, inventory="", encrypt=False):
             if encrypt:
                 current_cred_store().put(obj_path, content)
                 continue
-            writeYamlToFile(obj_path, content)
+            write_yaml_file(obj_path, content)
             beautifyYaml(obj_path)
 
         elif action is Action.DELETE:
@@ -226,7 +234,7 @@ def handle_env_def(env_dir: Path, env_def: dict | None):
             else:
                 logger.info(f"Overriding envTemplate.artifact with ENV_TEMPLATE_VERSION={env_template_version}")
                 content["envTemplate"]["artifact"] = env_template_version
-        writeYamlToFile(env_def_path, content)
+        write_yaml_file(env_def_path, content)
         beautifyYaml(env_def_path)
         logger.info("env_definition.yml successfully created/updated")
 

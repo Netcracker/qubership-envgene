@@ -20,18 +20,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.qubership.cloud.BindingBaseTest;
 import org.qubership.cloud.devops.commons.utils.constant.ParametersConstants;
-import org.qubership.cloud.devops.commons.pojo.parameterset.ParameterSet;
-import org.qubership.cloud.devops.commons.pojo.tenants.model.Tenant;
-import org.qubership.cloud.devops.commons.pojo.parameterset.ParameterSetApplication;
 import org.qubership.cloud.devops.commons.utils.Parameter;
 import org.qubership.cloud.parameters.processor.expression.ExpressionLanguage;
 import org.qubership.cloud.parameters.processor.expression.binding.Binding;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedList;
 import java.util.Map;
 
 public class LanguageTest extends BindingBaseTest {
