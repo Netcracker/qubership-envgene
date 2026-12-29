@@ -5,7 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from envgene.instance.config import get_artifact_download_max_connections, get_artifact_download_max_retries
+from envgene.instance.config import (get_artifact_download_max_connections, get_artifact_download_max_retries,
+                                     get_artifact_download_request_timeout, get_artifact_download_retry_delay)
 from envgene.instance.registry_models import (Application, ArtifactDownload, ArtifactSource, AuthConfig, MavenConfig,
                                            Provider, Registry, RegistryV2, Repo, RepoType)
 
@@ -125,20 +126,31 @@ def _auth_config_for(registry) -> AuthConfig:
     return auth_configs[key]
 
 
+def _with_retry_delay(provider_class, delay: float):
+    # The library has no parameter for the delay, only these class constants. Their defaults equal a delay of 1 second.
+    return type(provider_class.__name__, (provider_class,), {
+        "RETRY_BACKOFF_FACTOR": provider_class.RETRY_BACKOFF_FACTOR * delay,
+        "RETRY_BACKOFF_MAX": provider_class.RETRY_BACKOFF_MAX * delay,
+        "RETRY_BACKOFF_JITTER": provider_class.RETRY_BACKOFF_JITTER * delay,
+    })
+
+
 def _artifact_provider_classes() -> dict:
     from qubership_pipelines_common_library.v2.artifacts_finder.providers.artifactory import ArtifactoryProvider
     from qubership_pipelines_common_library.v2.artifacts_finder.providers.maven_http import MavenHttpProvider
     from qubership_pipelines_common_library.v2.artifacts_finder.providers.nexus import NexusProvider
 
+    delay = get_artifact_download_retry_delay()
     return {
-        Provider.NEXUS: NexusProvider,
-        Provider.ARTIFACTORY: ArtifactoryProvider,
-        MAVEN_HTTP: MavenHttpProvider,
+        Provider.NEXUS: _with_retry_delay(NexusProvider, delay),
+        Provider.ARTIFACTORY: _with_retry_delay(ArtifactoryProvider, delay),
+        MAVEN_HTTP: _with_retry_delay(MavenHttpProvider, delay),
     }
 
 
 def _new_provider(kind, **kwargs):
-    return _artifact_provider_classes()[kind](params={"max_retries": get_artifact_download_max_retries()}, **kwargs)
+    params = {"max_retries": get_artifact_download_max_retries(), "timeout": get_artifact_download_request_timeout()}
+    return _artifact_provider_classes()[kind](params=params, **kwargs)
 
 
 def _resolve_basic_credentials(auth_cfg: AuthConfig, env_creds: Optional[dict]) -> tuple[Optional[str], Optional[str]]:

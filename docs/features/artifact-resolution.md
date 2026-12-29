@@ -71,9 +71,19 @@ file body is being transferred is not retried.
 `artifact_download.max_retries` in [`config.yml`](/docs/envgene-configs.md#configyml) sets the number of retries for
 one request. The default is 3, and 0 disables retries. The
 [`ARTIFACT_DOWNLOAD_MAX_RETRIES`](/docs/instance-pipeline-parameters.md#artifact_download_max_retries) CI/CD variable
-overrides it for one run. The first retry is immediate, and each next one waits longer:
-about 1, 2, 4, and 8 seconds. A request that keeps failing with an error response takes about 3 seconds longer with 3
-retries and about 16 seconds longer with 5. A request that times out takes up to 30 seconds per attempt.
+overrides it for one run.
+
+`artifact_download.retry_delay` sets the delay before the second retry, in seconds. The first retry is immediate, and
+each delay after the second retry is twice as long as the previous one. With the default of 1, the delays are about 1,
+2, 4, and 8 seconds: a request that keeps failing with an error response takes about 3 seconds longer with 3 retries
+and about 16 seconds longer with 5. The value 0 disables the delays. A `Retry-After` header in the response replaces
+the delay. The [`ARTIFACT_DOWNLOAD_RETRY_DELAY`](/docs/instance-pipeline-parameters.md#artifact_download_retry_delay)
+CI/CD variable overrides the setting for one run.
+
+`artifact_download.request_timeout` sets how long one attempt waits for a connection or for the next data, in seconds.
+The default is 30. The
+[`ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT`](/docs/instance-pipeline-parameters.md#artifact_download_request_timeout) CI/CD
+variable overrides it for one run.
 
 When the retries are exhausted during the search, the repository is skipped as described above. When they are
 exhausted during the download of a found artifact, the download fails.

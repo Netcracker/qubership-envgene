@@ -12,6 +12,12 @@ REGDEF_V2_VERSION = "2.0"
 ARTIFACT_DOWNLOAD_MAX_RETRIES_ENV = "ARTIFACT_DOWNLOAD_MAX_RETRIES"
 DEFAULT_ARTIFACT_DOWNLOAD_MAX_RETRIES = 3
 ARTIFACT_DOWNLOAD_MAX_RETRIES_LIMIT = 5
+ARTIFACT_DOWNLOAD_RETRY_DELAY_ENV = "ARTIFACT_DOWNLOAD_RETRY_DELAY"
+DEFAULT_ARTIFACT_DOWNLOAD_RETRY_DELAY = 1
+ARTIFACT_DOWNLOAD_RETRY_DELAY_LIMIT = 30
+ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT_ENV = "ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT"
+DEFAULT_ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT = 30
+ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT_LIMIT = 300
 ARTIFACT_DOWNLOAD_MAX_CONNECTIONS_ENV = "TCP_CONNECTION_LIMIT"
 DEFAULT_ARTIFACT_DOWNLOAD_MAX_CONNECTIONS = 3
 
@@ -61,6 +67,36 @@ def get_artifact_download_max_retries() -> int:
         return retries
     return get_envgene_config_yaml().get("artifact_download", {}).get("max_retries",
                                                                       DEFAULT_ARTIFACT_DOWNLOAD_MAX_RETRIES)
+
+
+def get_artifact_download_retry_delay() -> float:
+    env_override = getenv(ARTIFACT_DOWNLOAD_RETRY_DELAY_ENV)
+    if env_override:
+        try:
+            delay = float(env_override)
+        except ValueError:
+            delay = -1
+        if not 0 <= delay <= ARTIFACT_DOWNLOAD_RETRY_DELAY_LIMIT:
+            raise ValueError(f"{ARTIFACT_DOWNLOAD_RETRY_DELAY_ENV} must be a number from 0 to "
+                             f"{ARTIFACT_DOWNLOAD_RETRY_DELAY_LIMIT}, got '{env_override}'")
+        return delay
+    return get_envgene_config_yaml().get("artifact_download", {}).get("retry_delay",
+                                                                      DEFAULT_ARTIFACT_DOWNLOAD_RETRY_DELAY)
+
+
+def get_artifact_download_request_timeout() -> int:
+    env_override = getenv(ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT_ENV)
+    if env_override:
+        try:
+            timeout = int(env_override)
+        except ValueError:
+            timeout = 0
+        if not 1 <= timeout <= ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT_LIMIT:
+            raise ValueError(f"{ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT_ENV} must be an integer from 1 to "
+                             f"{ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT_LIMIT}, got '{env_override}'")
+        return timeout
+    return get_envgene_config_yaml().get("artifact_download", {}).get("request_timeout",
+                                                                      DEFAULT_ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT)
 
 
 def get_artifact_download_max_connections() -> int:

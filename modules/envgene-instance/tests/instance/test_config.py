@@ -5,7 +5,8 @@ import pytest
 
 from envgene.yaml.schema import get_schema
 from envgene.instance.config import (get_artifact_coordinate_source, get_artifact_download_max_connections,
-                                     get_artifact_download_max_retries, get_sbom_cache_enabled)
+                                     get_artifact_download_max_retries, get_artifact_download_request_timeout,
+                                     get_artifact_download_retry_delay, get_sbom_cache_enabled)
 from envgene.core.enums import ArtifactCoordinateSource
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[4] / "schemas"
@@ -112,6 +113,58 @@ def test_invalid_artifact_download_max_retries_variable_is_rejected(monkeypatch,
 
     with pytest.raises(ValueError, match="ARTIFACT_DOWNLOAD_MAX_RETRIES must be an integer from 0 to 5"):
         get_artifact_download_max_retries()
+
+
+_DELAY = (get_artifact_download_retry_delay, "retry_delay", "ARTIFACT_DOWNLOAD_RETRY_DELAY")
+_TIMEOUT = (get_artifact_download_request_timeout, "request_timeout", "ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT")
+
+
+@pytest.mark.parametrize("setting, config_value, variable, expected", [
+    (_DELAY, None, None, 1),
+    (_DELAY, "0", None, 0),
+    (_DELAY, "2.5", "", 2.5),
+    (_DELAY, "2.5", "0", 0),
+    (_DELAY, None, "0.5", 0.5),
+    (_TIMEOUT, None, None, 30),
+    (_TIMEOUT, "60", "", 60),
+    (_TIMEOUT, "60", "300", 300),
+])
+def test_artifact_download_delay_and_timeout(tmp_path, monkeypatch, setting, config_value, variable, expected):
+    getter, key, env_name = setting
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    if variable is not None:
+        monkeypatch.setenv(env_name, variable)
+    (tmp_path / "configuration").mkdir()
+    config_text = f"artifact_download:\n  {key}: {config_value}\n" if config_value else "crypt: false\n"
+    (tmp_path / "configuration" / "config.yml").write_text(config_text)
+
+    assert getter() == expected
+
+
+@pytest.mark.parametrize("setting, value", [
+    *((_DELAY, value) for value in ("-1", "31", '"3"', "null")),
+    *((_TIMEOUT, value) for value in ("0", "301", "1.5", "null")),
+])
+def test_invalid_artifact_download_delay_and_timeout_fail_validation(tmp_path, monkeypatch, setting, value):
+    getter, key, _ = setting
+    monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
+    (tmp_path / "configuration").mkdir()
+    (tmp_path / "configuration" / "config.yml").write_text(f"artifact_download:\n  {key}: {value}\n")
+
+    with pytest.raises(ValueError):
+        getter()
+
+
+@pytest.mark.parametrize("setting, value", [
+    *((_DELAY, value) for value in ("-1", "31", "nan", "many")),
+    *((_TIMEOUT, value) for value in ("0", "301", "1.5", "many")),
+])
+def test_invalid_artifact_download_delay_and_timeout_variables_are_rejected(monkeypatch, setting, value):
+    getter, _, env_name = setting
+    monkeypatch.setenv(env_name, value)
+
+    with pytest.raises(ValueError, match=f"{env_name} must be"):
+        getter()
 
 
 @pytest.mark.parametrize("config_text, variable, expected", [

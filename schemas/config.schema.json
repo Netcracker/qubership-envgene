@@ -72,6 +72,30 @@
             3
           ]
         },
+        "retry_delay": {
+          "type": "number",
+          "title": "Retry Delay",
+          "description": "Seconds to wait before the second retry of a registry request. The first retry is immediate, and each next delay is twice as long. 0 disables the delays. Overridable per run by the ARTIFACT_DOWNLOAD_RETRY_DELAY CI/CD variable.",
+          "minimum": 0,
+          "maximum": 30,
+          "default": 1,
+          "examples": [
+            0.5,
+            5
+          ]
+        },
+        "request_timeout": {
+          "type": "integer",
+          "title": "Request Timeout",
+          "description": "Seconds to wait for a registry to accept a connection or to send the next data. Overridable per run by the ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT CI/CD variable.",
+          "minimum": 1,
+          "maximum": 300,
+          "default": 30,
+          "examples": [
+            30,
+            60
+          ]
+        },
         "max_connections": {
           "type": "integer",
           "title": "Maximum Connections",

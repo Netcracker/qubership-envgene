@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -540,7 +541,7 @@ def test_resolve_in_repository_nexus_url_targets_that_repository(monkeypatch):
 
     assert captured_provider == {"provider": "nexus", "registry_url": "https://nexus.example.com",
                                  "username": "u", "password": "p", "repositories": ["stg"],
-                                 "params": {"max_retries": 3}}
+                                 "params": {"max_retries": 3, "timeout": 30}}
     assert captured["request"]["repositories"] == ["stg"]
     assert captured["artifact"] == {"group_id": "org.x", "artifact_id": "tmpl", "version": "1.0-SNAPSHOT",
                                     "extension": "zip"}
@@ -569,7 +570,7 @@ def test_resolve_in_repository_other_url_uses_artifactory(monkeypatch):
 
     assert captured_provider == {"provider": "artifactory", "registry_url": "https://artifactory.example.com",
                                  "username": None, "password": None, "repositories": ["mvn.staging"],
-                                 "params": {"max_retries": 3}}
+                                 "params": {"max_retries": 3, "timeout": 30}}
 
 
 def test_resolve_in_repository_takes_provider_and_credentials_from_application(monkeypatch):
@@ -623,7 +624,7 @@ def test_build_provider_v1_non_nexus_domain_is_artifactory_with_its_credentials(
 
     assert captured == {"provider": "artifactory", "registry_url": "https://artifactory.example.com",
                         "username": "v1-user", "password": "v1-pass", "repositories": ["snap", "stg", "rel"],
-                        "params": {"max_retries": 3}}
+                        "params": {"max_retries": 3, "timeout": 30}}
 
 
 def test_build_provider_v1_nexus_domain_is_nexus(monkeypatch):
@@ -660,7 +661,7 @@ def test_resolve_in_repository_v1_application_uses_url_form_and_its_credentials(
 
     assert captured_provider == {"provider": "artifactory", "registry_url": "https://artifactory.example.com",
                                  "username": "v1-user", "password": "v1-pass", "repositories": ["mvn.staging"],
-                                 "params": {"max_retries": 3}}
+                                 "params": {"max_retries": 3, "timeout": 30}}
 
 
 def test_download_url_registry_error_is_a_value_error_naming_the_url(tmp_path, monkeypatch):
@@ -1305,3 +1306,24 @@ def test_zero_max_retries_disables_retries(flaky_registry, tmp_path, monkeypatch
 
     with pytest.raises(ValueError):
         resolve_and_download(_flaky_application(kind, url), "1.0", "json", str(tmp_path / "out"))
+
+
+@pytest.mark.parametrize("kind", _RETRYING_REGISTRIES)
+@pytest.mark.parametrize("delay, expected", [(None, [0, 1, 2, 4, 8]), ("3", [0, 3, 6, 12, 24]), ("0", [0] * 5)])
+def test_retry_delay_and_timeout_reach_the_provider(monkeypatch, kind, delay, expected):
+    if delay is not None:
+        monkeypatch.setenv("ARTIFACT_DOWNLOAD_RETRY_DELAY", delay)
+    monkeypatch.setenv("ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT", "60")
+    monkeypatch.setenv("ARTIFACT_DOWNLOAD_MAX_RETRIES", "5")
+    monkeypatch.setattr("random.random", lambda: 0)
+
+    provider = build_provider(_flaky_application(kind, "http://127.0.0.1:1").registry)
+    retry = provider.get_session().get_adapter("http://127.0.0.1:1").max_retries
+    response = SimpleNamespace(status=503, get_redirect_location=lambda: None)
+    delays = []
+    for _ in range(5):
+        retry = retry.increment(method="GET", url="/", response=response)
+        delays.append(retry.get_backoff_time())
+
+    assert delays == expected
+    assert provider.timeout == 60
