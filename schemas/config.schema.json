@@ -54,6 +54,97 @@
         "regdef"
       ]
     },
+    "artifact_download": {
+      "type": "object",
+      "title": "Artifact Download Configuration",
+      "description": "Controls how EnvGene resolves and downloads artifacts from the registries.",
+      "additionalProperties": false,
+      "properties": {
+        "max_retries": {
+          "type": "integer",
+          "title": "Maximum Retries",
+          "description": "How many times a registry request is repeated after a connection error, a timeout, or HTTP 408, 500, 502, 503 or 504. 0 disables retries. Overridable per run by the ARTIFACT_DOWNLOAD_MAX_RETRIES CI/CD variable.",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 3,
+          "examples": [
+            0,
+            3
+          ]
+        },
+        "retry_backoff_factor": {
+          "type": "number",
+          "title": "Retry Backoff Factor",
+          "description": "Base of the delay between retries, in seconds. The delay before retry N is factor * 2^(N-1). The first retry is immediate. Overridable per run by the ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR CI/CD variable.",
+          "minimum": 0,
+          "maximum": 30,
+          "default": 0.5,
+          "examples": [
+            0.5,
+            1
+          ]
+        },
+        "retry_backoff_max": {
+          "type": "number",
+          "title": "Retry Backoff Maximum",
+          "description": "Longest delay between retries, in seconds. 0 disables the delays. Overridable per run by the ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX CI/CD variable.",
+          "minimum": 0,
+          "maximum": 300,
+          "default": 8,
+          "examples": [
+            8,
+            30
+          ]
+        },
+        "retry_backoff_jitter": {
+          "type": "number",
+          "title": "Retry Backoff Jitter",
+          "description": "Upper bound of the random time added to each delay between retries, in seconds. Overridable per run by the ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER CI/CD variable.",
+          "minimum": 0,
+          "maximum": 30,
+          "default": 0.5,
+          "examples": [
+            0.5,
+            0
+          ]
+        },
+        "retry_backoff_scale": {
+          "type": "number",
+          "title": "Retry Backoff Scale",
+          "description": "Multiplier applied to retry_backoff_factor, retry_backoff_max and retry_backoff_jitter. 0 disables the delays. Overridable per run by the ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE CI/CD variable.",
+          "minimum": 0,
+          "maximum": 10,
+          "default": 1,
+          "examples": [
+            0.5,
+            2
+          ]
+        },
+        "request_timeout": {
+          "type": "integer",
+          "title": "Request Timeout",
+          "description": "Seconds to wait for a registry to accept a connection or to send the next data. Overridable per run by the ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT CI/CD variable.",
+          "minimum": 1,
+          "maximum": 300,
+          "default": 30,
+          "examples": [
+            30,
+            60
+          ]
+        },
+        "max_connections": {
+          "type": "integer",
+          "title": "Maximum Connections",
+          "description": "How many Deployment Descriptors or application charts are downloaded at once, and so how many registry connections are held at once. Overridable per run by the TCP_CONNECTION_LIMIT CI/CD variable.",
+          "minimum": 1,
+          "default": 3,
+          "examples": [
+            3,
+            8
+          ]
+        }
+      }
+    },
     "use_committed_sd": {
       "type": "boolean",
       "title": "Use Committed Full SD",

@@ -5,6 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from envgene.instance.config import (get_artifact_download_max_connections, get_artifact_download_max_retries,
+                                     get_artifact_download_request_timeout, get_artifact_download_retry_backoff)
 from envgene.instance.registry_models import (Application, ArtifactDownload, ArtifactSource, AuthConfig, MavenConfig,
                                            Provider, Registry, RegistryV2, Repo, RepoType)
 
@@ -31,28 +33,6 @@ class UrlDownloadError(ValueError):
     def __init__(self, url: str, message: str):
         super().__init__(message)
         self.url = url
-
-
-# Upper bound of parallel registry calls of one bulk resolution or download, as documented for the SBOM generator.
-# One worker holds one connection to a registry and the runner opens a connection serially, so the number is a
-# connection budget and not a throughput knob: a 50-application instance run measured 4.11 s at 3 workers, 6.51 s
-# at 10 and 8.76-9.73 s at the 100 this phase used before, and 1 worker is as slow as 3 because the files are small.
-# A bigger environment on a faster network raises it through TCP_CONNECTION_LIMIT.
-MAX_WORKERS_ENV = "TCP_CONNECTION_LIMIT"
-DEFAULT_MAX_WORKERS = 3
-
-
-def max_workers_from_env(default: int = DEFAULT_MAX_WORKERS) -> int:
-    value = os.getenv(MAX_WORKERS_ENV)
-    if not value:
-        return default
-    try:
-        workers = int(value)
-    except ValueError:
-        workers = 0
-    if workers < 1:
-        raise ValueError(f"{MAX_WORKERS_ENV} must be a positive integer, got '{value}'")
-    return workers
 
 
 @dataclass(frozen=True)
@@ -146,16 +126,31 @@ def _auth_config_for(registry) -> AuthConfig:
     return auth_configs[key]
 
 
+def _with_retry_backoff(provider_class):
+    # The library has no parameters for the backoff, only these class constants.
+    scale = get_artifact_download_retry_backoff("retry_backoff_scale")
+    return type(provider_class.__name__, (provider_class,), {
+        "RETRY_BACKOFF_FACTOR": get_artifact_download_retry_backoff("retry_backoff_factor") * scale,
+        "RETRY_BACKOFF_MAX": get_artifact_download_retry_backoff("retry_backoff_max") * scale,
+        "RETRY_BACKOFF_JITTER": get_artifact_download_retry_backoff("retry_backoff_jitter") * scale,
+    })
+
+
 def _artifact_provider_classes() -> dict:
     from qubership_pipelines_common_library.v2.artifacts_finder.providers.artifactory import ArtifactoryProvider
     from qubership_pipelines_common_library.v2.artifacts_finder.providers.maven_http import MavenHttpProvider
     from qubership_pipelines_common_library.v2.artifacts_finder.providers.nexus import NexusProvider
 
     return {
-        Provider.NEXUS: NexusProvider,
-        Provider.ARTIFACTORY: ArtifactoryProvider,
-        MAVEN_HTTP: MavenHttpProvider,
+        Provider.NEXUS: _with_retry_backoff(NexusProvider),
+        Provider.ARTIFACTORY: _with_retry_backoff(ArtifactoryProvider),
+        MAVEN_HTTP: _with_retry_backoff(MavenHttpProvider),
     }
+
+
+def _new_provider(kind, **kwargs):
+    params = {"max_retries": get_artifact_download_max_retries(), "timeout": get_artifact_download_request_timeout()}
+    return _artifact_provider_classes()[kind](params=params, **kwargs)
 
 
 def _resolve_basic_credentials(auth_cfg: AuthConfig, env_creds: Optional[dict]) -> tuple[Optional[str], Optional[str]]:
@@ -177,7 +172,8 @@ def _cloud_provider(registry: RegistryV2, registry_url: str, repositories: list[
     token = headers["Authorization"].removeprefix("Bearer ") if headers else None
     # The cloud registries are read through their Maven endpoint, by the Maven layout: no search API, as
     # artifact_searcher did. Without repositories, registry_url itself is the one repository.
-    return _artifact_provider_classes()[MAVEN_HTTP](
+    return _new_provider(
+        MAVEN_HTTP,
         registry_url=registry_url,
         token=token,
         repositories=repositories or None,
@@ -197,7 +193,8 @@ def _build_v1_provider(registry: Registry, env_creds: Optional[dict]):
     domain = registry.maven_config.repository_domain_name.rstrip("/")
     provider_kind = Provider.NEXUS if MavenConfig.is_nexus(f"{domain}/") else Provider.ARTIFACTORY
     username, password = _v1_credentials(registry, env_creds)
-    return _artifact_provider_classes()[provider_kind](
+    return _new_provider(
+        provider_kind,
         registry_url=domain,
         username=username,
         password=password,
@@ -212,7 +209,8 @@ def build_provider(registry, env_creds: Optional[dict] = None):
     if auth_cfg.provider in (Provider.NEXUS, Provider.ARTIFACTORY):
         username, password = _resolve_basic_credentials(auth_cfg, env_creds)
         # The search API path is appended to registry_url, so the trailing slash MavenConfigV2 adds is dropped.
-        return _artifact_provider_classes()[auth_cfg.provider](
+        return _new_provider(
+            auth_cfg.provider,
             registry_url=registry.maven_config.repository_domain_name.rstrip("/"),
             username=username,
             password=password,
@@ -312,7 +310,7 @@ def download_urls(targets: list[UrlTarget], env_creds: Optional[dict] = None,
     """
     if not targets:
         return
-    workers = min(max_workers or max_workers_from_env(), len(targets))
+    workers = min(max_workers or get_artifact_download_max_connections(), len(targets))
     providers = {} if providers is None else providers
     _build_providers([target.application.registry for target in targets], env_creds, providers)
     finders = {}
@@ -372,8 +370,8 @@ def resolve_and_download_many(targets: list[ArtifactTarget], extension: str, tar
     """Resolve and download one artifact per target with one bulk library call for every registry.
 
     Each request carries the provider of its registry, so the library routes it there; `max_workers` (default
-    `TCP_CONNECTION_LIMIT`) bounds the parallel requests of the call. `providers` is an optional cache of providers
-    by registry, to reuse in later calls such as `download_urls`. Each artifact is saved as
+    `get_artifact_download_max_connections`) bounds the parallel requests of the call. `providers` is an optional
+    cache of providers by registry, to reuse in later calls such as `download_urls`. Each artifact is saved as
     `target_dir`/`target_name`; the result list follows `targets` order. Targets with the same target file are
     requested once. When any target is not resolved or not downloaded, raises one error naming every such target:
     `ArtifactsNotFoundError` (an `ArtifactNotFoundError`) when all of them were not found,
@@ -402,7 +400,7 @@ def resolve_and_download_many(targets: list[ArtifactTarget], extension: str, tar
             target_path=target_path,
             provider=_provider_for(application.registry, env_creds, providers),
         ))
-    workers = min(max_workers or max_workers_from_env(), len(requests))
+    workers = min(max_workers or get_artifact_download_max_connections(), len(requests))
     report = _artifact_finder(requests[0].provider).download_artifacts_sync(
         requests, download_dir=tempfile.gettempdir(), max_workers=workers, first_match=True)
 
@@ -453,8 +451,8 @@ def _repository_provider(repository_url: str, application: Optional[Application]
         # The Nexus search API sits at the server root, not under /repository; the content path is the same either way.
         base = base.removesuffix("/repository")
     username, password = credentials or (None, None)
-    provider = _artifact_provider_classes()[provider_kind](
-        registry_url=base, username=username, password=password, repositories=[name])
+    provider = _new_provider(
+        provider_kind, registry_url=base, username=username, password=password, repositories=[name])
     return provider, [name]
 
 

@@ -3,6 +3,8 @@
 - [Artifact resolution](#artifact-resolution)
   - [Version forms](#version-forms)
   - [Processing](#processing)
+    - [Retries](#retries)
+    - [Parallel downloads](#parallel-downloads)
     - [Traditional registries](#traditional-registries)
     - [Public cloud registries](#public-cloud-registries)
 
@@ -58,6 +60,52 @@ The registry provider selects the repository model, traditional or public cloud.
 declares the provider. Registry Definition v1 has no provider and uses the traditional model, unless Cloud
 `e2eParameters` set `MAVEN_PROVIDER` to `aws` or `gcp`. Then EnvGene uses that provider's model for the pipeline run.
 The model sets which repositories are searched.
+
+### Retries
+
+EnvGene repeats a registry request that fails with a transient error: a connection error, a timeout, or HTTP 408,
+500, 502, 503, or 504. HTTP 429 is repeated only when the response has a `Retry-After` header. Any other response is
+final, so a repository that does not hold the artifact (HTTP 404) adds no delay. A connection that breaks while the
+file body is being transferred is not retried.
+
+`artifact_download.max_retries` in [`config.yml`](/docs/envgene-configs.md#configyml) sets the number of retries for
+one request. The default is 3, and 0 disables retries. The
+[`ARTIFACT_DOWNLOAD_MAX_RETRIES`](/docs/instance-pipeline-parameters.md#artifact_download_max_retries) CI/CD variable
+overrides it for one run.
+
+The first retry is immediate. The delay before each next retry is
+`retry_backoff_scale * min(retry_backoff_max, retry_backoff_factor * 2^(N-1) + random(0, retry_backoff_jitter))`
+seconds, where `N` is the number of the retry. Each parameter is set in `artifact_download` and has a CI/CD variable that overrides it for one
+run:
+
+| Parameter | Default | CI/CD variable |
+| --- | --- | --- |
+| `retry_backoff_factor` | 0.5 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_factor) |
+| `retry_backoff_max` | 8 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_max) |
+| `retry_backoff_jitter` | 0.5 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_jitter) |
+| `retry_backoff_scale` | 1 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_scale) |
+
+With the defaults, the delays are about 1, 2, 4, and 8 seconds: a request that keeps failing with an error response
+takes about 3 seconds longer with 3 retries and about 16 seconds longer with 5. A `Retry-After` header in the response
+replaces the delay.
+
+`artifact_download.request_timeout` sets how long one attempt waits for a connection or for the next data, in seconds.
+The default is 30. The
+[`ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT`](/docs/instance-pipeline-parameters.md#artifact_download_request_timeout) CI/CD
+variable overrides it for one run.
+
+When the retries are exhausted during the search, the repository is skipped as described above. When they are
+exhausted during the download of a found artifact, the download fails.
+
+### Parallel downloads
+
+EnvGene downloads the DDs and the charts of applications in parallel. `artifact_download.max_connections` in
+[`config.yml`](/docs/envgene-configs.md#configyml) sets how many of them are downloaded at once, across all
+registries. The default is 3. The
+[`TCP_CONNECTION_LIMIT`](/docs/instance-pipeline-parameters.md#tcp_connection_limit) CI/CD variable overrides it for
+one run. The files are small, so a higher value can make the run slower: each connection takes time to open.
+
+Solution Descriptors and environment templates are downloaded one at a time, and this setting does not affect them.
 
 ### Traditional registries
 
