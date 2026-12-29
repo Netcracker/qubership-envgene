@@ -56,6 +56,8 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 - [x] 5.3 Withdrawn with 4.1.
 - [x] 5.4 The `LEGACY` scenarios run the real Effective Set generator with the Deploy Plan and a real SBOM, and assert
   the deployment context. Verified by the BDD suite, red on the code of `main`.
+- [x] 5.5 A `GITLAB_DEPLOY` scenario for an application whose `generationType` changed. Red without the replacement in
+  the merge, green with it.
 
 ## 6. Review findings
 

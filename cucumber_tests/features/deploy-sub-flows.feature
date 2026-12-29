@@ -161,3 +161,20 @@ Feature: Deploy sub-flows - deploy.md
     And the namespace map contains "core" as "test-env-core"
     And the deploy plan has exactly 1 entry for deployPostfix "core"
     And the deploy plan contains an entry for namespace "test-env-core" with version "app1:1.0"
+
+  # ── Changed generationType ───────────────────────────────────────────────────
+
+  Scenario: GITLAB_DEPLOY run after the generationType of an application changes
+    Given the workspace is initialized with test data from "e2e/uc_deploy"
+    And the saved deploy plan has "app1:0.9" for deployPostfix "core" in namespace "test-env-core"
+    And the saved deploy plan entry of "app1:0.9" has generationType "UniqForVersion"
+    And the saved deploy plan has "other-app:1.0" for deployPostfix "core" in namespace "test-env-core"
+    And the saved deploy plan entry of "other-app:1.0" has generationType "UniqForVersion"
+    And the pipeline parameter "PIPELINE_TYPE" is set to "GITLAB_DEPLOY"
+    And the pipeline parameter "OPERATION_TYPE" is set to "DEPLOY"
+    And the pipeline parameter "APPLICATION_VERSIONS" is set to a Solution Descriptor with deployPostfix "core" for "app1:1.0"
+    When the unified pipeline orchestrator runs
+    Then the orchestrator completes successfully
+    And the pipeline step "process_deployment_plan" has status "SUCCESS"
+    And the deploy plan lists only "app1:1.0" with generationType "UniqForApp" for application "app1"
+    And the deploy plan lists only "other-app:1.0" with generationType "UniqForVersion" for application "other-app"
