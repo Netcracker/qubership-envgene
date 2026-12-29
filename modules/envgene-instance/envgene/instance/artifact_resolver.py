@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from envgene.instance.config import (get_artifact_download_max_connections, get_artifact_download_max_retries,
-                                     get_artifact_download_request_timeout, get_artifact_download_retry_delay)
+                                     get_artifact_download_request_timeout, get_artifact_download_retry_backoff)
 from envgene.instance.registry_models import (Application, ArtifactDownload, ArtifactSource, AuthConfig, MavenConfig,
                                            Provider, Registry, RegistryV2, Repo, RepoType)
 
@@ -126,12 +126,12 @@ def _auth_config_for(registry) -> AuthConfig:
     return auth_configs[key]
 
 
-def _with_retry_delay(provider_class, delay: float):
-    # The library has no parameter for the delay, only these class constants. Their defaults equal a delay of 1 second.
+def _with_retry_backoff(provider_class):
+    # The library has no parameters for the backoff, only these class constants.
     return type(provider_class.__name__, (provider_class,), {
-        "RETRY_BACKOFF_FACTOR": provider_class.RETRY_BACKOFF_FACTOR * delay,
-        "RETRY_BACKOFF_MAX": provider_class.RETRY_BACKOFF_MAX * delay,
-        "RETRY_BACKOFF_JITTER": provider_class.RETRY_BACKOFF_JITTER * delay,
+        "RETRY_BACKOFF_FACTOR": get_artifact_download_retry_backoff("retry_backoff_factor"),
+        "RETRY_BACKOFF_MAX": get_artifact_download_retry_backoff("retry_backoff_max"),
+        "RETRY_BACKOFF_JITTER": get_artifact_download_retry_backoff("retry_backoff_jitter"),
     })
 
 
@@ -140,11 +140,10 @@ def _artifact_provider_classes() -> dict:
     from qubership_pipelines_common_library.v2.artifacts_finder.providers.maven_http import MavenHttpProvider
     from qubership_pipelines_common_library.v2.artifacts_finder.providers.nexus import NexusProvider
 
-    delay = get_artifact_download_retry_delay()
     return {
-        Provider.NEXUS: _with_retry_delay(NexusProvider, delay),
-        Provider.ARTIFACTORY: _with_retry_delay(ArtifactoryProvider, delay),
-        MAVEN_HTTP: _with_retry_delay(MavenHttpProvider, delay),
+        Provider.NEXUS: _with_retry_backoff(NexusProvider),
+        Provider.ARTIFACTORY: _with_retry_backoff(ArtifactoryProvider),
+        MAVEN_HTTP: _with_retry_backoff(MavenHttpProvider),
     }
 
 

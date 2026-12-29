@@ -1,4 +1,5 @@
 import json
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -6,7 +7,7 @@ import pytest
 from envgene.yaml.schema import get_schema
 from envgene.instance.config import (get_artifact_coordinate_source, get_artifact_download_max_connections,
                                      get_artifact_download_max_retries, get_artifact_download_request_timeout,
-                                     get_artifact_download_retry_delay, get_sbom_cache_enabled)
+                                     get_artifact_download_retry_backoff, get_sbom_cache_enabled)
 from envgene.core.enums import ArtifactCoordinateSource
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[4] / "schemas"
@@ -115,21 +116,30 @@ def test_invalid_artifact_download_max_retries_variable_is_rejected(monkeypatch,
         get_artifact_download_max_retries()
 
 
-_DELAY = (get_artifact_download_retry_delay, "retry_delay", "ARTIFACT_DOWNLOAD_RETRY_DELAY")
+def _backoff(name):
+    key = f"retry_backoff_{name}"
+    return partial(get_artifact_download_retry_backoff, key), key, f"ARTIFACT_DOWNLOAD_{key.upper()}"
+
+
+_FACTOR, _MAX, _JITTER = _backoff("factor"), _backoff("max"), _backoff("jitter")
 _TIMEOUT = (get_artifact_download_request_timeout, "request_timeout", "ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT")
 
 
 @pytest.mark.parametrize("setting, config_value, variable, expected", [
-    (_DELAY, None, None, 1),
-    (_DELAY, "0", None, 0),
-    (_DELAY, "2.5", "", 2.5),
-    (_DELAY, "2.5", "0", 0),
-    (_DELAY, None, "0.5", 0.5),
+    (_FACTOR, None, None, 0.5),
+    (_FACTOR, "2.5", "", 2.5),
+    (_FACTOR, "2.5", "0", 0),
+    (_MAX, None, None, 8),
+    (_MAX, "60", None, 60),
+    (_MAX, "60", "300", 300),
+    (_JITTER, None, None, 0.5),
+    (_JITTER, "0", None, 0),
+    (_JITTER, "0", "1.5", 1.5),
     (_TIMEOUT, None, None, 30),
     (_TIMEOUT, "60", "", 60),
     (_TIMEOUT, "60", "300", 300),
 ])
-def test_artifact_download_delay_and_timeout(tmp_path, monkeypatch, setting, config_value, variable, expected):
+def test_artifact_download_backoff_and_timeout(tmp_path, monkeypatch, setting, config_value, variable, expected):
     getter, key, env_name = setting
     monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
     if variable is not None:
@@ -142,10 +152,12 @@ def test_artifact_download_delay_and_timeout(tmp_path, monkeypatch, setting, con
 
 
 @pytest.mark.parametrize("setting, value", [
-    *((_DELAY, value) for value in ("-1", "31", '"3"', "null")),
+    *((_FACTOR, value) for value in ("-1", "31", '"3"', "null")),
+    *((_MAX, value) for value in ("-1", "301")),
+    *((_JITTER, value) for value in ("-1", "31")),
     *((_TIMEOUT, value) for value in ("0", "301", "1.5", "null")),
 ])
-def test_invalid_artifact_download_delay_and_timeout_fail_validation(tmp_path, monkeypatch, setting, value):
+def test_invalid_artifact_download_backoff_and_timeout_fail_validation(tmp_path, monkeypatch, setting, value):
     getter, key, _ = setting
     monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
     (tmp_path / "configuration").mkdir()
@@ -156,10 +168,12 @@ def test_invalid_artifact_download_delay_and_timeout_fail_validation(tmp_path, m
 
 
 @pytest.mark.parametrize("setting, value", [
-    *((_DELAY, value) for value in ("-1", "31", "nan", "many")),
+    *((_FACTOR, value) for value in ("-1", "31", "nan", "many")),
+    *((_MAX, value) for value in ("-1", "301")),
+    *((_JITTER, value) for value in ("-1", "31")),
     *((_TIMEOUT, value) for value in ("0", "301", "1.5", "many")),
 ])
-def test_invalid_artifact_download_delay_and_timeout_variables_are_rejected(monkeypatch, setting, value):
+def test_invalid_artifact_download_backoff_and_timeout_variables_are_rejected(monkeypatch, setting, value):
     getter, _, env_name = setting
     monkeypatch.setenv(env_name, value)
 

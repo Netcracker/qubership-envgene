@@ -43,7 +43,9 @@
     - [`GH_ADDITIONAL_PARAMS`](#gh_additional_params)
     - [`SAVE_ARTIFACTS_STRATEGY`](#save_artifacts_strategy)
     - [`ARTIFACT_DOWNLOAD_MAX_RETRIES`](#artifact_download_max_retries)
-    - [`ARTIFACT_DOWNLOAD_RETRY_DELAY`](#artifact_download_retry_delay)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR`](#artifact_download_retry_backoff_factor)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX`](#artifact_download_retry_backoff_max)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER`](#artifact_download_retry_backoff_jitter)
     - [`ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT`](#artifact_download_request_timeout)
     - [`TCP_CONNECTION_LIMIT`](#tcp_connection_limit)
     - [`ENVGENE_LOG_LEVEL`](#envgene_log_level)
@@ -1075,11 +1077,11 @@ See details in [Artifact resolution](/docs/features/artifact-resolution.md#retri
 
 **Example**: `0`
 
-### `ARTIFACT_DOWNLOAD_RETRY_DELAY`
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR`
 
-**Description**: Per-run override for `artifact_download.retry_delay` in `/configuration/config.yml`. Sets the delay
-before the second retry of a registry request, in seconds. Allowed values are numbers from `0` to `30`, and `0`
-disables the delays. Any other value fails the run when it reaches the first registry request.
+**Description**: Per-run override for `artifact_download.retry_backoff_factor` in `/configuration/config.yml`. Sets the
+base of the delay between retries of a registry request, in seconds.
+Allowed values are numbers from `0` to `30`. Any other value fails the run when it reaches the first registry request.
 
 See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
 
@@ -1087,7 +1089,35 @@ See details in [Artifact resolution](/docs/features/artifact-resolution.md#retri
 
 **Mandatory**: No
 
-**Example**: `5`
+**Example**: `1`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_max` in `/configuration/config.yml`. Sets the
+longest delay between retries of a registry request, in seconds. The value `0` disables the delays.
+Allowed values are numbers from `0` to `300`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `30`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_jitter` in `/configuration/config.yml`. Sets the
+upper bound of the random time added to each delay between retries of a registry request, in seconds.
+Allowed values are numbers from `0` to `30`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `0`
 
 ### `ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT`
 

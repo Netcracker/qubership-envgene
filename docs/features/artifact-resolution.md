@@ -73,12 +73,20 @@ one request. The default is 3, and 0 disables retries. The
 [`ARTIFACT_DOWNLOAD_MAX_RETRIES`](/docs/instance-pipeline-parameters.md#artifact_download_max_retries) CI/CD variable
 overrides it for one run.
 
-`artifact_download.retry_delay` sets the delay before the second retry, in seconds. The first retry is immediate, and
-each delay after the second retry is twice as long as the previous one. With the default of 1, the delays are about 1,
-2, 4, and 8 seconds: a request that keeps failing with an error response takes about 3 seconds longer with 3 retries
-and about 16 seconds longer with 5. The value 0 disables the delays. A `Retry-After` header in the response replaces
-the delay. The [`ARTIFACT_DOWNLOAD_RETRY_DELAY`](/docs/instance-pipeline-parameters.md#artifact_download_retry_delay)
-CI/CD variable overrides the setting for one run.
+The first retry is immediate. The delay before each next retry is
+`min(retry_backoff_max, retry_backoff_factor * 2^(N-1) + random(0, retry_backoff_jitter))` seconds, where `N` is the
+number of the retry. Each parameter is set in `artifact_download` and has a CI/CD variable that overrides it for one
+run:
+
+| Parameter | Default | CI/CD variable |
+| --- | --- | --- |
+| `retry_backoff_factor` | 0.5 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_factor) |
+| `retry_backoff_max` | 8 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_max) |
+| `retry_backoff_jitter` | 0.5 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_jitter) |
+
+With the defaults, the delays are about 1, 2, 4, and 8 seconds: a request that keeps failing with an error response
+takes about 3 seconds longer with 3 retries and about 16 seconds longer with 5. A `Retry-After` header in the response
+replaces the delay.
 
 `artifact_download.request_timeout` sets how long one attempt waits for a connection or for the next data, in seconds.
 The default is 30. The

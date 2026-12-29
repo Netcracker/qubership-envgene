@@ -12,9 +12,12 @@ REGDEF_V2_VERSION = "2.0"
 ARTIFACT_DOWNLOAD_MAX_RETRIES_ENV = "ARTIFACT_DOWNLOAD_MAX_RETRIES"
 DEFAULT_ARTIFACT_DOWNLOAD_MAX_RETRIES = 3
 ARTIFACT_DOWNLOAD_MAX_RETRIES_LIMIT = 5
-ARTIFACT_DOWNLOAD_RETRY_DELAY_ENV = "ARTIFACT_DOWNLOAD_RETRY_DELAY"
-DEFAULT_ARTIFACT_DOWNLOAD_RETRY_DELAY = 1
-ARTIFACT_DOWNLOAD_RETRY_DELAY_LIMIT = 30
+# config.yml key: (variable, default, maximum). The defaults are those of qubership-pipelines-common-library.
+ARTIFACT_DOWNLOAD_RETRY_BACKOFF = {
+    "retry_backoff_factor": ("ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR", 0.5, 30),
+    "retry_backoff_max": ("ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX", 8, 300),
+    "retry_backoff_jitter": ("ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER", 0.5, 30),
+}
 ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT_ENV = "ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT"
 DEFAULT_ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT = 30
 ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT_LIMIT = 300
@@ -69,19 +72,18 @@ def get_artifact_download_max_retries() -> int:
                                                                       DEFAULT_ARTIFACT_DOWNLOAD_MAX_RETRIES)
 
 
-def get_artifact_download_retry_delay() -> float:
-    env_override = getenv(ARTIFACT_DOWNLOAD_RETRY_DELAY_ENV)
+def get_artifact_download_retry_backoff(key: str) -> float:
+    env_name, default, limit = ARTIFACT_DOWNLOAD_RETRY_BACKOFF[key]
+    env_override = getenv(env_name)
     if env_override:
         try:
-            delay = float(env_override)
+            value = float(env_override)
         except ValueError:
-            delay = -1
-        if not 0 <= delay <= ARTIFACT_DOWNLOAD_RETRY_DELAY_LIMIT:
-            raise ValueError(f"{ARTIFACT_DOWNLOAD_RETRY_DELAY_ENV} must be a number from 0 to "
-                             f"{ARTIFACT_DOWNLOAD_RETRY_DELAY_LIMIT}, got '{env_override}'")
-        return delay
-    return get_envgene_config_yaml().get("artifact_download", {}).get("retry_delay",
-                                                                      DEFAULT_ARTIFACT_DOWNLOAD_RETRY_DELAY)
+            value = -1
+        if not 0 <= value <= limit:
+            raise ValueError(f"{env_name} must be a number from 0 to {limit}, got '{env_override}'")
+        return value
+    return get_envgene_config_yaml().get("artifact_download", {}).get(key, default)
 
 
 def get_artifact_download_request_timeout() -> int:

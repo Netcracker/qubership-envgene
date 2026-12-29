@@ -72,16 +72,40 @@
             3
           ]
         },
-        "retry_delay": {
+        "retry_backoff_factor": {
           "type": "number",
-          "title": "Retry Delay",
-          "description": "Seconds to wait before the second retry of a registry request. The first retry is immediate, and each next delay is twice as long. 0 disables the delays. Overridable per run by the ARTIFACT_DOWNLOAD_RETRY_DELAY CI/CD variable.",
+          "title": "Retry Backoff Factor",
+          "description": "Base of the delay between retries, in seconds. The delay before retry N is factor * 2^(N-1). The first retry is immediate. Overridable per run by the ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR CI/CD variable.",
           "minimum": 0,
           "maximum": 30,
-          "default": 1,
+          "default": 0.5,
           "examples": [
             0.5,
-            5
+            1
+          ]
+        },
+        "retry_backoff_max": {
+          "type": "number",
+          "title": "Retry Backoff Maximum",
+          "description": "Longest delay between retries, in seconds. 0 disables the delays. Overridable per run by the ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX CI/CD variable.",
+          "minimum": 0,
+          "maximum": 300,
+          "default": 8,
+          "examples": [
+            8,
+            30
+          ]
+        },
+        "retry_backoff_jitter": {
+          "type": "number",
+          "title": "Retry Backoff Jitter",
+          "description": "Upper bound of the random time added to each delay between retries, in seconds. Overridable per run by the ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER CI/CD variable.",
+          "minimum": 0,
+          "maximum": 30,
+          "default": 0.5,
+          "examples": [
+            0.5,
+            0
           ]
         },
         "request_timeout": {

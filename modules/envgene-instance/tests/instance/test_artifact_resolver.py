@@ -1309,13 +1309,19 @@ def test_zero_max_retries_disables_retries(flaky_registry, tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("kind", _RETRYING_REGISTRIES)
-@pytest.mark.parametrize("delay, expected", [(None, [0, 1, 2, 4, 8]), ("3", [0, 3, 6, 12, 24]), ("0", [0] * 5)])
-def test_retry_delay_and_timeout_reach_the_provider(monkeypatch, kind, delay, expected):
-    if delay is not None:
-        monkeypatch.setenv("ARTIFACT_DOWNLOAD_RETRY_DELAY", delay)
+@pytest.mark.parametrize("backoff, expected", [
+    ({}, [0, 1.5, 2.5, 4.5, 8]),
+    ({"FACTOR": "3"}, [0, 6.5, 8, 8, 8]),
+    ({"FACTOR": "3", "MAX": "20", "JITTER": "0"}, [0, 6, 12, 20, 20]),
+    ({"JITTER": "2"}, [0, 3, 4, 6, 8]),
+    ({"MAX": "0"}, [0] * 5),
+])
+def test_retry_backoff_and_timeout_reach_the_provider(monkeypatch, kind, backoff, expected):
+    for name, value in backoff.items():
+        monkeypatch.setenv(f"ARTIFACT_DOWNLOAD_RETRY_BACKOFF_{name}", value)
     monkeypatch.setenv("ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT", "60")
     monkeypatch.setenv("ARTIFACT_DOWNLOAD_MAX_RETRIES", "5")
-    monkeypatch.setattr("random.random", lambda: 0)
+    monkeypatch.setattr("random.random", lambda: 1)
 
     provider = build_provider(_flaky_application(kind, "http://127.0.0.1:1").registry)
     retry = provider.get_session().get_adapter("http://127.0.0.1:1").max_retries
