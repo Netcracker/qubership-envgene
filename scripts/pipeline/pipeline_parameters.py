@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from envgene.common.env import to_bool
 from envgene.common.logging import logger
 from envgene.files.ops import writeToFile
-from regdefv2_adapter.regdefv2_adapter import REGDEFS_DIRNAME
+from envgene.instance.config import APPDEFS_DIRNAME, REGDEFS_DIRNAME, definition_dirs
 from envgene.instance.deploy_plan import EnvgeneDeployPlan
 from envgene.instance.effective_set import GenerationMode, PartialMergeMode, resolve_es_generation_mode
 from envgene.instance.sd import calculate_merge_mode
@@ -41,9 +41,6 @@ class PipelineParametersHandler(BaseModel):
     deploy_plan_delta: EnvgeneDeployPlan = Field(default_factory=lambda: EnvgeneDeployPlan(entities=[]))
     work_dir: Path = Field(default_factory=lambda: Path(getenv('CI_PROJECT_DIR')))
     dotenv_path: Path = Field(default_factory=lambda: Path(f"{getenv('CI_PROJECT_DIR')}/envgene-vars.env"))
-    committed_regdefs_dir: Path = Field(
-        default_factory=lambda: Path(getenv('CI_PROJECT_DIR')) / REGDEFS_DIRNAME.lower()
-    )
     # for reg defs v2 calculated from cloud e2e params
     transient_regdefs_dir: Optional[Path] = None
     rendered_regdef_names: list[str] = Field(default_factory=list)
@@ -56,7 +53,7 @@ class PipelineParametersHandler(BaseModel):
 
 
     @staticmethod
-    def build_params() -> dict: 
+    def build_params() -> dict:
         full_env_name = getenv("ENV_NAMES")
 
         params = {
@@ -139,6 +136,11 @@ class PipelineParametersHandler(BaseModel):
             'CLUSTER_NAME': cluster_name,
             'ENVIRONMENT_NAME': env_name,
         }
+
+        appregdef_dirs = definition_dirs(getenv('CI_PROJECT_DIR'), full_env_name)
+        os.environ['LOCAL_APPDEFS_PATH'] = str(appregdef_dirs[APPDEFS_DIRNAME])
+        os.environ['LOCAL_REGDEFS_PATH'] = str(appregdef_dirs[REGDEFS_DIRNAME])
+
         internal_params.update({name: value for name in JOB_ENV_EXPORTS if (value := getenv(name))})
         for k, v in internal_params.items():
             os.environ[k] = v

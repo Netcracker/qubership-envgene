@@ -1,14 +1,17 @@
 """EnvGene config values: regdef schemas, artifact size limits, save artifacts strategy, SBOM retention."""
 from os import getenv
+from pathlib import Path
 
 from envgene.yaml.config import get_envgene_config_yaml
 from envgene.core.constants import CI_JOB_ARTIFACT_MAX_SIZE_MB, SBOM_RETENTION_MAX_SIZE_MB
-from envgene.core.enums import ArtifactCoordinateSource, SaveArtifactsStrategy
+from envgene.core.enums import AppRegDefsPlacement, ArtifactCoordinateSource, SaveArtifactsStrategy
 from envgene.yaml.io import openYaml
 from envgene.yaml.schema import validate_yaml_by_scheme_or_fail
 
 
 REGDEF_V2_VERSION = "2.0"
+APPDEFS_DIRNAME = "AppDefs"
+REGDEFS_DIRNAME = "RegDefs"
 
 
 def get_regdef_schema_name_for_content(content: dict) -> str:
@@ -41,6 +44,52 @@ def get_save_artifacts_strategy() -> SaveArtifactsStrategy:
 
 def get_artifact_coordinate_source() -> ArtifactCoordinateSource:
     return ArtifactCoordinateSource(get_envgene_config_yaml().get("artifact_coordinate_source", "auto"))
+
+
+def get_app_reg_defs_placement() -> AppRegDefsPlacement:
+    return AppRegDefsPlacement.parse(get_envgene_config_yaml().get("app_reg_defs_placement", "root"))
+
+
+def _get_env_dir(base_dir: str | Path, full_env_name: str | Path) -> Path:
+    return Path(base_dir) / "environments" / full_env_name
+
+
+def definition_write_dirs(base_dir: str | Path, full_env_name: str | Path,
+                          placement: AppRegDefsPlacement | None = None) -> dict[str, list[Path]]:
+    placement = placement or get_app_reg_defs_placement()
+    dirs: dict[str, list[Path]] = {APPDEFS_DIRNAME: [], REGDEFS_DIRNAME: []}
+    if placement.writes_root:
+        dirs[APPDEFS_DIRNAME].append(Path(base_dir) / "appdefs")
+        dirs[REGDEFS_DIRNAME].append(Path(base_dir) / "regdefs")
+    if placement.writes_env:
+        env_dir = _get_env_dir(base_dir, full_env_name)
+        dirs[APPDEFS_DIRNAME].append(env_dir / APPDEFS_DIRNAME)
+        dirs[REGDEFS_DIRNAME].append(env_dir / REGDEFS_DIRNAME)
+    return dirs
+
+
+def definition_dirs(base_dir: str | Path, full_env_name: str | Path,
+                    placement: AppRegDefsPlacement | None = None) -> dict[str, Path]:
+    placement = placement or get_app_reg_defs_placement()
+    if placement is AppRegDefsPlacement.ROOT:
+        return {
+            APPDEFS_DIRNAME: Path(base_dir) / "appdefs",
+            REGDEFS_DIRNAME: Path(base_dir) / "regdefs",
+        }
+    env_dir = _get_env_dir(base_dir, full_env_name)
+    return {
+        APPDEFS_DIRNAME: env_dir / APPDEFS_DIRNAME,
+        REGDEFS_DIRNAME: env_dir / REGDEFS_DIRNAME,
+    }
+
+
+def appregdef_lookup_dirs(base_dir: str | Path, full_env_name: str | Path) -> dict[str, list[Path]]:
+    env_dir = _get_env_dir(base_dir, full_env_name)
+    base_path = Path(base_dir)
+    return {
+        APPDEFS_DIRNAME: [base_path / "appdefs", env_dir / APPDEFS_DIRNAME],
+        REGDEFS_DIRNAME: [base_path / "regdefs", env_dir / REGDEFS_DIRNAME],
+    }
 
 
 def get_sbom_cache_enabled() -> bool:

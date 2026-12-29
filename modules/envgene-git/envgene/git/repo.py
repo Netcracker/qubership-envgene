@@ -247,9 +247,9 @@ class GitRepoManager:
         except GitCommandError as e:
             status = self.repo.git.status("--porcelain=v1")
             unmerged_codes = {"UU", "AA", "DD", "AU", "UA", "UD", "DU"}
-            has_unresolved_conflicts = any(line[:2] in unmerged_codes for line in status.splitlines())
+            unmerged_paths = [line[3:].strip() for line in status.splitlines() if line[:2] in unmerged_codes]
 
-            if not has_unresolved_conflicts and not self._has_staged_changes():
+            if not unmerged_paths and not self._has_staged_changes():
                 logger.info(
                     f"Cherry-pick of {snapshot_sha} is empty after conflict resolution "
                     f"(changes already present on {self.ctx.ref_name}); skipping commit, nothing to push."
@@ -258,6 +258,11 @@ class GitRepoManager:
                 return
 
             self.repo.git.cherry_pick("--abort", with_exceptions=False)
+            if unmerged_paths:
+                colliding = ", ".join(sorted(set(unmerged_paths)))
+                raise RuntimeError(
+                    f"Cherry-pick of {snapshot_sha} onto {self.ctx.ref_name} collided on: {colliding}"
+                ) from e
             raise RuntimeError(f"Cherry-pick failed on {snapshot_sha}: {e}") from e
         except Exception as e:
             self.repo.git.cherry_pick("--abort", with_exceptions=False)

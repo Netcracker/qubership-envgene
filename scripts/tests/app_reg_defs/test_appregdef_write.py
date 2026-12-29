@@ -103,3 +103,69 @@ class TestWriteAppRegDefs:
         write_app_reg_defs(self.base_dir, RENDERED_DEFS, self.env_dir, "root")
 
         assert not stale.exists()
+
+    def test_env_mode_writes_to_env_only(self):
+        write_app_reg_defs(self.base_dir, RENDERED_DEFS, self.env_dir, "env")
+
+        assert (self.env_dir / "AppDefs" / "file.yml").exists()
+        assert (self.env_dir / "RegDefs" / "file.yml").exists()
+        assert not (self.base_dir / "appdefs").exists()
+        assert not (self.base_dir / "regdefs").exists()
+
+    def test_env_mode_removes_whole_root_dirs(self):
+        other_env_def = self.base_dir / "appdefs" / "other-env-app.yml"
+        other_env_def.parent.mkdir(parents=True)
+        other_env_def.write_text("stale")
+        (self.base_dir / "appdefs" / "file.yml").write_text("stale")
+        other_regdef = self.base_dir / "regdefs" / "other-env-registry.yml"
+        other_regdef.parent.mkdir(parents=True)
+        other_regdef.write_text("stale")
+
+        write_app_reg_defs(self.base_dir, RENDERED_DEFS, self.env_dir, "env")
+
+        assert not (self.base_dir / "appdefs").exists()
+        assert not (self.base_dir / "regdefs").exists()
+        assert (self.env_dir / "AppDefs" / "file.yml").exists()
+        assert (self.env_dir / "RegDefs" / "file.yml").exists()
+
+    def test_dual_mode_preserves_root_files_and_rebuilds_env_dir(self):
+        root_file = self.base_dir / "appdefs" / "root-only.yml"
+        root_file.parent.mkdir(parents=True)
+        root_file.write_text("root")
+        stale = self.env_dir / "AppDefs"
+        stale.mkdir(parents=True)
+        (stale / "old.yaml").write_text("stale")
+
+        write_app_reg_defs(self.base_dir, RENDERED_DEFS, self.env_dir, "dual")
+
+        assert root_file.exists()
+        assert not (stale / "old.yaml").exists()
+        assert (stale / "file.yml").exists()
+
+    def test_repeated_run_is_idempotent_in_every_mode(self, tmp_path):
+        for mode in ("root", "env", "dual"):
+            base_dir = tmp_path / mode / "base"
+            env_dir = tmp_path / mode / "env"
+
+            write_app_reg_defs(base_dir, RENDERED_DEFS, env_dir, mode)
+            first_run = sorted(str(path.relative_to(tmp_path / mode)) for path in (tmp_path / mode).rglob("*"))
+            write_app_reg_defs(base_dir, RENDERED_DEFS, env_dir, mode)
+            second_run = sorted(str(path.relative_to(tmp_path / mode)) for path in (tmp_path / mode).rglob("*"))
+
+            assert second_run == first_run
+
+    def test_root_mode_keeps_rendering_of_last_environment_for_a_shared_definition(self, tmp_path):
+        env_a = tmp_path / "env-a"
+        env_b = tmp_path / "env-b"
+        rendered_for_a = {"AppDefs": {"common-app": {**RENDERED_DEFS["AppDefs"]["file"], "name": "common-app",
+                                                       "artifactId": "artifact-a"}}, "RegDefs": {}}
+        rendered_for_b = {"AppDefs": {"common-app": {**RENDERED_DEFS["AppDefs"]["file"], "name": "common-app",
+                                                       "artifactId": "artifact-b"}}, "RegDefs": {}}
+
+        write_app_reg_defs(self.base_dir, rendered_for_a, env_a, "root")
+        assert "artifact-a" in (self.base_dir / "appdefs" / "common-app.yml").read_text()
+
+        write_app_reg_defs(self.base_dir, rendered_for_b, env_b, "root")
+        assert "artifact-b" in (self.base_dir / "appdefs" / "common-app.yml").read_text()
+        assert not (env_a / "AppDefs").exists()
+        assert not (env_b / "AppDefs").exists()

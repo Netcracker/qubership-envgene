@@ -40,6 +40,7 @@ def _entity_dir(workspace, entity: str, scope: str) -> "Path":
 
 
 @given(parsers.parse('environment is "{cluster}/{env}"'))
+@when(parsers.parse('environment is "{cluster}/{env}"'))
 def set_environment(workspace, cluster, env):
     """Override default cluster/env names for this scenario."""
     workspace.cluster_name = cluster

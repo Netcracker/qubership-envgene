@@ -1,10 +1,13 @@
 import os
 import shutil
+import subprocess
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
 from git import GitCommandError, Repo
 
+from envgene.common.retry import RetryPolicy
 from envgene.core.enums import PipelineType
 from envgene.git.repo import GitContext, GitRepoManager
 
@@ -292,3 +295,73 @@ class TestSparseCheckoutCleanKeepsMetricsState:
         manager.repo = Repo.init(tmp_path)
         excludes = manager._metrics_collector_clean_excludes()
         assert excludes == ["-e", "/.metrics-collector-trace-id", "-e", "/.metrics-collector-client/"]
+
+
+class TestRootDefinitionCollision:
+    NO_RETRY = RetryPolicy(
+        limit=1,
+        backoff_duration=timedelta(0),
+        backoff_factor=1,
+        backoff_max_duration=timedelta(0),
+    )
+
+    @staticmethod
+    def _git(cwd, *args):
+        return subprocess.run(
+            ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    @pytest.fixture
+    def repo_with_remote(self, tmp_path, monkeypatch):
+        remote = tmp_path / "remote.git"
+        repo_dir = tmp_path / "repo"
+        self._git(tmp_path, "init", "--bare", "-b", "main", str(remote))
+        self._git(tmp_path, "init", "-b", "main", str(repo_dir))
+        self._git(repo_dir, "config", "user.email", "a@b.c")
+        self._git(repo_dir, "config", "user.name", "t")
+        (repo_dir / "README").write_text("base\n")
+        self._git(repo_dir, "add", "-A")
+        self._git(repo_dir, "commit", "-m", "base")
+        self._git(repo_dir, "remote", "add", "origin", str(remote))
+        self._git(repo_dir, "push", "-u", "origin", "main")
+        base_sha = self._git(repo_dir, "rev-parse", "HEAD")
+        monkeypatch.delenv("IS_LOCAL_DEV_TEST_ENVGENE", raising=False)
+        return repo_dir, remote, base_sha
+
+    def _manager(self, repo_dir, remote, monkeypatch):
+        monkeypatch.setattr(GitContext, "from_env", staticmethod(lambda: make_context()))
+        manager = GitRepoManager(repo_dir, sbom_cache_enabled=False)
+        monkeypatch.setattr(manager, "_resolve_remote_url", lambda: str(remote))
+        return manager
+
+    def _snapshot_commit(self, repo_dir, base_sha, content):
+        repo = Repo(repo_dir)
+        repo.git.checkout("--force", "--detach", base_sha)
+        common_app = repo_dir / "appdefs" / "common-app.yml"
+        common_app.parent.mkdir(parents=True, exist_ok=True)
+        common_app.write_text(content)
+        repo.git.add("--all", "--", "appdefs")
+        return repo.git.commit_tree(
+            repo.git.write_tree(), "-p", base_sha, "-m", f"snapshot {content.strip()}"
+        ).strip()
+
+    def test_divergent_root_definition_collision_fails_the_second_run(self, repo_with_remote, monkeypatch):
+        repo_dir, remote, base_sha = repo_with_remote
+        first = self._snapshot_commit(repo_dir, base_sha, "rendered by env-a\n")
+        second = self._snapshot_commit(repo_dir, base_sha, "rendered by env-b\n")
+
+        self._manager(repo_dir, remote, monkeypatch).retry_cherry_pick_and_push(first, retry_policy=self.NO_RETRY)
+        with pytest.raises(RuntimeError, match="appdefs/common-app.yml"):
+            self._manager(repo_dir, remote, monkeypatch).retry_cherry_pick_and_push(second, retry_policy=self.NO_RETRY)
+
+        assert self._git(remote, "show", "main:appdefs/common-app.yml") == "rendered by env-a"
+
+    def test_identical_root_definitions_do_not_fail_the_second_run(self, repo_with_remote, monkeypatch):
+        repo_dir, remote, base_sha = repo_with_remote
+        first = self._snapshot_commit(repo_dir, base_sha, "rendered identically\n")
+        second = self._snapshot_commit(repo_dir, base_sha, "rendered identically\n")
+
+        self._manager(repo_dir, remote, monkeypatch).retry_cherry_pick_and_push(first, retry_policy=self.NO_RETRY)
+        self._manager(repo_dir, remote, monkeypatch).retry_cherry_pick_and_push(second, retry_policy=self.NO_RETRY)
+
+        assert self._git(remote, "show", "main:appdefs/common-app.yml") == "rendered identically"
