@@ -175,7 +175,7 @@
             "required": ["provider", "authMethod"]
           },
           "then": {
-            "required": ["awsRegion"]
+            "required": ["awsRegion", "awsDomain"]
           }
         },
         {

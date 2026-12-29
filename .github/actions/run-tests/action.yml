@@ -50,7 +50,6 @@ runs:
           -e "modules/envgene-crypto[dev]" \
           -e "modules/envgene-creds[dev]" \
           -e "modules/envgene-instance[dev]" \
-          -e "modules/artifact-searcher[dev]" \
           -e "modules/external-cred-provision" \
           -e "modules/dpg" \
           -e "modules/sbom_generator[dev]"
@@ -129,13 +128,6 @@ runs:
         cd modules/envgene-instance
         pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../junit_envgene_instance.xml tests
         cd ../..
-
-    - name: ARTIFACT SEARCHER test
-      shell: bash
-      run: |
-        cd modules/artifact-searcher/artifact_searcher
-        pytest --capture=no -W ignore::DeprecationWarning --junitxml=../../../junit_artifact_searcher.xml
-        cd ../../..
 
     - name: EXTERNAL CRED PROVISION test
       shell: bash

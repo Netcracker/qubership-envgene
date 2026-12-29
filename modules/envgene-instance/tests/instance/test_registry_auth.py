@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from artifact_searcher.auth_resolver import resolve_v2_auth_headers
-from artifact_searcher.utils.models import AuthConfig, Provider, RegistryV2, MavenConfigV2
+from envgene.instance.registry_auth import resolve_v2_auth_headers
+from envgene.instance.registry_models import AuthConfig, Provider, RegistryV2, MavenConfigV2
 
 
 @pytest.fixture

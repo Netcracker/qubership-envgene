@@ -42,6 +42,13 @@
     - [`CRED_ROTATION_FORCE`](#cred_rotation_force)
     - [`GH_ADDITIONAL_PARAMS`](#gh_additional_params)
     - [`SAVE_ARTIFACTS_STRATEGY`](#save_artifacts_strategy)
+    - [`ARTIFACT_DOWNLOAD_MAX_RETRIES`](#artifact_download_max_retries)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR`](#artifact_download_retry_backoff_factor)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX`](#artifact_download_retry_backoff_max)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER`](#artifact_download_retry_backoff_jitter)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE`](#artifact_download_retry_backoff_scale)
+    - [`ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT`](#artifact_download_request_timeout)
+    - [`TCP_CONNECTION_LIMIT`](#tcp_connection_limit)
     - [`ENVGENE_LOG_LEVEL`](#envgene_log_level)
     - [`DOBP_METRICS_COLLECTOR_URL`](#dobp_metrics_collector_url)
     - [`METRICS_COLLECTOR_SSL_VERIFY`](#metrics_collector_ssl_verify)
@@ -1056,6 +1063,104 @@ See details in [Troubleshooting artifacts](/docs/features/troubleshooting-artifa
 **Mandatory**: No
 
 **Example**: `ALWAYS`
+
+### `ARTIFACT_DOWNLOAD_MAX_RETRIES`
+
+**Description**: Per-run override for `artifact_download.max_retries` in `/configuration/config.yml`. Sets how many
+times a registry request is repeated after a transient error. Allowed values are integers from `0` to `5`, and `0`
+disables retries. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `0`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_factor` in `/configuration/config.yml`. Sets the
+base of the delay between retries of a registry request, in seconds.
+Allowed values are numbers from `0` to `30`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `1`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_max` in `/configuration/config.yml`. Sets the
+longest delay between retries of a registry request, in seconds. The value `0` disables the delays.
+Allowed values are numbers from `0` to `300`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `30`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_jitter` in `/configuration/config.yml`. Sets the
+upper bound of the random time added to each delay between retries of a registry request, in seconds.
+Allowed values are numbers from `0` to `30`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `0`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_scale` in `/configuration/config.yml`. Sets the
+multiplier of the backoff factor, maximum and jitter. The value `0` disables the delays.
+Allowed values are numbers from `0` to `10`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `2`
+
+### `ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT`
+
+**Description**: Per-run override for `artifact_download.request_timeout` in `/configuration/config.yml`. Sets how
+long a registry request waits for a connection or for the next data, in seconds. Allowed values are integers from `1`
+to `300`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `60`
+
+### `TCP_CONNECTION_LIMIT`
+
+**Description**: Per-run override for `artifact_download.max_connections` in `/configuration/config.yml`. Sets how
+many Deployment Descriptors or application charts are downloaded at once. The value is a positive integer. Any other
+value fails the run when the download starts.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#parallel-downloads)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `8`
 
 ### `ENVGENE_LOG_LEVEL`
 

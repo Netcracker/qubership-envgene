@@ -45,6 +45,11 @@ if not logger.hasHandlers():
     handler.setFormatter(CustomFormatter())
     logger.addHandler(handler)
 
+_library_trace_logger = logging.getLogger("qubership_pipelines_common_library.http")
+_library_trace_logger.propagate = False
+_library_trace_logger.setLevel(log_level)
+_library_trace_logger.handlers = logger.handlers
+
 _SECTION_ID_INVALID_CHARS = re.compile(r"[^a-zA-Z0-9_.-]")
 
 

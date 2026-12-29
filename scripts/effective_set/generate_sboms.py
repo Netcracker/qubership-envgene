@@ -33,6 +33,9 @@ def generate_sboms(ctx: PipelineParametersHandler) -> None:
         resolved_dd_artifacts = resolve_dd_artifacts([app.version for app in snapshot_apps], ctx=ctx)
         resolved_versions = {}
         for app, artifact in zip(snapshot_apps, resolved_dd_artifacts):
+            if not artifact.source.resolved_version:
+                logger.warning(f'Snapshot version of {app.version} was not resolved, keeping it as requested')
+                continue
             app_name = app.version.split(':', 1)[0]
             resolved_versions[app.version] = f'{app_name}:{artifact.source.resolved_version}'
 

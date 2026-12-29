@@ -2,9 +2,9 @@ import base64
 import json
 from typing import Optional
 
-from artifact_searcher.utils.models import AuthConfig, Provider, RegistryV2
 from envgene.common.logging import logger
 from envgene.creds.macros import get_cred_data
+from envgene.instance.registry_models import AuthConfig, Provider, RegistryV2
 
 AUTH_METHOD_USER_PASS = "user_pass"
 AUTH_METHOD_SECRET = "secret"

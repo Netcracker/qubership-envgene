@@ -415,6 +415,45 @@ artifact_definitions_discovery_mode: enum [`auto`, `true`, `false`]
 # See /docs/features/sbom-generation.md#handling-dd-after-delivery for the canonical behavioral
 # description
 artifact_coordinate_source: enum [`auto`, `regdef`]
+# Optional
+# Artifact download configuration
+artifact_download:
+  # Optional. Default value - `3`. Allowed values - from `0` to `5`
+  # How many times a registry request is repeated after a transient error
+  # `0` - retries are disabled
+  # Overridden per run by the `ARTIFACT_DOWNLOAD_MAX_RETRIES` CI/CD variable
+  # See /docs/features/artifact-resolution.md#retries for the behavioral description
+  max_retries: integer
+  # Optional. Default value - `0.5`. Allowed values - from `0` to `30`
+  # Base of the delay, in seconds: the delay before retry N is `factor * 2^(N-1)`, the first retry is immediate
+  # Overridden per run by the `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR` CI/CD variable
+  # See /docs/features/artifact-resolution.md#retries for the behavioral description
+  retry_backoff_factor: number
+  # Optional. Default value - `8`. Allowed values - from `0` to `300`
+  # Longest delay between retries, in seconds. `0` - the delays are disabled
+  # Overridden per run by the `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX` CI/CD variable
+  # See /docs/features/artifact-resolution.md#retries for the behavioral description
+  retry_backoff_max: number
+  # Optional. Default value - `0.5`. Allowed values - from `0` to `30`
+  # Upper bound of the random time added to each delay, in seconds
+  # Overridden per run by the `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER` CI/CD variable
+  # See /docs/features/artifact-resolution.md#retries for the behavioral description
+  retry_backoff_jitter: number
+  # Optional. Default value - `1`. Allowed values - from `0` to `10`
+  # Multiplier of `retry_backoff_factor`, `retry_backoff_max` and `retry_backoff_jitter`. `0` - the delays are disabled
+  # Overridden per run by the `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE` CI/CD variable
+  # See /docs/features/artifact-resolution.md#retries for the behavioral description
+  retry_backoff_scale: number
+  # Optional. Default value - `30`. Allowed values - from `1` to `300`
+  # Seconds to wait for a registry to accept a connection or to send the next data
+  # Overridden per run by the `ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT` CI/CD variable
+  # See /docs/features/artifact-resolution.md#retries for the behavioral description
+  request_timeout: integer
+  # Optional. Default value - `3`. Minimum value - `1`
+  # How many Deployment Descriptors or application charts are downloaded at once
+  # Overridden per run by the `TCP_CONNECTION_LIMIT` CI/CD variable
+  # See /docs/features/artifact-resolution.md#parallel-downloads for the behavioral description
+  max_connections: integer
 # Optional. Default value - `dual`
 # Controls where rendered Application and Registry Definitions are written
 # `dual` - written to both `/appdefs/`, `/regdefs/` AND per-environment compatibility folders

@@ -45,7 +45,6 @@ The Instance pipeline has two jobs (`docs/envgene-pipelines.md`). `env-prepare` 
 | `modules/envgene-*/` | The `envgene` package, split into distributions — see [Python module layout](#python-module-layout) |
 | `modules/dpg/` | `deploy-plan-generator` pip package, package `dpg`, console script `dpg` — computes the deployment plan; used by `scripts/deployment_plan/` and `scripts/bg_manage/`; `src`-layout |
 | `modules/sbom_generator/` | `sbom_generator` pip package — generates the application SBOMs from the DD and the application chart; used by `scripts/effective_set/` |
-| `modules/artifact-searcher/` | `artifact_searcher` pip package — async Maven artifact URL resolver (multi-cloud auth) |
 | `modules/external-cred-provision/` | `external-cred-provision` pip package — provisions external credentials into secret stores; `src`-layout, console script `external-cred-provision` |
 | `supplementary-tools/envgene-linter/` | `qubership-envgene-linter` package, kept apart from the pipeline modules |
 | `build_effective_set_generator/` | Java/Maven multi-module project (Quarkus CLI) — the Effective Set generator engine, invoked from `scripts/effective_set/` via `scripts/utils/run_effective_set_cli.sh` |
@@ -75,6 +74,10 @@ root `.importlinter`. Code imports from `envgene.*` by the full module name.
 All local distributions are installed with one `pip install` command, because the internal dependencies
 (`envgene-common`) have no version and must resolve to the local directories, not to a package index. Editable
 installs use `--config-settings editable_mode=compat`, so the namespace package resolves across distributions.
+
+`modules/envgene-instance` (`envgene.instance`) holds the instance-repository objects and the Maven artifact
+resolution: `artifact_resolver.py`, `registry_auth.py` and `registry_models.py` resolve and download artifacts
+through `qubership-pipelines-common-library`.
 
 Every directory under `modules/` is an ordinary pip package (`pyproject.toml` + `[build-system]`), installed editable
 in dev/CI and plain in the Docker image. Only `modules/external-cred-provision` is published
@@ -117,7 +120,7 @@ When a word has several meanings, check its senses in the glossary: @docs/glossa
 
 Each module keeps its own `AGENTS.md` with the rules for that module. It loads when you work in the module: `scripts/`,
 `scripts/creds_rotation/`, `modules/envgene-common/`, `modules/envgene-git/`, `modules/envgene-yaml/`,
-`modules/envgene-api/`, `modules/artifact-searcher/`, `schemas/`, `build_envgene/`, `build_effective_set_generator/`.
+`modules/envgene-api/`, `schemas/`, `build_envgene/`, `build_effective_set_generator/`.
 
 ## Architecture: boundaries and invariants
 
@@ -220,12 +223,11 @@ CI does the same in `.github/actions/run-tests/action.yml`, and the two change t
 pip install --config-settings editable_mode=compat \
   -e "modules/envgene-common[dev]" -e "modules/envgene-git[dev]" -e "modules/envgene-yaml[dev]" \
   -e "modules/envgene-api[dev]" -e "modules/envgene-models[dev]" -e "modules/envgene-crypto[dev]" \
-  -e "modules/envgene-creds[dev]" -e "modules/envgene-instance[dev]" -e "modules/artifact-searcher[dev]" \
+  -e "modules/envgene-creds[dev]" -e "modules/envgene-instance[dev]" \
   -e "modules/external-cred-provision" -e "modules/dpg" -e "modules/sbom_generator[dev]"
 for m in common git yaml api models crypto creds instance; do
   (cd "modules/envgene-$m" && python -m pytest tests)
 done
-(cd modules/artifact-searcher/artifact_searcher && python -m pytest)
 (cd modules/external-cred-provision && python -m pytest)
 (cd modules/sbom_generator && python -m pytest)
 ```
