@@ -47,7 +47,7 @@ Flow:
 ```text
 1.1 preprocess -> (1.2 get_passport, 1.3 credential_rotation, 1.6 env_inventory_generation, 1.8 set_template_version - if requested)
               -> 1.9 process_env_template -> 1.10 appregdef_render -> 1.11 deploy_postfix_namespace_map
-              -> 1.13 generate_deployment_plan -> 1.14 env_build -> 1.15 generate_effective_set
+              -> reconcile_deploy_plan -> 1.13 generate_deployment_plan -> 1.14 env_build -> 1.15 generate_effective_set
               -> 1.16 git_commit -> 1.17 generate_argocd_repo -> 1.20 postprocess
               -> [job 2] sync
 ```
@@ -60,8 +60,9 @@ OPERATION_TYPE: DEPLOY
 APPLICATION_VERSIONS: <SD or application versions>
 ```
 
-Actions: `generate_deployment_plan` builds the delta from `APPLICATION_VERSIONS` and merges it onto the
-repository full plan. `env_build` renders the env instance. `generate_effective_set` produces all contexts.
+Actions: `reconcile_deploy_plan` drops the entries of removed and renamed namespaces from the repository full plan.
+`generate_deployment_plan` builds the delta from `APPLICATION_VERSIONS` and merges it onto that plan.
+`env_build` renders the env instance. `generate_effective_set` produces all contexts.
 `generate_argocd_repo` publishes the result to the deploy target repository, and the `sync` job
 applies it.
 
@@ -96,7 +97,7 @@ Flow:
 
 ```text
 1.1 preprocess -> 1.9 process_env_template -> 1.10 appregdef_render -> 1.11 deploy_postfix_namespace_map
-              -> 1.12 process_sd -> 1.14 env_build -> 1.15 generate_effective_set
+              -> 1.12 process_sd -> reconcile_deploy_plan -> 1.14 env_build -> 1.15 generate_effective_set
               -> 1.16 git_commit -> 1.20 postprocess
 ```
 
@@ -109,9 +110,12 @@ SD_VERSION: <sd version>   # or SD_DATA
 # PIPELINE_TYPE defaults to LEGACY
 ```
 
-Actions: `process_sd` merges the Solution Descriptor and adapts it to the deploy plan through `namespace-map.yml`
-(produced by `deploy_postfix_namespace_map`). `env_build` renders the env instance, `generate_effective_set`
-produces the effective set, and `git_commit` commits both to the instance repository.
+Actions: `process_sd` merges the Solution Descriptor. `reconcile_deploy_plan` removes the namespaces that the
+Environment Template no longer renders from `sd.yaml` and `deploy-plan.yml`, see [Removed and renamed
+namespaces](/docs/features/sd-processing.md#removed-and-renamed-namespaces). The Solution Descriptor is then adapted to
+the deploy plan through `namespace-map.yml` (produced by `deploy_postfix_namespace_map`). `env_build` renders
+the env instance, `generate_effective_set` produces the effective set, and `git_commit` commits both to the instance
+repository.
 
 ## CMDB
 

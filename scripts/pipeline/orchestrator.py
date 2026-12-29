@@ -15,7 +15,8 @@ from envgene.common.logging import log_section, colorize, colorize_segment, bann
 from envgene.creds.macros import validate_creds, extra_creds_scope
 from envgene.instance.validation import validate_parameters
 from envgene.instance.config import get_artifact_size_limit_mb
-from envgene.instance.environment import is_inventory_generation_needed, parse_bg_ns_target, get_namespaces
+from envgene.instance.environment import is_inventory_generation_needed, parse_bg_ns_target, \
+    get_namespace_map_from_instance, get_bgd_object
 from envgene.core.paths import render_workspace_dir
 from envgene.files.ops import delete_dir_if_exists
 from envgene.creds.external import detect_credential_mode
@@ -24,7 +25,7 @@ from envgene.instance.store import open_current_env_instance_store
 from envgene.plugins.engine import PluginEngine
 from envgene.instance.effective_set import (GenerationMode, resolve_partial_merge_mode, is_committed_sd_enabled,
                                             apply_no_sd_mode, ES_DIR_NAME)
-from envgene.instance.sd import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir
+from envgene.instance.sd import SD_FILE_NAME, DELTA_SD_FILE_NAME, get_sd_dir, remove_unrendered_applications
 
 from bg_manage.bg_manage import run_change_bg_state, run_warmup
 from build_env.appregdef_render import run_appregdef_render
@@ -52,7 +53,7 @@ from publish_artifacts.publish_artifacts import (
     finalize_artifacts,
     write_env_prepare_report,
 )
-from envgene.instance.deploy_plan import adapt_sd_to_deploy_plan, EnvgeneDeployPlan
+from envgene.instance.deploy_plan import adapt_sd_to_deploy_plan, reconcile_deploy_plan, EnvgeneDeployPlan
 from sd.process_sd import handle_sd
 
 
@@ -195,10 +196,8 @@ class MigrateSdToDeployPlanStep(PipelineStep):
         return needs_migration
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
-        if ctx.params.get('ENV_BUILDER'):
-            ctx.namespace_by_deploy_postfix = compute_namespace_map()
-        else:
-            ctx.namespace_by_deploy_postfix = {ns.postfix: ns.name for ns in get_namespaces()}
+        if OperationType(ctx.params.get('OPERATION_TYPE')) != OperationType.DEPLOY:
+            ctx.namespace_by_deploy_postfix = get_namespace_map_from_instance()
 
         ctx.deploy_plan = adapt_sd_to_deploy_plan(ctx.namespace_by_deploy_postfix, SD_FILE_NAME)
         ctx.deploy_plan_delta = adapt_sd_to_deploy_plan(
@@ -259,10 +258,37 @@ class DeployPostfixNamespaceMapStep(PipelineStep):
     def should_run(self, ctx: PipelineParametersHandler) -> bool:
         # CLEAN does not render namespaces, so it keeps the namespace-map.yml already in the
         # instance repository and validates NAMESPACE_NAMES against it.
-        return ctx.is_gitlab_deploy() and OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
+        return OperationType(ctx.params.get('OPERATION_TYPE')) == OperationType.DEPLOY
 
     def execute(self, ctx: PipelineParametersHandler) -> None:
-        ctx.namespace_by_deploy_postfix = compute_namespace_map()
+        if ctx.is_gitlab_deploy() or ctx.params.get('ENV_BUILDER'):
+            ctx.namespace_by_deploy_postfix = compute_namespace_map()
+        else:
+            ctx.namespace_by_deploy_postfix = get_namespace_map_from_instance()
+
+
+class ReconcileDeployPlanStep(PipelineStep):
+    @property
+    def name(self) -> str:
+        return "reconcile_deploy_plan"
+
+    def should_run(self, ctx: PipelineParametersHandler) -> bool:
+        if OperationType(ctx.params.get('OPERATION_TYPE')) != OperationType.DEPLOY:
+            return False
+        return ctx.is_gitlab_deploy() or ctx.has_sd_input() or is_committed_sd_enabled()
+
+    def execute(self, ctx: PipelineParametersHandler) -> None:
+        is_legacy = not ctx.is_gitlab_deploy()
+        reconciled_plan = reconcile_deploy_plan(
+            ctx.deploy_plan, ctx.namespace_by_deploy_postfix, get_bgd_object(), add_renamed=is_legacy)
+        if reconciled_plan is not ctx.deploy_plan:
+            ctx.deploy_plan = reconciled_plan
+            ctx.deploy_plan.write()
+        if is_legacy:
+            blue_green_postfixes = {
+                postfix for postfix, namespace in get_namespace_map_from_instance().items()
+                if isinstance(namespace, dict)}
+            remove_unrendered_applications(ctx.namespace_by_deploy_postfix, blue_green_postfixes)
 
 
 class ProcessDeploymentPlanStep(PipelineStep):
@@ -435,6 +461,7 @@ def run_single_env_pipeline(inputs: dict[str, str] | None = None) -> None:
         RegdefV2AdapterStep(),
         DeployPostfixNamespaceMapStep(),
         ProcessSdStep(),
+        ReconcileDeployPlanStep(),
         MigrateSdToDeployPlanStep(),
         ProcessDeploymentPlanStep(),
         EnvBuildStep(),

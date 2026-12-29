@@ -150,3 +150,23 @@ def test_empty_yaml(monkeypatch):
     test_logger.info("Inventory content: %s", result.get("inventory"))
 
     assert result["inventory"] == {}
+
+
+def test_namespace_map_from_instance_groups_blue_green_sides(tmp_path):
+    import yaml
+    from envgene.instance.environment import get_namespace_map_from_instance
+
+    for folder, name in {"core": "env-core", "bss-origin": "env-bss-origin", "bss-peer": "env-bss-peer"}.items():
+        (tmp_path / "Namespaces" / folder).mkdir(parents=True)
+        (tmp_path / "Namespaces" / folder / "namespace.yml").write_text(yaml.safe_dump({"name": name}))
+    (tmp_path / "bg_domain.yml").write_text(yaml.safe_dump({
+        "originNamespace": {"name": "env-bss-origin"}, "peerNamespace": {"name": "env-bss-peer"}}))
+
+    assert get_namespace_map_from_instance(tmp_path) == {
+        "core": "env-core", "bss": {"origin": "env-bss-origin", "peer": "env-bss-peer"}}
+
+
+def test_namespace_map_from_instance_is_empty_without_namespaces(tmp_path):
+    from envgene.instance.environment import get_namespace_map_from_instance
+
+    assert get_namespace_map_from_instance(tmp_path) == {}

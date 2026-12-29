@@ -100,6 +100,12 @@ class DeploymentPlanGeneratorCommand:
             namespace_filter=namespace_filter,
         )
 
+        retained = {id(entity) for entity in filtered_plan.entities}
+        for entity in deploy_plan.entities:
+            if id(entity) not in retained:
+                logging.info(f"Removed by filter: '{entity.version}' in namespace '{entity.namespace}', "
+                             f"deployPostfix '{entity.deploy_postfix}'")
+
         before, after = len(deploy_plan.entities), len(filtered_plan.entities)
         logging.info(f"Filtering complete: {before} → {after} application(s) retained")
         logging.debug(f"Filtered plan details:\n{filtered_plan}")

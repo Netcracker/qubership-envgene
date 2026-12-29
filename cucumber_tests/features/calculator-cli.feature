@@ -20,19 +20,18 @@ Feature: Calculator CLI
     When the unified pipeline orchestrator runs
     Then the effective set is generated successfully
 
-  @xfail_cli_npe
   Scenario: UC-CC-DP-3: No Exact Match Found
     Given the workspace is initialized with test data from "e2e/uc_cc_dp_3"
     When the unified pipeline orchestrator runs
-    Then the pipeline fails
-    And the pipeline log shows "nonexistent"
+    Then the effective set is generated successfully
+    And the pipeline log shows "Namespace 'nonexistent' is removed"
 
   @xfail_cli_npe
   Scenario: UC-CC-DP-4: No BG Domain Match Found
     Given the workspace is initialized with test data from "e2e/uc_cc_dp_4"
     When the unified pipeline orchestrator runs
-    Then the pipeline fails
-    And the pipeline log shows "xyz"
+    Then the effective set is generated successfully
+    And the pipeline log shows "Namespace 'xyz' is removed"
 
   # why: DP-2 matches origin only; the deployPostfix + "-peer" branch is a separate documented rule
   @xfail_cli_npe
@@ -42,20 +41,12 @@ Feature: Calculator CLI
     Then the effective set is generated successfully
     And the effective set deployment parameters contain "NAMESPACE: bss-peer"
 
-  # why: verified against the real CLI (2026-10-07) - with two unmatched postfixes (foo, bar) the
-  # failure is the same CliParameterParser NPE as dp_2/dp_3/dp_4/dp_5 (generic
-  # "NamespaceDTO.isCleaned()" null-map-get crash), not a distinct aggregate-listing gap: the
-  # parallel stream aborts on whichever unmatched app it hits first, so the error names neither
-  # postfix, let alone both. The two "log shows" assertions below express the desired behavior
-  # (both unmatched names surfaced) and correctly stay red under xfail until the NPE is fixed -
-  # same shape as dp_3's "log shows nonexistent", just previously mistagged as a separate gap
-  @xfail_cli_npe
-  Scenario: UC-CC-DP-6: Multiple Unmatched deployPostfix Values Fail The Same Way As A Single One
+  Scenario: UC-CC-DP-6: Multiple Unmatched deployPostfix Values Are Skipped The Same Way As A Single One
     Given the workspace is initialized with test data from "e2e/uc_cc_dp_6"
     When the unified pipeline orchestrator runs
-    Then the pipeline fails
-    And the pipeline log shows "foo"
-    And the pipeline log shows "bar"
+    Then the effective set is generated successfully
+    And the pipeline log shows "Namespace 'foo' is removed"
+    And the pipeline log shows "Namespace 'bar' is removed"
 
   # ── Parameter Merge Hierarchy (UC-CC-PM-*) ───────────────────────────────────
 

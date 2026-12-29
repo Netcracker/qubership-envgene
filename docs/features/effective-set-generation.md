@@ -59,7 +59,7 @@ Behavior in mismatched cases:
 
 - **Namespace in Environment Instance but not referenced by any SD application** — the namespace is not included in the `deployment` or `runtime` contexts. Generation continues for the remaining applications. In No-CMDB v1 the namespace can still receive a `cleanup` context. See [Cleanup context](#cleanup-context).
 - **Application in Environment Instance but absent from the SD** — the application is not included. Generation continues for the remaining applications.
-- **SD application's `deployPostfix` refers to a namespace that does not exist in the Environment Instance** — generation terminates with an error.
+- **SD application's `deployPostfix` refers to a namespace that does not exist in the Environment Instance** — with `PIPELINE_TYPE: LEGACY` the application is skipped with a warning, see [Removed and renamed namespaces](/docs/features/sd-processing.md#removed-and-renamed-namespaces). With `PIPELINE_TYPE: GITLAB_DEPLOY` the run fails.
 - **SD application is not present in the Environment Instance** — generation succeeds, but no user-defined parameters are produced for that application.
 
 ## Pipeline Stage

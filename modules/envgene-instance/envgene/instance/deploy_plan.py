@@ -1,13 +1,18 @@
 """Deploy plan model of EnvGene and the SD to deploy plan adapter."""
 from os import getenv
 from pathlib import Path
+from dpg.v1.cmd import DeploymentPlanGeneratorCommand
 from dpg.v1.internal.deployment_plan.models import DeployPlan, DeployPlanEntity, \
     GenerationType  # noqa: F401 - re-exported
 
-from envgene.common.errors import ReferenceError
 from envgene.common.logging import logger
 from envgene.core.paths import INVENTORY_DIR_NAME
-from envgene.instance.environment import get_current_env_dir_from_env_vars, parse_bg_ns_target
+from envgene.instance.environment import (
+    NamespaceRole,
+    get_current_env_dir_from_env_vars,
+    get_namespace_role,
+    parse_bg_ns_target,
+)
 from envgene.instance.sd import SD_FILE_NAME, get_sd_dir
 from envgene.yaml.io import openYaml, write_yaml_file
 
@@ -72,8 +77,9 @@ def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = 
         deploy_postfix = app.get("deployPostfix")
         namespace = namespace_by_deploy_postfix.get(deploy_postfix)
         if namespace is None:
-            raise ReferenceError(
-                f"No namespace found for deployPostfix '{deploy_postfix}' in the committed environment instance")
+            logger.warning(f"deployPostfix '{deploy_postfix}' is not rendered by the Environment Template: the template "
+                           f"removed it, or the name is mistyped - skipping '{app.get('version')}' of {file_name}")
+            continue
         namespace = resolve_namespace_entry(namespace, bg_ns_target, deploy_postfix)
         entities.append(DeployPlanEntity(version=app.get("version"), deployPostfix=deploy_postfix, namespace=namespace))
 
@@ -81,3 +87,52 @@ def adapt_sd_to_deploy_plan(namespace_by_deploy_postfix: dict, file_name: str = 
     deploy_plan = EnvgeneDeployPlan(entities=entities)
     deploy_plan.write(output_path)
     return deploy_plan
+
+
+def reconcile_deploy_plan(saved_plan: EnvgeneDeployPlan, namespace_map: dict, committed_bgd: dict,
+                          add_renamed: bool) -> EnvgeneDeployPlan:
+    if not saved_plan.entities:
+        return saved_plan
+    if not namespace_map:
+        raise ValueError(
+            "The rendered namespace set is empty while the saved Deploy Plan still references "
+            "namespaces - refusing to treat every namespace as removed. Check the Environment "
+            "Template rendering, or set ENV_BUILDER=true if the environment has not been built yet."
+        )
+
+    rendered_names = set()
+    for rendered in namespace_map.values():
+        rendered_names.update(rendered.values() if isinstance(rendered, dict) else [rendered])
+
+    stale_entities = [
+        entity for entity in saved_plan.entities
+        if entity.namespace not in rendered_names
+        and get_namespace_role(entity.namespace, committed_bgd) == NamespaceRole.COMMON
+        and not isinstance(namespace_map.get(entity.deploy_postfix), dict)
+    ]
+    if not stale_entities:
+        return saved_plan
+
+    new_name_by_stale_namespace = {
+        entity.namespace: namespace_map.get(entity.deploy_postfix) for entity in stale_entities}
+    for stale_namespace, new_name in new_name_by_stale_namespace.items():
+        reason = f"is renamed to '{new_name}'" if new_name else "is removed"
+        logger.warning(f"Namespace '{stale_namespace}' {reason} in the Environment Template - dropping its entries "
+                       f"from {DEPLOY_PLAN_FILE_NAME}")
+
+    entities = DeploymentPlanGeneratorCommand.filter(
+        deploy_plan=saved_plan,
+        namespace_filter=";".join(f"!{namespace}" for namespace in new_name_by_stale_namespace),
+        output_file=EnvgeneDeployPlan.path(),
+    ).entities
+
+    if add_renamed:
+        for entity in stale_entities:
+            new_name = namespace_map.get(entity.deploy_postfix)
+            if new_name is None:
+                continue
+            renamed_entity = entity.model_copy(update={"namespace": new_name})
+            if renamed_entity not in entities:
+                entities.append(renamed_entity)
+
+    return EnvgeneDeployPlan(entities=entities)

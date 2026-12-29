@@ -217,6 +217,9 @@ BGState:
 **Description**: The namespaces to clean. Active only when `OPERATION_TYPE: CLEAN`, ignored under others (a warning is
 logged). An empty value means all namespaces of the environment.
 
+A name that is absent from the Environment Instance fails the run, also when a `DEPLOY` removed the namespace because the
+Environment Template no longer has it. See [CLEAN sub-flows](/docs/technical-design/instance-pipeline/sub-flows/clean.md).
+
 Processed only at `PIPELINE_TYPE: GITLAB_DEPLOY`.
 
 If specifying more than one, separate them as described in [Multiple Values Support](#multiple-values-support).

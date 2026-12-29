@@ -19,16 +19,20 @@ The `deploy_postfix_namespace_map` step writes file
 | Parameter        | Source   | Required | Default  | Values / format             | Effect                                                                        |
 | ---------------- | -------- | -------- | -------- | --------------------------- | ----------------------------------------------------------------------------- |
 | `ENV_NAMES`      | Pipeline | Yes      | None     | `<cluster-name>/<env-name>` | Selects `environments/<cluster-name>/<env-name>/`                             |
-| `PIPELINE_TYPE`  | Pipeline | Yes      | None     | `GITLAB_DEPLOY`             | Step runs only when value is `GITLAB_DEPLOY` and `OPERATION_TYPE` is `DEPLOY` |
+| `PIPELINE_TYPE`  | Pipeline | No       | `LEGACY` | `GITLAB_DEPLOY`, `LEGACY`   | With `GITLAB_DEPLOY` the step renders the map from the Environment Template   |
+| `ENV_BUILDER`    | Pipeline | No       | `false`  | `true`, `false`             | With `true` a `LEGACY` run renders the map from the Environment Template      |
 | `OPERATION_TYPE` | Pipeline | No       | `DEPLOY` | `DEPLOY`                    | Step runs only when value is `DEPLOY`                                         |
 
 ## Processing flow
 
 1. **Decide whether to run**
 
-   The Instance pipeline runs this step when pipeline parameter `PIPELINE_TYPE` is `GITLAB_DEPLOY`
-   and pipeline parameter `OPERATION_TYPE` is `DEPLOY`. Otherwise the Instance pipeline skips this
-   step.
+   The Instance pipeline runs this step when pipeline parameter `OPERATION_TYPE` is `DEPLOY`.
+   Otherwise the Instance pipeline skips this step.
+
+   When pipeline parameter `PIPELINE_TYPE` is `LEGACY` and pipeline parameter `ENV_BUILDER` is not
+   `true`, the step reads the map from the committed `Namespaces/*/namespace.yml` and `bg_domain.yml`,
+   does not write `namespace-map.yml`, and stops here.
 
 2. **Copy Environment Inventory and prepare render workspace**
 

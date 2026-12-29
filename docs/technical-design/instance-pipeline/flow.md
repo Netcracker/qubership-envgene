@@ -15,6 +15,7 @@
       - [1.11 step `regdefv2_adapter`](#111-step-regdefv2_adapter)
       - [1.12 step `deploy_postfix_namespace_map`](#112-step-deploy_postfix_namespace_map)
       - [1.13 step `process_sd`](#113-step-process_sd)
+      - [Step `reconcile_deploy_plan`](#step-reconcile_deploy_plan)
       - [1.14 step `generate_deployment_plan`](#114-step-generate_deployment_plan)
       - [1.15 step `env_build`](#115-step-env_build)
       - [1.16 step `generate_effective_set`](#116-step-generate_effective_set)
@@ -335,6 +336,8 @@ Triggers:
 Functions:
 
 1. `compute_namespace_map`
+    - triggers:
+      - `PIPELINE_TYPE: GITLAB_DEPLOY` or `ENV_BUILDER: true`
     - input:
       - `FULL_ENV_NAME`
       - rendered namespace in env instance
@@ -345,6 +348,13 @@ Functions:
       - read rendered namespace name + deployPostfix + BG role for each env namespace (both BG sides)
       - build the map keyed by deployPostfix: non-BG postfix -> namespace name, BG postfix -> per-side entry with
         both `origin` and `peer` namespace names (side from the rendered BG domain)
+2. `get_namespace_map_from_instance`
+    - triggers:
+      - `PIPELINE_TYPE: LEGACY` without `ENV_BUILDER: true`
+    - input:
+      - `Namespaces/*/namespace.yml` and `bg_domain.yml` from repository
+    - output:
+      - the same map, in memory only
 
 #### 1.13 step `process_sd`
 
@@ -380,9 +390,47 @@ Functions:
     - actions:
       - generate dp based on sd
       - resolve each entry namespace name from `namespace-map.yml` (deployPostfix -> namespace name)
-      - fail if a deployPostfix has no matching namespace in `namespace-map.yml`
+      - skip an application whose deployPostfix has no matching namespace in `namespace-map.yml`, with a warning. A
+        removed namespace and a mistyped deployPostfix give the same warning
       - non-BG only
     - [phase1] add the function
+
+#### Step `reconcile_deploy_plan`
+
+Runs after `process_sd` merged the SD and before the deploy plan is built from it or merged.
+
+Triggers:
+
+- `OPERATION_TYPE: DEPLOY`, except a `LEGACY` run without an incoming SD and with `use_committed_sd: false`
+
+Functions:
+
+1. `reconcile_deploy_plan`
+    - input:
+      - `deploy-plan.yml` from repository
+      - the namespace map
+      - `bg_domain.yml` from repository
+    - output:
+      - updated `deploy-plan.yml`, only when an entry changes
+    - actions:
+      - drop the entries of a namespace that the map no longer has, through the plan filter in exclude mode
+      - a renamed namespace (same `deployPostfix`, new name) is a removed namespace and a new one: the old entries
+        are dropped. In `LEGACY` the same applications are added in the new namespace at once. In `GITLAB_DEPLOY`
+        they appear when they are deployed again
+      - leave Blue-Green entries unchanged
+      - fail if the map is empty while the plan has entries
+2. `remove_unrendered_applications`
+    - triggers:
+      - `PIPELINE_TYPE: LEGACY`
+    - input:
+      - `sd.yaml` after the merge of `process_sd`
+      - the namespace map
+    - output:
+      - updated `sd.yaml`, only when an application is removed
+    - actions:
+      - remove the applications whose `deployPostfix` the map no longer has, so that `sd.yaml` and
+        `deploy-plan.yml` list the same applications
+      - leave the applications of a Blue-Green pair unchanged
 
 #### 1.14 step `generate_deployment_plan`
 

@@ -399,6 +399,18 @@ def get_namespaces(env_dir: Path | None = None) -> list[NamespaceFile]:
     return namespaces
 
 
+def get_namespace_map_from_instance(env_dir: Path | None = None) -> dict:
+    namespace_map: dict = {}
+    for ns in get_namespaces(env_dir):
+        if ns.role in (NamespaceRole.ORIGIN, NamespaceRole.PEER):
+            side = ns.role.name.lower()
+            postfix = ns.postfix.removesuffix(f"-{side}")
+            namespace_map.setdefault(postfix, {})[side] = ns.name
+        else:
+            namespace_map[ns.postfix] = ns.name
+    return namespace_map
+
+
 def get_template_dirs(base_dir: str | None = None) -> dict[NamespaceRole, str]:
     base_dir = base_dir if base_dir else getenv_with_error('CI_PROJECT_DIR')
     result = {}

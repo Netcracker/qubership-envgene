@@ -222,12 +222,8 @@ def workspace(tmp_path):
 _XFAIL_REASONS = {
     "xfail": "Known framework gap: ENVGENE_PROJECT is not validated by the orchestrator.",
     "xfail_cli_npe": (
-        "Calculator CLI throws NullPointerException when the requested namespace is absent from "
-        "the internal map (CliParameterParser.processAndSaveParameters / splitBgDomainParams). "
-        "Affects BG-domain scenarios (dp_2, dp_4, dp_5) and non-BG no-match scenarios (dp_3, dp_6). "
-        "dp_6 supplies two unmatched postfixes but hits the same generic NPE as the single-postfix "
-        "cases - the parallel stream aborts on whichever one it reaches first, so neither postfix "
-        "name ever appears in the error (verified against the real CLI 2026-10-07)."
+        "Calculator CLI throws NullPointerException on these BG Domain environments "
+        "(dp_2, dp_4, dp_5), also when no application is left in the Deploy Plan (dp_4)."
     ),
     "xfail_cli_no_hierarchy_rule": (
         "Calculator CLI does not enforce the documented rule that Tenant-level parameters "

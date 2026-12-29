@@ -1,7 +1,8 @@
+from uuid import UUID
+
 import pytest
 
-from envgene.instance.deploy_plan import EnvgeneDeployPlan, adapt_sd_to_deploy_plan
-from envgene.common.errors import ReferenceError
+from envgene.instance.deploy_plan import EnvgeneDeployPlan, adapt_sd_to_deploy_plan, reconcile_deploy_plan
 from envgene.yaml.io import openYaml
 from envgene.yaml.io import write_yaml_file
 
@@ -38,14 +39,6 @@ class TestAdaptSdToDeployPlan:
         )
 
         assert deploy_plan.entities[0].namespace == "dev-bss-origin"
-
-    @pytest.mark.unit
-    def test_raises_when_deploy_postfix_not_in_namespace_map(self, env_dir):
-        sd_path = env_dir / "Inventory" / "solution-descriptor" / "sd.yaml"
-        write_yaml_file(sd_path, {"applications": [{"version": "App:1.0", "deployPostfix": "bss"}]})
-
-        with pytest.raises(ReferenceError, match="bss"):
-            adapt_sd_to_deploy_plan({"other-postfix": "dev-other"})
 
     @pytest.mark.unit
     def test_writes_deploy_plan_to_disk(self, env_dir):
@@ -105,3 +98,168 @@ class TestEnvgeneDeployPlanDpPath:
 
         assert plan.dp_path == EnvgeneDeployPlan.path()
         assert EnvgeneDeployPlan.path().is_file()
+
+
+class TestAdaptUnrenderedPostfix:
+    @pytest.mark.unit
+    def test_skips_unrendered_postfix_with_warning(self, env_dir, warning_count):
+        write_yaml_file(env_dir / "Inventory" / "solution-descriptor" / "sd.yaml", {"applications": [
+            {"version": "billing:1.0", "deployPostfix": "billing"}, {"version": "core-app:1.0", "deployPostfix": "core"}]})
+
+        plan = adapt_sd_to_deploy_plan({"core": "env-core"})
+
+        assert _entries(plan) == [("core-app:1.0", "core", "env-core")]
+        assert warning_count() == 1
+
+
+def _plan(*entries, **fields):
+    return EnvgeneDeployPlan.from_dict(
+        [{"version": version, "deployPostfix": postfix, "namespace": namespace, **fields}
+         for version, postfix, namespace in entries])
+
+
+def _entries(plan):
+    return [(e.version, e.deploy_postfix, e.namespace) for e in plan.entities]
+
+
+@pytest.fixture
+def inventory(env_dir):
+    (env_dir / "Inventory").mkdir(parents=True)
+
+
+@pytest.mark.usefixtures("inventory")
+class TestReconcileDeployPlan:
+    @pytest.mark.unit
+    def test_rendered_namespaces_keep_their_entries(self, warning_count):
+        saved = _plan(("app:1.0", "core", "env-core"), ("app:2.0", "oss", "env-oss"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core", "oss": "env-oss"}, {}, add_renamed=True)
+
+        assert _entries(reconciled) == [("app:1.0", "core", "env-core"), ("app:2.0", "oss", "env-oss")]
+        assert warning_count() == 0
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize("add_renamed", [True, False])
+    def test_removed_namespace_loses_every_entry(self, add_renamed, warning_count):
+        saved = _plan(("app-a:1.0", "gone", "env-gone"), ("app-b:1.0", "gone", "env-gone"),
+                      ("app-a:1.0", "core", "env-core"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"}, {}, add_renamed)
+
+        assert _entries(reconciled) == [("app-a:1.0", "core", "env-core")]
+        assert warning_count() == 1
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize("several", [
+        [{"version": "app:1.0", "generationType": "UniqForVersion"},
+         {"version": "app:2.0", "generationType": "UniqForVersion"}],
+        [{"version": "app:1.0", "generationType": "UniqForRun", "generationId": str(UUID(int=1))},
+         {"version": "app:1.0", "generationType": "UniqForRun", "generationId": str(UUID(int=2))}],
+    ], ids=["version", "run"])
+    def test_removed_namespace_loses_several_entries_of_one_application(self, several):
+        saved = EnvgeneDeployPlan.from_dict(
+            [{**entry, "deployPostfix": "gone", "namespace": "env-gone"} for entry in several]
+            + [{"version": "app:1.0", "deployPostfix": "core", "namespace": "env-core"}])
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"}, {}, add_renamed=True)
+
+        assert _entries(reconciled) == [("app:1.0", "core", "env-core")]
+
+    @pytest.mark.unit
+    def test_renamed_namespace_loses_its_entries(self, warning_count):
+        saved = _plan(("app:1.0", "core", "env-core-old"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"}, {}, add_renamed=False)
+
+        assert _entries(reconciled) == []
+        assert warning_count() == 1
+
+    @pytest.mark.unit
+    def test_renamed_namespace_gets_the_same_versions_when_asked(self, warning_count):
+        saved = _plan(("app-a:1.0", "core", "env-core-old"), ("app-b:2.0", "core", "env-core-old"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"}, {}, add_renamed=True)
+
+        assert _entries(reconciled) == [("app-a:1.0", "core", "env-core"), ("app-b:2.0", "core", "env-core")]
+        assert warning_count() == 1
+
+    @pytest.mark.unit
+    def test_application_already_in_the_new_namespace_is_not_added_again(self, warning_count):
+        saved = _plan(("app:1.0", "core", "env-core-old"), ("app:2.0", "core", "env-core"),
+                      ("other:1.0", "core", "env-core-old"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"}, {}, add_renamed=True)
+
+        assert _entries(reconciled) == [("app:2.0", "core", "env-core"), ("other:1.0", "core", "env-core")]
+        assert warning_count() == 1
+
+    @pytest.mark.unit
+    def test_two_old_namespaces_of_one_application_add_the_first(self):
+        saved = _plan(("app:1.0", "core", "env-core-v1"), ("app:1.1", "core", "env-core-v2"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"}, {}, add_renamed=True)
+
+        assert _entries(reconciled) == [("app:1.0", "core", "env-core")]
+
+    @pytest.mark.unit
+    def test_every_version_is_added_when_unique_for_version(self):
+        saved = _plan(("app:1.0", "core", "env-core-old"), ("app:2.0", "core", "env-core-old"),
+                      generationType="UniqForVersion")
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"}, {}, add_renamed=True)
+
+        assert _entries(reconciled) == [("app:1.0", "core", "env-core"), ("app:2.0", "core", "env-core")]
+
+    @pytest.mark.unit
+    def test_entry_without_deploy_postfix_follows_its_namespace(self):
+        saved = _plan(("app-a:1.0", "", "env-core"), ("app-b:1.0", "", "env-gone"), ("app-c:1.0", "core", "env-old"))
+
+        reconciled = reconcile_deploy_plan(saved, {"core": "env-core"}, {}, add_renamed=True)
+
+        assert _entries(reconciled) == [("app-a:1.0", "", "env-core"), ("app-c:1.0", "core", "env-core")]
+
+    @pytest.mark.unit
+    def test_namespace_under_another_postfix_keeps_its_entries(self):
+        saved = _plan(("app:1.0", "core", "env-core"))
+
+        reconciled = reconcile_deploy_plan(saved, {"main": "env-core"}, {}, add_renamed=True)
+
+        assert _entries(reconciled) == [("app:1.0", "core", "env-core")]
+
+    @pytest.mark.unit
+    def test_empty_namespace_map_with_saved_entries_raises(self):
+        with pytest.raises(ValueError, match="empty"):
+            reconcile_deploy_plan(_plan(("app:1.0", "core", "env-core")), {}, {}, add_renamed=True)
+
+    @pytest.mark.unit
+    def test_empty_namespace_map_with_no_saved_entries_proceeds(self):
+        assert reconcile_deploy_plan(EnvgeneDeployPlan(entities=[]), {}, {}, add_renamed=True).entities == []
+
+
+COMMITTED_BGD = {"originNamespace": {"name": "env-bss-origin"}, "peerNamespace": {"name": "env-bss-peer"}}
+
+
+@pytest.mark.usefixtures("inventory")
+class TestReconcileLeavesBlueGreen:
+    @pytest.mark.unit
+    @pytest.mark.parametrize("rendered", [
+        {"bss": {"origin": "env-bss-origin", "peer": "env-bss-peer"}},
+        {"bss": {"origin": "env-bss-origin", "peer": "env-bss-peer-new"}},
+        {"bss": "env-bss"},
+        {"core": "env-core"},
+    ], ids=["unchanged", "peer-renamed", "pair-to-common", "removed"])
+    def test_committed_pair_keeps_its_entries(self, rendered):
+        saved = _plan(("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer"))
+
+        reconciled = reconcile_deploy_plan(saved, rendered, COMMITTED_BGD, add_renamed=True)
+
+        assert _entries(reconciled) == [("app:1.0", "bss", "env-bss-origin"), ("app:1.1", "bss", "env-bss-peer")]
+
+    @pytest.mark.unit
+    def test_common_namespace_turned_into_a_pair_keeps_its_entry(self):
+        saved = _plan(("app:1.0", "bss", "env-bss"))
+
+        reconciled = reconcile_deploy_plan(
+            saved, {"bss": {"origin": "env-bss-origin", "peer": "env-bss-peer"}}, {}, add_renamed=True)
+
+        assert _entries(reconciled) == [("app:1.0", "bss", "env-bss")]
