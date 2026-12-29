@@ -237,6 +237,7 @@ class TestMergeReplacesChangedGenerationType:
 
     @pytest.mark.parametrize("saved_type, saved_id, incoming_type, incoming_id", [
         ("UniqForVersion", "", "UniqForApp", ""),
+        ("UniqForVersion", "", "UniqForRun", RUN_2),
         ("UniqForApp", "", "UniqForVersion", ""),
         ("UniqForApp", "", "UniqForRun", RUN_2),
         ("UniqForRun", RUN_1, "UniqForApp", ""),
