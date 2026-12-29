@@ -121,7 +121,7 @@ def _backoff(name):
     return partial(get_artifact_download_retry_backoff, key), key, f"ARTIFACT_DOWNLOAD_{key.upper()}"
 
 
-_FACTOR, _MAX, _JITTER = _backoff("factor"), _backoff("max"), _backoff("jitter")
+_FACTOR, _MAX, _JITTER, _SCALE = map(_backoff, ("factor", "max", "jitter", "scale"))
 _TIMEOUT = (get_artifact_download_request_timeout, "request_timeout", "ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT")
 
 
@@ -135,6 +135,9 @@ _TIMEOUT = (get_artifact_download_request_timeout, "request_timeout", "ARTIFACT_
     (_JITTER, None, None, 0.5),
     (_JITTER, "0", None, 0),
     (_JITTER, "0", "1.5", 1.5),
+    (_SCALE, None, None, 1),
+    (_SCALE, "2", None, 2),
+    (_SCALE, "2", "0.5", 0.5),
     (_TIMEOUT, None, None, 30),
     (_TIMEOUT, "60", "", 60),
     (_TIMEOUT, "60", "300", 300),
@@ -155,6 +158,7 @@ def test_artifact_download_backoff_and_timeout(tmp_path, monkeypatch, setting, c
     *((_FACTOR, value) for value in ("-1", "31", '"3"', "null")),
     *((_MAX, value) for value in ("-1", "301")),
     *((_JITTER, value) for value in ("-1", "31")),
+    *((_SCALE, value) for value in ("-1", "11")),
     *((_TIMEOUT, value) for value in ("0", "301", "1.5", "null")),
 ])
 def test_invalid_artifact_download_backoff_and_timeout_fail_validation(tmp_path, monkeypatch, setting, value):
@@ -171,6 +175,7 @@ def test_invalid_artifact_download_backoff_and_timeout_fail_validation(tmp_path,
     *((_FACTOR, value) for value in ("-1", "31", "nan", "many")),
     *((_MAX, value) for value in ("-1", "301")),
     *((_JITTER, value) for value in ("-1", "31")),
+    *((_SCALE, value) for value in ("-1", "11")),
     *((_TIMEOUT, value) for value in ("0", "301", "1.5", "many")),
 ])
 def test_invalid_artifact_download_backoff_and_timeout_variables_are_rejected(monkeypatch, setting, value):

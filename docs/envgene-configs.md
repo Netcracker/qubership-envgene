@@ -439,6 +439,11 @@ artifact_download:
   # Overridden per run by the `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER` CI/CD variable
   # See /docs/features/artifact-resolution.md#retries for the behavioral description
   retry_backoff_jitter: number
+  # Optional. Default value - `1`. Allowed values - from `0` to `10`
+  # Multiplier of `retry_backoff_factor`, `retry_backoff_max` and `retry_backoff_jitter`. `0` - the delays are disabled
+  # Overridden per run by the `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE` CI/CD variable
+  # See /docs/features/artifact-resolution.md#retries for the behavioral description
+  retry_backoff_scale: number
   # Optional. Default value - `30`. Allowed values - from `1` to `300`
   # Seconds to wait for a registry to accept a connection or to send the next data
   # Overridden per run by the `ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT` CI/CD variable

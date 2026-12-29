@@ -1315,6 +1315,9 @@ def test_zero_max_retries_disables_retries(flaky_registry, tmp_path, monkeypatch
     ({"FACTOR": "3", "MAX": "20", "JITTER": "0"}, [0, 6, 12, 20, 20]),
     ({"JITTER": "2"}, [0, 3, 4, 6, 8]),
     ({"MAX": "0"}, [0] * 5),
+    ({"SCALE": "2"}, [0, 3, 5, 9, 16]),
+    ({"SCALE": "0"}, [0] * 5),
+    ({"FACTOR": "3", "MAX": "20", "JITTER": "0", "SCALE": "0.5"}, [0, 3, 6, 10, 10]),
 ])
 def test_retry_backoff_and_timeout_reach_the_provider(monkeypatch, kind, backoff, expected):
     for name, value in backoff.items():

@@ -108,6 +108,18 @@
             0
           ]
         },
+        "retry_backoff_scale": {
+          "type": "number",
+          "title": "Retry Backoff Scale",
+          "description": "Multiplier applied to retry_backoff_factor, retry_backoff_max and retry_backoff_jitter. 0 disables the delays. Overridable per run by the ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE CI/CD variable.",
+          "minimum": 0,
+          "maximum": 10,
+          "default": 1,
+          "examples": [
+            0.5,
+            2
+          ]
+        },
         "request_timeout": {
           "type": "integer",
           "title": "Request Timeout",

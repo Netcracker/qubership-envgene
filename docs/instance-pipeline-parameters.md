@@ -46,6 +46,7 @@
     - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR`](#artifact_download_retry_backoff_factor)
     - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX`](#artifact_download_retry_backoff_max)
     - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER`](#artifact_download_retry_backoff_jitter)
+    - [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE`](#artifact_download_retry_backoff_scale)
     - [`ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT`](#artifact_download_request_timeout)
     - [`TCP_CONNECTION_LIMIT`](#tcp_connection_limit)
     - [`ENVGENE_LOG_LEVEL`](#envgene_log_level)
@@ -1118,6 +1119,20 @@ See details in [Artifact resolution](/docs/features/artifact-resolution.md#retri
 **Mandatory**: No
 
 **Example**: `0`
+
+### `ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE`
+
+**Description**: Per-run override for `artifact_download.retry_backoff_scale` in `/configuration/config.yml`. Sets the
+multiplier of the backoff factor, maximum and jitter. The value `0` disables the delays.
+Allowed values are numbers from `0` to `10`. Any other value fails the run when it reaches the first registry request.
+
+See details in [Artifact resolution](/docs/features/artifact-resolution.md#retries)
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `2`
 
 ### `ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT`
 

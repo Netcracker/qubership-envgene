@@ -128,10 +128,11 @@ def _auth_config_for(registry) -> AuthConfig:
 
 def _with_retry_backoff(provider_class):
     # The library has no parameters for the backoff, only these class constants.
+    scale = get_artifact_download_retry_backoff("retry_backoff_scale")
     return type(provider_class.__name__, (provider_class,), {
-        "RETRY_BACKOFF_FACTOR": get_artifact_download_retry_backoff("retry_backoff_factor"),
-        "RETRY_BACKOFF_MAX": get_artifact_download_retry_backoff("retry_backoff_max"),
-        "RETRY_BACKOFF_JITTER": get_artifact_download_retry_backoff("retry_backoff_jitter"),
+        "RETRY_BACKOFF_FACTOR": get_artifact_download_retry_backoff("retry_backoff_factor") * scale,
+        "RETRY_BACKOFF_MAX": get_artifact_download_retry_backoff("retry_backoff_max") * scale,
+        "RETRY_BACKOFF_JITTER": get_artifact_download_retry_backoff("retry_backoff_jitter") * scale,
     })
 
 

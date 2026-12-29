@@ -74,8 +74,8 @@ one request. The default is 3, and 0 disables retries. The
 overrides it for one run.
 
 The first retry is immediate. The delay before each next retry is
-`min(retry_backoff_max, retry_backoff_factor * 2^(N-1) + random(0, retry_backoff_jitter))` seconds, where `N` is the
-number of the retry. Each parameter is set in `artifact_download` and has a CI/CD variable that overrides it for one
+`retry_backoff_scale * min(retry_backoff_max, retry_backoff_factor * 2^(N-1) + random(0, retry_backoff_jitter))`
+seconds, where `N` is the number of the retry. Each parameter is set in `artifact_download` and has a CI/CD variable that overrides it for one
 run:
 
 | Parameter | Default | CI/CD variable |
@@ -83,6 +83,7 @@ run:
 | `retry_backoff_factor` | 0.5 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_factor) |
 | `retry_backoff_max` | 8 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_max) |
 | `retry_backoff_jitter` | 0.5 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_jitter) |
+| `retry_backoff_scale` | 1 | [`ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE`](/docs/instance-pipeline-parameters.md#artifact_download_retry_backoff_scale) |
 
 With the defaults, the delays are about 1, 2, 4, and 8 seconds: a request that keeps failing with an error response
 takes about 3 seconds longer with 3 retries and about 16 seconds longer with 5. A `Retry-After` header in the response

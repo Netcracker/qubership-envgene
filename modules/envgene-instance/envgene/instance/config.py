@@ -12,11 +12,12 @@ REGDEF_V2_VERSION = "2.0"
 ARTIFACT_DOWNLOAD_MAX_RETRIES_ENV = "ARTIFACT_DOWNLOAD_MAX_RETRIES"
 DEFAULT_ARTIFACT_DOWNLOAD_MAX_RETRIES = 3
 ARTIFACT_DOWNLOAD_MAX_RETRIES_LIMIT = 5
-# config.yml key: (variable, default, maximum). The defaults are those of qubership-pipelines-common-library.
+# config.yml key: (variable, default, maximum). The defaults of the first three are those of the library.
 ARTIFACT_DOWNLOAD_RETRY_BACKOFF = {
     "retry_backoff_factor": ("ARTIFACT_DOWNLOAD_RETRY_BACKOFF_FACTOR", 0.5, 30),
     "retry_backoff_max": ("ARTIFACT_DOWNLOAD_RETRY_BACKOFF_MAX", 8, 300),
     "retry_backoff_jitter": ("ARTIFACT_DOWNLOAD_RETRY_BACKOFF_JITTER", 0.5, 30),
+    "retry_backoff_scale": ("ARTIFACT_DOWNLOAD_RETRY_BACKOFF_SCALE", 1, 10),
 }
 ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT_ENV = "ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT"
 DEFAULT_ARTIFACT_DOWNLOAD_REQUEST_TIMEOUT = 30
