@@ -147,3 +147,11 @@
 | 2026-12-26 00:03 | docs | - | - | no page of its own for reconcile_deploy_plan: flow.md describes it, as it does process_sd, which has no page either |
 | 2026-12-27 14:15 | verify | GitHub Actions runs 51833533863, 51833540002, 51833539944 | 0 | lint, link check and unit tests green @ 431f4967 |
 | 2026-12-27 14:15 | docs | - | - | gate: docs check passes @ 431f4967 |
+| 2026-12-29 11:39 | propose | - | - | decision: on a GITLAB_DEPLOY deploy a saved entry whose application the run deploys to the same namespace with another `generationType` is dropped with a warning, the entries of the same type accumulate, the warmup merge does not compare the type; outdated entries of an application the run does not deploy stay until its deploy, stated as a limitation in the docs (miyamuraga, chat) |
+| 2026-12-29 11:39 | design | - | - | C-9 defined in component-design.md, out of scope states the limit above; the same patch carries the 4 scenarios, proposal.md, tasks 2.8 and 7.3, and the docs of the limitation |
+| 2026-12-29 11:39 | plan | - | - | gate: Task 2.8 added, contracts 9/9 covered |
+| 2026-12-29 11:39 | propose | `openspec validate reconcile-removed-namespaces --strict --no-interactive` | - | not run: no openspec CLI on this machine; spec.md read as 15 requirements, 39 scenarios |
+| 2026-12-29 11:39 | implement | - | - | test environment: the patch of miyamuraga applied by `git apply --3way` in the worktree of branch bugfix/generation-type-replace from fix/unused-namespace-reconcile @ fedfadca9; `modules/dpg` runs on Windows against the worktree source through PYTHONPATH, `scripts/tests` need fcntl and go to the Linux container or CI |
+| 2026-12-29 11:39 | implement | `PYTHONPATH=modules/dpg/src pytest tests/test_merge.py` | 0 | green 2.8: 38 passed, TestMergeReplacesChangedGenerationType 12 of them |
+| 2026-12-29 11:39 | implement | `PYTHONPATH=modules/dpg/src pytest tests` | 1 | dpg module: 74 passed, 4 failed (test_transform_pubreg_params), the same 4 on the baseline fedfadca9, 0 new |
+| 2026-12-29 11:39 | implement | `PYTHONPATH=.:./scripts pytest scripts/tests/pipeline/test_namespace_reconcile.py` | 2 | not run: `scripts/git_commit/git_commit.py` imports fcntl, absent on Windows; test_gitlab_deploy_replaces_entry_of_changed_generation_type is unrun here and its red-first check stays open for the container or CI |
