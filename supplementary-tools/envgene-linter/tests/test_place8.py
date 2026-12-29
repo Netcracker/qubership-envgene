@@ -393,7 +393,7 @@ def test_templates_generated_output_and_outside_symlinks_are_skipped(repo, tmp_p
     paths = {finding.path for finding in result.findings if finding.rule == "PLACE-8"}
 
     assert not {jinja, generated_profile, generated_credentials, link, parameter_link} & paths
-    assert any(str(jinja) in note and "jinja" in note for note in result.skipped)
+    assert not any(str(jinja) in note and "jinja" in note for note in result.skipped)
 
 
 def test_unreadable_nested_directory_is_sanitized_and_does_not_abort(repo, monkeypatch):

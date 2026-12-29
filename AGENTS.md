@@ -41,9 +41,8 @@ The Instance pipeline has two jobs (`docs/envgene-pipelines.md`). `env-prepare` 
 
 | Directory | Purpose |
 | ----------- | --------- |
-| `scripts/` | The steps of the `env-prepare` job: `pipeline/` (orchestrator + params), `build_env/`, `cloud_passport/`, `creds_rotation/`, `effective_set/`, `bg_manage/`, `inventory/`, `sd/`, `build_template/`, `utils/`, `tests/`, `git_commit/` (`git_commit.py`); also `report.py` (moved here from `build_envgene/scripts/`) |
-| `modules/envgene/` | `envgenehelper` pip package — core Python library shared by all modules; `artifact_resolver.py` resolves and downloads Maven artifacts through `qubership-pipelines-common-library` |
-| `modules/envgene-shared/` | `envgene_shared` pip package — credential discovery, encryption and decryption, and common utilities; every other Python module depends on it |
+| `scripts/` | The steps of the `env-prepare` job: `pipeline/` (orchestrator + params), `build_env/`, `cloud_passport/`, `creds_rotation/`, `effective_set/`, `bg_manage/`, `inventory/`, `sd/`, `build_template/`, `utils/`, `tests/`, `git_commit/` (`git_commit.py`); also `report.py` |
+| `modules/envgene-*/` | The `envgene` package, split into distributions — see [Python module layout](#python-module-layout) |
 | `modules/dpg/` | `deploy-plan-generator` pip package, package `dpg`, console script `dpg` — computes the deployment plan; used by `scripts/deployment_plan/` and `scripts/bg_manage/`; `src`-layout |
 | `modules/sbom_generator/` | `sbom_generator` pip package — generates the application SBOMs from the DD and the application chart; used by `scripts/effective_set/` |
 | `modules/external-cred-provision/` | `external-cred-provision` pip package — provisions external credentials into secret stores; `src`-layout, console script `external-cred-provision` |
@@ -53,20 +52,24 @@ The Instance pipeline has two jobs (`docs/envgene-pipelines.md`). `env-prepare` 
 | `schemas/` | JSON schemas for all EnvGene objects (validated at runtime) |
 | `docs/` | Comprehensive documentation — start with `docs/envgene-objects.md` and `docs/envgene-configs.md` |
 
-**Removed from `main` in this branch** (no directory exists here for these; superseded by the single-job consolidation): the standalone `base_modules/`, top-level `creds_rotation/`, and `python/integration/` modules were dissolved into `envgenehelper`/`scripts/utils/`/`scripts/cloud_passport/` (credential rotation moved to `scripts/creds_rotation/` — see `scripts/AGENTS.md`); `python/jschon-sort/` is now an external pip dependency (`jschon-tools`), not local source (see `modules/envgene/AGENTS.md`). `python/` (main's name for the directory below) was renamed to `modules/` in this branch — same pip packages as before, just a clearer top-level name.
-
 ### Python module layout
 
 The `envgene` package is split into distributions under `modules/`, one per set of external dependencies:
-`envgene-common` (`envgene.common`, `envgene.core.enums`, `envgene.core.paths`, `envgene.core.constants`,
-`envgene.files`, `envgene.plugins`, no external dependencies), `envgene-git` (`envgene.git`, GitPython and pydantic),
-`envgene-yaml` (`envgene.yaml`, `envgene.yaml.config`, ruyaml and the JSON schema libraries), and `envgene-api`
-(`envgene.http`, `envgene.gitlab`, requests). `envgene` and `envgene.core` are namespace packages (PEP 420): their
-directories have no `__init__.py`. Every other package directory has an `__init__.py` with a docstring only. Import
-layers are checked by `lint-imports` with the root `.importlinter`. `envgenehelper` and `envgene_shared` still hold the
-code that has not moved yet. Where code moved, the old module only re-exports the names from `envgene.*`. The package
-`__init__.py` files of `envgenehelper` and `envgene_shared` re-export lazily (PEP 562): a name is imported on first
-access. New code imports from `envgene.*` by the full module name.
+
+| Distribution | Import packages | Holds |
+| --- | --- | --- |
+| `envgene-common` | `envgene.common`, `envgene.core.enums`, `envgene.core.paths`, `envgene.core.constants`, `envgene.files`, `envgene.plugins` | logging, environment variables, errors, paths, file operations; no external dependencies |
+| `envgene-git` | `envgene.git` | local Git repository operations |
+| `envgene-api` | `envgene.http`, `envgene.gitlab` | HTTP and GitLab API clients |
+| `envgene-yaml` | `envgene.yaml` | YAML reading and writing, JSON schema validation, EnvGene config |
+| `envgene-models` | `envgene.core.models` | pydantic models of EnvGene objects |
+| `envgene-crypto` | `envgene.crypto` | credential file encryption (SOPS, Fernet), cred store, crypto CLI |
+| `envgene-creds` | `envgene.creds` | credential macros and external credentials |
+| `envgene-instance` | `envgene.instance` | environments of the Instance repository, SD, deploy plan, deployer |
+
+`envgene` and `envgene.core` are namespace packages (PEP 420): their directories have no `__init__.py`. Every other
+package directory has an `__init__.py` with a docstring only. Import layers are checked by `lint-imports` with the
+root `.importlinter`. Code imports from `envgene.*` by the full module name.
 
 All local distributions are installed with one `pip install` command, because the internal dependencies
 (`envgene-common`) have no version and must resolve to the local directories, not to a package index. Editable
@@ -76,19 +79,11 @@ installs use `--config-settings editable_mode=compat`, so the namespace package 
 resolution: `artifact_resolver.py`, `registry_auth.py` and `registry_models.py` resolve and download artifacts
 through `qubership-pipelines-common-library`.
 
-`modules/envgene`, `modules/envgene-shared`, `modules/envgene-common`, `modules/envgene-git`, `modules/envgene-yaml`,
-`modules/envgene-api`, `modules/external-cred-provision`, `modules/dpg` and
-`modules/sbom_generator` are ordinary pip packages (`pyproject.toml` + `[build-system]`), installed editable
-(`pip install -e`) in dev/CI and plain (`pip install`) in the Docker image — see each `pyproject.toml`'s
-`[project] version`, which is a required-by-setuptools formality, not a tracked release version. None of them are ever
-published anywhere (no PyPI, no internal registry) — `pip install -e`/`pip install <dir>` only registers the package
-into the local `site-packages`, nothing leaves the machine. `scripts/` itself is not a package; it's resolved purely via
-`PYTHONPATH` (see `scripts/AGENTS.md`). Directory-vs-package-name note: `modules/envgene` contains package
-`envgenehelper`; `modules/envgene-shared` contains package `envgene_shared`; `modules/envgene-common`,
-`modules/envgene-git`, `modules/envgene-yaml`, and `modules/envgene-api` contain parts of package `envgene`;
-`modules/external-cred-provision/src` contains
-package `external_cred_provision`; `modules/dpg/src` contains package `dpg`; `modules/sbom_generator` contains
-package `sbom_generator`.
+Every directory under `modules/` is an ordinary pip package (`pyproject.toml` + `[build-system]`), installed editable
+in dev/CI and plain in the Docker image. Only `modules/external-cred-provision` is published
+(`.github/workflows/external-cred-provision-pypi-publish.yaml`). For the others the `[project] version` is a
+formality setuptools requires, not a tracked release version. `scripts/` is not a package: it is resolved through
+`PYTHONPATH` (see `scripts/AGENTS.md`).
 
 ### Core Concepts
 
@@ -124,9 +119,8 @@ All credential files (matching `*credentials*.yml`, `*creds*.yml` in `Credential
 When a word has several meanings, check its senses in the glossary: @docs/glossary.md
 
 Each module keeps its own `AGENTS.md` with the rules for that module. It loads when you work in the module: `scripts/`,
-`scripts/creds_rotation/`, `modules/envgene/`, `modules/envgene-shared/`, `modules/envgene-common/`,
-`modules/envgene-git/`, `modules/envgene-yaml/`, `modules/envgene-api/`, `schemas/`,
-`build_envgene/`, `build_effective_set_generator/`.
+`scripts/creds_rotation/`, `modules/envgene-common/`, `modules/envgene-git/`, `modules/envgene-yaml/`,
+`modules/envgene-api/`, `schemas/`, `build_envgene/`, `build_effective_set_generator/`.
 
 ## Architecture: boundaries and invariants
 
@@ -189,6 +183,17 @@ The stage order and its gates are defined in the `envgene-orchestration` skill. 
   stage too: `design: skipped, no contract change` or `design: skipped, harness mode`).
 - The component design (`openspec/changes/<id>/component-design.md`) is the one design artifact the component writes. An upstream `design.md` is read-only input. The component design defines every contract ID it lists, and the plan covers each of them.
 
+## Changing agent instructions
+
+Before you change a skill, an agent or an `AGENTS.md`, load the `agent-instruction-authoring` skill. A changed rule is
+then reviewed by a fresh agent that does not know why it changed. In the change flow the `instructions` axis of
+`envgene-review` does it. Outside the flow, dispatch one agent with that axis of
+`.claude/skills/envgene-review/references/axes.md` and the diff. A fix of spelling, wrapping or a path needs no review.
+
+A change to a skill that has cases in `devtools/skill-evals/cases/`, or to the Performance rule (cases of
+`envgene-verification`), also runs them: `python devtools/skill-evals/run.py <skill> --save` (see
+`devtools/skill-evals/README.md`). A case that fails is fixed in the rule, or in the case when the case is wrong.
+
 ## Code review
 
 Before any code review in this repository, load the `envgene-code-review` skill
@@ -211,22 +216,23 @@ document type plus the cross-type rules for document structure, mechanics, conte
 
 ### Tests
 
-Each Python module has its own pytest suite, installed editable first (`pip install -e "modules/envgene[dev]"`, etc. — see `.github/actions/run-tests/action.yml`), then run from its own directory:
+Each Python module has its own pytest suite, run from its own directory after one editable install of all of them.
+CI does the same in `.github/actions/run-tests/action.yml`, and the two change together:
 
 ```bash
-pip install --config-settings editable_mode=compat -e "modules/envgene-common[dev]" -e "modules/envgene-git[dev]" \
-  -e "modules/envgene-yaml[dev]" -e "modules/envgene-api[dev]" -e "modules/envgene-shared[dev]" \
-  -e "modules/envgene[dev]" \
-  -e "modules/external-cred-provision"
-(cd modules/envgene-common && python -m pytest tests)
-(cd modules/envgene-git && python -m pytest tests)
-(cd modules/envgene-yaml && python -m pytest tests)
-cd modules/envgene-shared && python -m pytest envgene_shared/tests/
-cd modules/envgene/envgenehelper && python -m pytest
-cd modules/external-cred-provision && python -m pytest
+pip install --config-settings editable_mode=compat \
+  -e "modules/envgene-common[dev]" -e "modules/envgene-git[dev]" -e "modules/envgene-yaml[dev]" \
+  -e "modules/envgene-api[dev]" -e "modules/envgene-models[dev]" -e "modules/envgene-crypto[dev]" \
+  -e "modules/envgene-creds[dev]" -e "modules/envgene-instance[dev]" \
+  -e "modules/external-cred-provision" -e "modules/dpg" -e "modules/sbom_generator[dev]"
+for m in common git yaml api models crypto creds instance; do
+  (cd "modules/envgene-$m" && python -m pytest tests)
+done
+(cd modules/external-cred-provision && python -m pytest)
+(cd modules/sbom_generator && python -m pytest)
 ```
 
-The single-job pipeline scripts under `scripts/` (including `git_commit.py`/`report.py`, formerly under `build_envgene/scripts/`) are tested from the repository root the same way:
+The single-job pipeline scripts under `scripts/` are tested from the repository root the same way:
 
 ```bash
 PYTHONPATH=".:./scripts" python -m pytest scripts/tests/
@@ -254,6 +260,35 @@ cd cucumber_tests
 .\run_bdd_tests.ps1
 ```
 
+### Performance
+
+A change is on a **performance-sensitive path** when its diff changes how much slow work a pipeline step does, how often
+it does it, or how much of it runs in parallel. Slow work is a call to an external system, a started process, the
+reading, parsing, validation, rendering or writing of files, and any computation whose cost grows faster than the number
+of its items. Decide from the code: follow the changed function to its callers, and see whether it runs once per
+environment or for every namespace, application or file.
+
+Examples, not a full list:
+
+- A call to a registry or a credential store is added, repeated or moved into a loop
+- `sops` starts once per file instead of once per run, or a YAML file is parsed again for every namespace
+- A thread pool, a worker limit or a connection limit changes
+- A library, a client or a resolver behind slow work is replaced, or its version changes
+
+A change is not on such a path when it touches only documentation, tests or messages, handles values already in memory
+once per item, or adds slow work on one local file that runs once per environment.
+
+Such a change is measured on the base and on the head with a scenario of `devtools/perf/` (see
+`devtools/perf/README.md`). The `artifact-resolution` scenario covers artifact resolution and download:
+
+```bash
+python devtools/perf/compare.py --base origin/main
+```
+
+The last line of the output is the `perf` row of the ledger. A path without a scenario gets one in the same change, or
+a `perf: not run: <reason>` row under the `perf` gate of `envgene-orchestration/references/ledger.md`. A change of only
+a library version counts as a path without a scenario: `compare.py` runs both sides with the same installed packages.
+
 ### OpenSpec validation
 
 ```bash
@@ -271,6 +306,13 @@ docker run --rm -e RUN_LOCAL=true --env-file .github/super-linter.env -v "$(pwd)
 ```
 
 Not run in every environment: without Docker, record `lint: not run: no docker` in the ledger.
+
+The skills, the agents and the `AGENTS.md` files are checked separately, because super-linter excludes `.apm/`. A path
+that an instruction names on purpose without having it goes into `.github/skill-paths-allow.txt` with its reason:
+
+```bash
+python .github/scripts/check_skills.py
+```
 
 The import layers of the `envgene` package are checked separately, from the repository root, after the local
 distributions are installed:
@@ -330,8 +372,8 @@ Tests and linters run on every PR regardless of commit type.
 
 ### Pull request description for docs-only changes
 
-Documentation PRs omit the "Test plan" section by default. The doc-quality gates (super-linter,
-textlint, link-checker, markdownlint) cover correctness. Include a Test plan section only when
+Documentation PRs omit the "Test plan" section by default. The doc-quality gates (super-linter
+with markdownlint, link-checker) cover correctness. Include a Test plan section only when
 explicitly requested or when the change has runtime implications beyond text.
 
 ### Commit granularity

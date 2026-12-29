@@ -36,9 +36,10 @@ coverage this stage checks in `guided` mode (every scenario and every contract i
 
 ## Steps
 
-1. **Read.** `proposal.md`, the delta specs, `tasks.md`, `component-design.md` (Decision, Contracts, Constraints, Out of scope),
-   `AGENTS.md` (Commands, conventions, task routing) and the code the tasks touch. On the skip row there is no
-   `component-design.md`: the specs, `tasks.md` and the failing test of the fix are the whole input.
+1. **Read.** `proposal.md`, the delta specs, `tasks.md`, `component-design.md` (Decision, Contracts, Constraints,
+   Performance, Out of scope), `AGENTS.md` (Commands, conventions, task routing) and the code the tasks touch. On the
+   skip row there is no `component-design.md`: the specs, `tasks.md` and the failing test of the fix are the whole
+   input. A `new: <name>` scenario of the Performance section is a task of `tasks.md` and gets its step.
 2. **Map the files.** Which files are created or modified and the one responsibility of each. Follow the repository's
    patterns; do not restructure what the change does not need.
 3. **Copy the constraints.** Values the specs fix and the Constraints of `component-design.md` (names, limits, formats,

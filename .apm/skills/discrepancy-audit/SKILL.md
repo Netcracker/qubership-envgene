@@ -5,7 +5,7 @@ description: >-
   reconciles EnvGene docs against code and schema and against other docs, emitting a
   fact-oriented verdict table. Does not author or edit documentation (that is writing-docs),
   does not review a PR through its BDD tests (that is envgene-bdd-review), and does not compare
-  code against coding standards or an issue spec (that is code-review). Do not auto-fire on
+  code against coding standards or an issue spec (that is envgene-code-review). Do not auto-fire on
   a general PR review ask, a doc editing request, or a single identifier factual question.
 ---
 
@@ -23,7 +23,7 @@ fact of a discrepancy plus what code or schema says, and leaves the fix directio
 |------------------------------------|------------------------------------------------------|-------------------------------------------------------------|
 | `writing-style` (integrity)        | Verify one identifier while writing text             | Not a systematic audit, no doc-vs-doc, no verdict report    |
 | `envgene-bdd-review`               | Discrepancies seen through BDD tests on a PR         | Intermediary is tests. Here there is none.                  |
-| `code-review` (mattpocock)         | Code vs coding standards or issue spec               | Truth is code standards, not documentation                  |
+| `envgene-code-review`              | Code vs coding standards or issue spec               | Truth is code standards, not documentation                  |
 | `design-to-cr`                     | Turn a settled decision into a CR                    | Downstream. Consumes the verdict report from this skill.    |
 
 ## Trigger

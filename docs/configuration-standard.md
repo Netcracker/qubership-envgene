@@ -1002,13 +1002,14 @@ when it concerns a `.j2` template or a macro.
 
 ### TPL-1 - Jinja lives only in `.j2` templates (MUST)
 
-A `.j2` template may use Jinja. An instance
-ParameterSet, a Cloud Passport, and a Credential file are plain YAML with no Jinja.
+A `.j2` file may use Jinja, including a `.j2` file in an instance repository.
+YAML stays free of Jinja syntax.
+When a `.yml` or `.yaml` file contains Jinja, rename it to `.yml.j2` or `.yaml.j2`.
 
 ```yaml
-# OK - templates/.../parameters.yml.j2
+# OK - environments/.../parameters.yml.j2
 MY_NAMESPACE: "{{ current_env.name }}-core"
-# Not OK - the same Jinja in an instance file (environments/.../parameters.yml)
+# Not OK - the same Jinja in environments/.../parameters.yml
 MY_NAMESPACE: "{{ current_env.name }}-core"
 ```
 
@@ -1143,8 +1144,8 @@ DB_PASSWORD: ${creds.get("db-cred").password}
 Do not author a literal for a value EnvGene derives - the environment name, cloud and cluster names,
 cluster hosts and ports. Read it from the context variable or macro instead (see
 [template macros](/docs/template-macros.md)).
-Build a URL from the Cloud Passport host per TPL-7. TPL-12 to TPL-14 unpack the common namespace and
-solution cases.
+Build a template URL from the Cloud Passport host per TPL-7. TPL-12 to TPL-14 unpack the common
+namespace and solution cases.
 
 ```yaml
 # Not OK - literals for derived values
@@ -1155,26 +1156,46 @@ DEPLOYMENT_ENV: "{{ current_env.name }}"
 CLOUD_NAME: "{{ current_env.cloud }}"
 ```
 
-On an instance object the Effective Set reads, a repeated environment name points at the parameter
-that already holds it. The calculator expands that `${...}` reference. It does not read
-`inventory.environmentName`, and it does not render `{{ current_env.name }}` in those files.
+On a template, TPL-11 compares every literal under `templates/` and `configuration/` with the
+`current_env` value. The match uses the value, not the key name.
+When the template folder matches an `envTemplate.artifact` name, only those environments supply
+the compared values. A ParameterSet name, an Application Definition name, a Resource Profile
+baseline, a Template Descriptor `parent`, and `deployPostfix` stay silent. A Cloud template `name`
+and a Tenant template `name` are findings when they repeat the cloud name or the tenant name.
+A longer value that only contains a derived name stays silent.
+A cluster host inside a longer template value is replaced in place.
 
-```yaml
-# Not OK - the same name copied inside one parameter map
-deployParameters:
-  environmentName: env-1
-  DEPLOYMENT_ENV: env-1
-# OK
-deployParameters:
-  environmentName: env-1
-  DEPLOYMENT_ENV: ${environmentName}
-```
+On an instance repository, TPL-11 checks ParameterSets named in `envSpecificParamsets`.
+The Cloud Passport stays outside this instance check. Repeated values there are normal.
+Generated Tenant, Cloud, Namespace, and Application objects stay outside this instance check.
+ParameterSets named in `envSpecificE2EParamsets` and `envSpecificTechnicalParamsets` stay silent.
+A whole ParameterSet value that equals this environment's name points at `{{ current_env.name }}`.
+A `.yml` or `.yaml` ParameterSet must become `.yml.j2` or `.yaml.j2` before that Jinja macro can render.
+A longer value that only contains the environment name stays as written.
+A ParameterSet shared by environments with different names keeps the concrete literal.
 
-The cluster public host has a calculator macro. A literal on another `deployParameters` key points
-at `${CLOUD_PUBLIC_HOST}`. `publicUrl` is the source and stays as written. The key
-`CLOUD_PUBLIC_HOST` stays as written, because that entry replaces the macro.
-A parameter set shared by clouds with different public hosts keeps the concrete host.
-`${CLOUD_PUBLIC_HOST}` would change that value on one of those clouds.
+The cluster endpoint has calculator macros. A literal on another deploy ParameterSet key points at
+`${CLOUD_PUBLIC_HOST}`, `${CLOUD_API_HOST}`, `${CLOUD_PRIVATE_HOST}`, or `${CLOUD_PROTOCOL}`
+when the whole value equals that macro. A longer deploy value that contains one of these macro
+values points at the same value with that part replaced by the macro. The longest matching value
+wins. `${CLOUD_PROTOCOL}` replaces the URL scheme.
+A copied cluster API port stays as written.
+The same port is reused by other parameters, so TPL-11 does not suggest `${CLOUD_API_PORT}`.
+`publicUrl` is the public-host source and stays as written.
+Each macro key stays as written, because that entry replaces the macro.
+When a private host is empty, the calculator uses the public host. A copied public host still
+points at `${CLOUD_PUBLIC_HOST}`.
+When the Cloud Passport has a `dbaas` section, a ParameterSet copy of a DBaaS address points at
+`${API_DBAAS_ADDRESS}` or `${DBAAS_AGGREGATOR_ADDRESS}`. The same in-place replacement applies when
+the address sits inside a longer value. Those passport keys stay as written.
+Without that section, TPL-11 does not suggest a DBaaS macro for a copied address.
+When the passport enables MaaS, Vault, or Consul, a ParameterSet copy of a service address points at
+`${MAAS_INTERNAL_ADDRESS}`, `${MAAS_EXTERNAL_ROUTE}`, `${VAULT_ADDR}`, `${PUBLIC_VAULT_URL}`,
+`${CONSUL_URL}`, or `${CONSUL_PUBLIC_URL}`. The same in-place replacement applies when the address
+sits inside a longer value. Those passport keys stay as written.
+A disabled integration does not suggest that service macro for a copied address.
+A parameter set shared by clouds with different values for a macro keeps the concrete literal.
+The macro would change that value on one of those clouds.
 
 ```yaml
 # Not OK - the public host copied onto another parameter
@@ -1183,6 +1204,18 @@ deployParameters:
 # OK
 deployParameters:
   public_cluster_host: ${CLOUD_PUBLIC_HOST}
+```
+
+When the cluster public host is `apps.example.test`, a URL that embeds that host uses the same macro
+in place of the host.
+
+```yaml
+# Not OK - the public host is written inside the URL
+parameters:
+  argocd_url: "https://argocd-server.apps.example.test"
+# OK
+parameters:
+  argocd_url: "https://argocd-server.${CLOUD_PUBLIC_HOST}"
 ```
 
 ### TPL-12 - Reference the current namespace with a macro (SHOULD)
@@ -1219,20 +1252,21 @@ BILLING_ENABLED: true
 
 ### TPL-14 - Resolve a namespace by deploy-postfix, do not rebuild it (SHOULD)
 
-Under TPL-11, when a value must contain the current namespace's name or a neighbor's, look it up by its
-deploy-postfix rather than rebuilding it by concatenation or carrying it in an
-`additionalTemplateVariables` key. The target is a late-resolving calculator macro keyed by
-deploy-postfix (see TPL-15), which resolves after every namespace is rendered and so never sees a
-neighbor as Null. That macro is not yet available, so until it ships resolve a neighbor through the
-documented Jinja path `current_env.solution_structure['<app>']['<deploy-postfix>'].namespace`, which
-returns Null when the neighbor is not yet rendered. The host suffix stays under TPL-7.
+Under TPL-11, when a value must contain a namespace's name, look it up by its deploy-postfix rather than
+rebuilding it by concatenation or carrying it in an `additionalTemplateVariables` key. Resolve it through
+`namespace_by_deploy_postfix['<deploy-postfix>']`, a build-time variable EnvGene fills with every namespace of the
+environment before it renders ParameterSets, so a neighbor is never seen as Null, see
+[`namespace_by_deploy_postfix`](/docs/template-macros.md#namespace_by_deploy_postfix). The same value, keyed by
+application, is `current_env.solution_structure['<app>']['<deploy-postfix>'].namespace`. No `${...}` macro exposes a
+neighbor's namespace, so a Jinja expression is the only option here. For a deploy-postfix of a BG Domain the lookup
+gives a map of the two sides (`origin`, `peer`) rather than a single name, so select a side.
 
 ```yaml
 # Not OK - a neighbor namespace name rebuilt by hand
 OSS_NAMESPACE: "{{ current_env.name }}-oss"
-# OK (target) - a late-resolving macro keyed by deploy-postfix, exact syntax to be finalized
-OSS_NAMESPACE: "${namespace_map('oss')}"
-# OK (today) - documented Jinja interim, keyed by application then deploy-postfix
+# OK - looked up by deploy-postfix, filled before ParameterSets render
+OSS_NAMESPACE: "{{ namespace_by_deploy_postfix['oss'] }}"
+# OK - the same value keyed by application, when you already read solution_structure
 OSS_NAMESPACE: "{{ current_env.solution_structure['oss-app']['oss'].namespace }}"
 ```
 

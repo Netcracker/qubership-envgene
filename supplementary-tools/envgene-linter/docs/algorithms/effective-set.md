@@ -214,7 +214,7 @@ wins.
   Set, but the static contract keys plus keys from selected passports form catalogs
   that suppress those keys in PLACE-1. This avoids false hoist findings without
   treating passport values as ParameterSet contributions.
-- **Jinja ParameterSets are skipped, not evaluated.** A `.j2` file is indexed with a skip note and contributes
+- **Jinja ParameterSets are indexed, not evaluated.** A `.j2` file is indexed without a skip note and contributes
   no leaf. Its unavailable content cannot establish reference validity or a removal proof.
   YAML Jinja filename aliases remain conservative rather than modeling rendered output names.
 - **Unreadable YAML and JSON ParameterSets contribute no values.** They retain their staged replacement slots

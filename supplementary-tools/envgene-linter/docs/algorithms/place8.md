@@ -97,6 +97,7 @@ prefixes are not used to infer unrelated responsibilities.
 The returned list contains `PLACE-8` findings with severity `information`, issue
 type `Information`, and action `Review`. Each uses the filename stem as `key`, one
 location, no `related` locations, and scope `repository`, `<cluster>`, or `<cluster>/<env>`.
+JSON writes `action` as `Fix` for every PLACE-8 finding.
 
 Message: `{kind} {filename!r} is empty but is referenced or used by the generator.`
 
@@ -107,7 +108,7 @@ Hint: `Review whether this empty file is intentional. If not, populate it or rem
 Catalog description: `Referenced or used entities are empty`. Console and HTML
 place PLACE-8 after PLACE-7 and before PLACE-9; the empty block is `PLACE-8
 No findings`.
-HTML displays Information / Review chips. These findings alone retain exit code 0.
+HTML shows the location, issue, and suggestion. These findings alone retain exit code 0.
 There are no new options or automatic fixes. Legacy classification does not change
 other rules or add entities to NAME-2.
 

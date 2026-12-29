@@ -243,6 +243,7 @@ def check(index: RepoIndex, connections: Connections | None = None) -> list[Find
             previous = findings.get(identity)
             if previous is not None and (previous.action == Action.FIX or not definite):
                 continue
+            suffix = '.yaml.j2' if path.suffix == '.yaml' else '.yml.j2'
             findings[identity] = Finding(
                 rule=meta.id, severity=Severity.WARNING if definite else Severity.INFORMATION,
                 issue_type=meta.default_issue_type if definite else IssueType.INFORMATION,
@@ -250,8 +251,7 @@ def check(index: RepoIndex, connections: Connections | None = None) -> list[Find
                 path=path, line=line, column=start - newlines[line - 1], key='jinja', scope=scope,
                 message=('Jinja occurs outside a .j2 template or a supported descriptor field.' if definite else
                          'Template delimiters found. Their renderer cannot be determined from the available source.'),
-                hint=('Use a concrete value or supported EnvGene macro, or place Jinja logic in a .j2 template '
-                      'that the generator processes. Renaming alone does not configure rendering.'
+                hint=(f'Rename the file to {suffix}.'
                       if definite else 'Review whether this is EnvGene Jinja or syntax consumed by Helm or the application. '
                       'Keep downstream template syntax when the consumer requires it.'),
             )

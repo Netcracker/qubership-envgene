@@ -73,6 +73,7 @@ The primary location is the candidate's source entry. The scope owner is the env
 an environment entry or the source cluster for a cluster entry. Confirmed findings retain lower-value provenance
 in `related`. Review messages contain no parameter values or parser exception details and give no deletion advice.
 Findings preserve encounter order. No files are changed, and findings leave the CLI exit code at `0`.
+JSON writes `action` as `Fix` for every PLACE-2 finding, including an uncertain removal.
 
 Each Fix describes one independent removal against the current configuration.
 The rule does not prove that deleting several findings together preserves the result.

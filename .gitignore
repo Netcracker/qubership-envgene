@@ -24,6 +24,8 @@ junit*
 /.cursor/skills/
 /.opencode/agents/
 /.opencode/skills/
+/.claude/rules/agent-instruction-authoring.md
+/.cursor/rules/agent-instruction-authoring.mdc
 
 *.egg-info
 *.pytest_cache

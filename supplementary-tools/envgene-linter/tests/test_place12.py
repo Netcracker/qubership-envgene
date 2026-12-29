@@ -675,7 +675,7 @@ def test_place12_findings_reach_html_and_six_field_json_reports(repo, second_clu
         "action",
         "fix_suggestion",
     }
-    assert records[0]["action"] == "Review"
+    assert records[0]["action"] == "Fix"
     assert "from 'example-env-templates'." in records[0]["issue"]
     assert ARTIFACT not in records[0]["issue"]
     assert ":2.0.0" not in records[0]["issue"]

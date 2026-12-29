@@ -42,6 +42,7 @@ These are inputs to `check(index, connections=None)`, not additional CLI options
 The result is a list of `NAME-3` findings with `severity=information`,
 `issue_type=Information`, `action=Review`, `key` equal to the failing name,
 `scope` equal to its kind, one location and empty `related`.
+JSON writes `action` as `Fix` for every NAME-3 finding.
 
 - Message: `{kind} {name!r} is not kebab-case.` Keep the kind's exact spelling
   from the processing flow.
@@ -49,7 +50,7 @@ The result is a list of `NAME-3` findings with `severity=information`,
 - Catalog description: `Filenames, directories, and namespaces use kebab-case`.
 
 Console output includes the location, severity, message and hint; HTML shows the
-location and Information / Review chips. An empty block is `NAME-3` followed by
+location, issue, and suggestion. An empty block is `NAME-3` followed by
 `No findings`; an ordinary discovered environment is not empty because its
 `env_definition` stem contains an underscore.
 

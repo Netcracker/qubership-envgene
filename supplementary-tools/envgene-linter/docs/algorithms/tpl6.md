@@ -37,6 +37,7 @@ for the approved raw policy and exact interpretation boundaries.
 Report one finding per physical file, source line, and construct category, with column 1.
 For descriptors, identify the selected scalar opening line. Fix takes precedence over Review within a category.
 Use Warning / Fix for explicit prohibitions and Information / Review for uncertain cases.
+JSON writes `action` as `Fix` for every TPL-6 finding.
 Messages omit source values, custom names, and parser exception contents.
 Read and parse failures, including unclosed raw blocks, produce generic skip diagnostics in
 the [reports](/supplementary-tools/envgene-linter/docs/algorithms/reports.md). Other files remain eligible.

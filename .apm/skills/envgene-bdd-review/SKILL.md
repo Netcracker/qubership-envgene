@@ -54,10 +54,10 @@ Build the self-blessing map: diff the PR against ITS OWN base branch (not main) 
 file, schema and doc the PR itself changed. A scenario verifying behavior introduced by the same PR is
 flagged under oracle independence.
 
-Verification rules - each of these cost a wrong claim once:
+Verification rules:
 
-- Re-verify every fact on the current head. Directories move mid-branch (a python/ to modules/ move made
-  earlier greps silently blind and produced a false "not implemented" claim).
+- Re-verify every fact on the current head. Directories move mid-branch, and a grep on a path that
+  no longer exists returns nothing without an error.
 - Before declaring behavior unimplemented, search the orchestrator for a SEPARATE step implementing it.
 - A claim about a written artifact needs BOTH its writer and its reader located. A writer whose output no
   reader consumes is a different and worse finding than a naming mismatch.
@@ -124,22 +124,12 @@ a new test there forces the divergence to be resolved.
 3. Oracle independence - the scenario must not be confirmed by the product code changed in the same PR
    (self-blessing). Goldens produced by UPDATE_GOLDEN-style runs are code-blessed: verify their content is
    independently derivable from the documented contract. Carry the result inside the verdict reason cell
-   ("strict golden"), never as a standalone published note - standalone notes of that kind were rejected
-   in review.
+   ("strict golden"), never as a standalone published note.
 
-   **Real-code check (part of oracle independence):** A mock that re-implements the system under test
-   is structurally self-blessing — it confirms the mock, not the code. For every scenario, ask: "Does
-   the test invoke the real component the scenario title names?"
-   - If the scenario is about the Calculator CLI, the test must execute the real JAR (via
-     `EFFECTIVE_SET_CLI_PATH` pointing to the built `effective-set-generator-*-runner.jar`), not a
-     Python reimplementation of the same rules.
-   - If the scenario is about a Python pipeline step (SBOM retention, inventory generation, etc.),
-     the test must run the real function through the full pipeline — which it does. Acceptable.
-   - A no-op stub (exit 0) at `EFFECTIVE_SET_CLI_PATH` is acceptable ONLY for scenarios whose
-     subject is NOT the Calculator CLI (e.g. SBOM retention needs the ES step to not crash, but is
-     not testing what the CLI does with its inputs).
-   When this check fails, mark the verdict `invalid` and add a finding: "Mock replaces SUT — test
-   cannot catch regressions in the real [component]. Rebuild against the real binary."
+   **Real-code check (part of oracle independence):** apply section 4 of `envgene-code-review` (Test the Real
+   Thing): the test invokes the real component the scenario title names. When it does not, the verdict is
+   `invalid`, with the finding "Mock replaces the system under test - the test cannot catch regressions in the
+   real [component]. Rebuild against the real binary."
 4. Determinism - no network, wall clock, ordering or environment dependence. Encryption with random IVs
    makes byte-goldens impossible - a fixed test key enables decrypt-then-compare instead.
 
@@ -231,14 +221,14 @@ The fate of a test follows the fate of the behavior:
 ## Report and publication
 
 The report format - sections, verdict scale, legends, table rules, worked example - lives in
-`references/report-format.md`. Follow it exactly: every rule there was hard-won in review iterations.
+`references/report-format.md`. Follow it exactly.
 
 Self-checks before showing the report:
 
 - the rows for existing scenarios (every verdict except `missing`) must equal the scenario count under
   review (the whole feature file, or - for a scoped delta re-review - the reviewed subset), one to one by
-  UC ID (a row was silently lost once - counting the whole table would mask exactly that loss whenever
-  missing rows are present).
+  UC ID. Counting the whole table hides a lost row whenever
+  `missing` rows are present.
 - bidirectional check: every `missing` row has a Gherkin draft or is named in a pattern comment, and every
   draft has a row.
 - every legend covers every value actually used in its table.

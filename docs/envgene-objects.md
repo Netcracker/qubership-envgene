@@ -1902,6 +1902,10 @@ During the generation of an Environment Instance, parameters from Environment-Sp
 
 Environment Specific ParameterSets also support application-level parameters through the `applications` section, allowing you to override parameters for specific applications within a namespace.
 
+Environment Specific ParameterSets can be parameterized using Jinja and
+[macros](/docs/template-macros.md). In this case, the file should be named
+`<paramset-name>.yaml.j2` or `<paramset-name>.yml.j2`.
+
 **Location:**
 
 When an Environment Specific ParameterSet is referenced, EnvGene searches for the corresponding YAML file in the Instance repository using the following location priority (from highest to lowest):

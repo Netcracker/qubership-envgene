@@ -37,6 +37,7 @@ with the envgene-bdd-scenarios craft.
    before the step definitions. Do not invent scenarios: a case the specs do not cover is a gap, and it goes back
    to the analysis side through `envgene-design` (step 7). For the layout of `cucumber_tests/`, the feature-file, test-data and step-definition conventions, read the
    `envgene-bdd-implementation` skill (`.claude/skills/envgene-bdd-implementation/SKILL.md`).
+
 ### Harness mode: before the first task
 
 Only in `harness` mode. They run after step 2 (baseline) and before step 3.

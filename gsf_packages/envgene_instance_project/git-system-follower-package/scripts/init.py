@@ -9,6 +9,10 @@ CICD_VARIABLE_KEYS = {
     'DOCKER_REGISTRY',
 }
 
+# Rendered into default.tags of .gitlab-ci.yml
+RUNNER_TAG_EXTRA = 'gitlab_runner_tag_name'
+CI_PIPELINE_FILE = '.gitlab-ci.yml'
+
 # Protected files that should never be deleted
 PROTECTED_FILES = {
     'history.log',
@@ -62,6 +66,44 @@ def _migrate_pipeline_vars_format(content: bytes) -> bytes:
     if not result.strip().startswith('---'):
         result = '---\n' + result
     return result.encode('utf-8')
+
+
+def _installed_runner_tag(repo_root: Path) -> str:
+    """Read the runner tag from default.tags of an existing .gitlab-ci.yml.
+
+    Returns an empty string when the file is absent or declares no single plain tag.
+    """
+    path = repo_root / CI_PIPELINE_FILE
+    if not path.is_file():
+        return ''
+
+    try:
+        config = yaml.safe_load(path.read_text(encoding='utf-8'))
+    except (yaml.YAMLError, OSError, UnicodeDecodeError) as error:
+        print(f'\t\tWarning: Could not read runner tag from {CI_PIPELINE_FILE}: {error}')
+        return ''
+
+    if not isinstance(config, dict):
+        return ''
+    default = config.get('default')
+    tags = default.get('tags') if isinstance(default, dict) else None
+    if not (isinstance(tags, list) and len(tags) == 1 and isinstance(tags[0], str) and tags[0].strip()):
+        return ''
+    return tags[0].strip()
+
+
+def _keep_installed_runner_tag(repo_root: Path, variables: dict) -> dict:
+    """Keep the runner tag of an existing repository unless the command sets one.
+
+    The template rewrites .gitlab-ci.yml on every run, so without this an upgrade moves the jobs back
+    to the default tag of the package. Returns the variables as the string values the api expects.
+    """
+    runner_tag = '' if RUNNER_TAG_EXTRA in variables else _installed_runner_tag(repo_root)
+    render_variables = {name: extra.value for name, extra in variables.items()}
+    if runner_tag:
+        render_variables[RUNNER_TAG_EXTRA] = runner_tag
+        print(f'\t\tRunner tag of existing {CI_PIPELINE_FILE} is preserved: {runner_tag}')
+    return render_variables
 
 
 def _delete_files_from_history(parameters: Parameters):
@@ -159,6 +201,8 @@ def main(parameters: Parameters):
         if path.exists() and path.is_file():
             config_backup[f] = path.read_bytes()
             print(f'\t\tFile {f} exists. Backed up for preserve')
+
+    variables = _keep_installed_runner_tag(repo_root, variables)
 
     create_template(parameters, template, variables)
 

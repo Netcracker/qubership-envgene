@@ -68,25 +68,27 @@ linter does not edit files.
    it. No PLACE-13 finding. The scan found 34 such sections. All-accept does not move the key down to the
    namespace.
 5. Plain cloud or namespace key. Several applications are in scope, only a subset accepts the key, and no
-   nearer level sets a different value. Fix for each accepting application, aimed at `app@ns`.
+   nearer level sets a different value. A move suggestion for each accepting application, aimed at `app@ns`.
 6. Same key at cloud and at namespace, values differ, and only a subset would otherwise accept the wider
-   value. Review. The scan found 20 overlapping keys with different values. A move would override the
+   value. No move. The scan found 20 overlapping keys with different values. A move would override the
    nearer value.
-7. Same key at cloud and at namespace, values are equal, and only a subset accepts the key. Fix. The scan
-   found 145 overlapping keys with the same value. An equal nearer value does not block the move.
+7. Same key at cloud and at namespace, values are equal, and only a subset accepts the key. A move
+   suggestion. The scan found 145 overlapping keys with the same value. An equal nearer value does not
+   block the move.
 8. Plain key in a cluster or repository ParameterSet used by more than one environment. Every sharing
-   environment agrees on the same accepting applications. Fix on that shared file. The file stays shared.
+   environment agrees on the same accepting applications. A move suggestion on that shared file. The file
+   stays shared.
    The scan found 18 cluster files and 16 repository-level files used by 10 or more environments. It
    cannot tell which of them would agree, because the schemas are missing.
 9. Same shared-file shape, but the sharing environments would name different accepting applications.
-   Review. One edit cannot send the key to two owners.
+   No move. One edit cannot send the key to two owners.
 10. Environment with no solution descriptor. Cloud and namespace keys produce a skipped check, not an
     accept or reject finding. An `applications[]` entry can still be judged for that one application.
     About 550 environments have no solution descriptor applications.
-11. No reached application accepts the key. Review. The suggestion proposes removing the key and waits
+11. No reached application accepts the key. The suggestion proposes removing the key and waits
     for approval. It does not change the file. The repositories cannot show this. The generated schemas
     must refuse one key on purpose.
-12. A reached application has a service with no `values.schema.json`. Review. The card names the
+12. A reached application has a service with no `values.schema.json`. The card names the
     application version and that service. It does not list the parameters. The suggestion records the
     service as having no `values.schema.json` and does not ask for a schema to be created. The
     repositories cannot show this. One generated application must ship an unresolved service.
@@ -106,6 +108,9 @@ PLACE-13 section of the report stays empty for it.
 
 ## Acceptance criteria
 
+JSON writes `action` as `Review` for every PLACE-13 finding.
+The cases below still distinguish a suggestion that names a move from a suggestion that does not.
+
 - Given a cloud deploy key and a catalog where every application in the solution descriptor accepts that
   key, the linter report has no PLACE-13 finding for the key.
 - Given a namespace whose solution descriptor lists one application, and a namespace key that application
@@ -115,28 +120,28 @@ PLACE-13 section of the report stays empty for it.
 - Given the key stored under `applications[]` for one application on a cloud ParameterSet, and that
   application's catalog accepts the key, the linter report has no PLACE-13 finding for the key.
 - Given a cloud or namespace key accepted by one or more, but not all, applications in that scope, and no
-  nearer level sets a different value, the linter report has a PLACE-13 Fix for each accepting
-  application, and each fix names `app@ns`.
+  nearer level sets a different value, the linter report has a PLACE-13 finding for each accepting
+  application, and each suggestion names `app@ns`.
 - Given the same key at cloud and namespace with different values, and only a subset of applications
-  accepting the wider key, the linter report has a PLACE-13 Review and does not recommend the move.
+  accepting the wider key, the linter report has a PLACE-13 finding and does not recommend the move.
 - Given the same key at cloud and namespace with equal values, and only a subset of applications
-  accepting it, the linter report has a PLACE-13 Fix for each accepting application.
+  accepting it, the linter report has a PLACE-13 finding for each accepting application.
 - Given a ParameterSet file bound by two environments that agree on the same accepting applications, the
-  linter report has a PLACE-13 Fix and the shared file remains the source.
+  linter report has a PLACE-13 finding and the shared file remains the source.
 - Given a ParameterSet file bound by two environments that would assign different accepting applications,
-  the linter report has a PLACE-13 Review for each environment and does not recommend one move.
+  the linter report has a PLACE-13 finding for each environment and does not recommend one move.
 - Given an environment with no solution descriptor, a cloud deploy key produces a PLACE-13 skipped check
   and no accept or reject finding.
-- Given a key no reached application accepts, the linter report has a PLACE-13 Review that names the key
+- Given a key no reached application accepts, the linter report has a PLACE-13 finding that names the key
   as a delete candidate.
 - Given a reached application whose catalog lists an unresolved service, the linter report has a PLACE-13
-  Review and does not decide acceptance.
+  finding and does not decide acceptance.
 - Given a key the catalog marks `internal` or `envSpecific`, the linter report has no PLACE-13 finding
   for the key.
 - Given a key under a catalog map with `additionalProperties: true`, PLACE-13 treats that application as
   accepting the key.
 - Given two levels set the same key to different credential-macro strings, the linter report treats them
-  as different values and emits a PLACE-13 Review when a move would otherwise apply.
+  as different values and emits a PLACE-13 finding that does not recommend the move.
 - Given the ParameterSet key uses an umbrella alias prefix and the catalog lists the key without that
   prefix, the linter report does not treat the application as accepting the key.
 
@@ -189,8 +194,8 @@ Scenario: a wide key accepted by one of several applications is a move
   And only "<application-a>" accepts "<deploy-key>"
   And no nearer level sets "<deploy-key>"
   When the linter checks the environment with that catalog
-  Then the linter report has a PLACE-13 Fix for "<deploy-key>"
-  And the fix names "<application-a>" and "app@ns"
+  Then the linter report has a PLACE-13 finding for "<deploy-key>"
+  And the suggestion names "<application-a>" and "app@ns"
 
 # why: case 5. Two consumers each get their own move. One refusing application stays out of the fix.
 Scenario: a wide key accepted by two of three applications produces two moves
@@ -200,9 +205,9 @@ Scenario: a wide key accepted by two of three applications produces two moves
   And "<application-c>" does not accept "<deploy-key>"
   And no nearer level sets "<deploy-key>"
   When the linter checks the environment with that catalog
-  Then the linter report has a PLACE-13 Fix for "<deploy-key>" naming "<application-a>"
-  And the linter report has a PLACE-13 Fix for "<deploy-key>" naming "<application-b>"
-  And the linter report has no PLACE-13 Fix for "<deploy-key>" naming "<application-c>"
+  Then the linter report has a PLACE-13 finding for "<deploy-key>" naming "<application-a>"
+  And the linter report has a PLACE-13 finding for "<deploy-key>" naming "<application-b>"
+  And the linter report has no PLACE-13 finding for "<deploy-key>" naming "<application-c>"
 
 # why: case 6. Twenty overlapping keys in the scan had different values.
 Scenario: a nearer different value blocks the move
@@ -210,15 +215,15 @@ Scenario: a nearer different value blocks the move
   And the namespace ParameterSet sets "<deploy-key>" to another value
   And only "<application-a>" accepts "<deploy-key>"
   When the linter checks the environment with that catalog
-  Then the linter report has a PLACE-13 Review for the cloud "<deploy-key>"
-  And the review does not recommend moving it
+  Then the linter report has a PLACE-13 finding for the cloud "<deploy-key>"
+  And the suggestion does not recommend moving it
 
 # why: case 7. Most overlapping keys had the same value, so the move does not change it.
 Scenario: an equal nearer value still allows the move
   Given the cloud and namespace ParameterSets set "<deploy-key>" to the same value
   And only "<application-a>" accepts "<deploy-key>"
   When the linter checks the environment with that catalog
-  Then the linter report has a PLACE-13 Fix for the cloud "<deploy-key>"
+  Then the linter report has a PLACE-13 finding for the cloud "<deploy-key>"
 
 # why: case 8. Shared files are common. Agreement still allows one move on the shared file.
 Scenario: sharing environments that agree on one owner allow a move
@@ -226,8 +231,8 @@ Scenario: sharing environments that agree on one owner allow a move
   And that file sets "<deploy-key>"
   And in both environments only "<application-a>" accepts "<deploy-key>"
   When the linter checks both environments with that catalog
-  Then the linter report has a PLACE-13 Fix for "<deploy-key>" in each environment
-  And both fixes name the same shared file
+  Then the linter report has a PLACE-13 finding for "<deploy-key>" in each environment
+  And both suggestions name the same shared file
 
 # why: case 9. The same shared file is a review when the owners differ.
 Scenario: sharing environments that disagree on the owner are review only
@@ -236,8 +241,8 @@ Scenario: sharing environments that disagree on the owner are review only
   And the first environment accepts "<deploy-key>" only on "<application-a>"
   And the second environment accepts "<deploy-key>" only on "<application-b>"
   When the linter checks both environments with that catalog
-  Then the linter report has a PLACE-13 Review for "<deploy-key>" in each environment
-  And neither review recommends a move
+  Then the linter report has a PLACE-13 finding for "<deploy-key>" in each environment
+  And neither suggestion recommends a move
 
 # why: case 10. Hundreds of environments have no solution descriptor applications.
 Scenario: a missing solution descriptor does not invent an owner
@@ -253,16 +258,16 @@ Scenario: a key no application accepts is a delete candidate
   And the solution descriptor lists "<application-a>" and "<application-b>"
   And neither catalog accepts "<rejected-key>"
   When the linter checks the environment with that catalog
-  Then the linter report has a PLACE-13 Review for "<rejected-key>"
-  And the review calls it a delete candidate
+  Then the linter report has a PLACE-13 finding for "<rejected-key>"
+  And the suggestion calls it a delete candidate
 
 # why: case 12. One generated application must ship a service without a schema.
 Scenario: an unresolved service blocks the verdict
   Given an applications entry sets "<deploy-key>" for "<application-unresolved>"
   And the catalog for "<application-unresolved>" lists a service with no values schema
   When the linter checks the environment with that catalog
-  Then the linter report has a PLACE-13 Review for "<deploy-key>"
-  And the review says acceptance cannot be decided
+  Then the linter report has a PLACE-13 finding for "<deploy-key>"
+  And the suggestion says acceptance cannot be decided
 
 # why: case 13. Internal keys are skipped even when other applications do not list them.
 Scenario: an internal key is skipped
@@ -278,7 +283,7 @@ Scenario: a child of an open map is accepted
   And the catalog for "<application-b>" has "<open-map>" with additionalProperties true
   And "<application-a>" does not accept "<open-map>.<child>"
   When the linter checks the environment with that catalog
-  Then the linter report has a PLACE-13 Fix for "<open-map>.<child>" naming "<application-b>"
+  Then the linter report has a PLACE-13 finding for "<open-map>.<child>" naming "<application-b>"
 
 # why: case 15. Macro text is a value. A different macro at a nearer level blocks the move.
 Scenario: different credential macros at two levels block the move
@@ -286,7 +291,7 @@ Scenario: different credential macros at two levels block the move
   And the namespace ParameterSet sets "<deploy-key>" to a different credential macro
   And only one reached application accepts "<deploy-key>"
   When the linter checks the environment with that catalog
-  Then the linter report has a PLACE-13 Review for the cloud "<deploy-key>"
+  Then the linter report has a PLACE-13 finding for the cloud "<deploy-key>"
 
 # why: case 16. The catalog stores the subchart-local key. An alias prefix is a different key.
 Scenario: an umbrella alias prefix does not match a subchart-local catalog key
@@ -295,6 +300,6 @@ Scenario: an umbrella alias prefix does not match a subchart-local catalog key
   And the solution descriptor lists "<application-a>" and "<application-b>"
   And neither catalog lists "<alias>.<deploy-key>"
   When the linter checks the environment with that catalog
-  Then the linter report has a PLACE-13 Review for "<alias>.<deploy-key>"
-  And the review calls it a delete candidate
+  Then the linter report has a PLACE-13 finding for "<alias>.<deploy-key>"
+  And the suggestion calls it a delete candidate
 ```

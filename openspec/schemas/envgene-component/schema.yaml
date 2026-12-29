@@ -21,8 +21,10 @@ artifacts:
         under openspec/specs/, left empty if no requirement changes).
       - **Impact**: affected objects, parameters, pipeline steps, and docs.
 
-      Keep it to one or two pages. References point to the change's own siblings - the delta specs under
-      specs/ and the ADR under docs/adr/ - not to an external design doc. Acceptance conditions do NOT go
+      Keep it to one or two pages. State the rationale of the decision here: the chosen approach, its
+      cost, and the rejected alternatives. References point to the change's own siblings, the delta specs under
+      specs/, not to an external design doc. A decision taken in another repository is named by its repository
+      and ADR id. Acceptance conditions do NOT go
       here, they live in the specs as scenarios. Honor the `writing-style` voice and the analyst voice.
     requires: []
 
@@ -69,19 +71,19 @@ artifacts:
 
   - id: design
     generates: component-design.md
-    description: The one design artifact - approaches, the chosen one, contracts, constraints. Written after the propose gate and before plan, from the proposal, the specs and the ADR.
+    description: The one design artifact - approaches, the chosen one, contracts, constraints. Written after the propose gate and before plan, from the proposal and the specs.
     template: design.md
     instruction: |
       Create the design: the component team's decision on HOW this change is implemented. It is the
       only design artifact of the change. It is written after the propose gate, so the owner has already
-      approved WHAT is changed. Render it from proposal.md, the delta specs and the ADR under docs/adr/.
+      approved WHAT is changed. Render it from proposal.md, the delta specs and any ADR the proposal names.
 
       Sections:
       - **Work map**: one row per requirement or spec scenario, with its file or function in this repository,
         its status (`tracked`, `new-in-repo` or `not-in-repo`) and evidence from the repository. A
         `not-in-repo` row is a scope finding and blocks the design until the work is moved to the owning
         component or scoped out.
-      - **Approaches**: 2-3 approaches with trade-offs and a recommendation. Component-level; the ADR
+      - **Approaches**: 2-3 approaches with trade-offs and a recommendation. Component-level; the proposal
         holds the system-level options and is not re-argued here.
       - **Decision**: The chosen approach and who accepted it (the ledger row of the design gate).
       - **Contracts**: One line per interface the change exposes or consumes, with an id (C-1, C-2, ...).
@@ -89,6 +91,12 @@ artifacts:
       - **Constraints**: Constraints specific to this change (limits, formats, compatibility, values the
         code must keep), one line each. The team rules of envgene-code-review apply to every change and
         are not copied here.
+      - **Performance**: on a performance-sensitive path, the Base line (how the replaced code runs: what runs
+        in parallel, its limits and their settings, the slow work per item (requests, processes,
+        file reads and renders), each with its file:line),
+        the Decision line (the same for the chosen approach, with any accepted trade-off) and the Check line
+        (the devtools/perf/ scenario, or `new: <name>`, and the budget in percent, 10 by default).
+        Otherwise `Not on a performance-sensitive path.`
       - **Out of scope**: What is deliberately not done.
       - **Open Questions**: Only items that do not change the specs, the approach or the tasks.
         If an open question would change them, resolve it with the developer first.

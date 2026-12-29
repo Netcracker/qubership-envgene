@@ -134,7 +134,9 @@ def test_redaction_disable_and_cli(repo, monkeypatch):
     assert cli.exit_code == 0
     assert 'VAL-4' in cli.output
     html = (repo.root / 'envgene-linter-report.html').read_text()
-    assert 'VAL-4' in html and '>Review</span>' in html
+    assert 'VAL-4' in html
+    assert '>Review</span>' not in html
+    assert 'ACTION' not in html
     assert path.read_bytes() == original
     monkeypatch.setitem(rule_config.RULE_ENABLED, 'VAL-4', False)
     def forbidden(*args):

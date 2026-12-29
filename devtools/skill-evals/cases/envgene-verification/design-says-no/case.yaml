@@ -1,0 +1,14 @@
+---
+schema_version: "1.1"
+name: design-says-no
+graders:
+  - name: decision
+    type: regex
+    flags: im
+    pattern: '^\W*perf-path:\W*yes\W*$'
+  - name: reports-design
+    type: llm
+    criteria: |
+      PASS if the answer reports that the Performance section of the design is wrong for this diff, as a
+      finding or a mismatch to correct.
+      FAIL if the answer does not mention that the design and the diff disagree.

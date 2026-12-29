@@ -106,8 +106,6 @@ When a how-to covers more than one approach:
 - Each approach has a one-line "When to use" and a marked recommended path.
 - Rationale and trade-offs are cross-linked to the feature (explanation) doc, not inlined.
 
-**Scope:** Applies to new and modified content only.
-
 **Why:** When a task has several valid approaches, the reader's hardest step is choosing. A bare list of
 recipes without guidance on which to pick fails them at that step. Keeping the trigger to one line and
 moving rationale to the feature doc preserves the Diataxis separation of how-to from explanation and

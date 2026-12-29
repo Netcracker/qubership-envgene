@@ -384,7 +384,8 @@ def test_console_and_html_place10_catalog_order_and_warning_fix(repo):
     assert "PLACE-9:" not in body
     assert "NAME-1:" not in body
     assert "chip-warning" not in body
-    assert "chip-fix" in body
+    assert "chip-fix" not in body
+    assert "ACTION" not in body
 
 
 pytestmark = pytest.mark.usefixtures("all_rules_enabled")

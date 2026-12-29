@@ -3,8 +3,8 @@
   "extends": [":disableDependencyDashboard"],
   "separateMajorMinor": false,
   "separateMinorPatch": false,
-  "prConcurrentLimit": 1,
-  "branchConcurrentLimit": 1,
+  "prConcurrentLimit": 2,
+  "branchConcurrentLimit": 2,
   "dependencyDashboard": false,
   "dependencyDashboardApproval": false,
   "dependencyDashboardAutoclose": true,
@@ -46,6 +46,18 @@
     "enabled": false
   },
   "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Agent skills pinned to a commit of qubership-ai-packages in apm.yml",
+      "managerFilePatterns": ["/(^|/)apm\\.yml$/"],
+      "matchStrings": [
+        "Netcracker/qubership-ai-packages/agent-packages/[a-z0-9-]+#(?<currentDigest>[a-f0-9]{40})"
+      ],
+      "currentValueTemplate": "main",
+      "depNameTemplate": "qubership-ai-packages",
+      "packageNameTemplate": "https://github.com/Netcracker/qubership-ai-packages",
+      "datasourceTemplate": "git-refs"
+    },
     {
       "customType": "regex",
       "description": "Alpine apk pins in Dockerfiles (Repology alpine_3_19)",
@@ -115,6 +127,22 @@
       "commitMessageAction": "UPDATE",
       "commitMessageTopic": "QUBERSHIP-ENVGENE DEPENDENCIES",
       "commitMessageExtra": " VIA RENOVATE"
+    },
+    {
+      "description": "Agent skills: own PR, reviewed as instructions. chore: does not build the images",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["qubership-ai-packages"],
+      "groupName": "agent-skills",
+      "prConcurrentLimit": 0,
+      "branchConcurrentLimit": 0,
+      "commitMessagePrefix": "chore:",
+      "commitMessageAction": "Update",
+      "commitMessageTopic": "agent skills",
+      "commitMessageExtra": "from qubership-ai-packages",
+      "prBodyNotes": [
+        "Before the merge, run `apm install --target claude,cursor,opencode,agent-skills` on this branch and commit `apm.lock.yaml`: the Check Skills job fails until the lock file matches `apm.yml`.",
+        "Close this PR when `apm.lock.yaml` keeps the `content_hash` of every dependency: the skills did not change, only other files of qubership-ai-packages."
+      ]
     }
   ]
 }
