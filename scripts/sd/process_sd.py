@@ -12,7 +12,8 @@ from build_env.namespace_render import compute_namespace_map
 from envgene.instance.environment import get_version
 from envgene.common.params import split_multi_value_param
 from envgene.instance.environment import Environment
-from envgene.files.ops import identify_yaml_extension, deleteFileIfExists
+from envgene.instance.config import APPDEFS_DIRNAME, REGDEFS_DIRNAME, appregdef_lookup_dirs
+from envgene.files.ops import deleteFileIfExists, find_yaml_in_dirs
 from envgene.common.logging import logger
 from envgene.plugins.engine import PluginEngine
 from envgene.instance.sd import basic_merge_multiple, MergeType, calculate_merge_mode, SD_FILE_NAME, DELTA_SD_FILE_NAME
@@ -22,8 +23,6 @@ from typing_extensions import deprecated
 from pipeline.pipeline_parameters import PipelineParametersHandler
 from envgene.yaml.io import write_yaml_file
 
-
-APPDEFS_DIRNAME = "AppDefs"
 
 MERGE_METHODS = {
     MergeType.BASIC: basic_merge,
@@ -224,11 +223,11 @@ def get_appdef_for_app(appver: str, plugins: PluginEngine, ctx) -> artifact_mode
     for result in results:
         if result is not None:
             return result
-    app_defs_path = str(ctx.committed_regdefs_dir.parent / APPDEFS_DIRNAME.lower())
-    reg_defs_path = str(ctx.transient_regdefs_dir or ctx.committed_regdefs_dir)
-    app_def_path = identify_yaml_extension(f"{app_defs_path}/{app_name}")
+    appregdef_dirs = appregdef_lookup_dirs(ctx.work_dir, ctx.full_env_name)
+    app_def_path = find_yaml_in_dirs(app_name, appregdef_dirs[APPDEFS_DIRNAME])
     app_dict = openYaml(app_def_path, safe_load=True)
-    reg_def_path = identify_yaml_extension(f"{reg_defs_path}/{app_dict['registryName']}")
+    reg_defs_dirs = [ctx.transient_regdefs_dir] if ctx.transient_regdefs_dir else appregdef_dirs[REGDEFS_DIRNAME]
+    reg_def_path = find_yaml_in_dirs(app_dict['registryName'], reg_defs_dirs)
     app_dict['registry'] = artifact_models.parse_registry(openYaml(reg_def_path, safe_load=True))
     app_def = artifact_models.Application.model_validate(app_dict)
     return app_def

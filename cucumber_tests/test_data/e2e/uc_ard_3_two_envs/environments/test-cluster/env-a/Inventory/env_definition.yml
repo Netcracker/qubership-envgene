@@ -1,0 +1,6 @@
+inventory:
+  environmentName: "env-a"
+  cloudName: "test-cluster"
+envTemplate:
+  name: "test"
+  artifact: "placement-env-template:v1"

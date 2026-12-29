@@ -72,3 +72,26 @@ class ExternalCredentialProvisioning(CaseInsensitiveEnum):
 class CredentialMode(CaseInsensitiveEnum):
     LOCAL = "LOCAL"
     EXTERNAL = "EXTERNAL"
+
+
+class AppRegDefsPlacement(str, Enum):
+    ROOT = "root"
+    ENV = "env"
+    DUAL = "dual"
+
+    @classmethod
+    def parse(cls, value: "str | AppRegDefsPlacement") -> "AppRegDefsPlacement":
+        try:
+            return cls(value)
+        except ValueError:
+            allowed = ", ".join(repr(m.value) for m in cls)
+            raise ValueError(
+                f"Unknown 'app_reg_defs_placement' value: {value!r}. Expected one of: {allowed}") from None
+
+    @property
+    def writes_root(self) -> bool:
+        return self is not AppRegDefsPlacement.ENV
+
+    @property
+    def writes_env(self) -> bool:
+        return self is not AppRegDefsPlacement.ROOT

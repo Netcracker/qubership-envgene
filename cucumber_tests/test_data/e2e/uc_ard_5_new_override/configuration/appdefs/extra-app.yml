@@ -1,0 +1,7 @@
+name: extra-app
+registryName: default-registry
+groupId: org.test
+artifactId: extra-artifact
+supportParallelDeploy: false
+deployParameters: {}
+technicalConfigurationParameters: {}
