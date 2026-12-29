@@ -24,8 +24,10 @@ class DeploymentPlanCalculator:
         self.data_provider = data_provider
 
     @classmethod
-    def merge(cls, source: DeployPlan, dest: DeployPlan) -> DeployPlan:
+    def merge(cls, source: DeployPlan, dest: DeployPlan, replace_changed_generation_type: bool = False) -> DeployPlan:
         plan = source.model_copy(deep=True)
+        if replace_changed_generation_type:
+            cls._drop_changed_generation_types(plan, dest)
         for candidate_entity in dest.entities:
             existing = next((obj for obj in plan.entities if obj == candidate_entity), None)
             if existing is None:
@@ -35,6 +37,23 @@ class DeploymentPlanCalculator:
                 existing.wave = max(existing.wave, candidate_entity.wave)
 
         return plan
+
+    @staticmethod
+    def _drop_changed_generation_types(plan: DeployPlan, incoming: DeployPlan) -> None:
+        incoming_types = {}
+        for entity in incoming.entities:
+            incoming_types.setdefault((entity.app_name, entity.namespace), set()).add(entity.generation_type)
+
+        retained = []
+        for entity in plan.entities:
+            new_types = incoming_types.get((entity.app_name, entity.namespace))
+            if new_types is None or entity.generation_type in new_types:
+                retained.append(entity)
+                continue
+            logging.warning(f"generationType of '{entity.app_name}' in namespace '{entity.namespace}' changed from "
+                            f"'{entity.generation_type}' to '{', '.join(sorted(new_types))}' - dropping the saved entry "
+                            f"'{entity.version}' from the deploy plan")
+        plan.entities = retained
 
     @classmethod
     def map_namespaces_to_plan(cls, deploy_plan: DeployPlan, map: dict) -> DeployPlan:

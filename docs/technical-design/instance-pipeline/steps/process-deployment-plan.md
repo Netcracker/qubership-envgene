@@ -217,9 +217,25 @@ Two entries match when they share `<app-name>` (from `version`) and `namespace`.
 `generationId`.
 
 A delta entry with no counterpart in the full plan is added. A delta entry matching an existing
-one collapses into one entry with the higher `wave`. The merge only adds entries and raises
-`wave`. It never removes. An entry present in the full plan but absent from the delta is
-retained.
+one collapses into one entry with the higher `wave`. An entry present in the full plan but
+absent from the delta is retained.
+
+On `OPERATION_TYPE: DEPLOY`, when the delta has the same `<app-name>` and `namespace` as an entry
+of the full plan, but with another `generationType`, the step removes that entry from the full plan
+and logs a warning. This happens when the Application Definition changes or loses the
+`netcracker.com/argo-app-generation-type` key, whose default is `UniqForApp`. Entries with the same
+`generationType` stay, so the entries of several `UniqForRun` runs are kept. The warmup merge does
+not compare `generationType`.
+
+**Limitation: the application must be deployed.** The step replaces only the entries of applications
+that the current run deploys, in the namespaces it deploys them to. If `deploy-plan.yml` already has
+entries of one application and namespace with different `generationType` values, they stay until that
+application is deployed to that namespace again. A deploy of other applications, or a deploy that
+filters this application out, does not remove them.
+
+To remove such entries, run `OPERATION_TYPE: DEPLOY` with the application in `APPLICATION_VERSIONS`.
+In a Blue-Green environment, deploy it to the active namespace before the warmup: the warmup copies
+all entries of the active namespace to the candidate, including the outdated ones.
 
 ## Related documentation
 

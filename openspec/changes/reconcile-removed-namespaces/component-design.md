@@ -77,6 +77,7 @@ uses neither `sd.yaml` nor `deploy-plan.yml`, and `main` changes neither.
 | Namespace removed from the template | `LEGACY` with an SD | The run fails if `sd.yaml` still has its applications | Dropped from both files, the run goes on |
 | Namespace renamed, same `deployPostfix` | `GITLAB_DEPLOY` | The old entries stay next to the new ones | The old entries are dropped, the new ones appear when the application is deployed |
 | Namespace renamed, same `deployPostfix` | `LEGACY` without an SD | The Effective Set generation fails: the entries keep the old name | The old entries are dropped, the same applications are added in the new namespace |
+| `generationType` of a deployed application changed | `GITLAB_DEPLOY` | The entry of the old type stays next to the new one | The entry of the old type is dropped |
 | An application of the SD has a `deployPostfix` that is not rendered, any merge mode | `LEGACY` with an SD | The run fails | Warns and skips the application |
 
 ## Contracts
@@ -94,6 +95,9 @@ uses neither `sd.yaml` nor `deploy-plan.yml`, and `main` changes neither.
 - C-6 | provides | `Inventory/namespace-map.yml` | written by `deploy_postfix_namespace_map` when it renders the
   Environment Template.
 - C-8 | provides | `dpg` plan filter | same result and output file. One log line per removed entry, at `INFO`.
+- C-9 | provides | `DeploymentPlanCalculator.merge(source, dest, replace_changed_generation_type=False)` | with `True`,
+  drops the entries of `source` whose application and `namespace` are in `dest` only with another `generationType`, one
+  warning per entry. `merge_deployment_plan` passes `True`. The warmup merge and the `dpg` command keep the default.
 
 ## Constraints
 
@@ -111,6 +115,7 @@ uses neither `sd.yaml` nor `deploy-plan.yml`, and `main` changes neither.
 
 ## Out of Scope
 
+- Entries with an outdated `generationType` of an application that the run does not deploy: they stay until its deploy.
 - Blue-Green cases of a removed or renamed namespace.
 - `CLEAN` of a namespace that a deploy already removed from the Environment Instance.
 - An application moved to another `deployPostfix` while the old one is still rendered: its old entry stays.

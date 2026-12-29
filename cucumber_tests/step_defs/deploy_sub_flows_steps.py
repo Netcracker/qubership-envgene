@@ -130,6 +130,17 @@ def given_saved_deploy_plan_entry(workspace: EnvGeneWorkspace, version: str, dep
     plan_path.write_text(yaml.safe_dump(entries, sort_keys=False), encoding="utf-8")
 
 
+@given(parsers.parse('the saved deploy plan entry of "{version}" has generationType "{generation_type}"'))
+def given_saved_deploy_plan_generation_type(workspace: EnvGeneWorkspace, version: str, generation_type: str):
+    plan_path = _env_dir(workspace) / "Inventory" / "deploy-plan.yml"
+    entries = _read_yaml_list(plan_path)
+    matches = [entry for entry in entries if entry["version"] == version]
+    assert matches, f"No saved deploy-plan.yml entry for '{version}', got {entries}"
+    for entry in matches:
+        entry["generationType"] = generation_type
+    plan_path.write_text(yaml.safe_dump(entries, sort_keys=False), encoding="utf-8")
+
+
 def _namespace_map(workspace: EnvGeneWorkspace) -> dict:
     map_path = _env_dir(workspace) / "Inventory" / "namespace-map.yml"
     workspace.assert_file_exists(map_path)
@@ -162,3 +173,13 @@ def then_deploy_plan_postfix_count(workspace: EnvGeneWorkspace, count: int, depl
     entries = _read_yaml_list(_env_dir(workspace) / "Inventory" / "deploy-plan.yml")
     matches = [entry for entry in entries if entry.get("deployPostfix") == deploy_postfix]
     assert len(matches) == count, f"Expected {count} entries for '{deploy_postfix}', got {matches}"
+
+
+@then(parsers.parse(
+    'the deploy plan lists only "{version}" with generationType "{generation_type}" for application "{app}"'))
+def then_deploy_plan_lists_only(workspace: EnvGeneWorkspace, version: str, generation_type: str, app: str):
+    entries = _read_yaml_list(_env_dir(workspace) / "Inventory" / "deploy-plan.yml")
+    found = [(entry["version"], entry["generationType"]) for entry in entries
+             if entry["version"].split(":")[0] == app]
+    assert found == [(version, generation_type)], (
+        f"Expected only '{version}' with '{generation_type}' for '{app}', got {found}")

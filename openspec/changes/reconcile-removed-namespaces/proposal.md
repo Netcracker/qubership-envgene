@@ -35,6 +35,11 @@ Deploy Plan, both pipeline types:
 - Known and accepted: another namespace that takes over the `deployPostfix` of a removed one is treated as a rename.
 - Blue-Green entries are left as they are on `main`. Their reconciliation is out of scope.
 - The plan filter of the deployment plan generator (DPG) logs every entry it removes.
+- In a `GITLAB_DEPLOY` deploy, a saved entry whose application is deployed to the same namespace with another
+  `generationType` is dropped with a warning, and the entry of this run takes its place. Before, the new type gave the
+  entry another identity, so both entries stayed in `deploy-plan.yml`.
+- Known and accepted: outdated entries that earlier runs left stay until their application is deployed to the same
+  namespace again. The documentation of `process_deployment_plan` states this limitation.
 
 Solution Descriptor, `LEGACY`:
 
@@ -82,7 +87,8 @@ Out of scope:
 - Pipeline steps: `deploy_postfix_namespace_map` also runs for a `LEGACY` deploy and is the only step that computes the
   namespace map; a new step `reconcile_deploy_plan` after `process_sd`; `process_sd`, `migrate_sd_to_deploy_plan` and
   `process_deployment_plan` read the map and the reconciled plan.
-- Module `dpg`: the plan filter logs the entries it removes. Its result does not change.
+- Module `dpg`: the plan filter logs the entries it removes. Its result does not change. The plan merge gets the option
+  to replace the entries of a changed `generationType`, off by default.
 - Report: the status of `deploy_postfix_namespace_map` in a `LEGACY` run, and the new step
   `reconcile_deploy_plan`, in the `EnvPrepareReport`.
 - Objects: `deploy-plan.yml` and, in `LEGACY`, `sd.yaml` in the Instance Repository are changed. The committed

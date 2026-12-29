@@ -494,7 +494,8 @@ Functions:
     - output:
       - updated `deploy-plan.yml`
     - actions:
-      - merge the delta onto the repository full plan (add new entries, raise `wave`, never remove)
+      - merge the delta onto the repository full plan (add new entries, raise `wave`, replace the
+        entries of the same application and namespace whose `generationType` changed)
     - AI[bgd]: Add the functions
 4. `reduce_deployment_plan`
     - triggers:

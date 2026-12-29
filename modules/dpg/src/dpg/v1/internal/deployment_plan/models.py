@@ -22,6 +22,10 @@ class DeployPlanEntity(BaseModel):
     generation_id: Union[uuid.UUID, Literal[""]] = Field(alias='generationId', default="")
 
     @property
+    def app_name(self) -> str:
+        return self.version.split(":")[0]
+
+    @property
     def _id(self) -> str:
         name, version = self.version.split(":")
         id = f"{name}/{self.namespace}"

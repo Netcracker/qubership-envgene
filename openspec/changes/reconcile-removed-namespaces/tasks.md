@@ -28,6 +28,8 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 - [x] 2.6 A `LEGACY` run that is not a deploy migrates `sd.yaml` with the map of the committed instance (review
   finding F-1). Verified by a test in `scripts/tests/pipeline/`, red first.
 - [x] 2.7 The plan filter of `dpg` logs every entry it removes. Verified by a test in `modules/dpg`, red first.
+- [x] 2.8 The merge of a `GITLAB_DEPLOY` deploy drops the saved entries whose `generationType` differs from the one of
+  this run. Verified by tests in `modules/dpg` and `scripts/tests/pipeline/`, red first.
 
 ## 3. Solution Descriptor in `LEGACY`
 
@@ -54,6 +56,8 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 - [x] 5.3 Withdrawn with 4.1.
 - [x] 5.4 The `LEGACY` scenarios run the real Effective Set generator with the Deploy Plan and a real SBOM, and assert
   the deployment context. Verified by the BDD suite, red on the code of `main`.
+- [x] 5.5 A `GITLAB_DEPLOY` scenario for an application whose `generationType` changed. Red without the replacement in
+  the merge, green with it.
 
 ## 6. Review findings
 
@@ -70,3 +74,5 @@ Tasks 2.1 and 2.2 were done for the previous requirements and are open again.
 - [x] 7.2 State in `docs/technical-design/instance-pipeline/sub-flows/clean.md`, `docs/features/clean.md`, and under
   `NAMESPACE_NAMES` in `docs/instance-pipeline-parameters.md` the known limitation: `CLEAN` of a namespace that a deploy
   already removed fails, so `CLEAN` runs before the template changes. Verified by the docs stage.
+- [x] 7.3 State in `docs/technical-design/instance-pipeline/steps/process-deployment-plan.md` that entries with an
+  outdated `generationType` leave the plan only when their application is deployed.
