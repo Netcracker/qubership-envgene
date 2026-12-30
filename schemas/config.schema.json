@@ -56,12 +56,9 @@
     },
     "app_reg_defs_placement": {
       "title": "Application and Registry Definitions Placement",
-      "description": "Selects where app_reg_def_process publishes the effective Application and Registry Definitions. root writes the repository-level appdefs/ and regdefs/ folders. env writes only environments/<cluster>/<env>/AppDefs and RegDefs and removes the repository-level folders. dual writes both. Matching is exact: upper-case and unknown values are rejected.",
-      "enum": [
-        "root",
-        "env",
-        "dual"
-      ],
+      "description": "Selects where app_reg_def_process publishes the effective Application and Registry Definitions. root writes the repository-level appdefs/ and regdefs/ folders. env writes only environments/<cluster>/<env>/AppDefs and RegDefs and removes the repository-level folders. dual writes both. The value is case-insensitive.",
+      "type": "string",
+      "pattern": "(?i)^(root|env|dual)$",
       "default": "root",
       "examples": [
         "root",

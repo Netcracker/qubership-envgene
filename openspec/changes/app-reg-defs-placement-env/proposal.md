@@ -27,8 +27,8 @@ default is the worst middle ground, because it keeps both alive without making e
   environments that render different content for one definition name cannot both be served there. `root` is
   correct where every environment renders identical content for each name, and a repository that specializes a name
   across environments uses `env`.
-- The value is declared in `schemas/config.schema.json` with the `root` / `env` / `dual` enum and a `root` default, so
-  an invalid value fails configuration validation before any definition folder is changed.
+- The value is declared in `schemas/config.schema.json` with the case-insensitive values `root`, `env` and `dual` and a
+  `root` default, so an invalid value fails configuration validation before any definition folder is changed.
 - Resolution follows one mode-blind order for every consumer, inside and outside the pipeline: the root pair first, the
   per-environment pair as fallback. No consumer reads `app_reg_defs_placement` to choose the order. The pipeline still
   exports the mode-selected location through `LOCAL_APPDEFS_PATH` and `LOCAL_REGDEFS_PATH`: the root pair under `root`,

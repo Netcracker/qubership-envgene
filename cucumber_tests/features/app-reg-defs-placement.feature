@@ -64,17 +64,18 @@ Feature: Application and Registry Definition placement - app-reg-defs.md
     And the config parameter "app_reg_defs_placement" is set to invalid
     When the unified pipeline orchestrator runs
     Then the pipeline fails
-    And the pipeline log contains "'invalid' is not one of ['root', 'env', 'dual']"
+    And the pipeline log contains "'invalid' does not match '(?i)^(root|env|dual)$'"
     And the definition folders are unchanged from the baseline
 
-  Scenario: ARD-PM-6: value is matched case-sensitively
+  Scenario: ARD-PM-6: value is matched case-insensitively
     Given the workspace is initialized with test data from "e2e/uc_ard_2_preexisting"
-    And the definition folders are recorded as a baseline
-    And the config parameter "app_reg_defs_placement" is set to ROOT
+    And the config parameter "app_reg_defs_placement" is set to ENV
     When the unified pipeline orchestrator runs
-    Then the pipeline fails
-    And the pipeline log contains "'ROOT' is not one of ['root', 'env', 'dual']"
-    And the definition folders are unchanged from the baseline
+    Then the orchestrator completes successfully
+    And the root "appdefs" folder does not exist
+    And the root "regdefs" folder does not exist
+    And the environment "test-cluster/test-env" "AppDefs" folder contains exactly the files "app1.yml,app3.yml,crm.yml"
+    And the environment "test-cluster/test-env" "RegDefs" folder contains exactly the files "default-registry.yml,off-site-registry-X.yml"
 
   # ── Each placement mode clears the location it does not own ──────────────────
 

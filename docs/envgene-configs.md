@@ -393,7 +393,7 @@ artifact_coordinate_source: enum [`auto`, `regdef`]
 # `root` - written only to `/appdefs/`, `/regdefs/`. Any pre-existing per-environment files are removed on each run
 # `env` - written only to the per-environment folders `/environments/<cluster>/<env>/AppDefs|RegDefs/`. The root-level `/appdefs/` and `/regdefs/` folders are removed entirely on each run
 # `dual` - written to both `/appdefs/`, `/regdefs/` AND the per-environment specialization folders `/environments/<cluster>/<env>/AppDefs|RegDefs/`. Consumers read the root-level copy first. The root-level folders hold one version of each name, and a difference between environments is not always detected, so specialization across environments needs `env`
-# The value is matched exactly, so use lowercase. Any other value fails configuration validation
+# The value is case-insensitive. Any other value fails configuration validation
 # See /docs/features/app-reg-defs.md#placement-modes for details
 app_reg_defs_placement: enum [`root`, `env`, `dual`]
 # Optional

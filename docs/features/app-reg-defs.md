@@ -163,8 +163,8 @@ so deletions are propagated there. In `env` mode the root-level folders do not e
 ### Placement modes
 
 The `app_reg_defs_placement` attribute in [`config.yml`](/docs/envgene-configs.md#configyml) selects the placement
-mode. It is set at the repository level and applies to all environments. The value is matched exactly, so use
-lowercase. Any other value fails configuration validation.
+mode. It is set at the repository level and applies to all environments. The value is
+case-insensitive. Any other value fails configuration validation.
 
 - **`root` (default)** - root-level folders only. No per-environment folders are maintained, and pre-existing ones are
   removed on each run.

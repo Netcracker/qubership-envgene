@@ -80,7 +80,7 @@ The design stage rows are in `ledger.md`. The gate row carries the commit sha on
 - C-1 | provides | the effective placement mode | `get_app_reg_defs_placement()` in
   `modules/envgene-instance/envgene/instance/config.py`, with the `AppRegDefsPlacement` enum and its `parse` in
   `modules/envgene-common/envgene/core/enums.py`. Returns `ROOT` when `app_reg_defs_placement` is absent, the configured
-  value when it is one of `root`, `env`, `dual`.
+  value when it is one of `root`, `env`, `dual` in any letter case.
 - C-2 | provides | the write targets of one run | `definition_write_dirs(base_dir, full_env_name, placement) ->
   dict[str, list[Path]]` keyed by `AppDefs` and `RegDefs`, ordered. The root pair for `root`, the environment pair for
   `env`, the root pair followed by the environment pair for `dual`. `write_app_reg_defs` and `override_app_reg_defs`
@@ -129,9 +129,9 @@ are a sibling stage of the implementation ticket #2007 rather than a follow-up, 
   the mode themselves, and in unit tests.
 - The out-of-enum guard in `write_app_reg_defs` is updated to name all three allowed values rather than only
   `root` or `dual`.
-- Schema enum is `["root", "env", "dual"]` with `"default": "root"`. `dual` is documented as the mode that publishes
-  both the specialization layer and the repository-level set, not deprecated in the schema, since the schema has no
-  deprecation marker in use here.
+- The schema allows `root`, `env` and `dual` in any letter case through the pattern `(?i)^(root|env|dual)$`, with
+  `"default": "root"`. `dual` is documented as the mode that publishes both the specialization layer and the
+  repository-level set, not deprecated in the schema, since the schema has no deprecation marker in use here.
 - `test_committed_regdefs_dir_ignores_placement_mode` (`scripts/tests/regdefv2_adapter/test_regdefv2_adapter.py:369`)
   is replaced with tests that the root pair wins and the environment pair is the fallback. Do not leave the old
   assertion behind as a skipped test.

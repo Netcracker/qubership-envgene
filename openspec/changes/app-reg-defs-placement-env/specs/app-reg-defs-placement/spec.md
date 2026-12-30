@@ -49,16 +49,22 @@ default, used when the attribute is absent, SHALL be `root`.
 
 ### Requirement: Placement value is validated against the allowed set
 
-`app_reg_defs_placement` SHALL be declared in the configuration schema with the `root`, `env` and `dual` enum and a
-`root` default. An unknown value is rejected when the pipeline reads `configuration/config.yml`, before any definition
-directory is created or removed. The rejection SHALL name the rejected value and the allowed values.
+`app_reg_defs_placement` SHALL be declared in the configuration schema with the allowed values `root`, `env` and `dual`
+and a `root` default. The value SHALL be matched case-insensitively. An unknown value is rejected when the pipeline
+reads `configuration/config.yml`, before any definition directory is created or removed. The rejection SHALL name the
+rejected value and the allowed values.
 
 #### Scenario: unknown value is rejected before any folder change
 
-- **WHEN** `configuration/config.yml` sets `app_reg_defs_placement` to a value other than `root`, `env` or `dual` and
-  the pipeline reads the configuration
+- **WHEN** `configuration/config.yml` sets `app_reg_defs_placement` to a value other than `root`, `env` or `dual` in any
+  letter case and the pipeline reads the configuration
 - **THEN** the configuration validation fails, it names the rejected value and the allowed values, and
   `app_reg_def_process` does not create, overwrite or remove any definition directory
+
+#### Scenario: value is matched case-insensitively
+
+- **WHEN** `configuration/config.yml` sets `app_reg_defs_placement` to `ENV` or `Env`
+- **THEN** the configuration is accepted, and the run behaves the same as with `env`
 
 ### Requirement: Each placement mode clears the location it does not own
 

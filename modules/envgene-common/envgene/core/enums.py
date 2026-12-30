@@ -74,17 +74,17 @@ class CredentialMode(CaseInsensitiveEnum):
     EXTERNAL = "EXTERNAL"
 
 
-class AppRegDefsPlacement(str, Enum):
-    ROOT = "root"
-    ENV = "env"
-    DUAL = "dual"
+class AppRegDefsPlacement(CaseInsensitiveEnum):
+    ROOT = "ROOT"
+    ENV = "ENV"
+    DUAL = "DUAL"
 
     @classmethod
     def parse(cls, value: "str | AppRegDefsPlacement") -> "AppRegDefsPlacement":
         try:
             return cls(value)
         except ValueError:
-            allowed = ", ".join(repr(m.value) for m in cls)
+            allowed = ", ".join(repr(m.value.lower()) for m in cls)
             raise ValueError(
                 f"Unknown 'app_reg_defs_placement' value: {value!r}. Expected one of: {allowed}") from None
 

@@ -54,6 +54,12 @@ class TestWriteAppRegDefs:
         with pytest.raises(ValueError, match="Unknown 'app_reg_defs_placement'"):
             write_app_reg_defs(self.base_dir, RENDERED_DEFS, self.env_dir, "invalid")
 
+    def test_placement_mode_is_case_insensitive(self):
+        write_app_reg_defs(self.base_dir, RENDERED_DEFS, self.env_dir, "ENV")
+
+        assert not (self.base_dir / "appdefs").exists()
+        assert (self.env_dir / "AppDefs" / "file.yml").exists()
+
     def test_root_mode_moves_to_root_only(self):
         write_app_reg_defs(self.base_dir, RENDERED_DEFS, self.env_dir, "root")
 

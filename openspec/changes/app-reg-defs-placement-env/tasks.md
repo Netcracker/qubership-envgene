@@ -23,8 +23,8 @@ does not decide placement behavior through them.
 - [ ] 2.1 Add a failing schema test asserting `configuration/config.yml` with `app_reg_defs_placement: root`, `env`
   and `dual` validates, and that an unknown value fails validation through `get_envgene_config_yaml`.
   Verify: the tests fail against the current schema, which does not declare the property.
-- [ ] 2.2 Declare `app_reg_defs_placement` in `schemas/config.schema.json` as an enum of `root`, `env`, `dual` with a
-  `root` default. Verify against the scenario "unknown value is rejected before any folder change" (C-5).
+- [ ] 2.2 Declare `app_reg_defs_placement` in `schemas/config.schema.json` as case-insensitive `root`, `env`, `dual`
+  with a `root` default. Verify against the scenario "unknown value is rejected before any folder change" (C-5).
 - [ ] 2.3 Confirm `scripts/tests/test_schema_distribution.py` still passes unchanged, since it stages the whole
   `config.schema.json` into `git_hooks/`. Verify: no new entry is needed for the property.
 

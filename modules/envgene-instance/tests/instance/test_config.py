@@ -77,20 +77,23 @@ def test_non_boolean_sbom_cache_enabled_fails_validation(tmp_path, monkeypatch, 
 
 
 @pytest.mark.parametrize("config_text, expected", [
-    ("crypt: false\n", "root"),
-    ("crypt: false\napp_reg_defs_placement: root\n", "root"),
-    ("crypt: false\napp_reg_defs_placement: env\n", "env"),
-    ("crypt: false\napp_reg_defs_placement: dual\n", "dual"),
+    ("crypt: false\n", AppRegDefsPlacement.ROOT),
+    ("crypt: false\napp_reg_defs_placement: root\n", AppRegDefsPlacement.ROOT),
+    ("crypt: false\napp_reg_defs_placement: env\n", AppRegDefsPlacement.ENV),
+    ("crypt: false\napp_reg_defs_placement: dual\n", AppRegDefsPlacement.DUAL),
+    ("crypt: false\napp_reg_defs_placement: ROOT\n", AppRegDefsPlacement.ROOT),
+    ("crypt: false\napp_reg_defs_placement: Env\n", AppRegDefsPlacement.ENV),
+    ("crypt: false\napp_reg_defs_placement: DUAL\n", AppRegDefsPlacement.DUAL),
 ])
 def test_app_reg_defs_placement_from_config(tmp_path, monkeypatch, config_text, expected):
     monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
     (tmp_path / "configuration").mkdir()
     (tmp_path / "configuration" / "config.yml").write_text(config_text)
 
-    assert get_app_reg_defs_placement().value == expected
+    assert get_app_reg_defs_placement() is expected
 
 
-@pytest.mark.parametrize("value", ["ROOT", "unknown"])
+@pytest.mark.parametrize("value", ["unknown", "rooted", "null"])
 def test_unknown_app_reg_defs_placement_fails_config_validation(tmp_path, monkeypatch, value):
     monkeypatch.setenv("JSON_SCHEMAS_DIR", str(SCHEMAS_DIR))
     (tmp_path / "configuration").mkdir()
