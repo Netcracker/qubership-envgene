@@ -505,36 +505,61 @@ public class ExpressionLanguageTest extends BindingBaseTest {
     }
 
     @Test
-    public void warnsOnceWhenApplicationLookupReturnsNull() {
+    public void warnsOnceForExplicitReferenceToMissingApplication() throws Exception {
         Binding binding = setupBinding(new HashMap() {{
             put("tenantParams", Collections.emptyMap());
             put("nsParams", Collections.emptyMap());
         }});
-        ApplicationMap applicationMap = (ApplicationMap) binding.get("application").getValue();
-        applicationMap.getMap("missing-application");
-        applicationMap.getMap("missing-application");
 
         try (MockedStatic<ConsoleLogger> consoleLogger = Mockito.mockStatic(ConsoleLogger.class)) {
-            new ExpressionLanguage(binding).processNamespaceApp();
+            processWithTranslatedValues(binding,
+                    "<<application.missing-application.PARAM>>",
+                    "<<application.missing-application.OTHER_PARAM>>");
 
             consoleLogger.verify(() -> ConsoleLogger.logWarning(anyString()), times(1));
         }
     }
 
     @Test
-    public void doesNotWarnWhenApplicationIsFound() {
+    public void doesNotWarnForExplicitReferenceToFoundApplication() throws Exception {
+        Binding binding = setupBinding(new HashMap() {{
+            put("tenantParams", Collections.emptyMap());
+            put("nsParams", Collections.emptyMap());
+        }});
+
+        try (MockedStatic<ConsoleLogger> consoleLogger = Mockito.mockStatic(ConsoleLogger.class)) {
+            processWithTranslatedValues(binding, "<<application.application.PARAM>>");
+
+            consoleLogger.verify(() -> ConsoleLogger.logWarning(anyString()), never());
+        }
+    }
+
+    @Test
+    public void doesNotWarnForUnresolvedVariableWithoutApplicationReference() throws Exception {
         Binding binding = setupBinding(new HashMap() {{
             put("tenantParams", Collections.emptyMap());
             put("nsParams", Collections.emptyMap());
         }});
         ApplicationMap applicationMap = (ApplicationMap) binding.get("application").getValue();
-        applicationMap.getMap("application");
+        applicationMap.getMap("application-without-file");
 
         try (MockedStatic<ConsoleLogger> consoleLogger = Mockito.mockStatic(ConsoleLogger.class)) {
-            new ExpressionLanguage(binding).processNamespaceApp();
+            processWithTranslatedValues(binding, "<<unresolved-variable>>");
 
             consoleLogger.verify(() -> ConsoleLogger.logWarning(anyString()), never());
         }
+    }
+
+    private void processWithTranslatedValues(Binding binding, String... translatedValues) throws Exception {
+        Map<String, Parameter> parameters = new HashMap<>();
+        for (int i = 0; i < translatedValues.length; i++) {
+            parameters.put("PARAM_" + i,
+                    new Parameter("value", translatedValues[i]));
+        }
+        Method processFinalMap = ExpressionLanguage.class.getDeclaredMethod(
+                "processFinalMap", Map.class, Map.class, boolean.class);
+        processFinalMap.setAccessible(true);
+        processFinalMap.invoke(new ExpressionLanguage(binding), parameters, parameters, true);
     }
 
     @ParameterizedTest

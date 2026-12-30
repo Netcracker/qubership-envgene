@@ -66,6 +66,7 @@ public class ExpressionLanguage extends AbstractLanguage {
             Pattern.compile("^\\$([A-Za-z_][A-Za-z0-9_]*)$"),         // $VARIABLE
             Pattern.compile("^<%\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*%>$") // <% VARIABLE %>
     };
+    private static final Pattern APPLICATION_REFERENCE_PATTERN = Pattern.compile("(?:\\$\\{\\s*|\\$|<%\\s*|<<\\s*|\\{\\{\\s*)application\\.([A-Za-z0-9][A-Za-z0-9_-]*)\\.");
     private boolean insecure;
 
     private final Jinjava jinjava;
@@ -447,22 +448,43 @@ public class ExpressionLanguage extends AbstractLanguage {
 
     private Map<String, Parameter> processFinalMap(Map<String, Parameter> map, Map<String, Parameter> context,
                                                    boolean escapeDollar) {
+        Set<String> applicationReferences = new LinkedHashSet<>();
+        collectApplicationReferences(map, applicationReferences);
         try {
             return processMap(map, context, escapeDollar);
         } finally {
-            warnMissingApplications();
+            warnMissingApplications(applicationReferences);
         }
     }
 
-    private void warnMissingApplications() {
+    private void collectApplicationReferences(Object value, Set<String> applicationReferences) {
+        if (value instanceof Parameter) {
+            Parameter parameter = (Parameter) value;
+            collectApplicationReferences(parameter.getValue(), applicationReferences);
+            collectApplicationReferences(parameter.getTranslated(), applicationReferences);
+        } else if (value instanceof Map) {
+            ((Map<?, ?>) value).values().forEach(item -> collectApplicationReferences(item, applicationReferences));
+        } else if (value instanceof List) {
+            ((List<?>) value).forEach(item -> collectApplicationReferences(item, applicationReferences));
+        } else if (value instanceof String) {
+            Matcher matcher = APPLICATION_REFERENCE_PATTERN.matcher((String) value);
+            while (matcher.find()) {
+                applicationReferences.add(matcher.group(1));
+            }
+        }
+    }
+
+    private void warnMissingApplications(Set<String> applicationReferences) {
         Parameter applicationParameter = binding.get("application");
         if (applicationParameter == null || !(applicationParameter.getValue() instanceof ApplicationMap)) {
             return;
         }
         ApplicationMap applicationMap = (ApplicationMap) applicationParameter.getValue();
-        applicationMap.getMissingApplications().stream()
+        applicationReferences.stream()
+                .filter(applicationName -> applicationMap.getMap(applicationName) == null)
                 .filter(warnedMissingApplications::add)
-                .forEach(ignored -> logWarning(String.format(ENTITY_NOT_FOUND, "Application")));
+                .forEach(applicationName -> logWarning(String.format(ENTITY_NOT_FOUND,
+                        "Application " + applicationName) + " (namespace " + applicationMap.getNamespace() + ")"));
     }
 
     @Override

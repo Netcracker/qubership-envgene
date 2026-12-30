@@ -22,22 +22,19 @@ import org.qubership.cloud.devops.commons.pojo.applications.model.Application;
 import org.qubership.cloud.devops.commons.service.interfaces.ApplicationService;
 import org.qubership.cloud.devops.commons.utils.Parameter;
 
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 
 public class ApplicationMap extends DynamicMap {
 
     private String namespace;
-    private final Set<String> missingApplications = new HashSet<>();
 
     public ApplicationMap(String defaultApp, Binding binding, String namespace) {
         super(defaultApp, binding);
         this.namespace = namespace;
     }
 
-    public Set<String> getMissingApplications() {
-        return missingApplications;
+    public String getNamespace() {
+        return namespace;
     }
 
     @Override
@@ -49,7 +46,6 @@ public class ApplicationMap extends DynamicMap {
             maps.put(key, map);
             return map;
         }
-        missingApplications.add(key);
         return null;
     }
 

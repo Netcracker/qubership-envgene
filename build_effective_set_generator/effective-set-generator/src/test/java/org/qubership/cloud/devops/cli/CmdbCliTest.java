@@ -888,6 +888,29 @@ public class CmdbCliTest {
     }
 
     @Test
+    void testWarnsOnceForExplicitReferenceToApplicationMissingFromNamespaceAndCloud(@TempDir Path tempDir)
+            throws Exception {
+        Path envsPath = prepareProfileEnv(tempDir);
+        Path applicationFile = envsPath.resolve("cluster-01/pl-02/Namespaces/ns-test/Applications/vals-app.yml");
+        ObjectMapper yaml = new ObjectMapper(new YAMLFactory());
+        ObjectNode application = (ObjectNode) yaml.readTree(applicationFile.toFile());
+        ObjectNode deployParameters = (ObjectNode) application.path("deployParameters");
+        deployParameters.put("MISSING_APP_REFERENCE_1", "<<application.missing-app.PARAM>>");
+        deployParameters.put("MISSING_APP_REFERENCE_2", "<<application.missing-app.OTHER_PARAM>>");
+        yaml.writerWithDefaultPrettyPrinter().writeValue(applicationFile.toFile(), application);
+
+        int exitCode = executeGenerate(envsPath, tempDir.resolve("sboms"),
+                envsPath.resolve("cluster-01/pl-02/Inventory/deploy-plan.yml"),
+                FileTestUtils.resource("configuration/registry.yml"), tempDir.resolve("effective-set"),
+                "d3ef5cc0-df5c-42b7-82a8-b1aaaca8532d");
+
+        assertEquals(0, exitCode);
+        String warning = "Application missing-app";
+        assertEquals(1, capturedLog().lines().filter(line -> line.contains(warning)).count());
+        assertTrue(capturedLog().contains("(namespace ns-test)"));
+    }
+
+    @Test
     void testNamespaceObjectBaselineReachesEffectiveSet(@TempDir Path tempDir) throws Exception {
         Path envsPath = prepareProfileEnv(tempDir);
         Path file = envsPath.resolve(NS_FILE);
