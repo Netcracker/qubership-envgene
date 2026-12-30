@@ -1,4 +1,3 @@
-version: 1
 name: "bss-db"
 parameters:
   # Database host of the cluster

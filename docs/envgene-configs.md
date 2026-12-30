@@ -180,6 +180,8 @@ envTemplate:
   sharedMasterCredentialFiles: array
   # Following parameters are automatically generated during job and display that application:version artifact
   # of template was used for last Environment generation
+  # generateInventoryLatestVersion: the Environment Template artifact that the Inventory was last generated from
+  # in a run with INVENTORY_TEMPLATE_NAME
   generatedVersions: hashmap
 # Optional
 # Security-related parameters of the Environment.

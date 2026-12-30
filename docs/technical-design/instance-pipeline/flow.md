@@ -9,6 +9,7 @@
       - [1.4 step `change_bg_state`](#14-step-change_bg_state)
       - [1.5 step `warmup`](#15-step-warmup)
       - [1.6 step `env_inventory_generation`](#16-step-env_inventory_generation)
+      - [1.7 step `inventory_template_apply` TO BE IMPLEMENTED. NOT IMPLEMENTED YET](#17-step-inventory_template_apply-to-be-implemented-not-implemented-yet)
       - [1.8 step `set_template_version`](#18-step-set_template_version)
       - [1.9 step `process_env_template` TO BE IMPLEMENTED. NOT IMPLEMENTED YET](#19-step-process_env_template-to-be-implemented-not-implemented-yet)
       - [1.10 step `appregdef_render`](#110-step-appregdef_render)
@@ -183,6 +184,33 @@ TBD
   - env_definition
 - AI[techDebt-P2]: remove `ENV_INVENTORY_INIT: true` (with bwc)
 
+#### 1.7 step `inventory_template_apply` TO BE IMPLEMENTED. NOT IMPLEMENTED YET
+
+Design: [`inventory_template_apply`](/docs/technical-design/instance-pipeline/steps/inventory-template-apply.md)
+
+Triggers:
+
+- `INVENTORY_TEMPLATE_NAME`
+
+Functions:
+
+TBD
+
+- input:
+  - `INVENTORY_TEMPLATE_NAME`, `ENV_TEMPLATE_VERSION`
+  - artifact definition of the application of `ENV_TEMPLATE_VERSION`
+  - env definition and its objects, when present
+- output:
+  - env definition and the objects it references
+- actions:
+  - download the Environment Template artifact by `ENV_TEMPLATE_VERSION`, not by `envTemplate.artifact`:
+    a new environment has no env definition
+  - run Inventory Template CLI `generate-env --template <template file> --env environments/<cluster-name>/<env-name>`
+    with `templates/inventory_templates/<name>/<name>.yml` of the artifact; the CLI takes
+    `values/<env-name>.yml` next to the template when present
+  - set `envTemplate.artifact` := `ENV_TEMPLATE_VERSION` when it is absent or `envgeneNullValue`
+  - set `generatedVersions.generateInventoryLatestVersion` := `ENV_TEMPLATE_VERSION`
+
 #### 1.8 step `set_template_version`
 
 Design: [`set_template_version`](/docs/technical-design/instance-pipeline/steps/set-template-version.md)
@@ -198,11 +226,14 @@ Functions:
       - `ENV_TEMPLATE_VERSION`
       - `BG_NS_TARGET`
       - `ENV_TEMPLATE_VERSION_UPDATE_MODE`
+      - `INVENTORY_TEMPLATE_NAME`
       - env definition
     - output:
       - updated env_definition
     - actions:
       - set template version
+      - TO BE IMPLEMENTED. NOT IMPLEMENTED YET: when `INVENTORY_TEMPLATE_NAME` is set, do not change
+        `envTemplate.artifact`; step `inventory_template_apply` sets it
 
 #### 1.9 step `process_env_template` TO BE IMPLEMENTED. NOT IMPLEMENTED YET
 

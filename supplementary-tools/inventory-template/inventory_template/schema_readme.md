@@ -1,8 +1,11 @@
 # Export schemas of {env}
 
-These schemas decide which parameters of the reference environment `{env}` go to the Inventory template, and
+These schemas decide which parameters of the reference environment `{env}` go to the Inventory Template, and
 which parameters each new environment sets for itself. `init-schemas` wrote them as drafts: review them before you
 run `generate-inventory-template`.
+
+The schemas stay in the template repository. They do not go to the artifact: the template itself carries the
+result of the rules, and `generate-env` reads the rules from it.
 
 ## Folder layout
 
@@ -72,7 +75,7 @@ A ParameterSet with applications:
 ```yaml
 spec:
   name: keep
-  version: keep
+  version: exclude
   parameters: {}                     # the object has an empty map: copied as {}
   applications:
     - appName: cloud-integration-platform
@@ -89,7 +92,7 @@ to the file name, as the EnvGene build requires.
 ## Descriptions
 
 `_description` explains a parameter to the engineer who fills the new environment. It is written as a comment above
-the parameter in the template and in the generated files. The draft has an empty `_description: ""` at every
+the parameter in the template, in `values/<env>.yml` and in the files of the new environment. The draft has an empty `_description: ""` at every
 parameter: fill it at least for every `require` parameter, what it is and where to take the value. An empty
 description is not written.
 
@@ -105,15 +108,21 @@ description is not written.
 Resource Profile Overrides are not supported: `envSpecificResourceProfiles` is `exclude` in the default schema of
 `env_definition.yml`.
 
-`name` and `version` of a ParameterSet are `keep`: with `require` the ParameterSet loses its name.
+`name` of a ParameterSet is `keep`: with `require` the ParameterSet loses its name. `version` is `exclude`: it is not
+transferred.
 
 ## Next steps
 
 ```text
-python -m inventory_template generate-inventory-template --env <reference env directory> --workspace <workspace>
-python -m inventory_template init-values                 --env <target env directory>    --workspace <workspace>
-python -m inventory_template generate-env                --env <target env directory>    --workspace <workspace>
+python -m inventory_template generate-inventory-template --env <reference env directory> --template-repo <template repo> --name <name>
+python -m inventory_template init-values --template-repo <template repo> --name <name> --target-env <env>
+python -m inventory_template generate-env --env <target env directory> --template-repo <template repo> --name <name>
 ```
 
-Run `init-schemas` again after the reference environment changes: it adds new objects and parameters and keeps your
-edits.
+`init-values` is optional: run it for a target environment whose values are known in advance.
+
+After you edit the rules, run `generate-inventory-template` again: it rewrites the template by these schemas.
+
+After the reference environment changes, run `init-schemas` again: it adds new objects and parameters and keeps your
+edits. Then run `generate-inventory-template`: it reports the new parameters, and the rules of parameters and
+objects that are no longer in the reference environment.

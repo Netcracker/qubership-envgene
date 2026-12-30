@@ -3,123 +3,197 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from inventory_template.export_rules import SHIPPED_ENV_DEFINITION_SCHEMA, ExportSchema, is_nested_map
+from ruamel.yaml.comments import CommentedMap
+
+from inventory_template.export_rules import ExportSchema, is_nested_map
 from inventory_template.models import (CREDENTIALS, ENV_DEFINITION_BLOCK, ENV_DEFINITION_OBJECT_NAME,
-                                           ENVGENE_NULL_VALUE, OBJECT_TYPES, CliError, Diagnostics, EnvLocation,
-                                           ExportRule, ItemStep, Mark, ParamPath, ReportLine, child_at, find_item,
-                                           format_path, identity_key, is_keyed_list, relative)
-from inventory_template.rules import (BRANCH_RULE_KEY, DESCRIPTION_YAML_KEY, OBJECT_TYPE_NAMES,
-                                          YAML_SUFFIXES, RuleSet, find_schema_file, object_dir)
-from inventory_template.yaml_io import add_descriptions, dump, is_null_value, load_round_trip, read_plain, write_text
+                                           ENVGENE_NULL_VALUE, OBJECT_TYPES, CliError, Diagnostics, ExportRule,
+                                           ItemStep, Mark, ParamPath, ReportLine, child_at, find_item, format_path,
+                                           identity_key, is_keyed_list)
+from inventory_template.rules import RuleSet
+from inventory_template.template_rules import template_descriptions
+from inventory_template.yaml_io import (add_descriptions, dump, is_null_value, load_round_trip, read_plain,
+                                        to_commented, write_text)
 
 VALUES_API_VERSION = "v1"
 VALUES_KIND = "InventoryValues"
-VALUES_DIR = "values"
-SPEC_COLUMN = 2
-SERVICE_KEYS = (BRANCH_RULE_KEY, DESCRIPTION_YAML_KEY)
+ENV_DEFINITION_COLUMN = 4
+OBJECT_COLUMN = 6
 
 ObjectKey = tuple[str | None, str]
+ENV_DEFINITION_KEY: ObjectKey = (None, ENV_DEFINITION_OBJECT_NAME)
 
 
-def values_dir_of(workspace: Path, env: EnvLocation) -> Path:
-    return Path(workspace) / VALUES_DIR / env.cluster / env.env
-
-
-def init_values(schema_dir: Path, values_dir: Path) -> Diagnostics:
+def init_values(template: dict, template_text: str, values_file: Path, template_name: str,
+                env_name: str) -> Diagnostics:
+    """Writes or extends values/<env>.yml: the require parameters of the template (envgeneNullValue), with the
+    descriptions of the template as comments. Values set earlier are not changed."""
     diagnostics = Diagnostics()
-    writes: list[tuple[Path, str]] = []
-    for key, schema_path in _schema_files(schema_dir):
-        block, name = key
-        if block == CREDENTIALS.block:
-            diagnostics.add(ReportLine(Mark.SKIPPED, f"{object_dir(block)}/{name}",
-                                       "no Inventory values for credentials"))
-            continue
-        try:
-            schema_spec = read_plain(schema_path).get("spec")
-        except ValueError as e:
-            diagnostics.error(str(e))
-            continue
-        if not isinstance(schema_spec, dict):
-            diagnostics.error(f"export schema {schema_path} has no 'spec'")
-            continue
-        draft, descriptions = _draft(schema_spec, ())
-        path = _values_path(values_dir, block, name)
-        if not path.is_file():
-            document = load_round_trip(dump({"apiVersion": VALUES_API_VERSION, "kind": VALUES_KIND,
-                                             "metadata": {"objectType": OBJECT_TYPE_NAMES[block], "name": name},
-                                             "spec": draft}))
-            add_descriptions(document["spec"], descriptions, SPEC_COLUMN)
-            writes.append((path, dump(document)))
-            diagnostics.add(ReportLine(Mark.CREATED, relative(path, values_dir),
-                                       _plural(len(_leaves(draft)), "parameter")))
-            continue
-        document = _read_values_document(path, diagnostics)
-        if document is None:
-            continue
-        added = _add_missing(document["spec"], draft, ())
-        unknown = [format_path(p) for p in _leaves(read_plain(path)["spec"]) if not _schema_has(schema_spec, p)]
-        if added:
-            add_descriptions(document["spec"], {p: t for p, t in descriptions.items() if p in added}, SPEC_COLUMN)
-            writes.append((path, dump(document)))
-            line = diagnostics.add(ReportLine(Mark.MERGED, relative(path, values_dir),
-                                              _plural(len(added), "new parameter"),
-                                              details=[("added", [format_path(p) for p in added])]))
-        else:
-            line = diagnostics.add(ReportLine(Mark.UNCHANGED, relative(path, values_dir), "no new parameters"))
-        if unknown:
-            line.warnings.append(f"not in the export schema, not applied: {', '.join(unknown)}")
+    descriptions = template_descriptions(template_text)
+    drafts = _drafts(template)
+    subject = values_file.name
+    if not values_file.is_file():
+        document = load_round_trip(dump({"apiVersion": VALUES_API_VERSION, "kind": VALUES_KIND,
+                                         "metadata": {"template": template_name, "env": env_name},
+                                         "spec": _spec_of(drafts)}))
+        _describe(document["spec"], {key: descriptions.get(_block_key(key), {}) for key in drafts})
+        count = sum(len(_leaves(draft)) for draft in drafts.values())
+        diagnostics.add(ReportLine(Mark.CREATED, subject, f"{_plural(count, 'parameter')} to set",
+                                   details=[("skipped", ["credentials: no Inventory values for credentials"])]
+                                   if _has_credentials(template) else []))
+        write_text(values_file, dump(document))
+        return diagnostics
+
+    document = _read_values_document(values_file, template_name, env_name, diagnostics)
     diagnostics.raise_if_errors()
-    for path, text in writes:
-        write_text(path, text)
+    spec = document["spec"]
+    added_all: list[str] = []
+    added_descriptions: dict[ObjectKey, dict[ParamPath, str]] = {}
+    for key, draft in drafts.items():
+        node = _object_node(spec, key)
+        if node is None:
+            _set_object_node(spec, key, to_commented(draft))
+            added_all.append(format_object(*key))
+            added_descriptions[key] = descriptions.get(_block_key(key), {})
+            continue
+        added = _add_missing(node, draft, ())
+        if added:
+            added_all += [f"{format_object(*key)}: {format_path(p)}" for p in added]
+            added_descriptions[key] = {p: t for p, t in descriptions.get(_block_key(key), {}).items() if p in added}
+    unknown = _not_required(read_plain(values_file).get("spec") or {}, template)
+    if added_all:
+        _describe(spec, added_descriptions)
+        write_text(values_file, dump(document))
+        line = diagnostics.add(ReportLine(Mark.MERGED, subject, _plural(len(added_all), "new parameter"),
+                                          details=[("added", added_all)]))
+    else:
+        line = diagnostics.add(ReportLine(Mark.UNCHANGED, subject, "no new parameters"))
+    if unknown:
+        line.warnings.append(f"not a require parameter of the template, not applied: {', '.join(unknown)}")
     return diagnostics
 
 
-def _schema_files(schema_dir: Path) -> list[tuple[ObjectKey, Path]]:
-    env_def = find_schema_file(schema_dir, None, ENV_DEFINITION_OBJECT_NAME) or SHIPPED_ENV_DEFINITION_SCHEMA
-    files: list[tuple[ObjectKey, Path]] = [((None, ENV_DEFINITION_OBJECT_NAME), env_def)]
+def _block_key(key: ObjectKey) -> tuple[str, str | None]:
+    block, name = key
+    return (ENV_DEFINITION_BLOCK, None) if block is None else (block, name)
+
+
+def _has_credentials(template: dict) -> bool:
+    return bool((template.get("spec") or {}).get(CREDENTIALS.block))
+
+
+def _drafts(template: dict) -> dict[ObjectKey, dict]:
+    spec = template.get("spec") or {}
+    drafts: dict[ObjectKey, dict] = {}
+    env_def = (spec.get(ENV_DEFINITION_BLOCK) or {}).get("content")
+    draft = _required(env_def) if isinstance(env_def, dict) else {}
+    if draft:
+        drafts[ENV_DEFINITION_KEY] = draft
     for obj_type in OBJECT_TYPES:
-        folder = Path(schema_dir) / object_dir(obj_type.block)
-        if folder.is_dir():
-            files += [((obj_type.block, path.stem), path) for path in sorted(folder.iterdir())
-                      if path.is_file() and path.suffix in YAML_SUFFIXES]
-    return files
-
-
-def _values_path(values_dir: Path, block: str | None, name: str) -> Path:
-    folder = Path(values_dir) if block is None else Path(values_dir) / object_dir(block)
-    return folder / f"{name}.yml"
-
-
-def _is_leaf(node: Any) -> bool:
-    return isinstance(node, str) or (isinstance(node, dict) and set(node) <= set(SERVICE_KEYS))
-
-
-def _draft(schema_node: dict, path: ParamPath) -> tuple[dict, dict[ParamPath, str]]:
-    result: dict = {}
-    descriptions: dict[ParamPath, str] = {}
-    for key, child in schema_node.items():
-        if key in SERVICE_KEYS:
+        if obj_type is CREDENTIALS:
             continue
-        param_path = (*path, str(key))
-        description = child.get(DESCRIPTION_YAML_KEY) if isinstance(child, dict) else None
-        if isinstance(description, str) and description.strip():
-            descriptions[param_path] = description
-        if _is_leaf(child):
-            result[str(key)] = ENVGENE_NULL_VALUE
-        elif isinstance(child, list):
+        for entry in spec.get(obj_type.block) or []:
+            draft = _required(entry.get("content") or {})
+            if draft:
+                drafts[(obj_type.block, entry["name"])] = draft
+    return drafts
+
+
+def _required(node: Any) -> dict:
+    """The require parameters of a template object: those with envgeneNullValue."""
+    result: dict = {}
+    for key, value in (node.items() if isinstance(node, dict) else []):
+        if is_nested_map(value):
+            nested = _required(value)
+            if nested:
+                result[key] = nested
+        elif is_keyed_list(value):
             items = []
-            for item in child:
+            for item in value:
                 item_key = identity_key(item)
-                fields, item_descriptions = _draft({k: v for k, v in item.items() if k != item_key},
-                                                   (*param_path, ItemStep(item[item_key])))
-                items.append({item_key: item[item_key], **fields})
-                descriptions.update(item_descriptions)
-            result[str(key)] = items
+                fields = _required({k: v for k, v in item.items() if k != item_key})
+                if fields:
+                    items.append({item_key: item[item_key], **fields})
+            if items:
+                result[key] = items
+        elif is_null_value(value):
+            result[key] = ENVGENE_NULL_VALUE
+    return result
+
+
+def _spec_of(drafts: dict[ObjectKey, dict]) -> dict:
+    spec: dict = {}
+    for (block, name), draft in drafts.items():
+        if block is None:
+            spec[ENV_DEFINITION_BLOCK] = draft
         else:
-            nested, nested_descriptions = _draft(child, param_path)
-            result[str(key)] = nested
-            descriptions.update(nested_descriptions)
-    return result, descriptions
+            spec.setdefault(block, {})[name] = draft
+    return spec
+
+
+def _object_node(spec: Any, key: ObjectKey) -> Any:
+    block, name = key
+    if not isinstance(spec, dict):
+        return None
+    if block is None:
+        return spec.get(ENV_DEFINITION_BLOCK)
+    objects = spec.get(block)
+    return objects.get(name) if isinstance(objects, dict) else None
+
+
+def _set_object_node(spec: CommentedMap, key: ObjectKey, node: Any) -> None:
+    block, name = key
+    if block is None:
+        spec[ENV_DEFINITION_BLOCK] = node
+        return
+    if not isinstance(spec.get(block), dict):
+        spec[block] = CommentedMap()
+    spec[block][name] = node
+
+
+def _describe(spec: CommentedMap, descriptions: dict[ObjectKey, dict[ParamPath, str]]) -> None:
+    for key, texts in descriptions.items():
+        node = _object_node(spec, key)
+        if isinstance(node, CommentedMap) and texts:
+            add_descriptions(node, texts, ENV_DEFINITION_COLUMN if key[0] is None else OBJECT_COLUMN)
+
+
+def _not_required(values_spec: dict, template: dict) -> list[str]:
+    contents = _template_contents(template)
+    unknown = []
+    for key, node in _values_objects(values_spec).items():
+        content = contents.get(key)
+        for path in _leaves(node):
+            if content is None or not is_null_value(value_at(content, path)):
+                unknown.append(f"{format_object(*key)}: {format_path(path)}")
+    return unknown
+
+
+def _template_contents(template: dict) -> dict[ObjectKey, dict]:
+    spec = template.get("spec") or {}
+    contents: dict[ObjectKey, dict] = {}
+    env_def = (spec.get(ENV_DEFINITION_BLOCK) or {}).get("content")
+    if isinstance(env_def, dict):
+        contents[ENV_DEFINITION_KEY] = env_def
+    for obj_type in OBJECT_TYPES:
+        for entry in spec.get(obj_type.block) or []:
+            contents[(obj_type.block, entry["name"])] = entry.get("content") or {}
+    return contents
+
+
+def _values_objects(spec: Any) -> dict[ObjectKey, dict]:
+    objects: dict[ObjectKey, dict] = {}
+    if not isinstance(spec, dict):
+        return objects
+    if isinstance(spec.get(ENV_DEFINITION_BLOCK), dict):
+        objects[ENV_DEFINITION_KEY] = spec[ENV_DEFINITION_BLOCK]
+    for obj_type in OBJECT_TYPES:
+        block = spec.get(obj_type.block)
+        if isinstance(block, dict):
+            for name, node in block.items():
+                if isinstance(node, dict):
+                    objects[(obj_type.block, str(name))] = node
+    return objects
 
 
 def _add_missing(existing: Any, draft: dict, path: ParamPath) -> list[ParamPath]:
@@ -162,43 +236,40 @@ def _leaves(node: Any, path: ParamPath = ()) -> list[ParamPath]:
     return result
 
 
-def _schema_has(schema_node: Any, path: ParamPath) -> bool:
-    node = schema_node
-    for step in path:
-        if _is_leaf(node):
-            return True
-        if isinstance(step, ItemStep):
-            node = find_item(node, step.identity) if isinstance(node, list) else None
-        else:
-            node = node.get(step) if isinstance(node, dict) else None
-        if node is None:
-            return False
-    return True
-
-
-def _read_values_document(path: Path, diagnostics: Diagnostics) -> Any:
+def _read_values_document(path: Path, template_name: str | None, env_name: str,
+                          diagnostics: Diagnostics) -> Any:
     try:
         document = load_round_trip(path.read_text(encoding="utf-8"))
     except Exception as e:
         diagnostics.error(f"{path} is not valid YAML: {e}")
         return None
-    problems = _format_problems(document, path)
+    problems = _format_problems(document, template_name, env_name)
     if problems:
         diagnostics.error(f"Inventory values {path} are invalid:\n" + "\n".join(f"- {p}" for p in problems))
         return None
     return document
 
 
-def _format_problems(document: Any, path: Path) -> list[str]:
+def _format_problems(document: Any, template_name: str | None, env_name: str) -> list[str]:
     if not isinstance(document, dict) or document.get("kind") != VALUES_KIND \
             or document.get("apiVersion") != VALUES_API_VERSION:
         return [f"expected 'apiVersion: {VALUES_API_VERSION}' and 'kind: {VALUES_KIND}'"]
     problems = []
-    name = (document.get("metadata") or {}).get("name")
-    if name != path.stem:
-        problems.append(f"metadata.name '{name}' differs from the file name '{path.stem}'")
-    if not isinstance(document.get("spec"), dict):
-        problems.append("'spec' must be a map of the parameters of the object")
+    metadata = document.get("metadata") or {}
+    if metadata.get("env") != env_name:
+        problems.append(f"metadata.env '{metadata.get('env')}' differs from the file name '{env_name}'")
+    if template_name and metadata.get("template") != template_name:
+        problems.append(f"metadata.template '{metadata.get('template')}' differs from the template '{template_name}'")
+    spec = document.get("spec")
+    if not isinstance(spec, dict):
+        problems.append("'spec' must be a map: envDefinition and the objects by type and name")
+    else:
+        if CREDENTIALS.block in spec:
+            problems.append("'spec.credentials': Inventory values have no credentials; set credential values in the "
+                            "environment")
+        known = {ENV_DEFINITION_BLOCK, *(t.block for t in OBJECT_TYPES)}
+        problems += [f"'spec.{key}': unknown block, expected one of {', '.join(sorted(known))}"
+                     for key in spec if key not in known]
     return problems
 
 
@@ -212,36 +283,16 @@ class ValuesInfo:
     not_applied: list[tuple[ParamPath, str]] = field(default_factory=list)
 
 
-def load_values(values_dir: Path) -> dict[ObjectKey, dict]:
-    values_dir = Path(values_dir)
-    diagnostics = Diagnostics()
-    if (values_dir / object_dir(CREDENTIALS.block)).exists():
-        diagnostics.error(f"{values_dir / object_dir(CREDENTIALS.block)}: Inventory values have no credentials; "
-                          f"set credential values in the environment")
-    found: list[tuple[ObjectKey, Path]] = []
-    env_def = find_schema_file(values_dir, None, ENV_DEFINITION_OBJECT_NAME)
-    if env_def:
-        found.append(((None, ENV_DEFINITION_OBJECT_NAME), env_def))
-    for obj_type in OBJECT_TYPES:
-        folder = values_dir / object_dir(obj_type.block)
-        if obj_type is not CREDENTIALS and folder.is_dir():
-            found += [((obj_type.block, path.stem), path) for path in sorted(folder.iterdir())
-                      if path.is_file() and path.suffix in YAML_SUFFIXES]
-    values: dict[ObjectKey, dict] = {}
-    for key, path in found:
-        try:
-            document = read_plain(path)
-        except ValueError as e:
-            diagnostics.error(str(e))
-            continue
-        problems = _format_problems(document, path)
-        if problems:
-            diagnostics.error(f"Inventory values {path} are invalid:\n" + "\n".join(f"- {p}" for p in problems))
-            continue
-        values[key] = document["spec"]
-    if diagnostics.errors:
-        raise CliError("\n".join(diagnostics.errors))
-    return values
+def load_values(values_file: Path, template_name: str | None) -> dict[ObjectKey, dict]:
+    values_file = Path(values_file)
+    try:
+        document = read_plain(values_file)
+    except ValueError as e:
+        raise CliError(str(e)) from e
+    problems = _format_problems(document, template_name, values_file.stem)
+    if problems:
+        raise CliError(f"Inventory values {values_file} are invalid:\n" + "\n".join(f"- {p}" for p in problems))
+    return _values_objects(document["spec"])
 
 
 def apply_values(template: dict, values: dict[ObjectKey, dict], rules: RuleSet,
@@ -260,9 +311,6 @@ def apply_values(template: dict, values: dict[ObjectKey, dict], rules: RuleSet,
                                     f"template")
                 continue
             content, schema = entry["content"], rules.for_object(block, name)
-        if schema.is_missing:
-            diagnostics.warning(f"Inventory values of {object_name} are not applied: the object has no export schema")
-            continue
         info = ValuesInfo()
         _apply(values_spec, content, (), schema, info)
         infos[(block, name)] = info
@@ -290,7 +338,7 @@ def _apply(values_node: dict, template_node: Any, path: ParamPath, schema: Expor
         if is_null_value(value) or (is_nested_map(value) and not _has_value(value)):
             continue
         if not schema.describes(param_path):
-            info.not_applied.append((param_path, "not in the export schema"))
+            info.not_applied.append((param_path, "not in the template"))
             continue
         rule = schema.rule_for(param_path) or ExportRule.REQUIRE
         if rule is not ExportRule.REQUIRE:

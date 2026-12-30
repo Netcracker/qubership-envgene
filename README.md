@@ -136,6 +136,7 @@ After the pipeline finishes, the Environment configuration will be generated and
 - [**Create Simple Template**](/docs/how-to/create-simple-template.md) - Create your first environment template
 - [**Create Cluster**](/docs/how-to/create-cluster.md) - Set up a new cluster
 - [**Create Environment Inventory**](/docs/how-to/create-environment-inventory.md) - Create an environment with `ENV_INVENTORY_CONTENT` or by hand
+- [**Create and Update an Environment from an Inventory Template**](/docs/how-to/create-and-update-environment-from-inventory-template.md) - Generate an Inventory Template from a reference environment and create or update environments from it
 - [**Initialize and Upgrade Instance Repository**](/docs/how-to/envgene-maitanance.md) - Set up or upgrade Instance Repository using GSF
 
 **Configuration Management:**

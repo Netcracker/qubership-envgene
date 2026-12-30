@@ -26,7 +26,7 @@
 
 ## Overview
 
-This document extends the HLD [Inventory template (v3)](inventory-template-v3.md). Terms, export rules, and processes
+This document extends the HLD [Inventory Template](inventory-template.md). Terms, export rules, and processes
 of that HLD apply here without change.
 
 ### Problem

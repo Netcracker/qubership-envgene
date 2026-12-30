@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: InventoryValues
+metadata:
+  template: bss-business
+  env: new-env
+spec:
+  envDefinition:
+    inventory:
+      # URL of the Cluster as specified in kubeconfig
+      clusterUrl: https://api.target-cluster.example.com:6443
+      # Version of the No-CMDB deployment architecture: v1 or v2
+      noCmdbVersion: v2
+    envTemplate:
+      # Name of the template in the Environment Template artifact
+      name: bss-template
+      # Template artifact in application:version notation
+      artifact: bss-template:25.2.0
+      # Additional variables available during template rendering
+      additionalTemplateVariables:
+        # Base domain of the environment
+        domain: new-env.target.example.com
+  paramSets:
+    bss-db:
+      parameters:
+        # Database host of the cluster
+        DB_HOST: db.target-cluster.local
+    bss-tuning:
+      parameters:
+        # Public API URL of the environment
+        apiUrl: https://bss.new-env.target.example.com/api
+      applications:
+        - appName: cloud-integration-platform
+          parameters:
+            # Enable the default secret: true or false
+            DEFAULT_SECRET_ENABLED: envgeneNullValue
+  sharedTemplateVariables:
+    site-vars:
+      # Domain of the site
+      SITE_DOMAIN: target.example.com

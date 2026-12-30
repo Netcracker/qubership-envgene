@@ -23,6 +23,7 @@
     - [`ENV_TEMPLATE_VERSION_UPDATE_MODE`](#env_template_version_update_mode)
     - [`PROFILE`](#profile)
     - [`ENV_INVENTORY_CONTENT`](#env_inventory_content)
+    - [`INVENTORY_TEMPLATE_NAME`](#inventory_template_name)
     - [`GENERATE_EFFECTIVE_SET`](#generate_effective_set)
     - [`EFFECTIVE_SET_CONFIG`](#effective_set_config)
     - [`CALCULATOR_CLI_JAVA_OPTIONS`](#calculator_cli_java_options)
@@ -488,6 +489,37 @@ resourceProfiles:
           value: 50m
     version: 0
 ```
+
+### `INVENTORY_TEMPLATE_NAME`
+
+**Description**: If provided, the system generates the Environment Inventory of each environment in `ENV_NAMES`
+from the Inventory Template with this name. The template is `templates/inventory_templates/<name>/<name>.yml` in the
+Environment Template artifact `ENV_TEMPLATE_VERSION`. Inventory values are taken from
+`templates/inventory_templates/<name>/values/<env>.yml` of the artifact if the file exists. The Inventory is generated whether
+the environment exists or not.
+
+Requires `ENV_TEMPLATE_VERSION` and `ENV_NAMES`.
+
+In a run with this parameter, `ENV_TEMPLATE_VERSION` is written to `envTemplate.artifact` at
+`/environments/<ENV_NAME>/Inventory/env_definition.yml` only if `envTemplate.artifact` is absent or
+`envgeneNullValue`. A set `envTemplate.artifact` is not changed. The system writes `ENV_TEMPLATE_VERSION` to
+`generatedVersions.generateInventoryLatestVersion`:
+
+```yaml
+# env_definition.yml
+envTemplate:
+  artifact: "bss-template:25.2.0"
+generatedVersions:
+  generateInventoryLatestVersion: "bss-template:25.3.0"
+```
+
+See [Inventory Template](/docs/analysis/inventory-template.md#instance-pipeline-apply-the-inventory-template).
+
+**Default Value**: None
+
+**Mandatory**: No
+
+**Example**: `bss-business`
 
 ### `GENERATE_EFFECTIVE_SET`
 

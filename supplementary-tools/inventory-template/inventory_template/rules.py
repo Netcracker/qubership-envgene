@@ -4,7 +4,7 @@ from typing import Any
 
 from inventory_template.export_rules import DESCRIPTION_KEY, ITEMS_KEY, RULE_KEY, ExportSchema
 from inventory_template.models import (ENV_DEFINITION_OBJECT_NAME, OBJECT_TYPES_BY_BLOCK, CliError, ExportRule,
-                                           identity_key)
+                                           ItemStep, identity_key)
 from inventory_template.yaml_io import read_plain
 
 BRANCH_RULE_KEY = "_rule"
@@ -149,3 +149,22 @@ def _validate_items(items: list, path: str) -> list[str]:
         seen.add(item[key])
         problems += validate_node({k: v for k, v in item.items() if k != key}, f"{path}[{item[key]}]")
     return problems
+
+
+def schema_leaf_paths(node: Any, path: tuple = ()) -> list[tuple]:
+    """Parameter paths that an export schema file describes, in the file format (rule strings, `_rule`)."""
+    if isinstance(node, str) or (isinstance(node, dict) and set(node) <= set(SERVICE_KEYS)):
+        return [path] if path else []
+    result = []
+    if isinstance(node, list):
+        for item in node:
+            key = identity_key(item)
+            if key:
+                result += schema_leaf_paths({k: v for k, v in item.items() if k != key},
+                                            (*path, ItemStep(item[key])))
+        return result
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key not in SERVICE_KEYS:
+                result += schema_leaf_paths(value, (*path, str(key)))
+    return result

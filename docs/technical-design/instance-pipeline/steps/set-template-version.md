@@ -23,6 +23,7 @@ The `set_template_version` step updates Environment Inventory field `envTemplate
 | `ENV_TEMPLATE_VERSION`             | Pipeline | Yes      | None         | artifact coordinates        | Step runs only when set; supplies the version value to write                     |
 | `ENV_TEMPLATE_VERSION_UPDATE_MODE` | Pipeline | No       | `PERSISTENT` | `PERSISTENT`, `TEMPORARY`   | `PERSISTENT` writes the version to Inventory; `TEMPORARY` skips Inventory update |
 | `BG_NS_TARGET`                     | Pipeline | No       | None         | `origin`, `peer`            | Selects which `envTemplate` field receives the version                           |
+| [`INVENTORY_TEMPLATE_NAME`](/docs/instance-pipeline-parameters.md#inventory_template_name) | Pipeline | No | None | Name of the Inventory Template | TO BE IMPLEMENTED. NOT IMPLEMENTED YET. When set, the step does not change `envTemplate.artifact` |
 
 ## Processing flow
 
@@ -67,7 +68,13 @@ The `set_template_version` step updates Environment Inventory field `envTemplate
 
    5. When `BG_NS_TARGET` is set to a value other than `origin` or `peer`, the step fails (4a).
 
-   6. When `envTemplate.bgNsArtifacts` is absent and `BG_NS_TARGET` is `origin` or `peer`, the
+   6. TO BE IMPLEMENTED. NOT IMPLEMENTED YET. When `BG_NS_TARGET` is absent or empty and pipeline parameter
+      `INVENTORY_TEMPLATE_NAME` is set, the step does not change `envTemplate.artifact` and returns. Step
+      [`inventory_template_apply`](/docs/technical-design/instance-pipeline/steps/inventory-template-apply.md) has
+      already set `envTemplate.artifact` when it was absent or `envgeneNullValue`. Otherwise the step writes the
+      common artifact field as described in substep 2.
+
+   7. When `envTemplate.bgNsArtifacts` is absent and `BG_NS_TARGET` is `origin` or `peer`, the
       step creates `envTemplate.bgNsArtifacts` and writes the selected key.
 
 5. **Write Environment Inventory**
@@ -88,7 +95,11 @@ The `set_template_version` step updates Environment Inventory field `envTemplate
    `envTemplate.bgNsArtifacts.origin` or `envTemplate.bgNsArtifacts.peer`. Fields
    `envTemplate.artifact` and `envTemplate.templateArtifact` are unchanged.
 
-3. On `ENV_TEMPLATE_VERSION_UPDATE_MODE: TEMPORARY`, file
+3. TO BE IMPLEMENTED. NOT IMPLEMENTED YET. On `ENV_TEMPLATE_VERSION_UPDATE_MODE: PERSISTENT` without `BG_NS_TARGET`
+   and with `INVENTORY_TEMPLATE_NAME`, file `environments/<cluster-name>/<env-name>/Inventory/env_definition.yml`
+   is not changed by this step: `envTemplate.artifact` stays as step `inventory_template_apply` left it.
+
+4. On `ENV_TEMPLATE_VERSION_UPDATE_MODE: TEMPORARY`, file
    `environments/<cluster-name>/<env-name>/Inventory/env_definition.yml` contains updated field
    `generatedVersions.generateEnvironmentLatestVersion`. Fields `envTemplate.artifact`,
    `envTemplate.templateArtifact`, and `envTemplate.bgNsArtifacts` are unchanged.
@@ -115,3 +126,4 @@ The Inventory file is not updated.
 
 - [Environment Inventory](/docs/envgene-configs.md#env_definitionyml)
 - [`appregdef_render`](/docs/technical-design/instance-pipeline/steps/appregdef-render.md)
+- [`inventory_template_apply`](/docs/technical-design/instance-pipeline/steps/inventory-template-apply.md)

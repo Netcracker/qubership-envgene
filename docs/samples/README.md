@@ -7,6 +7,7 @@
     - [Blue-Green Deployment](#blue-green-deployment)
     - [Cloud artifact registries](#cloud-artifact-registries)
     - [External credentials](#external-credentials)
+    - [Inventory Template CLI](#inventory-template-cli)
 
 EnvGene samples are copyable file sets of two kinds: the generic repository layouts below and
 feature-scoped sample sets under `docs/samples/<feature>/`.
@@ -85,3 +86,11 @@ Registry Definition templates, the instance, the Effective Set, and the system c
 consumes (integration, deployer, registry, and definition credentials). See the
 [external credentials samples](/docs/samples/external-credentials/) and
 [External Credentials Management](/docs/features/external-creds.md).
+
+### Inventory Template CLI
+
+A reference environment, the folder of the Inventory Template `bss-business` in a template repository (export
+schemas, the template and the Inventory values of a target environment), and the target environment created from the
+template and the Inventory values. See the
+[Inventory Template CLI samples](/docs/samples/inventory-template/) and the
+[Inventory Template CLI](/supplementary-tools/inventory-template/README.md).

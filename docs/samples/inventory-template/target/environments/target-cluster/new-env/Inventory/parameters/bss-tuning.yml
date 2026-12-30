@@ -1,4 +1,3 @@
-version: 1
 name: "bss-tuning"
 parameters:
   # Number of replicas, common to the model

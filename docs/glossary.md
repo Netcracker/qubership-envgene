@@ -102,12 +102,16 @@ in the name of a field, and has more than one meaning.
 - **ES** - see [Effective Set](/docs/features/calculator-cli.md#version-20-effective-set-structure).
 - **ESO** - see [Parameter with ESO reference](/docs/features/external-creds.md#parameter-with-eso-reference).
 - **`eso_support`** - see [`eso_support` attribute](/docs/features/external-creds.md#eso_support-attribute).
+- **Export schema** - see [Export schema](/docs/analysis/inventory-template.md#export-schema-object).
 - **External Credential Context** - see [External Credential
   Context](/docs/features/calculator-cli.md#version-20-external-credential-context).
 - **Full SD** - see [Full SD](/docs/features/sd-processing.md#full-sd).
 - **Instance Pipeline** - see [Instance pipeline](/docs/envgene-pipelines.md#instance-pipeline).
 - **Instance Repository** - see [Instance Repository Objects](/docs/envgene-objects.md#instance-repository-objects).
 - **`integration.yml`** - see [`integration.yml`](/docs/envgene-configs.md#integrationyml).
+- **Inventory Template** - see [Inventory Template](/docs/analysis/inventory-template.md#inventory-template-object).
+- **Inventory Template CLI** - see [Inventory Template CLI](/supplementary-tools/inventory-template/README.md).
+- **Inventory values** - see [Inventory values](/docs/analysis/inventory-template.md#inventory-values-object).
 - **Local mode** - see [Mode detection](/docs/features/credential-processing.md#mode-detection).
 - **Namespace** - see [Namespace](/docs/envgene-objects.md#namespace).
 - **Namespace Template** - see [Namespace Template](/docs/envgene-objects.md#namespace-template).
