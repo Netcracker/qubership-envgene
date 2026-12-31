@@ -1,27 +1,31 @@
 # Macro resolution and parameter interpolation
 
-- [Description](#description)
-- [Two syntaxes, two moments](#two-syntaxes-two-moments)
-- [Where a reference looks](#where-a-reference-looks)
-- [References across levels](#references-across-levels)
-- [References across contexts](#references-across-contexts)
-- [Predefined macros by context](#predefined-macros-by-context)
-- [When a reference does not resolve](#when-a-reference-does-not-resolve)
-- [Related documentation](#related-documentation)
+- [Macro resolution and parameter interpolation](#macro-resolution-and-parameter-interpolation)
+  - [Description](#description)
+  - [Two syntaxes, two moments](#two-syntaxes-two-moments)
+  - [Where a reference looks](#where-a-reference-looks)
+  - [References across levels](#references-across-levels)
+  - [References across contexts](#references-across-contexts)
+  - [Predefined macros by context](#predefined-macros-by-context)
+  - [When a reference does not resolve](#when-a-reference-does-not-resolve)
+  - [Related documentation](#related-documentation)
 
 ## Description
 
-A parameter value can reuse another parameter instead of repeating it. EnvGene has two syntaxes for that: a Jinja
-expression `{{ ... }}` and a calculator macro reference `${ ... }`. They resolve at different moments and against
-different data, so a name that works in one does not work in the other.
+A parameter value can reuse another parameter instead of repeating it. EnvGene has two syntaxes for that:
 
-This document tells a template author what a `${ ... }` reference can reach, what it cannot, and what happens when it
+- a Jinja expression `{{ ... }}` and
+- a parameter reference `${ ... }`
+
+They resolve at different moments and against different data, so a name that works in one does not work in the other.
+
+This document tells a template author what a parameter reference can reach, what it cannot, and what happens when it
 fails. Parameter precedence and merging across levels is a separate subject, see
 [Parameters Priority](/docs/features/calculator-cli.md#version-20-parameters-priority).
 
 ## Two syntaxes, two moments
 
-| Property | `{{ ... }}` Jinja expression               | `${ ... }` calculator macro reference           |
+| Property | `{{ ... }}` Jinja expression               | `${ ... }` parameter reference                  |
 |----------|--------------------------------------------|-------------------------------------------------|
 | Resolved | when the Environment Instance is generated | when the Effective Set is calculated            |
 | Reads    | the rendering context, `current_env`       | the parameters of the object's level and above  |
@@ -29,13 +33,8 @@ fails. Parameter precedence and merging across levels is a separate subject, see
 | Result   | a literal written into the instance        | the reference stays in the instance as text     |
 
 Use a Jinja expression for a value that must be fixed before deployment and comes from the inventory or the Cloud
-Passport. Use a calculator reference for a value that exists only after the whole Environment is assembled, such as a
-Namespace name or another parameter. The choice rule is
-[TPL-15](/docs/configuration-standard.md#tpl-15---prefer-a-macro-over-a-jinja-expression-should).
-Jinja belongs only in a `.j2` file, per [TPL-1](/docs/configuration-standard.md#tpl-1---jinja-lives-only-in-j2-templates-must).
-
-The two do not see each other. A Jinja expression cannot read a parameter set elsewhere in the same file, and a
-`${ ... }` reference cannot read `current_env`.
+Passport. Use a parameter reference for a value that exists only after the whole Environment is assembled, such as a
+Namespace name or another parameter.
 
 ## Where a reference looks
 
@@ -125,8 +124,8 @@ Tenant object follows the same level rule as any other reference.
 
 ## When a reference does not resolve
 
-A `${ ... }` that names no parameter in reach is an error, not an empty value. The Effective Set step stops, writes
-nothing for the run, and names the parameter:
+A parameter reference that names no parameter in reach is an error, not an empty value. The Effective Set step stops,
+writes nothing for the run, and names the parameter:
 
 ```text
 Could not process expression for parameter <name> with value: <value>
