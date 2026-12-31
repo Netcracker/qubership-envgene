@@ -61,7 +61,6 @@
         - [\[Version 2.0\]\[Topology Context\] `bg_domain` Example](#version-20topology-context-bg_domain-example)
       - [\[Version 2.0\] Runtime Parameter Context](#version-20-runtime-parameter-context)
         - [\[Version 2.0\]\[Runtime Parameter Context\] `parameters.yaml`](#version-20runtime-parameter-context-parametersyaml)
-        - [\[Version 2.0\]\[Runtime Parameter Context\] `credentials.yaml`](#version-20runtime-parameter-context-credentialsyaml)
         - [\[Version 2.0\]\[Runtime Parameter Context\] `mapping.yaml`](#version-20runtime-parameter-context-mappingyaml)
       - [\[Version 2.0\] Cleanup Context](#version-20-cleanup-context)
         - [\[Version 2.0\]\[Cleanup Context\] `parameters.yaml`](#version-20cleanup-context-parametersyaml)
@@ -104,21 +103,21 @@
 
 Below is a **complete** list of attributes
 
-| Attribute                                           | Type    | Mandatory | Description                                                                                                                                                                                                                                                                                                   | Default | Example                                                                   |
-|-----------------------------------------------------|---------|-----------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------|---------------------------------------------------------------------------|
-| `--env-id`/`-e`                                     | string  | yes       | Environment ID in `<cluster-name>/<environment-name>` notation                                                                                                                                                                                                                                                | N/A     | `cluster/platform-00`                                                     |
-| `--envs-path`/`-ep`                                 | string  | yes       | Path to `/environments` folder                                                                                                                                                                                                                                                                                | N/A     | `/environments`                                                           |
-| `--sboms-path`/`-sp`                                | string  | no        | Path to the folder with Application SBOMs. If the attribute is not provided, generation occurs in [No SBOMs Mode](#version-20-no-sboms-mode)                                                                                                                                                                  | N/A     | `/sboms`                                                                  |
-| `--deploy-plan-path`/`-dpp`                         | string  | no        | Path to the deploy plan, a non-empty YAML list of the applications to calculate. Mandatory for Effective Set v1.0                                                                                                                                                                                             | N/A     | `/environments/cluster/platform-00/Inventory/deploy-plan.yml`             |
-| `--registries`/`-r`                                 | string  | no        | Required when `--deploy-plan-path` and `--sboms-path` are provided. Optional for [No SBOMs Mode](#version-20-no-sboms-mode)                                                                                                                                                                                   | N/A     | `/configuration/registry.yml`                                             |
-| `--output`/`-o`                                     | string  | yes       | Folder where the result will be put by Calculator command-line tool                                                                                                                                                                                                                                           | N/A     | `/environments/cluster/platform-00/effective-set`                         |
-| `--effective-set-version`/`-esv`                    | string  | no        | The version of the effective set to be generated. Available options are `v1.0` and `v2.0`                                                                                                                                                                                                                     | `v2.0`  | `v1.0`                                                                    |
-| `--pipeline-consumer-specific-schema-path`/`-pcssp` | string  | no        | Path to a JSON schema defining a consumer-specific pipeline context component. Multiple attributes of this type can be provided                                                                                                                                                                               | N/A     |                                                                           |
-| `--extra_params`/`-ex`                              | string  | no        | Additional parameters used by the Calculator for effective set generation. Multiple instances of this attribute can be provided                                                                                                                                                                               | N/A     | `DEPLOYMENT_SESSION_ID=550e8400-e29b-41d4-a716-446655440000`              |
-| `--enable-traceability`/`-etr`                      | boolean | no        | Determines whether [traceability](#version-20-traceability-comments) will be enabled. If `true`, traceability comments will be added. If `false`, they will be omitted.                                                                                                                                       | `false` | `true`                                                                    |
-| `--custom-params`/`-cp`                             | string  | no        | Custom Params to inject into the Effective Set with highest priority. Applied to the deployment, runtime, and pipeline contexts. Treated as sensitive. JSON-in-string format; value structure described in [CUSTOM_PARAMS](/docs/instance-pipeline-parameters.md#custom_params)                               | N/A     | `"{\"deployment\":{\"KEY\":\"val\"}}"`                                    |
-| `--generate-cleanup-context`/`-gcc`                 | boolean | no        | Determines whether the cleanup context is generated for every namespace of the environment. If `true`, it is produced for all namespaces. If `false`, no cleanup context is produced                                                                                                                          | `false` | `true`                                                                    |
-| `--creds-output`                                    | string  | no        | File to write the credential files of the Effective Set to, as one JSON object of file path to content. If the attribute is not provided, the JSON goes to standard output                                                                                                                                    | N/A     | `/dev/fd/3`                                                               |
+| Attribute                                           | Type    | Mandatory | Description                                                                                                                                                                                                                                                                                                                                    | Default | Example                                                       |
+|-----------------------------------------------------|---------|-----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------|-------------------------------------------------------------- |
+| `--env-id`/`-e`                                     | string  | yes       | Environment ID in `<cluster-name>/<environment-name>` notation                                                                                                                                                                                                                                                                                 | N/A     | `cluster/platform-00`                                         |
+| `--envs-path`/`-ep`                                 | string  | yes       | Path to `/environments` folder                                                                                                                                                                                                                                                                                                                 | N/A     | `/environments`                                               |
+| `--sboms-path`/`-sp`                                | string  | no        | Path to the folder with Application SBOMs. If the attribute is not provided, generation occurs in [No SBOMs Mode](#version-20-no-sboms-mode)                                                                                                                                                                                                   | N/A     | `/sboms`                                                      |
+| `--deploy-plan-path`/`-dpp`                         | string  | no        | Path to the deploy plan, a non-empty YAML list of the applications to calculate. Mandatory for Effective Set v1.0                                                                                                                                                                                                                              | N/A     | `/environments/cluster/platform-00/Inventory/deploy-plan.yml` |
+| `--registries`/`-r`                                 | string  | no        | Required when `--deploy-plan-path` and `--sboms-path` are provided. Optional for [No SBOMs Mode](#version-20-no-sboms-mode)                                                                                                                                                                                                                    | N/A     | `/configuration/registry.yml`                                 |
+| `--output`/`-o`                                     | string  | yes       | Folder where the result will be put by Calculator command-line tool                                                                                                                                                                                                                                                                            | N/A     | `/environments/cluster/platform-00/effective-set`             |
+| `--effective-set-version`/`-esv`                    | string  | no        | The version of the effective set to be generated. Available options are `v1.0` and `v2.0`                                                                                                                                                                                                                                                      | `v2.0`  | `v1.0`                                                        |
+| `--pipeline-consumer-specific-schema-path`/`-pcssp` | string  | no        | Path to a JSON schema defining a consumer-specific pipeline context component. Multiple attributes of this type can be provided                                                                                                                                                                                                                | N/A     |                                                               |
+| `--extra_params`/`-ex`                              | string  | no        | Additional parameters used by the Calculator for effective set generation. Multiple instances of this attribute can be provided                                                                                                                                                                                                                | N/A     | `DEPLOYMENT_SESSION_ID=550e8400-e29b-41d4-a716-446655440000`  |
+| `--enable-traceability`/`-etr`                      | boolean | no        | Determines whether [traceability](#version-20-traceability-comments) will be enabled. If `true`, traceability comments will be added. If `false`, they will be omitted.                                                                                                                                                                        | `false` | `true`                                                        |
+| `--custom-params`/`-cp`                             | string  | no        | Custom Params to inject into the Effective Set with highest priority. Applied to the deployment, runtime, and pipeline contexts. The `deployment` and `pipeline` sections are treated as sensitive, `runtime` is not. JSON-in-string format; value structure described in [CUSTOM_PARAMS](/docs/instance-pipeline-parameters.md#custom_params) | N/A     | `"{\"deployment\":{\"KEY\":\"val\"}}"`                        |
+| `--generate-cleanup-context`/`-gcc`                 | boolean | no        | Determines whether the cleanup context is generated for every namespace of the environment. If `true`, it is produced for all namespaces. If `false`, no cleanup context is produced                                                                                                                                                           | `false` | `true`                                                        |
+| `--creds-output`                                    | string  | no        | File to write the credential files of the Effective Set to, as one JSON object of file path to content. If the attribute is not provided, the JSON goes to standard output                                                                                                                                                                     | N/A     | `/dev/fd/3`                                                   |
 
 The Calculator command-line tool reads the environment credentials from standard input, as the content of
 `Credentials/credentials.yml`. It does not read the credentials file from `--envs-path`. It does not write
@@ -307,18 +306,14 @@ Effective Set generation in Version 1.0 does not support [No SBOMs Mode](#versio
                 |   ├── mapping.yaml
                 |   ├── <namespace-folder-01>
                 |   |   ├── <application-name-01>
-                |   |   |   ├── parameters.yaml
-                |   |   |   └── credentials.yaml
+                |   |   |   └── parameters.yaml
                 |   |   └── <application-name-02>
-                |   |       ├── parameters.yaml
-                |   |       └── credentials.yaml
+                |   |       └── parameters.yaml
                 |   └── <namespace-folder-02>
                 |       ├── <application-name-01>
-                |       |   ├── parameters.yaml
-                |       |   └── credentials.yaml
+                |       |   └── parameters.yaml
                 |       └── <application-name-02>
-                |           ├── parameters.yaml
-                |           └── credentials.yaml
+                |           └── parameters.yaml
                 ├── cleanup
                 |   ├── mapping.yaml
                 |   ├── <namespace-folder-01>
@@ -407,18 +402,19 @@ Sensitive parameters specified via the `creds.get` macro and local Credentials a
 3. `effective-set/pipeline/<consumer-name>-credentials.yaml`
 4. `effective-set/deployment/<namespace-folder>/<application-name>/values/credentials.yaml`
 5. `effective-set/deployment/<namespace-folder>/<application-name>/values/collision-credentials.yaml`
-6. `effective-set/runtime/<namespace-folder>/<application-name>/credentials.yaml`
-7. `effective-set/deployment/<namespace-folder>/<application-name>/values/custom-params.yaml`
+6. `effective-set/deployment/<namespace-folder>/<application-name>/values/custom-params.yaml`
 
 For a local-category Environment Instance these files hold literal secret values and are encrypted whole.
+
+The runtime context has no `credentials.yaml`. See [Runtime Parameter Context](#version-20-runtime-parameter-context).
 
 ##### [Version 2.0] Sensitive parameters via external Credentials
 
 Sensitive parameters specified via a `credRef` Credential Reference and external Credentials are written as
 references (VALS URIs or ESO descriptors), at the same parameter paths, to the per-context `credentials.yaml`
 files. The targets are the deployment, pipeline, per-consumer pipeline, and topology files from the
-[Local Sensitive parameters](#version-20-local-sensitive-parameters) list. The runtime `credentials.yaml` and
-`custom-params.yaml` never carry external references.
+[Local Sensitive parameters](#version-20-local-sensitive-parameters) list. The `custom-params.yaml` file never
+carries external references.
 
 An Environment Instance is single-category, so a given `credentials.yaml` holds local secrets or references,
 never both. A `credentials.yaml` that holds only references stays plaintext, because references are not
@@ -1290,8 +1286,8 @@ Environment Instance object. For a local-category Environment Instance the value
 external-category Environment Instance the values are VALS references, and the file stays plaintext.
 
 This file also receives the `pipeline` section of `--custom-params`. Those values are merged flat over the
-`e2eParameters` values with the highest priority. Custom Params are treated as sensitive, so a `pipeline` Custom Param
-is always written here.
+`e2eParameters` values with the highest priority. The `pipeline` section is treated as sensitive, so a `pipeline`
+Custom Param is always written here.
 
 The structure of this file is as follows:
 
@@ -1527,25 +1523,23 @@ This file's parameters define a **distinct** context for managing application be
 
 This context is formed as a result of merging parameters defined in the `technicalConfigurationParameters` sections of the `Tenant`, `Cloud`, `Namespace`, `Application` Environment Instance objects.
 
-For each namespace (identified by its folder name), the context contains two files:
+Runtime parameters are applied through Consul, which stores them in plaintext. The context therefore holds no
+sensitive values and has no `credentials.yaml`. Effective Set generation fails when a credential macro
+(`creds.get`) or a [Credential Reference](/docs/features/external-creds.md#credential-reference) (`credRef`)
+resolves into `technicalConfigurationParameters`. The same check applies to the `runtime` section of
+[Custom Params](/docs/instance-pipeline-parameters.md#custom_params) (`--custom-params`).
+
+The error names the namespace, the parameter keys, and, for `technicalConfigurationParameters`, the
+application, never the values. One run reports every offending application. The check detects only a credential macro or a Credential Reference. It does not detect a
+secret written as plain text, so do not put one in this context.
+
+For each namespace (identified by its folder name), the context contains the following files:
 
 ##### \[Version 2.0][Runtime Parameter Context] `parameters.yaml`
 
-This file contains runtime non-sensitive parameters defined in the `technicalConfigurationParameters` section.
-The structure of this file is as follows:
-
-```yaml
-<key-1>: <value-1>
-<key-N>: <value-N>
-```
-
-The `<value>` can be complex, such as a map or a list, whose elements can also be complex.
-
-##### \[Version 2.0][Runtime Parameter Context] `credentials.yaml`
-
 This file contains:
 
-1. **Local** sensitive parameters defined in the `technicalConfigurationParameters` section. For more information, refer to [Sensitive parameter processing](#version-20-sensitive-parameter-processing)
+1. Runtime parameters defined in the `technicalConfigurationParameters` section
 
 2. Parameters from the `runtime` section of the object passed to `--custom-params`
 

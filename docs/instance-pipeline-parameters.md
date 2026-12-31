@@ -594,8 +594,9 @@ See [Credential provisioning](/docs/features/external-creds.md#credential-provis
 ### `CUSTOM_PARAMS`
 
 **Description**: Session-scoped parameters injected into the Effective Set during parameter calculation. Custom Params
-are not persisted across parameter calculation sessions, have the highest priority in the parameter resolution
-hierarchy, and are treated as sensitive.
+are not persisted across parameter calculation sessions and have the highest priority in the parameter resolution
+hierarchy. The `deployment` and `pipeline` sections are treated as sensitive. The `runtime` section is not: the runtime
+context has no credentials file and is written in plaintext, so it must not carry sensitive values.
 
 Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 
@@ -606,8 +607,8 @@ A `deployment` override is laid out at the root, in the `global` block, and per-
 parameter, so it applies inside each service.
 
 A `pipeline` override is written flat to the pipeline context, merged over the `e2eParameters` values with the highest
-priority. Because Custom Params are treated as sensitive, a `pipeline` override is written to the pipeline context
-`credentials.yaml`.
+priority. Because the `pipeline` section is treated as sensitive, a `pipeline` override is written to the pipeline
+context `credentials.yaml`.
 
 Custom Params override deployment, runtime, and pipeline parameters. They do not override image or artifact metadata
 such as `docker_tag`, `docker_registry`, or `image`, which come from the Application's SBOM.
@@ -653,6 +654,10 @@ namespaces:
 > 2. All keys are optional
 > 3. Passing both a top-level `deployment`/`runtime`/`pipeline` key and a `namespaces` key in the same payload causes a
 > validation error.
+
+Do not pass sensitive values in the `runtime` section. It is written in plaintext to the runtime
+context, and a credential macro or Credential Reference in it fails generation. For details, see
+[Runtime Parameter Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
 
 **Default Value**: None
 
