@@ -1340,7 +1340,7 @@ Example:
    multiple named fields matches a Credential whose `properties` lists every required name. Per-reference
    fields are documented in the [Built-in credential references](#built-in-credential-references) section.
 
-7. **No credentials in runtime context.** No value resolved through a credential macro (`creds.get`) or a
+7. **No sensitive values in runtime context.** No value resolved through a credential macro (`creds.get`) or a
    Credential Reference (`$type: credRef`) is in `technicalConfigurationParameters`, including the `runtime`
    section of [Custom Params](/docs/instance-pipeline-parameters.md#custom_params). The check applies in local
    mode and in external mode. The error names the namespace, the parameter keys, and, for

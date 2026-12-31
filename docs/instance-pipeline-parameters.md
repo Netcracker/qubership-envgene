@@ -595,8 +595,8 @@ See [Credential provisioning](/docs/features/external-creds.md#credential-provis
 
 **Description**: Session-scoped parameters injected into the Effective Set during parameter calculation. Custom Params
 are not persisted across parameter calculation sessions and have the highest priority in the parameter resolution
-hierarchy. The `deployment` and `pipeline` sections are treated as sensitive. The `runtime` context has no credentials
-file and is written in plaintext, so the `runtime` section is not sensitive and must not carry credentials.
+hierarchy. The `deployment` and `pipeline` sections are treated as sensitive. The `runtime` section is not: the runtime
+context has no credentials file and is written in plaintext, so it must not carry sensitive values.
 
 Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 
@@ -655,7 +655,7 @@ namespaces:
 > 3. Passing both a top-level `deployment`/`runtime`/`pipeline` key and a `namespaces` key in the same payload causes a
 > validation error.
 
-Do not pass sensitive values or credentials in the `runtime` section. It is written in plaintext to the runtime
+Do not pass sensitive values in the `runtime` section. It is written in plaintext to the runtime
 context, and a credential macro or Credential Reference in it fails generation. For details, see
 [Runtime Parameter Context](/docs/features/calculator-cli.md#version-20-runtime-parameter-context).
 
