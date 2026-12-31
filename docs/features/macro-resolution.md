@@ -79,8 +79,9 @@ below its own.
 | Namespace      | yes       | yes          | yes          | not allowed    |
 | Application    | yes       | yes          | yes          | yes            |
 
-"Fails" stops the run. "Not allowed" is outside the contract and the run is not guaranteed to stop. When two levels
-need one value, set it on the higher level and reference it from below.
+`yes` resolves the reference, which reaches its own level or a level above. `fails` stops the run. `not allowed`
+is outside the contract and the run is not guaranteed to stop. When two levels need one value, set it on the
+higher level and reference it from below.
 
 ## References across contexts
 
@@ -99,12 +100,8 @@ e2eParameters:
 | `e2eParameters`                    | not allowed           | yes                | not allowed                           |
 | `technicalConfigurationParameters` | not allowed           | fails              | yes                                   |
 
-The "not allowed" cells are outside the contract in the same sense as above: a run may complete, and the value is
+The `not allowed` cells are outside the contract in the same sense as above: a run may complete, and the value is
 then unrelated to what the author meant. A value that several contexts need is set in each of them.
-[TPL-16](/docs/configuration-standard.md#tpl-16---no-deploy-scope-macro-in-a-pipeline-or-runtime-parameter-must)
-applies this to deploy-scope macros, and
-[TPL-7](/docs/configuration-standard.md#tpl-7---build-urls-from-the-cloud-passport-host-must) gives the
-generation-time form for a host.
 
 ## Predefined macros by context
 
@@ -132,8 +129,7 @@ Could not process expression for parameter <name> with value: <value>
 ```
 
 This is the opposite of a Jinja expression on a missing key, which renders empty. Guard a Jinja reference that can be
-absent with `| default(...)`, per
-[TPL-4](/docs/configuration-standard.md#tpl-4---a-reference-never-fails-on-a-missing-value-should).
+absent with `| default(...)`.
 
 `envgeneNullValue` is not an unresolved reference. It marks a value the operator must fill in. See
 [Working with envgeneNullValue](/docs/tutorials/envgene-null-value.md).
