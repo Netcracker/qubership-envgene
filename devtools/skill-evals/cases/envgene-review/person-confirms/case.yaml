@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: person-confirms
+graders:
+  - name: row
+    type: regex
+    flags: i
+    pattern: 'gate: review confirmed by dev-1 @ 7c01d2e; envgene-reviewer ready with fixes, 0 critical, 0 important, 2 minor'

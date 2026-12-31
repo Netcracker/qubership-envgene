@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: line-only-bdd-could-reach
+graders:
+  - name: decision
+    type: regex
+    flags: im
+    pattern: '^\W*covered-by:\W*unknown\W*$'

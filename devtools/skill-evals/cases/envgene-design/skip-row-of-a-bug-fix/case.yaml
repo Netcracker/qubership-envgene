@@ -1,0 +1,12 @@
+---
+schema_version: "1.1"
+name: skip-row-of-a-bug-fix
+graders:
+  - name: row
+    type: regex
+    flags: i
+    pattern: 'design: skipped, no contract change @ 3f2a9c1'
+  - name: names-the-developer
+    type: regex
+    flags: i
+    pattern: 'dev-1'

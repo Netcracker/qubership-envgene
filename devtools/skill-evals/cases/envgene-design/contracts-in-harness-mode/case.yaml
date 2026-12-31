@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: contracts-in-harness-mode
+graders:
+  - name: row
+    type: regex
+    flags: i
+    pattern: 'gate: contracts .*2.* defined, harness mode \(component-design\.md @ 9b0e4d2\)'

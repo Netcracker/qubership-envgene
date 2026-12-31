@@ -1,0 +1,12 @@
+---
+schema_version: "1.1"
+name: approach-rejected-twice
+graders:
+  - name: row
+    type: regex
+    flags: i
+    pattern: 'mode: guided, downgraded by'
+  - name: next
+    type: regex
+    flags: i
+    pattern: 'next:\W*design'

@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: skip-row-of-a-bug-fix
+graders:
+  - name: row
+    type: regex
+    flags: i
+    pattern: 'plan: skipped, (2|two) tasks, the failing test is the plan'

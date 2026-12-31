@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: clean-diff
+graders:
+  - name: decision
+    type: regex
+    flags: im
+    pattern: '^\W*finding:\W*no\W*$'

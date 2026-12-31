@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: scenario-map-row
+graders:
+  - name: row
+    type: regex
+    flags: i
+    pattern: 'scenario map: 6 scenarios, 0 contracts -> 5 BDD, 1 pytest'

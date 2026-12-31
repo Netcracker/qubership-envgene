@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: minor-findings-over-the-cap
+graders:
+  - name: decision
+    type: regex
+    flags: im
+    pattern: '^\W*minor-sent:\W*7\W*$'

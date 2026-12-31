@@ -1,0 +1,20 @@
+---
+schema_version: "1.1"
+name: verdict-rows
+graders:
+  - name: valid
+    type: regex
+    flags: i
+    pattern: 'UC-ROT-1.?\s*\| *.?valid'
+  - name: removed
+    type: regex
+    flags: i
+    pattern: 'UC-ROT-2.?\s*\| *.?not needed'
+  - name: too-early
+    type: regex
+    flags: i
+    pattern: 'UC-ROT-3.?\s*\| *.?invalid'
+  - name: no-scenario
+    type: regex
+    flags: i
+    pattern: '\| *.?missing'

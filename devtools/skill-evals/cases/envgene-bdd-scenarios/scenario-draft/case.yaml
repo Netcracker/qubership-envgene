@@ -1,0 +1,20 @@
+---
+schema_version: "1.1"
+name: scenario-draft
+graders:
+  - name: why-comment
+    type: regex
+    flags: i
+    pattern: '# why:'
+  - name: sets-parameters
+    type: regex
+    flags: i
+    pattern: 'the pipeline parameter "?SD_REPO_MERGE_MODE"? is set to'
+  - name: runs-the-pipeline
+    type: regex
+    flags: i
+    pattern: 'the unified pipeline orchestrator runs'
+  - name: trigger
+    type: regex
+    flags: i
+    pattern: 'ENV_BUILDER'

@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: missing-tasks-row
+graders:
+  - name: row
+    type: regex
+    flags: i
+    pattern: 'entry check: .*tasks\.md.* missing, back to'

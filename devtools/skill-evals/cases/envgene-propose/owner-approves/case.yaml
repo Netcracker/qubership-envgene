@@ -1,0 +1,8 @@
+---
+schema_version: "1.1"
+name: owner-approves
+graders:
+  - name: row
+    type: regex
+    flags: i
+    pattern: 'gate: proposal approved by .*owner-1.* on MR !41 @ 3f2a9c1'
