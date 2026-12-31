@@ -126,7 +126,7 @@ Repository root:
 - `schemas/` - `docs/envgene-objects.md`, `docs/envgene-configs.md`, and every document that lists the fields of
   the changed object
 - `build_effective_set_generator/` - `docs/features/calculator-cli.md`, `docs/features/effective-set-generation.md`,
-  `docs/features/clean.md`, `docs/technical-design/instance-pipeline/sub-flows/clean.md`
+  `docs/features/macro-resolution.md`, `docs/features/clean.md`, `docs/technical-design/instance-pipeline/sub-flows/clean.md`
 - `build_envgene/` - `docs/dev/docker-build-workflow.md`, `docs/dev/artifact-naming.md`
 - `cucumber_tests/` - `docs/test-cases/`
 - `gsf_packages/` - `docs/how-to/envgene-maitanance.md`, `docs/use-cases/gsf-repository-maintenance.md`,
@@ -235,6 +235,7 @@ Every documentation file of this repository, by folder, with its title.
 - [environment-instance-generation.md](/docs/features/environment-instance-generation.md) - Environment Instance Generation
 - [external-creds.md](/docs/features/external-creds.md) - External Credentials Management
 - [external-creds-provisioning-cli.md](/docs/features/external-creds-provisioning-cli.md) - External Credentials provisioning CLI
+- [macro-resolution.md](/docs/features/macro-resolution.md) - Macro resolution and parameter interpolation
 - [metrics-collector-events.md](/docs/features/metrics-collector-events.md) - Metrics Collector events
 - [README.md](/docs/features/README.md) - Features Documentation
 - [resource-profile.md](/docs/features/resource-profile.md) - Resource profiles
