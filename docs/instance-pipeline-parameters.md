@@ -595,7 +595,8 @@ See [Credential provisioning](/docs/features/external-creds.md#credential-provis
 
 **Description**: Session-scoped parameters injected into the Effective Set during parameter calculation. Custom Params
 are not persisted across parameter calculation sessions and have the highest priority in the parameter resolution
-hierarchy. The `deployment` and `pipeline` sections are treated as sensitive. The `runtime` section is not.
+hierarchy. The `deployment` and `pipeline` sections are treated as sensitive. The `runtime` context has no credentials
+file and is written in plaintext, so the `runtime` section is not sensitive and must not carry credentials.
 
 Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 
@@ -606,8 +607,8 @@ A `deployment` override is laid out at the root, in the `global` block, and per-
 parameter, so it applies inside each service.
 
 A `pipeline` override is written flat to the pipeline context, merged over the `e2eParameters` values with the highest
-priority. Because Custom Params are treated as sensitive, a `pipeline` override is written to the pipeline context
-`credentials.yaml`.
+priority. Because the `pipeline` section is treated as sensitive, a `pipeline` override is written to the pipeline
+context `credentials.yaml`.
 
 Custom Params override deployment, runtime, and pipeline parameters. They do not override image or artifact metadata
 such as `docker_tag`, `docker_registry`, or `image`, which come from the Application's SBOM.

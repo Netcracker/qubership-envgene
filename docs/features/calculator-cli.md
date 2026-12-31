@@ -1286,8 +1286,8 @@ Environment Instance object. For a local-category Environment Instance the value
 external-category Environment Instance the values are VALS references, and the file stays plaintext.
 
 This file also receives the `pipeline` section of `--custom-params`. Those values are merged flat over the
-`e2eParameters` values with the highest priority. Custom Params are treated as sensitive, so a `pipeline` Custom Param
-is always written here.
+`e2eParameters` values with the highest priority. The `pipeline` section is treated as sensitive, so a `pipeline`
+Custom Param is always written here.
 
 The structure of this file is as follows:
 
@@ -1533,7 +1533,7 @@ The error names the namespace, the parameter keys, and, for `technicalConfigurat
 application, never the values. One run reports every offending application. The check detects only a credential macro or a Credential Reference. It does not detect a
 secret written as plain text, so do not put one in this context.
 
-For each namespace (identified by its folder name), the context contains two files:
+For each namespace (identified by its folder name), the context contains the following files:
 
 ##### \[Version 2.0][Runtime Parameter Context] `parameters.yaml`
 
