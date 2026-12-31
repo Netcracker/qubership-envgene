@@ -306,18 +306,14 @@ Effective Set generation in Version 1.0 does not support [No SBOMs Mode](#versio
                 |   ├── mapping.yaml
                 |   ├── <namespace-folder-01>
                 |   |   ├── <application-name-01>
-                |   |   |   ├── parameters.yaml
-                |   |   |   └── credentials.yaml
+                |   |   |   └── parameters.yaml
                 |   |   └── <application-name-02>
-                |   |       ├── parameters.yaml
-                |   |       └── credentials.yaml
+                |   |       └── parameters.yaml
                 |   └── <namespace-folder-02>
                 |       ├── <application-name-01>
-                |       |   ├── parameters.yaml
-                |       |   └── credentials.yaml
+                |       |   └── parameters.yaml
                 |       └── <application-name-02>
-                |           ├── parameters.yaml
-                |           └── credentials.yaml
+                |           └── parameters.yaml
                 ├── cleanup
                 |   ├── mapping.yaml
                 |   ├── <namespace-folder-01>
@@ -1533,8 +1529,8 @@ sensitive values and has no `credentials.yaml`. Effective Set generation fails w
 resolves into `technicalConfigurationParameters`. The same check applies to the `runtime` section of
 [Custom Params](/docs/instance-pipeline-parameters.md#custom_params) (`--custom-params`).
 
-The error names the namespace, the application, and the parameter keys, never the values. One run reports every
-offending application. The check detects only a credential macro or a Credential Reference. It does not detect a
+The error names the namespace, the parameter keys, and, for `technicalConfigurationParameters`, the
+application, never the values. One run reports every offending application. The check detects only a credential macro or a Credential Reference. It does not detect a
 secret written as plain text, so do not put one in this context.
 
 For each namespace (identified by its folder name), the context contains two files:

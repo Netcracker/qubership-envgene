@@ -180,11 +180,9 @@ effective-set/
 │   ├── mapping.yaml
 │   ├── bss/
 │   │   └── Cloud-BSS/
-│   │       ├── credentials.yaml
 │   │       └── parameters.yaml
 │   └── oss/
 │       └── cloud-oss/
-│           ├── credentials.yaml
 │           └── parameters.yaml
 └── cleanup/
     ├── mapping.yaml

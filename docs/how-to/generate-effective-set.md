@@ -142,12 +142,10 @@ effective-set/
 │   ├── mapping.yaml
 │   ├── bss/
 │   │   └── Cloud-BSS/
-│   │       ├── parameters.yaml
-│   │       └── credentials.yaml
+│   │       └── parameters.yaml
 │   └── oss/
 │       └── cloud-oss/
-│           ├── parameters.yaml
-│           └── credentials.yaml
+│           └── parameters.yaml
 └── cleanup/
     ├── mapping.yaml
     ├── bss/

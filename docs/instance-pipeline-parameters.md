@@ -595,7 +595,7 @@ See [Credential provisioning](/docs/features/external-creds.md#credential-provis
 
 **Description**: Session-scoped parameters injected into the Effective Set during parameter calculation. Custom Params
 are not persisted across parameter calculation sessions and have the highest priority in the parameter resolution
-hierarchy. The `deployment` section is treated as sensitive. The `runtime` section is not.
+hierarchy. The `deployment` and `pipeline` sections are treated as sensitive. The `runtime` section is not.
 
 Processed at both `PIPELINE_TYPE: GITLAB_DEPLOY` and `PIPELINE_TYPE: LEGACY`.
 

@@ -1343,8 +1343,8 @@ Example:
 7. **No credentials in runtime context.** No value resolved through a credential macro (`creds.get`) or a
    Credential Reference (`$type: credRef`) is in `technicalConfigurationParameters`, including the `runtime`
    section of [Custom Params](/docs/instance-pipeline-parameters.md#custom_params). The check applies in local
-   mode and in external mode. The error names the namespace, the application, and the parameter keys, never the
-   values.
+   mode and in external mode. The error names the namespace, the parameter keys, and, for
+   `technicalConfigurationParameters`, the application, never the values.
 
 #### During credential provisioning
 
