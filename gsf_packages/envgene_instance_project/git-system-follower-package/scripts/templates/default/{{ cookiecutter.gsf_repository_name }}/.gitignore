@@ -7,3 +7,5 @@ venv
 /encryption_key
 secret_key.txt
 __pycache__/
+private-age-key.txt
+age_public_key.txt
