@@ -19,20 +19,26 @@ package org.qubership.cloud.expression;
 import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 
 import org.qubership.cloud.BindingBaseTest;
-import org.qubership.cloud.parameters.processor.ParametersProcessor;
 import org.qubership.cloud.devops.commons.pojo.parameterset.ParameterSet;
-import org.qubership.cloud.devops.commons.pojo.tenants.model.Tenant;
 import org.qubership.cloud.devops.commons.pojo.parameterset.ParameterSetApplication;
+import org.qubership.cloud.devops.commons.pojo.tenants.model.Tenant;
+import org.qubership.cloud.devops.commons.utils.ConsoleLogger;
 import org.qubership.cloud.devops.commons.utils.Parameter;
+import org.qubership.cloud.parameters.processor.ParametersProcessor;
 import org.qubership.cloud.parameters.processor.expression.ExpressionLanguage;
+import org.qubership.cloud.parameters.processor.expression.binding.ApplicationMap;
 import org.qubership.cloud.parameters.processor.expression.binding.Binding;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
 import java.lang.reflect.InvocationTargetException;
@@ -496,6 +502,64 @@ public class ExpressionLanguageTest extends BindingBaseTest {
         map.remove("OPENSHIFT_SERVER");
         map.remove("CLOUD_API_PORT");
         assertEquals(result, map);
+    }
+
+    @Test
+    public void warnsOnceForExplicitReferenceToMissingApplication() throws Exception {
+        Binding binding = setupBinding(new HashMap() {{
+            put("tenantParams", Collections.emptyMap());
+            put("nsParams", Collections.emptyMap());
+        }});
+
+        try (MockedStatic<ConsoleLogger> consoleLogger = Mockito.mockStatic(ConsoleLogger.class)) {
+            processWithTranslatedValues(binding,
+                    "<<application.missing-application.PARAM>>",
+                    "<<application.missing-application.OTHER_PARAM>>");
+
+            consoleLogger.verify(() -> ConsoleLogger.logWarning(anyString()), times(1));
+        }
+    }
+
+    @Test
+    public void doesNotWarnForExplicitReferenceToFoundApplication() throws Exception {
+        Binding binding = setupBinding(new HashMap() {{
+            put("tenantParams", Collections.emptyMap());
+            put("nsParams", Collections.emptyMap());
+        }});
+
+        try (MockedStatic<ConsoleLogger> consoleLogger = Mockito.mockStatic(ConsoleLogger.class)) {
+            processWithTranslatedValues(binding, "<<application.application.PARAM>>");
+
+            consoleLogger.verify(() -> ConsoleLogger.logWarning(anyString()), never());
+        }
+    }
+
+    @Test
+    public void doesNotWarnForUnresolvedVariableWithoutApplicationReference() throws Exception {
+        Binding binding = setupBinding(new HashMap() {{
+            put("tenantParams", Collections.emptyMap());
+            put("nsParams", Collections.emptyMap());
+        }});
+        ApplicationMap applicationMap = (ApplicationMap) binding.get("application").getValue();
+        applicationMap.getMap("application-without-file");
+
+        try (MockedStatic<ConsoleLogger> consoleLogger = Mockito.mockStatic(ConsoleLogger.class)) {
+            processWithTranslatedValues(binding, "<<unresolved-variable>>");
+
+            consoleLogger.verify(() -> ConsoleLogger.logWarning(anyString()), never());
+        }
+    }
+
+    private void processWithTranslatedValues(Binding binding, String... translatedValues) throws Exception {
+        Map<String, Parameter> parameters = new HashMap<>();
+        for (int i = 0; i < translatedValues.length; i++) {
+            parameters.put("PARAM_" + i,
+                    new Parameter("value", translatedValues[i]));
+        }
+        Method processFinalMap = ExpressionLanguage.class.getDeclaredMethod(
+                "processFinalMap", Map.class, Map.class, boolean.class);
+        processFinalMap.setAccessible(true);
+        processFinalMap.invoke(new ExpressionLanguage(binding), parameters, parameters, true);
     }
 
     @ParameterizedTest

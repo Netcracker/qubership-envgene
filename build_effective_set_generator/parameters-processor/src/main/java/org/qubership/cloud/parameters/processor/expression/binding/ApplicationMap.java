@@ -33,6 +33,10 @@ public class ApplicationMap extends DynamicMap {
         this.namespace = namespace;
     }
 
+    public String getNamespace() {
+        return namespace;
+    }
+
     @Override
     public Map<String, Parameter> getMap(String key) {
 
